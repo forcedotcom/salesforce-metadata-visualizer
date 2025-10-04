@@ -14,7 +14,7 @@ export function activate(context: vscode.ExtensionContext) {
     'salesforce-metadata.showVisualizer',
     async () => {
       const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && previewManager.isSalesforceObjectFile(activeEditor.document)) {
+      if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
         // Ensure document is in ViewColumn.One
         await vscode.window.showTextDocument(activeEditor.document, {
           viewColumn: vscode.ViewColumn.One,
@@ -24,16 +24,16 @@ export function activate(context: vscode.ExtensionContext) {
         await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
       } else {
         vscode.window.showInformationMessage(
-          'Please open a .object-meta.xml file to view the metadata visualizer'
+          'Please open a .object-meta.xml or .flow-meta.xml file to view the metadata visualizer'
         );
       }
     }
   );
 
-  // Auto-show preview when opening .object-meta.xml files
+  // Auto-show preview when opening .object-meta.xml or .flow-meta.xml files
   const onDidOpenTextDocument = vscode.workspace.onDidOpenTextDocument(
     async (document: vscode.TextDocument) => {
-      if (previewManager.isSalesforceObjectFile(document)) {
+      if (previewManager.isSupportedFile(document.fileName)) {
         // Show the document in ViewColumn.One (main editor) first
         await vscode.window.showTextDocument(document, {
           viewColumn: vscode.ViewColumn.One,
@@ -46,11 +46,11 @@ export function activate(context: vscode.ExtensionContext) {
     }
   );
 
-  // Update highlight when switching between object files
+  // Update preview when switching between supported files
   const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(
     async (editor: vscode.TextEditor | undefined) => {
       if (editor) {
-        if (previewManager.isSalesforceObjectFile(editor.document)) {
+        if (previewManager.isSupportedFile(editor.document.fileName)) {
           // Ensure the document is in ViewColumn.One
           if (editor.viewColumn !== vscode.ViewColumn.One) {
             await vscode.window.showTextDocument(editor.document, {
@@ -59,7 +59,12 @@ export function activate(context: vscode.ExtensionContext) {
               preview: false
             });
           }
-          await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
+          // If it's a flow file, show flow preview; if object, update highlight
+          if (previewManager.isSalesforceFlowFile(editor.document.fileName)) {
+            await previewManager.showPreview(editor.document.uri, context.extensionUri);
+          } else {
+            await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
+          }
         } else {
           // Show unsupported message if a non-Salesforce file is opened
           // (only if the preview panel is already open)
@@ -72,15 +77,20 @@ export function activate(context: vscode.ExtensionContext) {
   // Refresh preview when files change
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
-      if (previewManager.isSalesforceObjectFile(document)) {
-        await previewManager.refreshPreview(context.extensionUri);
+      if (previewManager.isSupportedFile(document.fileName)) {
+        // For flows, refresh by showing preview again; for objects, refresh
+        if (previewManager.isSalesforceFlowFile(document.fileName)) {
+          await previewManager.showPreview(document.uri, context.extensionUri);
+        } else {
+          await previewManager.refreshPreview(context.extensionUri);
+        }
       }
     }
   );
 
   // Auto-show preview for already open document on activation
   const activeEditor = vscode.window.activeTextEditor;
-  if (activeEditor && previewManager.isSalesforceObjectFile(activeEditor.document)) {
+  if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
     // Ensure document is in ViewColumn.One
     vscode.window.showTextDocument(activeEditor.document, {
       viewColumn: vscode.ViewColumn.One,

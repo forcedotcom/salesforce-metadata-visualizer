@@ -88,6 +88,13 @@ export class MetadataVisualizerPanel {
     this._panel.webview.html = this.getUnsupportedHTML();
   }
 
+  /**
+   * Show flow diagram
+   */
+  public showFlowDiagram(flowHTML: string): void {
+    this._panel.webview.html = flowHTML;
+  }
+
   private getLoadingHTML(): string {
     return `
       <!DOCTYPE html>

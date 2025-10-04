@@ -1,15 +1,21 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { ObjectParser, SalesforceObject } from '../parser/ObjectParser';
+import { FlowParser, SalesforceFlow } from '../parser/FlowParser';
+import { FlowDiagramGenerator } from './FlowDiagramGenerator';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 
 export class PreviewManager {
   private objectParser: ObjectParser;
+  private flowParser: FlowParser;
+  private flowDiagramGenerator: FlowDiagramGenerator;
   private allObjects: SalesforceObject[] = [];
   private currentHighlightedObject?: string;
 
   constructor() {
     this.objectParser = new ObjectParser();
+    this.flowParser = new FlowParser();
+    this.flowDiagramGenerator = new FlowDiagramGenerator();
   }
 
   /**
@@ -45,12 +51,21 @@ export class PreviewManager {
   }
 
   /**
-   * Show preview for a specific object file
+   * Show preview for a specific file (object or flow)
    */
   public async showPreview(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri
   ): Promise<void> {
+    const filePath = documentUri.fsPath;
+
+    // Check if it's a flow file
+    if (this.isSalesforceFlowFile(filePath)) {
+      await this.showFlowPreview(documentUri, extensionUri);
+      return;
+    }
+
+    // Otherwise, handle as object file
     // Create or show the panel
     const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
     panel.showLoading();
@@ -67,6 +82,34 @@ export class PreviewManager {
       panel.showEmpty();
     } else {
       panel.showERD(this.allObjects, this.currentHighlightedObject);
+    }
+  }
+
+  /**
+   * Show preview for a flow file
+   */
+  public async showFlowPreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    panel.showLoading();
+
+    try {
+      // Parse the flow file
+      const flow = await this.flowParser.parseFlowFile(documentUri.fsPath);
+      
+      // Generate flow diagram HTML
+      const flowFileName = path.basename(documentUri.fsPath);
+      const flowHTML = this.flowDiagramGenerator.generateHTML(flow, flowFileName);
+      
+      // Show in panel
+      panel.showFlowDiagram(flowHTML);
+      
+    } catch (error) {
+      console.error('Error parsing flow file:', error);
+      vscode.window.showErrorMessage(`Failed to parse flow file: ${error}`);
+      panel.showUnsupported();
     }
   }
 
@@ -128,6 +171,20 @@ export class PreviewManager {
    */
   public isSalesforceObjectFile(document: vscode.TextDocument): boolean {
     return document.fileName.endsWith('.object-meta.xml');
+  }
+
+  /**
+   * Check if a file is a Salesforce flow file
+   */
+  public isSalesforceFlowFile(filePath: string): boolean {
+    return filePath.endsWith('.flow-meta.xml');
+  }
+
+  /**
+   * Check if a file is any supported Salesforce metadata file
+   */
+  public isSupportedFile(filePath: string): boolean {
+    return this.isSalesforceFlowFile(filePath) || filePath.endsWith('.object-meta.xml');
   }
 }
 

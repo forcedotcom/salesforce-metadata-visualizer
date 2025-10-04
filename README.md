@@ -39,7 +39,6 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
 <img width="1724" alt="Hemant-ScreenShot 2025-10-04 at 11 46 24 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/924f7175-d9d4-4d97-bebf-3f947c7c87a8">
 
 
-
     2. ⚡ **Flow Visualization**: Interactive flowchart diagram for `.flow-meta.xml` files
         - 📊 **Interactive Diagram**: Click on any flow element (screen, decision, record operation) to see detailed information
         - 🎯 **Element Details**: View comprehensive details including:
@@ -59,6 +58,10 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
         - 🔄 **Auto-refresh**: Diagram updates automatically when you save flow changes
         - 💡 **Visual Feedback**: Hover effects and pointer cursors on clickable elements
         - 📋 **Comprehensive Legend**: Easy reference for element types
+       
+<img width="1723" alt="Hemant-ScreenShot 2025-10-04 at 8 25 17 PM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/37042a0f-27dd-44cb-86a8-4db61a0dcd07">
+<img width="1728" alt="Hemant-ScreenShot 2025-10-04 at 8 25 25 PM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/344113a2-88c9-4820-aeb5-7c4b68278e36">
+
 
 
 
@@ -299,40 +302,6 @@ To add support for additional metadata types (e.g., Approval Processes, Lightnin
 4. **Update Extension** (`src/extension.ts`)
    - Add file pattern detection in event handlers
    - Update supported file checks
-
-Example structure (following the Flow implementation pattern):
-```typescript
-// 1. Parser - src/parser/ApprovalProcessParser.ts
-export class ApprovalProcessParser {
-  isApprovalProcessFile(filePath: string): boolean {
-    return filePath.endsWith('.approvalProcess-meta.xml');
-  }
-  
-  parseApprovalProcess(filePath: string): ApprovalProcessMetadata {
-    // Parse XML and extract steps, criteria, actions
-  }
-}
-
-// 2. Diagram Generator - src/preview/ApprovalProcessDiagramGenerator.ts
-export class ApprovalProcessDiagramGenerator {
-  generateHTML(approvalProcess: ApprovalProcessMetadata): string {
-    // Generate Mermaid diagram or custom HTML visualization
-  }
-}
-
-// 3. PreviewManager - src/preview/PreviewManager.ts
-private isApprovalProcessFile(filePath: string): boolean {
-  return this.approvalProcessParser.isApprovalProcessFile(filePath);
-}
-
-private async showApprovalProcessPreview(documentUri: vscode.Uri): Promise<void> {
-  const approvalProcess = await this.approvalProcessParser.parseApprovalProcess(documentUri.fsPath);
-  const html = this.approvalProcessDiagramGenerator.generateHTML(approvalProcess);
-  this.metadataVisualizerPanel.showApprovalProcessDiagram(html);
-}
-```
-
-See `FLOW_VIEWER_IMPLEMENTATION.md` for a complete example of implementing a new metadata visualizer.
 
 ---
 

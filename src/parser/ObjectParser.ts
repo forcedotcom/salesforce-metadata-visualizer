@@ -10,6 +10,12 @@ export interface SalesforceField {
   relationshipName?: string;
   relationshipLabel?: string;
   required?: boolean;
+  description?: string;
+  length?: number;
+  precision?: number;
+  scale?: number;
+  externalId?: boolean;
+  unique?: boolean;
 }
 
 export interface SalesforceObject {
@@ -85,7 +91,13 @@ export class ObjectParser {
             referenceTo: field.referenceTo,
             relationshipName: field.relationshipName,
             relationshipLabel: field.relationshipLabel,
-            required: field.required === 'true' || field.required === true
+            required: field.required === 'true' || field.required === true,
+            description: field.description,
+            length: field.length ? parseInt(field.length) : undefined,
+            precision: field.precision ? parseInt(field.precision) : undefined,
+            scale: field.scale ? parseInt(field.scale) : undefined,
+            externalId: field.externalId === 'true' || field.externalId === true,
+            unique: field.unique === 'true' || field.unique === true
           };
 
           fields.push(fieldInfo);

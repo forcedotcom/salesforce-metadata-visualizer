@@ -21,7 +21,7 @@ export class ERDPanel {
    */
   public generateERDView(objects: SalesforceObject[], highlightedObject?: string): string {
     const mermaidCode = this._diagramGenerator.generateMermaidERD(objects, highlightedObject);
-    const html = this._diagramGenerator.generateHTML(mermaidCode, highlightedObject);
+    const html = this._diagramGenerator.generateHTML(mermaidCode, objects, highlightedObject);
     return html;
   }
 }

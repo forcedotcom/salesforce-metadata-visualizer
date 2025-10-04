@@ -1,23 +1,64 @@
 # Salesforce Metadata Visualizer
 
-A VS Code extension that provides a **side-by-side preview** of Salesforce metadata
+A VS Code extension that provides **side-by-side interactive previews** of Salesforce metadata files, including **Data Model ERD diagrams** and **Flow visualizations**.
 
 ## Features
 - 🔷 **Automatic Preview**: Opens a Visualizer Panel automatically when you open any supported file
+- 📊 **Multiple Diagram Types**: Supports ERD, Class Diagram, and Flow visualizations
+- 🖱️ **Interactive Elements**: Click on objects and flow elements to see detailed information
+- 🔍 **Zoom & Pan**: Navigate large diagrams with mouse wheel zoom and click-drag panning
 - ⚠️ **Smart File Detection**: Shows helpful messages for unsupported file types
 
-    1. 🔷 **ERD Preview**: Opens a diagram panel automatically when you open any `.object-meta.xml` file
+    1. 🔷 **Data Model Diagrams**: Opens a diagram panel automatically when you open any `.object-meta.xml` file
+        - 📊 **Two Diagram Types**:
+            - **Class Diagram** (Default): User-friendly UML class diagram showing objects with fields, types, and relationships
+            - **ERD (Entity Relationship Diagram)**: Technical database-style diagram showing entities and cardinality
+        - 🔀 **Easy Switching**: Toggle between Class Diagram and ERD views with modern tab buttons
+        - 🖱️ **Interactive Objects**: Click on any object in either diagram to see comprehensive field details:
+            - Field names, types, and data types
+            - Required fields and default values
+            - Object types for lookups
+            - Field labels and descriptions
         - 📊 **Complete Data Model**: Shows ALL Salesforce objects in your workspace with their relationships
-        - 🎯 **Smart Highlighting**: Highlights the currently opened object with a glowing effect
+        - 🎯 **Smart Highlighting**: 
+            - Current file object highlighted with subtle purple glow and border
+            - Selected object highlighted in blue when clicked
+            - Consistent highlighting across both diagram types
         - 🔄 **Live Updates**: Diagram updates automatically when you switch between object files or save changes
-        - 🎨 **Beautiful Visualization**: Uses Mermaid.js to render clean, professional ERD diagrams
+        - 🎨 **Beautiful Visualization**: 
+            - Uses Mermaid.js to render clean, professional diagrams
+            - Modern polished tab design with smooth animations
+            - Professional dark theme with color-coded elements
         - 🔗 **Relationship Details**: Shows Master-Detail and Lookup relationships with proper cardinality
+        - 📋 **Context-Aware Legends**: Different legends for Class Diagram and ERD that switch automatically
 <img width="1728" alt="Hemant-ScreenShot 2025-10-04 at 12 39 21 PM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/ab0eb7a5-aac9-4b17-9d9f-38721fea21c9">
 <img width="1728" alt="Hemant-ScreenShot 2025-10-04 at 12 39 33 PM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/32a1bb7b-aeec-4497-8c40-92d17d14830e">
 <img width="1720" alt="Hemant-ScreenShot 2025-10-04 at 11 44 03 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/93234d24-b669-471f-befe-8e2a34adcb77">
 <img width="1723" alt="Hemant-ScreenShot 2025-10-04 at 11 44 23 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/7eb609ff-c4dd-4404-8fe3-4803f40eeb46">
 <img width="1727" alt="Hemant-ScreenShot 2025-10-04 at 11 45 01 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/e173c81a-79c9-47c9-a459-ed6d833d6982">
 <img width="1724" alt="Hemant-ScreenShot 2025-10-04 at 11 46 24 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/924f7175-d9d4-4d97-bebf-3f947c7c87a8">
+
+
+
+    2. ⚡ **Flow Visualization**: Interactive flowchart diagram for `.flow-meta.xml` files
+        - 📊 **Interactive Diagram**: Click on any flow element (screen, decision, record operation) to see detailed information
+        - 🎯 **Element Details**: View comprehensive details including:
+            - **Screens**: All fields with labels, types, data types, and required status
+            - **Decisions**: Complete rule logic with conditions, operators, and next paths
+            - **Record Operations**: Object type, field assignments, and filter criteria
+            - **Descriptions**: Element descriptions and metadata
+        - 🔍 **Zoom & Pan**: 
+            - Mouse wheel to zoom in/out
+            - Click and drag to pan around large diagrams
+            - Reset zoom button for quick navigation
+        - 🎨 **Professional Styling**: 
+            - Color-coded elements (screens in blue, decisions in amber, record operations in purple)
+            - Modern dark theme with gradient backgrounds
+            - Clear visual hierarchy with proper spacing
+        - 📈 **Flow Statistics**: Quick overview of screens, decisions, record operations, and variables
+        - 🔄 **Auto-refresh**: Diagram updates automatically when you save flow changes
+        - 💡 **Visual Feedback**: Hover effects and pointer cursors on clickable elements
+        - 📋 **Comprehensive Legend**: Easy reference for element types
 
 
 
@@ -53,7 +94,8 @@ This will install:
 - VS Code extension API
 - Webpack and loaders
 - Mermaid.js for diagram rendering
-- fast-xml-parser for parsing Salesforce metadata
+- fast-xml-parser for parsing Salesforce object metadata
+- xml2js for parsing Salesforce flow metadata
 
 #### Step 3: Compile the Extension
 
@@ -95,10 +137,17 @@ There are two ways to run the extension:
 
 In the Extension Development Host window:
 
-1. **Open a Salesforce project** with `.object-meta.xml` files
-2. **Click on any object file** (e.g., `Application__c.object-meta.xml`)
-3. The preview panel should open automatically on the right side
-4. You should see an ERD diagram with all objects and relationships
+1. **Open a Salesforce project** with `.object-meta.xml` and/or `.flow-meta.xml` files
+2. **Test Data Model Diagrams**:
+   - Click on any object file (e.g., `Application__c.object-meta.xml`)
+   - The preview panel should open automatically on the right side
+   - You should see a Class Diagram (default) with all objects, their fields, and relationships
+   - Click the "ERD" tab to switch to the Entity Relationship Diagram view
+   - Click on any object in either diagram to see field details in a side panel
+3. **Test Flow Preview**:
+   - Click on any flow file (e.g., `RecruitmentScreening.flow-meta.xml`)
+   - The preview panel should show an interactive flowchart
+   - Click on any element to see detailed information
 
 ### Reloading Changes
 
@@ -121,11 +170,36 @@ Keep this running in a terminal while developing. You'll still need to reload th
 
 ### Automatic Preview
 
+#### For Data Model Diagrams (Class Diagram & ERD):
 1. Open any Salesforce project with `.object-meta.xml` files
 2. Click on any `.object-meta.xml` file (e.g., `Application__c.object-meta.xml`)
 3. The **Metadata Visualizer** panel opens automatically on the right side
-4. The diagram shows all objects with their relationships
-5. The currently opened object is highlighted with a glowing pink effect
+4. **By default, Class Diagram is shown** - a user-friendly view with fields visible in each object box
+5. **Toggle to ERD view** by clicking the "ERD" tab button for a technical database-style diagram
+6. Both diagram types show:
+   - ALL objects in your workspace with their relationships
+   - The currently opened object highlighted with a purple glow
+   - Master-Detail and Lookup relationships
+7. **Click on any object** in either diagram to see comprehensive field details in a side panel:
+   - Field names, types, and data types
+   - Required fields and default values
+   - Object types for lookups
+   - Field descriptions
+8. The selected object is highlighted in blue
+9. Context-aware legends switch automatically between Class Diagram and ERD
+
+#### For Flow Diagrams:
+1. Open any Salesforce project with `.flow-meta.xml` files
+2. Click on any `.flow-meta.xml` file (e.g., `RecruitmentScreening.flow-meta.xml`)
+3. The **Metadata Visualizer** panel opens automatically showing the flow diagram
+4. View flow statistics at the top (screens, decisions, record operations, variables)
+5. **Click on any element** (screen, decision, record operation) to see detailed information:
+   - Screen fields with types and requirements
+   - Decision rules with conditions
+   - Record operation details with field assignments and filters
+6. Use **mouse wheel to zoom** in/out
+7. **Click and drag** to pan around the diagram
+8. Use **zoom controls** in the bottom-right corner for precise navigation
 
 ### Manual Preview
 
@@ -135,10 +209,24 @@ Keep this running in a terminal while developing. You'll still need to reload th
 
 ### Navigation
 
-- **Switch Objects**: Click on different `.object-meta.xml` files to see them highlighted
-- **Zoom**: The diagram auto-fits to the window size
-- **Refresh**: Save any object file to refresh the entire diagram
-- **Unsupported Files**: Opening non-object files shows a helpful message
+#### Data Model Diagrams (Class Diagram & ERD):
+- **Switch Diagram Types**: Click "Class Diagram" or "ERD" tab buttons to toggle between views
+- **Switch Objects**: Click on different `.object-meta.xml` files to see them highlighted in both diagrams
+- **View Field Details**: Click on any object in either diagram to see its fields in a side panel
+- **Close Field Panel**: Click the "✕ Close" button or click outside the panel
+- **Zoom**: Both diagrams auto-fit to the window size and center automatically
+- **Refresh**: Save any object file to refresh both diagrams with updated relationships
+- **Legend Reference**: Check the bottom legend for object types and relationship meanings
+
+#### Flow Diagrams:
+- **View Details**: Click on any flow element to see its complete information
+- **Zoom**: Use mouse wheel to zoom in/out
+- **Pan**: Click and drag to move around large diagrams
+- **Reset View**: Click the reset zoom button to return to original view
+- **Refresh**: Save the flow file to reload the diagram with changes
+
+### Unsupported Files
+- Opening non-metadata files shows: "The Salesforce Metadata Visualizer does not support this metadata."
 
 ## Development
 
@@ -189,28 +277,62 @@ In `.vscode/launch.json`:
 
 ### Adding New Metadata Types
 
-The architecture makes it easy to add support for new metadata types:
+The architecture makes it easy to add support for new metadata types. The extension currently supports:
+- ✅ **Custom Objects** (`.object-meta.xml`) - ERD and Class diagrams
+- ✅ **Flows** (`.flow-meta.xml`) - Interactive flowchart with zoom, pan, and detailed element information
 
-1. Create a new panel class (e.g., `FlowPanel.ts`)
-2. Add a method to `MetadataVisualizerPanel` (e.g., `showFlow()`)
-3. Update `PreviewManager` to handle the new file type
-4. Update `extension.ts` to detect the new file pattern
+To add support for additional metadata types (e.g., Approval Processes, Lightning Pages, Permission Sets):
 
-Example for Flows:
+1. **Create a Parser** (e.g., `src/parser/ApprovalProcessParser.ts`)
+   - Parse the XML/metadata file structure
+   - Extract relevant data into a structured interface
+
+2. **Create a Diagram Generator** (e.g., `src/preview/ApprovalProcessDiagramGenerator.ts`)
+   - Generate Mermaid diagram syntax or custom HTML
+   - Add interactivity, styling, and user controls
+
+3. **Update PreviewManager** (`src/preview/PreviewManager.ts`)
+   - Add file detection logic
+   - Add preview generation logic
+   - Handle file save/update events
+
+4. **Update Extension** (`src/extension.ts`)
+   - Add file pattern detection in event handlers
+   - Update supported file checks
+
+Example structure (following the Flow implementation pattern):
 ```typescript
-// 1. Create FlowPanel.ts
-export class FlowPanel {
-  generateFlowView(flowData: FlowMetadata): string {
-    // Generate HTML for flow diagram
+// 1. Parser - src/parser/ApprovalProcessParser.ts
+export class ApprovalProcessParser {
+  isApprovalProcessFile(filePath: string): boolean {
+    return filePath.endsWith('.approvalProcess-meta.xml');
+  }
+  
+  parseApprovalProcess(filePath: string): ApprovalProcessMetadata {
+    // Parse XML and extract steps, criteria, actions
   }
 }
 
-// 2. Add to MetadataVisualizerPanel
-public showFlow(flowData: FlowMetadata): void {
-  const html = this._flowPanel.generateFlowView(flowData);
-  this._panel.webview.html = html;
+// 2. Diagram Generator - src/preview/ApprovalProcessDiagramGenerator.ts
+export class ApprovalProcessDiagramGenerator {
+  generateHTML(approvalProcess: ApprovalProcessMetadata): string {
+    // Generate Mermaid diagram or custom HTML visualization
+  }
+}
+
+// 3. PreviewManager - src/preview/PreviewManager.ts
+private isApprovalProcessFile(filePath: string): boolean {
+  return this.approvalProcessParser.isApprovalProcessFile(filePath);
+}
+
+private async showApprovalProcessPreview(documentUri: vscode.Uri): Promise<void> {
+  const approvalProcess = await this.approvalProcessParser.parseApprovalProcess(documentUri.fsPath);
+  const html = this.approvalProcessDiagramGenerator.generateHTML(approvalProcess);
+  this.metadataVisualizerPanel.showApprovalProcessDiagram(html);
 }
 ```
+
+See `FLOW_VIEWER_IMPLEMENTATION.md` for a complete example of implementing a new metadata visualizer.
 
 ---
 

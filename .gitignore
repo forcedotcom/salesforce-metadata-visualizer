@@ -1,0 +1,90 @@
+# Build outputs
+out
+dist
+*.vsix
+
+# Dependencies
+node_modules
+.npm
+.yarn
+.pnpm-debug.log*
+
+# VS Code
+.vscode-test
+.vscode-test-user-data
+.vscode/settings.json
+.history
+
+# IDE files
+.idea
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Testing
+coverage
+.nyc_output
+*.lcov
+.jest
+test-results
+.cache
+
+# Temporary files
+*.tmp
+*.temp
+.tmp
+.temp
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Backup and data files
+_test-data-backup
+*.backup
+*.bak
+*.orig
+
+# TypeScript
+*.tsbuildinfo
+
+# Webpack
+.webpack
+
+# Debug
+*.map.js
+*.map
+
+# Documentation (generated)
+.docz
+docs/api
+
+# Misc
+*.pid
+*.seed
+*.pid.lock
+.eslintcache

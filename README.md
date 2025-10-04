@@ -12,6 +12,11 @@ A VS Code extension that provides a **side-by-side preview** of Salesforce metad
         - 🔄 **Live Updates**: Diagram updates automatically when you switch between object files or save changes
         - 🎨 **Beautiful Visualization**: Uses Mermaid.js to render clean, professional ERD diagrams
         - 🔗 **Relationship Details**: Shows Master-Detail and Lookup relationships with proper cardinality
+<img width="1720" alt="Hemant-ScreenShot 2025-10-04 at 11 44 03 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/93234d24-b669-471f-befe-8e2a34adcb77">
+<img width="1723" alt="Hemant-ScreenShot 2025-10-04 at 11 44 23 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/7eb609ff-c4dd-4404-8fe3-4803f40eeb46">
+<img width="1727" alt="Hemant-ScreenShot 2025-10-04 at 11 45 01 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/e173c81a-79c9-47c9-a459-ed6d833d6982">
+<img width="1724" alt="Hemant-ScreenShot 2025-10-04 at 11 46 24 AM" src="https://git.soma.salesforce.com/hsinghbisht/salesforce-metadata-visualizer/assets/12837/924f7175-d9d4-4d97-bebf-3f947c7c87a8">
+
 
 
 ## Setup Instructions

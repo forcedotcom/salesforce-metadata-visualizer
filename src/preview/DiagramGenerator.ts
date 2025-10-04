@@ -2,6 +2,80 @@ import { SalesforceObject, SalesforceRelationship } from '../parser/ObjectParser
 
 export class DiagramGenerator {
   /**
+   * Generate Mermaid Class diagram from Salesforce objects (user-friendly view)
+   * @param objects All parsed Salesforce objects
+   * @param highlightedObject The object currently being viewed (to highlight)
+   */
+  public generateMermaidClassDiagram(objects: SalesforceObject[], highlightedObject?: string): string {
+    let mermaid = 'classDiagram\n';
+    
+    // Add each object as a class with its fields
+    objects.forEach(obj => {
+      const className = this.sanitizeForMermaid(obj.name);
+      mermaid += `    class ${className} {\n`;
+      
+      // Add fields with types
+      if (obj.fields && obj.fields.length > 0) {
+        const fieldsToShow = obj.fields.slice(0, 8); // Limit to 8 fields for readability
+        fieldsToShow.forEach(field => {
+          const fieldType = this.getSimplifiedType(field.type);
+          const fieldName = field.fullName.replace(/__c$/, ''); // Remove __c for readability
+          const required = field.required ? '+' : '-'; // + for required, - for optional
+          mermaid += `        ${required}${fieldName} ${fieldType}\n`;
+        });
+        
+        if (obj.fields.length > 8) {
+          mermaid += `        +more_fields (${obj.fields.length - 8})\n`;
+        }
+      } else {
+        mermaid += `        +id String\n`;
+      }
+      
+      mermaid += `    }\n`;
+    });
+    
+    // Add relationships
+    const relationships = this.getAllRelationships(objects);
+    relationships.forEach(rel => {
+      const fromObj = this.sanitizeForMermaid(rel.fromObject);
+      const toObj = this.sanitizeForMermaid(rel.toObject);
+      const fieldName = rel.fieldName.replace(/__c$/, '');
+      
+      // Determine relationship type
+      if (rel.type === 'MasterDetail') {
+        mermaid += `    ${toObj} "1" *-- "many" ${fromObj} : ${fieldName}\n`;
+      } else {
+        mermaid += `    ${toObj} "1" o-- "0..many" ${fromObj} : ${fieldName}\n`;
+      }
+    });
+    
+    return mermaid;
+  }
+  
+  /**
+   * Simplify field types for better readability
+   */
+  private getSimplifiedType(type: string): string {
+    const typeMap: { [key: string]: string } = {
+      'MasterDetail': 'Relationship',
+      'Lookup': 'Relationship',
+      'Text': 'Text',
+      'LongTextArea': 'Long Text',
+      'Number': 'Number',
+      'Currency': 'Currency',
+      'Date': 'Date',
+      'DateTime': 'Date/Time',
+      'Checkbox': 'Boolean',
+      'Picklist': 'Picklist',
+      'Email': 'Email',
+      'Phone': 'Phone',
+      'Url': 'URL'
+    };
+    
+    return typeMap[type] || type;
+  }
+
+  /**
    * Generate Mermaid ERD diagram from Salesforce objects
    * @param objects All parsed Salesforce objects
    * @param highlightedObject The object currently being viewed (to highlight)
@@ -100,6 +174,10 @@ export class DiagramGenerator {
   public generateHTML(mermaidCode: string, objects: SalesforceObject[], highlightedObject?: string): string {
     const sanitizedHighlight = highlightedObject ? this.sanitizeForMermaid(highlightedObject) : '';
     
+    // Generate both diagram types
+    const erdDiagram = this.generateMermaidERD(objects, highlightedObject);
+    const classDiagram = this.generateMermaidClassDiagram(objects, highlightedObject);
+    
     // Create a map of sanitized names to full object data for click handling
     const objectDataMap: { [key: string]: SalesforceObject } = {};
     
@@ -194,16 +272,100 @@ export class DiagramGenerator {
             flex: 1;
             position: relative;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+          }
+
+          /* Diagram Toggle Buttons */
+          #diagram-toggle {
+            display: flex;
+            gap: 12px;
+            padding: 20px 24px;
+            background: linear-gradient(180deg, rgba(26, 32, 44, 0.98) 0%, rgba(20, 26, 38, 0.98) 100%);
+            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+            flex-shrink: 0;
+            backdrop-filter: blur(10px);
+          }
+
+          .toggle-btn {
+            position: relative;
+            padding: 12px 24px;
+            background: rgba(45, 55, 72, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            color: #94a3b8;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow: hidden;
+            letter-spacing: 0.3px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+          }
+          
+          .toggle-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            opacity: 0;
+            transition: opacity 0.35s ease;
+            z-index: -1;
+          }
+
+          .toggle-btn:hover {
+            background: rgba(55, 65, 82, 0.8);
+            border-color: rgba(102, 126, 234, 0.4);
+            color: #e2e8f0;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+          }
+          
+          .toggle-btn:hover::before {
+            opacity: 1;
+          }
+
+          .toggle-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: rgba(255, 255, 255, 0.3);
+            color: white;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5), 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(0);
+          }
+          
+          .toggle-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, white, transparent);
+            border-radius: 2px 2px 0 0;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+          }
+          
+          .toggle-btn:active {
+            transform: translateY(0) scale(0.98);
           }
 
           #diagram-container {
+            flex: 1;
+            overflow: auto;
             width: 100%;
-            height: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 10px;
-            overflow: hidden;
+            padding: 20px;
             transition: width 0.3s ease;
             position: relative;
           }
@@ -212,8 +374,42 @@ export class DiagramGenerator {
             width: calc(100% - 400px);
           }
 
-          #diagram-container .mermaid {
-            transition: all 0.3s ease;
+          /* Diagram containers - hidden by default */
+          #erd-diagram,
+          #class-diagram {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px 20px 100px 20px; /* Extra bottom padding for legend */
+            box-sizing: border-box;
+          }
+          
+          /* Show only active diagram */
+          #erd-diagram.active,
+          #class-diagram.active {
+            display: flex;
+          }
+
+          /* Mermaid SVG styling */
+          .mermaid svg {
+            max-width: 100%;
+            max-height: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+          }
+          
+          /* Ensure class diagram SVG fits properly */
+          #class-diagram svg {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
           }
 
           #field-details-panel {
@@ -440,7 +636,7 @@ export class DiagramGenerator {
             transition: all 0.3s ease;
           }
 
-          /* Enhanced Mermaid Diagram Styling */
+          /* Enhanced Mermaid Diagram Styling - ERD */
           .er.entityBox {
             fill: #2d3748 !important;
             stroke: #4a5568 !important;
@@ -455,6 +651,36 @@ export class DiagramGenerator {
             fill: #3d4758 !important;
             stroke: #5a6678 !important;
             filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4));
+          }
+
+          /* Class Diagram Box Styling - Match ERD */
+          /* Default state - DO NOT USE !important to allow overrides */
+          #class-diagram svg g.classGroup > rect:not([data-selected]),
+          #class-diagram svg g[id*="classId"] > rect:not([data-selected]),
+          #class-diagram svg g[id^="classId"] > rect:not([data-selected]) {
+            fill: #2d3748;
+            stroke: #4a5568;
+            stroke-width: 2px;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+          }
+          
+          /* Hover only if not selected */
+          #class-diagram svg g.classGroup > rect:not([data-selected]):hover,
+          #class-diagram svg g[id*="classId"] > rect:not([data-selected]):hover {
+            fill: #3d4758;
+            stroke: #5a6678;
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4));
+          }
+          
+          /* Selected state - Blue highlight - HIGHEST PRIORITY */
+          #class-diagram svg g.classGroup > rect[data-selected="true"],
+          #class-diagram svg g[id*="classId"] > rect[data-selected="true"],
+          #class-diagram svg rect[data-selected="true"],
+          rect[data-selected="true"] {
+            fill: #4a90e2 !important;
+            stroke: #5da3f5 !important;
+            stroke-width: 3 !important;
+            filter: drop-shadow(0 0 10px rgba(74, 144, 226, 0.7)) !important;
           }
 
           .er.entityLabel {
@@ -490,12 +716,12 @@ export class DiagramGenerator {
           /* Subtle glow animation for highlighted objects */
           @keyframes glow {
             0%, 100% {
-              filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.6)) 
-                      drop-shadow(0 0 15px rgba(167, 139, 250, 0.4));
+              filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) 
+                      drop-shadow(0 0 12px rgba(168, 85, 247, 0.2));
             }
             50% {
-              filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.8)) 
-                      drop-shadow(0 0 20px rgba(167, 139, 250, 0.5));
+              filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.5)) 
+                      drop-shadow(0 0 14px rgba(168, 85, 247, 0.3));
             }
           }
 
@@ -527,15 +753,23 @@ export class DiagramGenerator {
             border-radius: 8px 8px 0 0;
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-bottom: none;
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
             position: fixed;
             bottom: 0;
             left: 10px;
             right: 10px;
             z-index: 100;
+          }
+          
+          .legend-content {
+            display: none;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            width: 100%;
+          }
+          
+          .legend-content.active {
+            display: flex;
           }
 
           .legend-item {
@@ -569,16 +803,32 @@ export class DiagramGenerator {
 
           .legend-box.highlighted {
             border: 2px solid #a78bfa;
-            background: #8b5cf6;
-            box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+            background: #2d3748;
+            box-shadow: 0 0 6px rgba(168, 85, 247, 0.4), 0 0 12px rgba(168, 85, 247, 0.2);
           }
         </style>
       </head>
       <body>
         <div id="main-container">
+          <!-- Diagram Type Toggle -->
+          <div id="diagram-toggle">
+            <button class="toggle-btn active" data-diagram="class" onclick="switchDiagram('class')">
+              📦 Class Diagram (Simple View)
+            </button>
+            <button class="toggle-btn" data-diagram="erd" onclick="switchDiagram('erd')">
+              📊 Entity Relationship Diagram
+            </button>
+        </div>
+        
         <div id="diagram-container">
-          <div class="mermaid">
-${mermaidCode}
+            <!-- Class Diagram (Now Default) -->
+            <div id="class-diagram" class="mermaid diagram-view active">
+${classDiagram}
+            </div>
+            
+            <!-- ERD Diagram -->
+            <div id="erd-diagram" class="mermaid diagram-view">
+${erdDiagram}
             </div>
           </div>
 
@@ -589,33 +839,104 @@ ${mermaidCode}
         </div>
 
         <div id="legend">
-          <div class="legend-item">
-            <div class="legend-line"></div>
-            <span>Relationship</span>
+          <!-- Class Diagram Legend (Now Default) -->
+          <div id="class-legend" class="legend-content active">
+            <div class="legend-item">
+              <div class="legend-line"></div>
+              <span>Relationship (1:many)</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-box"></div>
+              <span>Class (Click to view fields)</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-box selected"></div>
+              <span>Selected Class</span>
+            </div>
+            ${highlightedObject ? `
+            <div class="legend-item">
+              <div class="legend-box highlighted"></div>
+              <span>Current File</span>
+            </div>
+            ` : ''}
+            <div class="legend-item">
+              <span style="margin-left: 0;"><strong>+ </strong>Required field</span>
+            </div>
+            <div class="legend-item">
+              <span style="margin-left: 0;"><strong>- </strong>Optional field</span>
+            </div>
           </div>
-          <div class="legend-item">
-            <div class="legend-box"></div>
-            <span>Object (Click to view fields)</span>
+          
+          <!-- ERD Legend -->
+          <div id="erd-legend" class="legend-content">
+            <div class="legend-item">
+              <div class="legend-line"></div>
+              <span>Relationship</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-box"></div>
+              <span>Object (Click to view fields)</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-box selected"></div>
+              <span>Selected Object</span>
+            </div>
+            ${highlightedObject ? `
+            <div class="legend-item">
+              <div class="legend-box highlighted"></div>
+              <span>Current File</span>
+            </div>
+            ` : ''}
           </div>
-          <div class="legend-item">
-            <div class="legend-box selected"></div>
-            <span>Selected Object</span>
-          </div>
-          ${highlightedObject ? `
-          <div class="legend-item">
-            <div class="legend-box highlighted"></div>
-            <span>Current File</span>
-          </div>
-          ` : ''}
         </div>
 
         <script>
           const highlightedObject = '${sanitizedHighlight}';
           const objectDataMap = ${JSON.stringify(objectDataMap)};
           let selectedEntityBox = null;  // Track the currently selected entity box
+          let currentDiagram = 'class';  // Track current diagram type (default to Class Diagram)
+          
+          // Function to switch between diagram types
+          function switchDiagram(diagramType) {
+            console.log('Switching to diagram:', diagramType);
+            currentDiagram = diagramType;
+            
+            // Update button states
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+              btn.classList.remove('active');
+              if (btn.getAttribute('data-diagram') === diagramType) {
+                btn.classList.add('active');
+              }
+            });
+            
+            // Show/hide diagrams using CSS classes (both are pre-rendered)
+            const erdDiagram = document.getElementById('erd-diagram');
+            const classDiagram = document.getElementById('class-diagram');
+            const erdLegend = document.getElementById('erd-legend');
+            const classLegend = document.getElementById('class-legend');
+            
+            if (diagramType === 'erd') {
+              erdDiagram.classList.add('active');
+              classDiagram.classList.remove('active');
+              erdLegend.classList.add('active');
+              classLegend.classList.remove('active');
+              console.log('✓ Showing ERD diagram');
+            } else {
+              erdDiagram.classList.remove('active');
+              classDiagram.classList.add('active');
+              erdLegend.classList.remove('active');
+              classLegend.classList.add('active');
+              console.log('✓ Showing Class diagram');
+            }
+            
+            // Trigger resize
+            setTimeout(() => {
+              window.dispatchEvent(new Event('resize'));
+            }, 100);
+          }
           
           mermaid.initialize({ 
-            startOnLoad: true,
+            startOnLoad: false,  // We'll manually initialize
             theme: 'dark',
             themeVariables: {
               primaryColor: '#2d3748',
@@ -634,8 +955,47 @@ ${mermaidCode}
               entityPadding: 15,
               minEntityWidth: 100,
               minEntityHeight: 75
+            },
+            class: {
+              useMaxWidth: true
             }
           });
+          
+          // Initialize both diagrams on load
+          (async function initializeDiagrams() {
+            try {
+              console.log('Initializing diagrams... (Class Diagram is default)');
+              const classElement = document.getElementById('class-diagram');
+              const erdElement = document.getElementById('erd-diagram');
+              
+              // Initialize Class Diagram first (it's visible by default)
+              if (classElement) {
+                await mermaid.run({ nodes: [classElement] });
+                console.log('✓ Class diagram initialized (default/visible)');
+              }
+              
+              // Initialize ERD diagram (hidden initially)
+              if (erdElement) {
+                // Temporarily make visible to render, then hide
+                erdElement.classList.add('active');
+                erdElement.style.visibility = 'hidden';
+                erdElement.style.position = 'absolute';
+                erdElement.style.zIndex = '-1';
+                
+                await mermaid.run({ nodes: [erdElement] });
+                
+                // Clean up temporary styles
+                erdElement.classList.remove('active');
+                erdElement.style.visibility = '';
+                erdElement.style.position = '';
+                erdElement.style.zIndex = '';
+                
+                console.log('✓ ERD diagram initialized (hidden)');
+              }
+            } catch (error) {
+              console.error('Error initializing diagrams:', error);
+            }
+          })();
 
           // Close field details panel
           function closeFieldDetails() {
@@ -646,23 +1006,43 @@ ${mermaidCode}
             
             // Clear selection highlight
             if (selectedEntityBox) {
-              // Remove selection styles
+              // Remove selection styles and data attribute
               selectedEntityBox.removeAttribute('style');
+              selectedEntityBox.removeAttribute('data-selected');
               
               // Re-apply current object highlight if needed
-              const group = selectedEntityBox.closest('[id*="entity-"]');
-              if (group) {
-                const groupId = group.getAttribute('id') || '';
+              // Check both ERD and Class diagram
+              const erdGroup = selectedEntityBox.closest('[id*="entity-"]');
+              const classGroup = selectedEntityBox.closest('[id*="classId"]');
+              
+              if (erdGroup) {
+                const groupId = erdGroup.getAttribute('id') || '';
                 const isCurrent = highlightedObject && (
                   groupId.toLowerCase().includes(highlightedObject.toLowerCase()) ||
                   groupId.replace(/_/g, '').toLowerCase().includes(highlightedObject.replace(/_/g, '').toLowerCase())
                 );
                 
                 if (isCurrent) {
-                  selectedEntityBox.style.setProperty('fill', '#8b5cf6', 'important');
+                  selectedEntityBox.style.setProperty('fill', '#2d3748', 'important');
                   selectedEntityBox.style.setProperty('stroke', '#a78bfa', 'important');
-                  selectedEntityBox.style.setProperty('stroke-width', '3px', 'important');
-                  selectedEntityBox.style.setProperty('filter', 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.6)) drop-shadow(0 0 15px rgba(167, 139, 250, 0.4))', 'important');
+                  selectedEntityBox.style.setProperty('stroke-width', '2px', 'important');
+                  selectedEntityBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                  selectedEntityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
+                }
+              } else if (classGroup) {
+                const groupId = classGroup.getAttribute('id') || '';
+                const extracted = groupId.replace(/^classId-/i, '');
+                const isCurrent = highlightedObject && (
+                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
+                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
+                  (extracted + '__c').toLowerCase() === highlightedObject.toLowerCase()
+                );
+                
+                if (isCurrent) {
+                  selectedEntityBox.style.setProperty('fill', '#2d3748', 'important');
+                  selectedEntityBox.style.setProperty('stroke', '#a78bfa', 'important');
+                  selectedEntityBox.style.setProperty('stroke-width', '2px', 'important');
+                  selectedEntityBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
                   selectedEntityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
                 }
               }
@@ -671,7 +1051,7 @@ ${mermaidCode}
             }
             
             // Trigger resize to force diagram to expand
-            setTimeout(() => {
+          setTimeout(() => {
               window.dispatchEvent(new Event('resize'));
             }, 100);
           }
@@ -690,16 +1070,36 @@ ${mermaidCode}
             
             // Clear previous selection highlight
             if (selectedEntityBox) {
-              // Remove selection styles
+              // Remove selection styles and data attribute
               selectedEntityBox.removeAttribute('style');
+              selectedEntityBox.removeAttribute('data-selected');
               
               // Re-apply current object highlight if it was the selected one
-              const prevGroup = selectedEntityBox.closest('[id*="entity-"]');
-              if (prevGroup) {
-                const prevId = prevGroup.getAttribute('id') || '';
+              // Check both ERD and Class diagram
+              const prevERDGroup = selectedEntityBox.closest('[id*="entity-"]');
+              const prevClassGroup = selectedEntityBox.closest('[id*="classId"]');
+              
+              if (prevERDGroup) {
+                const prevId = prevERDGroup.getAttribute('id') || '';
                 const wasCurrent = highlightedObject && (
                   prevId.toLowerCase().includes(highlightedObject.toLowerCase()) ||
                   prevId.replace(/_/g, '').toLowerCase().includes(highlightedObject.replace(/_/g, '').toLowerCase())
+                );
+                
+                if (wasCurrent) {
+                  selectedEntityBox.style.setProperty('fill', '#8b5cf6', 'important');
+                  selectedEntityBox.style.setProperty('stroke', '#a78bfa', 'important');
+                  selectedEntityBox.style.setProperty('stroke-width', '3px', 'important');
+                  selectedEntityBox.style.setProperty('filter', 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.6)) drop-shadow(0 0 15px rgba(167, 139, 250, 0.4))', 'important');
+                  selectedEntityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
+                }
+              } else if (prevClassGroup) {
+                const prevId = prevClassGroup.getAttribute('id') || '';
+                const extracted = prevId.replace(/^classId-/i, '');
+                const wasCurrent = highlightedObject && (
+                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
+                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
+                  (extracted + '__c').toLowerCase() === highlightedObject.toLowerCase()
                 );
                 
                 if (wasCurrent) {
@@ -713,10 +1113,13 @@ ${mermaidCode}
             }
             
             // Find and highlight the newly selected entity with BLUE
-            const allGroups = document.querySelectorAll('[id*="entity-"]');
+            // Check both ERD diagram and Class diagram
+            const allERDGroups = document.querySelectorAll('#erd-diagram [id*="entity-"]');
+            const allClassGroups = document.querySelectorAll('#class-diagram [id*="classId"]');
             let foundBox = null;
             
-            for (const group of allGroups) {
+            // Try ERD diagram first
+            for (const group of allERDGroups) {
               const groupId = group.getAttribute('id') || '';
               const box = group.querySelector('.er.entityBox');
               
@@ -734,7 +1137,7 @@ ${mermaidCode}
               );
               
               if (isMatch) {
-                // IMPORTANT: Clear ALL existing inline styles first (including pink from current file)
+                // IMPORTANT: Clear ALL existing inline styles first (including purple from current file)
                 box.removeAttribute('style');
                 
                 // Now apply BLUE selection highlight (clean slate)
@@ -745,8 +1148,54 @@ ${mermaidCode}
                 
                 foundBox = box;
                 selectedEntityBox = box;
-                console.log('✓ Selected object highlighted (blue):', objectName, '(cleared previous styles first)');
+                console.log('✓ Selected object highlighted in ERD (blue):', objectName);
                 break;
+              }
+            }
+            
+            // Also try Class diagram
+            if (!foundBox) {
+              for (const group of allClassGroups) {
+                const groupId = group.getAttribute('id') || '';
+                const box = group.querySelector('rect');
+                
+                if (!box) continue;
+                
+                // Extract class name from ID
+                let extracted = groupId.replace(/^classId-/i, '');
+                
+                // Try multiple matching strategies
+                const isMatch = (
+                  extracted === objectName ||
+                  extracted.toLowerCase() === objectName.toLowerCase() ||
+                  extracted.replace(/_/g, '').toLowerCase() === objectName.replace(/_/g, '').toLowerCase() ||
+                  extracted + '__c' === objectName ||
+                  (extracted + '__c').toLowerCase() === objectName.toLowerCase()
+                );
+                
+                if (isMatch) {
+                  // IMPORTANT: Clear ALL existing styles and attributes first
+                  box.removeAttribute('style');
+                  box.removeAttribute('data-selected');
+                  box.removeAttribute('class');
+                  
+                  // Apply BLUE selection using SVG attributes (most reliable method)
+                  box.setAttribute('fill', '#4a90e2');
+                  box.setAttribute('stroke', '#5da3f5');
+                  box.setAttribute('stroke-width', '3');
+                  box.setAttribute('filter', 'drop-shadow(0 0 10px rgba(74, 144, 226, 0.7))');
+                  box.setAttribute('data-selected', 'true');
+                  
+                  // Force repaint
+                  box.style.display = 'none';
+                  box.offsetHeight; // Trigger reflow
+                  box.style.display = '';
+                  
+                  foundBox = box;
+                  selectedEntityBox = box;
+                  console.log('✓ Selected object highlighted in Class Diagram (blue) via SVG attributes:', objectName, 'fill attr:', box.getAttribute('fill'));
+                  break;
+                }
               }
             }
 
@@ -982,11 +1431,11 @@ ${mermaidCode}
                 if (isCurrentObject) {
                   console.log('  ✓ Highlighting current object on load:', entityName, 'ID:', id, 'highlightedObject:', highlightedObject);
                   
-                  // Apply highlight with glow on box ONLY (using setProperty with important to override CSS)
-                  entityBox.style.setProperty('fill', '#8b5cf6', 'important');
+                  // Apply subtle purple glow with lighter border
+                  entityBox.style.setProperty('fill', '#2d3748', 'important');
                   entityBox.style.setProperty('stroke', '#a78bfa', 'important');
-                  entityBox.style.setProperty('stroke-width', '3px', 'important');
-                  entityBox.style.setProperty('filter', 'drop-shadow(0 0 8px rgba(139, 92, 246, 0.6)) drop-shadow(0 0 15px rgba(167, 139, 250, 0.4))', 'important');
+                  entityBox.style.setProperty('stroke-width', '2px', 'important');
+                  entityBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
                   entityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
                 }
               }
@@ -1029,6 +1478,185 @@ ${mermaidCode}
             
             console.log('Finished processing all entities');
           }, 1000);
+          
+          // Setup click handlers for Class Diagram boxes
+          setTimeout(() => {
+            console.log('🔍 Setting up Class Diagram click handlers...');
+            const classDiagramDiv = document.getElementById('class-diagram');
+            const classDiagramSvg = document.querySelector('#class-diagram svg');
+            
+            console.log('Class diagram div:', classDiagramDiv);
+            console.log('Class diagram SVG:', classDiagramSvg);
+            
+            if (!classDiagramSvg) {
+              console.log('❌ Class diagram SVG not found');
+              return;
+            }
+            
+            // Debug: log all elements in the SVG
+            console.log('SVG HTML:', classDiagramSvg.innerHTML.substring(0, 500));
+            
+            // Try multiple selectors to find class elements
+            let classElements = classDiagramSvg.querySelectorAll('g.classGroup');
+            console.log('Found g.classGroup:', classElements.length);
+            
+            if (classElements.length === 0) {
+              classElements = classDiagramSvg.querySelectorAll('g[id*="classId"]');
+              console.log('Found g[id*="classId"]:', classElements.length);
+            }
+            
+            if (classElements.length === 0) {
+              classElements = classDiagramSvg.querySelectorAll('g[id^="classId"]');
+              console.log('Found g[id^="classId"]:', classElements.length);
+            }
+            
+            if (classElements.length === 0) {
+              // Try to find any g element with an id
+              classElements = classDiagramSvg.querySelectorAll('g[id]');
+              console.log('Found g[id] (all):', classElements.length);
+              
+              // Log all IDs
+              classElements.forEach(el => {
+                console.log('  Found g element with id:', el.getAttribute('id'));
+              });
+            }
+            
+            if (classElements.length === 0) {
+              console.log('❌ No class elements found in class diagram');
+              return;
+            }
+            
+            classElements.forEach(classGroup => {
+              const id = classGroup.getAttribute('id') || '';
+              console.log('📦 Processing Class ID:', id);
+              
+              // Extract class name from ID - try multiple patterns
+              let className = null;
+              let extracted = null;
+              
+              // Pattern 1: classId-ClassName
+              let match = id.match(/classId-(.+)/);
+              if (match && match[1]) {
+                extracted = match[1];
+              }
+              
+              // Pattern 2: just use the whole id after removing common prefixes
+              if (!extracted) {
+                extracted = id.replace(/^(classId-|class-|id-)/i, '');
+              }
+              
+              console.log('  Extracted:', extracted);
+              
+              if (extracted) {
+                // Try to find matching object in objectDataMap
+                // 1. Try exact match
+                if (objectDataMap[extracted]) {
+                  className = extracted;
+                  console.log('  ✓ Exact match:', className);
+                } 
+                // 2. Try with __c suffix
+                else if (objectDataMap[extracted + '__c']) {
+                  className = extracted + '__c';
+                  console.log('  ✓ Match with __c suffix:', className);
+                }
+                // 3. Try lowercase
+                else if (objectDataMap[extracted.toLowerCase()]) {
+                  className = extracted.toLowerCase();
+                  console.log('  ✓ Lowercase match:', className);
+                }
+                // 4. Try replacing underscores in extracted name to match object name format
+                else {
+                  // Try fuzzy matching with multiple strategies
+                  for (const key of Object.keys(objectDataMap)) {
+                    const keyLower = key.toLowerCase();
+                    const extractedLower = extracted.toLowerCase();
+                    const keyNoUnderscore = keyLower.replace(/_/g, '');
+                    const extractedNoUnderscore = extractedLower.replace(/_/g, '');
+                    
+                    // Try various matching patterns
+                    if (keyLower === extractedLower ||
+                        keyNoUnderscore === extractedNoUnderscore ||
+                        keyLower === extractedLower + '__c' ||
+                        keyLower.replace(/__c$/, '') === extractedLower ||
+                        keyLower.includes(extractedLower) ||
+                        extractedLower.includes(keyLower.replace(/__c$/, ''))) {
+                      className = key;
+                      console.log('  ✓ Fuzzy match:', className, 'from key:', key);
+                      break;
+                    }
+                  }
+                }
+              }
+              
+              if (!className) {
+                console.log('  ❌ No match found for:', id);
+                return;
+              }
+              
+              // Find the class box (rectangle) within this group
+              const classBox = classGroup.querySelector('rect');
+              
+              if (!classBox) {
+                console.warn('  ❌ No rect found for:', className);
+                return;
+              }
+              
+              // Apply highlighting if this is the current file object
+              if (highlightedObject) {
+                const isCurrentObject = (
+                  extracted === highlightedObject ||
+                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
+                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
+                  className === highlightedObject ||
+                  className.toLowerCase() === highlightedObject.toLowerCase() ||
+                  className.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase()
+                );
+                
+                if (isCurrentObject) {
+                  console.log('  ✅ Highlighting current file object in Class Diagram:', className, 'ID:', id);
+                  
+                  // Apply subtle purple glow with lighter border
+                  classBox.style.setProperty('fill', '#2d3748', 'important');
+                  classBox.style.setProperty('stroke', '#a78bfa', 'important');
+                  classBox.style.setProperty('stroke-width', '2px', 'important');
+                  classBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                  classBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
+                }
+              }
+              
+              console.log('  ✅ Adding click handler for class:', className);
+              
+              // Make the box and group clickable
+              classBox.style.cursor = 'pointer';
+              classGroup.style.cursor = 'pointer';
+              
+              // Add click handlers
+              const clickHandler = (e) => {
+                e.stopPropagation();
+                console.log('🖱️ Clicked class:', className);
+                showFieldDetails(className);
+              };
+              
+              classBox.addEventListener('click', clickHandler);
+              classGroup.addEventListener('click', clickHandler);
+              
+              // Add hover effects
+              const mouseenterHandler = () => {
+                classBox.style.filter = 'drop-shadow(0 0 6px rgba(79, 195, 247, 0.5))';
+              };
+              
+              const mouseleaveHandler = () => {
+                classBox.style.filter = '';
+              };
+              
+              classBox.addEventListener('mouseenter', mouseenterHandler);
+              classBox.addEventListener('mouseleave', mouseleaveHandler);
+              classGroup.addEventListener('mouseenter', mouseenterHandler);
+              classGroup.addEventListener('mouseleave', mouseleaveHandler);
+            });
+            
+            console.log('✅ Finished processing all class diagram boxes');
+          }, 1500);
         </script>
       </body>
       </html>

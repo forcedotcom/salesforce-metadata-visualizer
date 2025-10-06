@@ -12,7 +12,10 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "moduleResolution": "node",
-    "types": ["node", "vscode"]
+    "types": ["node", "vscode"],
+    "declaration": true,
+    "declarationMap": true,
+    "composite": false
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", ".vscode-test"]

@@ -1,6 +1,7 @@
 const path = require("path");
 
-module.exports = {
+// Configuration for the extension entry point
+const extensionConfig = {
   target: "node",
   mode: "none",
   entry: "./src/extension.ts",
@@ -33,3 +34,40 @@ module.exports = {
     level: "log",
   },
 };
+
+// Configuration for the library entry point
+const libraryConfig = {
+  target: "node",
+  mode: "none",
+  entry: "./src/index.ts",
+  output: {
+    path: path.resolve(__dirname, "out"),
+    filename: "index.js",
+    libraryTarget: "commonjs2",
+  },
+  externals: {
+    vscode: "commonjs vscode",
+  },
+  resolve: {
+    extensions: [".ts", ".js"],
+  },
+  module: {
+    rules: [
+      {
+        test: /\.ts$/,
+        exclude: /node_modules/,
+        use: [
+          {
+            loader: "ts-loader",
+          },
+        ],
+      },
+    ],
+  },
+  devtool: "nosources-source-map",
+  infrastructureLogging: {
+    level: "log",
+  },
+};
+
+module.exports = [extensionConfig, libraryConfig];

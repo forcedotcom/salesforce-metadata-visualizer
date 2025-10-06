@@ -73,8 +73,8 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
         - 🧩 **Template Info**: Header includes template name and property count, `sobjectType`, API version
         - 📈 **At-a-glance**: Region and component counts summarized in the header
         
-        <!-- Placeholder image for FlexiPage preview -->
-        <img width="1728" alt="FlexiPage-Preview-Placeholder" src="assets/flexipage-preview-placeholder.png">
+<img width="1546" alt="Screenshot 2025-10-06 at 12 18 03" src="https://git.soma.salesforce.com/apatange/salesforce-metadata-visualizer/assets/27966/3541a956-f109-4338-83e2-79a0a58d820a">
+        
 
 ## Setup Instructions
 

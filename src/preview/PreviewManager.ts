@@ -3,12 +3,16 @@ import * as path from 'path';
 import { ObjectParser, SalesforceObject } from '../parser/ObjectParser';
 import { FlowParser, SalesforceFlow } from '../parser/FlowParser';
 import { FlowDiagramGenerator } from './FlowDiagramGenerator';
+import { FlexipageParser } from '../parser/FlexipageParser';
+import { FlexipagePreviewGenerator } from './FlexipagePreviewGenerator';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 
 export class PreviewManager {
   private objectParser: ObjectParser;
   private flowParser: FlowParser;
   private flowDiagramGenerator: FlowDiagramGenerator;
+  private flexipageParser: FlexipageParser;
+  private flexipagePreviewGenerator: FlexipagePreviewGenerator;
   private allObjects: SalesforceObject[] = [];
   private currentHighlightedObject?: string;
 
@@ -16,6 +20,8 @@ export class PreviewManager {
     this.objectParser = new ObjectParser();
     this.flowParser = new FlowParser();
     this.flowDiagramGenerator = new FlowDiagramGenerator();
+    this.flexipageParser = new FlexipageParser();
+    this.flexipagePreviewGenerator = new FlexipagePreviewGenerator();
   }
 
   /**
@@ -36,7 +42,7 @@ export class PreviewManager {
     console.log(`Found ${objectFiles.length} object files`);
 
     // Parse all object files
-    const filePaths = objectFiles.map(uri => uri.fsPath);
+    const filePaths = objectFiles.map((uri: vscode.Uri) => uri.fsPath);
     this.allObjects = this.objectParser.parseObjects(filePaths);
 
     console.log(`Successfully parsed ${this.allObjects.length} objects`);
@@ -62,6 +68,12 @@ export class PreviewManager {
     // Check if it's a flow file
     if (this.isSalesforceFlowFile(filePath)) {
       await this.showFlowPreview(documentUri, extensionUri);
+      return;
+    }
+
+    // Check if it's a FlexiPage file
+    if (this.isSalesforceFlexipageFile(filePath)) {
+      await this.showFlexipagePreview(documentUri, extensionUri);
       return;
     }
 
@@ -109,6 +121,28 @@ export class PreviewManager {
     } catch (error) {
       console.error('Error parsing flow file:', error);
       vscode.window.showErrorMessage(`Failed to parse flow file: ${error}`);
+      panel.showUnsupported();
+    }
+  }
+
+  /**
+   * Show preview for a FlexiPage file
+   */
+  public async showFlexipagePreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    panel.showLoading();
+
+    try {
+      const flexi = await this.flexipageParser.parseFlexipageFile(documentUri.fsPath);
+      const fileName = path.basename(documentUri.fsPath);
+      const html = this.flexipagePreviewGenerator.generateHTML(flexi, fileName);
+      panel.showFlexipage(html);
+    } catch (error) {
+      console.error('Error parsing FlexiPage file:', error);
+      vscode.window.showErrorMessage(`Failed to parse FlexiPage file: ${error}`);
       panel.showUnsupported();
     }
   }
@@ -181,10 +215,17 @@ export class PreviewManager {
   }
 
   /**
+   * Check if a file is a Salesforce FlexiPage file
+   */
+  public isSalesforceFlexipageFile(filePath: string): boolean {
+    return filePath.endsWith('.flexipage-meta.xml');
+  }
+
+  /**
    * Check if a file is any supported Salesforce metadata file
    */
   public isSupportedFile(filePath: string): boolean {
-    return this.isSalesforceFlowFile(filePath) || filePath.endsWith('.object-meta.xml');
+    return this.isSalesforceFlowFile(filePath) || this.isSalesforceFlexipageFile(filePath) || filePath.endsWith('.object-meta.xml');
   }
 }
 

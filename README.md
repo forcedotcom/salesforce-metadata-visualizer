@@ -65,6 +65,17 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
 
 
 
+    3. 🧩 **FlexiPage Visualization**: Rich layout preview for `.flexipage-meta.xml` files
+        - 🧱 **Regions**: Displays each region with its name, type, and mode (when available)
+        - 🔌 **Component Instances**: Shows `componentName`, `identifier`, and all `componentInstanceProperties` with types
+        - 🧩 **Item Instances**: Renders `fieldInstance` details and nested component instances in the region
+        - 👀 **Visibility Rules**: Shows component visibility logic and individual conditions
+        - 🧩 **Template Info**: Header includes template name and property count, `sobjectType`, API version
+        - 📈 **At-a-glance**: Region and component counts summarized in the header
+        
+<img width="1546" alt="Screenshot 2025-10-06 at 12 18 03" src="https://git.soma.salesforce.com/apatange/salesforce-metadata-visualizer/assets/27966/3541a956-f109-4338-83e2-79a0a58d820a">
+        
+
 ## Setup Instructions
 
 ### Prerequisites

@@ -24,7 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
         await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
       } else {
         vscode.window.showInformationMessage(
-          'Please open a .object-meta.xml or .flow-meta.xml file to view the metadata visualizer'
+          'Please open a .object-meta.xml, .flow-meta.xml, or .flexipage-meta.xml file to view the metadata visualizer'
         );
       }
     }
@@ -59,8 +59,8 @@ export function activate(context: vscode.ExtensionContext) {
               preview: false
             });
           }
-          // If it's a flow file, show flow preview; if object, update highlight
-          if (previewManager.isSalesforceFlowFile(editor.document.fileName)) {
+          // If it's a flow or flexipage file, show preview; if object, update highlight
+          if (previewManager.isSalesforceFlowFile(editor.document.fileName) || previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
             await previewManager.showPreview(editor.document.uri, context.extensionUri);
           } else {
             await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
@@ -78,8 +78,8 @@ export function activate(context: vscode.ExtensionContext) {
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
       if (previewManager.isSupportedFile(document.fileName)) {
-        // For flows, refresh by showing preview again; for objects, refresh
-        if (previewManager.isSalesforceFlowFile(document.fileName)) {
+        // For flows and flexipages, refresh by showing preview again; for objects, refresh
+        if (previewManager.isSalesforceFlowFile(document.fileName) || previewManager.isSalesforceFlexipageFile(document.fileName)) {
           await previewManager.showPreview(document.uri, context.extensionUri);
         } else {
           await previewManager.refreshPreview(context.extensionUri);

@@ -65,6 +65,17 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
 
 
 
+    3. 🧩 **FlexiPage Visualization**: Rich layout preview for `.flexipage-meta.xml` files
+        - 🧱 **Regions**: Displays each region with its name, type, and mode (when available)
+        - 🔌 **Component Instances**: Shows `componentName`, `identifier`, and all `componentInstanceProperties` with types
+        - 🧩 **Item Instances**: Renders `fieldInstance` details and nested component instances in the region
+        - 👀 **Visibility Rules**: Shows component visibility logic and individual conditions
+        - 🧩 **Template Info**: Header includes template name and property count, `sobjectType`, API version
+        - 📈 **At-a-glance**: Region and component counts summarized in the header
+        
+        <!-- Placeholder image for FlexiPage preview -->
+        <img width="1728" alt="FlexiPage-Preview-Placeholder" src="assets/flexipage-preview-placeholder.png">
+
 ## Setup Instructions
 
 ### Prerequisites

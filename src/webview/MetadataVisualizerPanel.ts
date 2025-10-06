@@ -95,6 +95,13 @@ export class MetadataVisualizerPanel {
     this._panel.webview.html = flowHTML;
   }
 
+  /**
+   * Show FlexiPage preview
+   */
+  public showFlexipage(flexiHTML: string): void {
+    this._panel.webview.html = flexiHTML;
+  }
+
   private getLoadingHTML(): string {
     return `
       <!DOCTYPE html>

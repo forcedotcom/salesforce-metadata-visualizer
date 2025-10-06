@@ -1,5 +1,5 @@
 # Build outputs
-out
+# out  ← Commented out: We need to commit built files for GitHub package installs
 dist
 *.vsix
 

@@ -1,9 +1,32 @@
 {
   "name": "salesforce-metadata-visualizer",
   "displayName": "Salesforce Metadata Visualizer",
-  "description": "Side-by-side visualization of Salesforce object relationships with interactive ERD diagrams",
+  "description": "Side-by-side visualization of Salesforce metadata",
   "version": "1.0.0",
-  "publisher": "your-publisher-name",
+  "publisher": "Hemant Singh Bisht",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hsinghbisht/salesforce-metadata-visualizer"
+  },
+  "homepage": "https://github.com/hsinghbisht/salesforce-metadata-visualizer#readme",
+  "bugs": {
+    "url": "https://github.com/hsinghbisht/salesforce-metadata-visualizer/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "salesforce",
+    "metadata",
+    "visualizer",
+    "erd",
+    "entity-relationship-diagram",
+    "class-diagram",
+    "flow",
+    "diagram",
+    "data-model",
+    "sfdx",
+    "salesforce-dx"
+  ],
   "engines": {
     "vscode": "^1.75.0"
   },

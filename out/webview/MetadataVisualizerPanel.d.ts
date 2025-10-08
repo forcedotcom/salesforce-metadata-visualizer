@@ -47,6 +47,10 @@ export declare class MetadataVisualizerPanel {
      * Show LWC interactive preview
      */
     showLwcPreview(previewUrl: string, componentName: string): void;
+    /**
+     * Show custom app preview
+     */
+    showApp(appHTML: string): void;
     private getLoadingHTML;
     private getErrorHTML;
     private getEmptyHTML;

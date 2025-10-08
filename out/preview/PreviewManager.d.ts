@@ -5,6 +5,8 @@ export declare class PreviewManager {
     private flowDiagramGenerator;
     private flexipageParser;
     private flexipagePreviewGenerator;
+    private appParser;
+    private appPreviewGenerator;
     private allObjects;
     private currentHighlightedObject?;
     private lwrServer?;
@@ -25,7 +27,7 @@ export declare class PreviewManager {
      */
     private getObjectNameFromPath;
     /**
-     * Show preview for a specific file (object, flow, flexipage, or LWC)
+     * Show preview for a specific file (object, flow, flexipage, app, or LWC)
      */
     showPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
@@ -36,6 +38,10 @@ export declare class PreviewManager {
      * Show preview for a FlexiPage file
      */
     showFlexipagePreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
+    /**
+     * Show preview for a Custom Application file
+     */
+    showAppPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
      * Refresh the preview (rescan workspace)
      */
@@ -60,6 +66,10 @@ export declare class PreviewManager {
      * Check if a file is a Salesforce FlexiPage file
      */
     isSalesforceFlexipageFile(filePath: string): boolean;
+    /**
+     * Check if a file is a Salesforce Custom Application file
+     */
+    isSalesforceAppFile(filePath: string): boolean;
     /**
      * Check if a file is an LWC file
      */

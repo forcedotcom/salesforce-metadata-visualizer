@@ -110,6 +110,13 @@ export class MetadataVisualizerPanel {
     this._panel.webview.html = this.getLwcPreviewHTML(previewUrl, componentName);
   }
 
+  /**
+   * Show custom app preview
+   */
+  public showApp(appHTML: string): void {
+    this._panel.webview.html = appHTML;
+  }
+
   private getLoadingHTML(): string {
     return `
       <!DOCTYPE html>

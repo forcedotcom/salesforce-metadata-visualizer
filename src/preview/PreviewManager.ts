@@ -6,6 +6,8 @@ import { FlowParser, SalesforceFlow } from '../parser/FlowParser';
 import { FlowDiagramGenerator } from './FlowDiagramGenerator';
 import { FlexipageParser } from '../parser/FlexipageParser';
 import { FlexipagePreviewGenerator } from './FlexipagePreviewGenerator';
+import { CustomApplicationParser } from '../parser/CustomApplicationParser';
+import { AppPreviewGenerator } from './AppPreviewGenerator';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 import { LwrServer } from '../server/LwrServer';
 
@@ -15,6 +17,8 @@ export class PreviewManager {
   private flowDiagramGenerator: FlowDiagramGenerator;
   private flexipageParser: FlexipageParser;
   private flexipagePreviewGenerator: FlexipagePreviewGenerator;
+  private appParser: CustomApplicationParser;
+  private appPreviewGenerator: AppPreviewGenerator;
   private allObjects: SalesforceObject[] = [];
   private currentHighlightedObject?: string;
   private lwrServer?: LwrServer;
@@ -28,6 +32,8 @@ export class PreviewManager {
     this.flowDiagramGenerator = new FlowDiagramGenerator();
     this.flexipageParser = new FlexipageParser();
     this.flexipagePreviewGenerator = new FlexipagePreviewGenerator();
+    this.appParser = new CustomApplicationParser();
+    this.appPreviewGenerator = new AppPreviewGenerator();
   }
 
   /**
@@ -120,7 +126,7 @@ export class PreviewManager {
   }
 
   /**
-   * Show preview for a specific file (object, flow, flexipage, or LWC)
+   * Show preview for a specific file (object, flow, flexipage, app, or LWC)
    */
   public async showPreview(
     documentUri: vscode.Uri,
@@ -149,6 +155,13 @@ export class PreviewManager {
     if (this.isSalesforceFlexipageFile(filePath)) {
       console.log('✅ Detected as FlexiPage file');
       await this.showFlexipagePreview(documentUri, extensionUri);
+      return;
+    }
+
+    // Check if it's a custom app file
+    if (this.isSalesforceAppFile(filePath)) {
+      console.log('✅ Detected as Custom App file');
+      await this.showAppPreview(documentUri, extensionUri);
       return;
     }
 
@@ -219,6 +232,32 @@ export class PreviewManager {
     } catch (error) {
       console.error('Error parsing FlexiPage file:', error);
       vscode.window.showErrorMessage(`Failed to parse FlexiPage file: ${error}`);
+      panel.showUnsupported();
+    }
+  }
+
+  /**
+   * Show preview for a Custom Application file
+   */
+  public async showAppPreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    panel.showLoading();
+
+    try {
+      const app = await this.appParser.parseApplicationFile(documentUri.fsPath);
+      if (!app) {
+        throw new Error('Failed to parse application file');
+      }
+      
+      const fileName = path.basename(documentUri.fsPath);
+      const html = this.appPreviewGenerator.generateHTML(app, fileName);
+      panel.showApp(html);
+    } catch (error) {
+      console.error('Error parsing Custom App file:', error);
+      vscode.window.showErrorMessage(`Failed to parse Custom App file: ${error}`);
       panel.showUnsupported();
     }
   }
@@ -298,6 +337,13 @@ export class PreviewManager {
   }
 
   /**
+   * Check if a file is a Salesforce Custom Application file
+   */
+  public isSalesforceAppFile(filePath: string): boolean {
+    return filePath.endsWith('.app-meta.xml');
+  }
+
+  /**
    * Check if a file is an LWC file
    */
   public isLwcFile(filePath: string): boolean {
@@ -317,6 +363,7 @@ export class PreviewManager {
       this.isLwcFile(filePath) ||
       this.isSalesforceFlowFile(filePath) ||
       this.isSalesforceFlexipageFile(filePath) ||
+      this.isSalesforceAppFile(filePath) ||
       filePath.endsWith('.object-meta.xml')
     );
   }

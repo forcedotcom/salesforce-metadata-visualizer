@@ -215,6 +215,8 @@ const FlexipageParser_1 = __webpack_require__(65);
 const FlexipagePreviewGenerator_1 = __webpack_require__(66);
 const MetadataVisualizerPanel_1 = __webpack_require__(67);
 const LwrServer_1 = __webpack_require__(70);
+const EditorRegistry_1 = __webpack_require__(72);
+const ObjectEditor_1 = __webpack_require__(73);
 class PreviewManager {
     constructor(context) {
         this.allObjects = [];
@@ -225,6 +227,9 @@ class PreviewManager {
         this.flowDiagramGenerator = new FlowDiagramGenerator_1.FlowDiagramGenerator();
         this.flexipageParser = new FlexipageParser_1.FlexipageParser();
         this.flexipagePreviewGenerator = new FlexipagePreviewGenerator_1.FlexipagePreviewGenerator();
+        // Initialize editor registry
+        this.editorRegistry = new EditorRegistry_1.EditorRegistry();
+        this.editorRegistry.register(new ObjectEditor_1.ObjectEditor());
     }
     /**
      * Initialize LWR server for LWC preview
@@ -306,6 +311,8 @@ class PreviewManager {
     async showPreview(documentUri, extensionUri) {
         const filePath = documentUri.fsPath;
         console.log('🔍 showPreview called for:', filePath);
+        // Store current document URI for editing operations
+        this.currentDocumentUri = documentUri;
         // Check if it's an LWC file
         const isLwc = this.isLwcFile(filePath);
         console.log('🔍 isLwcFile check:', isLwc);
@@ -328,8 +335,8 @@ class PreviewManager {
         }
         // Otherwise, handle as object file
         console.log('✅ Detected as Object file');
-        // Create or show the panel
-        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
+        // Create or show the panel with message handler
+        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri, this);
         panel.showLoading();
         // Scan workspace for all objects
         await this.scanWorkspace();
@@ -369,7 +376,7 @@ class PreviewManager {
      * Show preview for a FlexiPage file
      */
     async showFlexipagePreview(documentUri, extensionUri) {
-        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
+        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri, this);
         panel.showLoading();
         try {
             const flexi = await this.flexipageParser.parseFlexipageFile(documentUri.fsPath);
@@ -534,6 +541,147 @@ class PreviewManager {
         return null;
     }
     /**
+     * Handle messages from webview
+     */
+    async handleWebviewMessage(message) {
+        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.currentPanel;
+        if (!panel) {
+            return;
+        }
+        try {
+            switch (message.type) {
+                case 'edit.open':
+                    await this.handleEditOpen(message.payload, panel);
+                    break;
+                case 'field.add':
+                case 'field.update':
+                    await this.handleFieldMutation(message.type, message.payload, panel);
+                    break;
+                case 'edit.getSchema':
+                    await this.handleGetSchema(message.payload, panel);
+                    break;
+                default:
+                    console.warn('Unknown message type:', message.type);
+            }
+        }
+        catch (error) {
+            console.error('Error handling webview message:', error);
+            panel.postMessage({
+                type: 'error',
+                payload: {
+                    message: error instanceof Error ? error.message : String(error)
+                }
+            });
+        }
+    }
+    /**
+     * Handle edit open request
+     */
+    async handleEditOpen(payload, panel) {
+        const { artifactType, objectName } = payload;
+        if (!this.currentDocumentUri) {
+            throw new Error('No document URI available');
+        }
+        // Check if it's a standard object (cannot edit)
+        const obj = this.allObjects.find(o => o.name === objectName);
+        if (obj && !obj.name.endsWith('__c')) {
+            panel.postMessage({
+                type: 'edit.blocked',
+                payload: {
+                    reason: 'Standard objects cannot be edited',
+                    objectName
+                }
+            });
+            return;
+        }
+        // Get the editor
+        const editor = this.editorRegistry.getEditorByType(artifactType);
+        if (!editor) {
+            throw new Error(`No editor found for artifact type: ${artifactType}`);
+        }
+        // Get form schema
+        const schema = editor.getFormSchema({
+            operation: 'add',
+            artifactType,
+            metadata: obj
+        });
+        // Send schema to webview
+        panel.postMessage({
+            type: 'edit.schema',
+            payload: {
+                schema,
+                objectName,
+                artifactType
+            }
+        });
+    }
+    /**
+     * Handle field mutation (add/update)
+     */
+    async handleFieldMutation(type, payload, panel) {
+        if (!this.currentDocumentUri) {
+            throw new Error('No document URI available');
+        }
+        const mutation = {
+            type,
+            artifactType: 'object',
+            ...payload
+        };
+        // Apply the mutation
+        const result = await this.editorRegistry.applyMutation(this.currentDocumentUri, mutation);
+        if (result.success) {
+            // Refresh the preview
+            await this.scanWorkspace();
+            if (this.allObjects.length > 0) {
+                panel.showERD(this.allObjects, this.currentHighlightedObject);
+            }
+            // Send success message
+            panel.postMessage({
+                type: 'edit.applyResult',
+                payload: {
+                    success: true,
+                    message: result.message
+                }
+            });
+            // Show VS Code notification
+            vscode.window.showInformationMessage(result.message || 'Field saved successfully');
+        }
+        else {
+            // Send error message
+            panel.postMessage({
+                type: 'edit.applyResult',
+                payload: {
+                    success: false,
+                    error: result.error
+                }
+            });
+        }
+    }
+    /**
+     * Handle get schema request
+     */
+    async handleGetSchema(payload, panel) {
+        const { artifactType, operation, objectName } = payload;
+        const editor = this.editorRegistry.getEditorByType(artifactType);
+        if (!editor) {
+            throw new Error(`No editor found for artifact type: ${artifactType}`);
+        }
+        const schema = editor.getFormSchema({
+            operation,
+            artifactType,
+            metadata: this.allObjects.find(o => o.name === objectName)
+        });
+        panel.postMessage({
+            type: 'edit.schema',
+            payload: {
+                schema,
+                objectName,
+                artifactType,
+                operation
+            }
+        });
+    }
+    /**
      * Dispose resources (cleanup)
      */
     dispose() {
@@ -541,6 +689,7 @@ class PreviewManager {
             this.lwrServer.stop();
             this.lwrServer = undefined;
         }
+        this.editorRegistry.dispose();
     }
 }
 exports.PreviewManager = PreviewManager;
@@ -11526,24 +11675,35 @@ const ERDPanel_1 = __webpack_require__(68);
  * Supports multiple visualization types (ERD, flows, validation rules, etc.)
  */
 class MetadataVisualizerPanel {
-    constructor(panel) {
+    constructor(panel, previewManager) {
         this._disposables = [];
         this._panel = panel;
         this._erdPanel = new ERDPanel_1.ERDPanel();
+        this._previewManager = previewManager;
         // Handle panel disposal
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
+        // Handle messages from webview
+        this._panel.webview.onDidReceiveMessage(async (message) => {
+            if (this._previewManager) {
+                await this._previewManager.handleWebviewMessage(message);
+            }
+        }, null, this._disposables);
     }
     /**
      * Create or show the metadata visualizer panel
      * Always opens in ViewColumn.Two (right side) as a separate section
      */
-    static createOrShow(extensionUri) {
+    static createOrShow(extensionUri, previewManager) {
         // Always use ViewColumn.Two for the visualizer - treats it as a separate section
         const column = vscode.ViewColumn.Two;
         // If we already have a panel, reveal it without stealing focus
         if (MetadataVisualizerPanel.currentPanel) {
             // Use preserveFocus: true to prevent the panel from being selected
             MetadataVisualizerPanel.currentPanel._panel.reveal(column, true);
+            // Update the preview manager reference
+            if (previewManager) {
+                MetadataVisualizerPanel.currentPanel._previewManager = previewManager;
+            }
             return MetadataVisualizerPanel.currentPanel;
         }
         // Create a new panel in ViewColumn.Two (right side)
@@ -11553,7 +11713,7 @@ class MetadataVisualizerPanel {
             retainContextWhenHidden: true,
             localResourceRoots: [extensionUri]
         });
-        MetadataVisualizerPanel.currentPanel = new MetadataVisualizerPanel(panel);
+        MetadataVisualizerPanel.currentPanel = new MetadataVisualizerPanel(panel, previewManager);
         return MetadataVisualizerPanel.currentPanel;
     }
     /**
@@ -11836,6 +11996,12 @@ class MetadataVisualizerPanel {
       </body>
       </html>
     `;
+    }
+    /**
+     * Post a message to the webview
+     */
+    postMessage(message) {
+        this._panel.webview.postMessage(message);
     }
     dispose() {
         MetadataVisualizerPanel.currentPanel = undefined;
@@ -12667,6 +12833,177 @@ class DiagramGenerator {
             background: #2d3748;
             box-shadow: 0 0 6px rgba(168, 85, 247, 0.4), 0 0 12px rgba(168, 85, 247, 0.2);
           }
+
+          /* Edit Modal Styles */
+          #edit-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+          }
+
+          #edit-modal-overlay.active {
+            display: flex;
+          }
+
+          #edit-modal {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+          }
+
+          #edit-modal h2 {
+            margin: 0 0 20px 0;
+            color: #4fc3f7;
+            font-size: 24px;
+          }
+
+          .form-group {
+            margin-bottom: 20px;
+          }
+
+          .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #e0e0e0;
+            font-weight: 600;
+            font-size: 14px;
+          }
+
+          .form-group label .required {
+            color: #f44336;
+            margin-left: 4px;
+          }
+
+          .form-group input,
+          .form-group select,
+          .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 14px;
+            font-family: inherit;
+            transition: all 0.2s;
+          }
+
+          .form-group input:focus,
+          .form-group select:focus,
+          .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+          }
+
+          .form-group .help-text {
+            margin-top: 6px;
+            color: #9e9e9e;
+            font-size: 12px;
+          }
+
+          .form-group.hidden {
+            display: none;
+          }
+
+          .form-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 30px;
+          }
+
+          .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+
+          .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+          }
+
+          .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+          }
+
+          .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+
+          .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+          }
+
+          .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+          }
+
+          .error-message {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid #f44336;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+            color: #f44336;
+            font-size: 14px;
+            display: none;
+          }
+
+          .error-message.show {
+            display: block;
+          }
+
+          /* Pencil Edit Icon */
+          .edit-icon {
+            display: none;
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            cursor: pointer;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 16px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transition: all 0.2s;
+            z-index: 10;
+          }
+
+          .edit-icon:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+          }
+
+          .edit-icon.show {
+            display: flex;
+          }
         </style>
       </head>
       <body>
@@ -12696,6 +13033,111 @@ ${erdDiagram}
           <div id="field-details-panel">
             <button class="close-button" onclick="closeFieldDetails()">✕ Close</button>
             <div class="panel-content"></div>
+          </div>
+        </div>
+
+        <!-- Edit Modal -->
+        <div id="edit-modal-overlay" onclick="closeEditModal(event)">
+          <div id="edit-modal" onclick="event.stopPropagation()">
+            <h2 id="modal-title">Add Field</h2>
+            <div class="error-message" id="edit-error"></div>
+            <form id="edit-form" onsubmit="handleFormSubmit(event)">
+              <div class="form-group">
+                <label for="field-fullName">API Name <span class="required">*</span></label>
+                <input type="text" id="field-fullName" name="fullName" required 
+                       pattern="^[A-Za-z][A-Za-z0-9_]*__c$" 
+                       placeholder="e.g., MyField__c">
+                <div class="help-text">Must start with a letter and end with __c</div>
+              </div>
+
+              <div class="form-group">
+                <label for="field-label">Label <span class="required">*</span></label>
+                <input type="text" id="field-label" name="label" required placeholder="e.g., My Field">
+              </div>
+
+              <div class="form-group">
+                <label for="field-type">Field Type <span class="required">*</span></label>
+                <select id="field-type" name="type" required onchange="handleTypeChange()">
+                  <option value="">-- Select Type --</option>
+                  <option value="Text">Text</option>
+                  <option value="LongTextArea">Long Text Area</option>
+                  <option value="Number">Number</option>
+                  <option value="Currency">Currency</option>
+                  <option value="Percent">Percent</option>
+                  <option value="Date">Date</option>
+                  <option value="DateTime">Date/Time</option>
+                  <option value="Checkbox">Checkbox</option>
+                  <option value="Picklist">Picklist</option>
+                  <option value="Email">Email</option>
+                  <option value="Phone">Phone</option>
+                  <option value="Url">URL</option>
+                  <option value="Lookup">Lookup Relationship</option>
+                  <option value="MasterDetail">Master-Detail Relationship</option>
+                </select>
+              </div>
+
+              <div class="form-group" id="field-length-group">
+                <label for="field-length">Length</label>
+                <input type="number" id="field-length" name="length" min="1" placeholder="255">
+              </div>
+
+              <div class="form-group" id="field-precision-group">
+                <label for="field-precision">Precision</label>
+                <input type="number" id="field-precision" name="precision" min="1" max="18" placeholder="18">
+              </div>
+
+              <div class="form-group" id="field-scale-group">
+                <label for="field-scale">Scale</label>
+                <input type="number" id="field-scale" name="scale" min="0" placeholder="2">
+              </div>
+
+              <div class="form-group" id="field-referenceTo-group">
+                <label for="field-referenceTo">Reference To <span class="required">*</span></label>
+                <input type="text" id="field-referenceTo" name="referenceTo" placeholder="e.g., Account">
+                <div class="help-text">The object this field references</div>
+              </div>
+
+              <div class="form-group" id="field-relationshipName-group">
+                <label for="field-relationshipName">Relationship Name</label>
+                <input type="text" id="field-relationshipName" name="relationshipName" placeholder="e.g., Account">
+              </div>
+
+              <div class="form-group" id="field-relationshipLabel-group">
+                <label for="field-relationshipLabel">Relationship Label</label>
+                <input type="text" id="field-relationshipLabel" name="relationshipLabel" placeholder="e.g., Accounts">
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-required" name="required">
+                  Required
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-externalId" name="externalId">
+                  External ID
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-unique" name="unique">
+                  Unique
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="field-description">Description</label>
+                <textarea id="field-description" name="description" rows="3" placeholder="Optional description"></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="save-btn">Save Field</button>
+              </div>
+            </form>
           </div>
         </div>
 
@@ -13518,6 +13960,237 @@ ${erdDiagram}
             
             console.log('✅ Finished processing all class diagram boxes');
           }, 1500);
+
+          // ==================== EDIT FUNCTIONALITY ====================
+          
+          // VS Code API for messaging
+          const vscode = acquireVsCodeApi();
+          let currentEditObject = null;
+
+          // Listen for messages from extension
+          window.addEventListener('message', (event) => {
+            const message = event.data;
+            console.log('Received message from extension:', message);
+
+            switch (message.type) {
+              case 'edit.schema':
+                // Schema received, form is ready (already rendered in HTML)
+                break;
+              
+              case 'edit.applyResult':
+                handleApplyResult(message.payload);
+                break;
+              
+              case 'edit.blocked':
+                showError('Standard objects cannot be edited. This feature only works with custom objects.');
+                break;
+              
+              case 'error':
+                showError(message.payload.message);
+                break;
+            }
+          });
+
+          // Open edit modal for a specific object
+          function openEditModal(objectName) {
+            const obj = objectDataMap[objectName];
+            if (!obj) {
+              console.error('Object not found:', objectName);
+              return;
+            }
+
+            currentEditObject = objectName;
+            
+            // Check if it's a standard object
+            if (!objectName.endsWith('__c')) {
+              showError('Standard objects cannot be edited. This feature only works with custom objects.');
+              return;
+            }
+
+            // Reset form
+            document.getElementById('edit-form').reset();
+            document.getElementById('modal-title').textContent = \`Add Field to \${objectName}\`;
+            hideError();
+
+            // Show type-specific fields
+            handleTypeChange();
+
+            // Show modal
+            document.getElementById('edit-modal-overlay').classList.add('active');
+          }
+
+          // Close edit modal
+          function closeEditModal(event) {
+            if (event && event.target.id !== 'edit-modal-overlay') {
+              return;
+            }
+            document.getElementById('edit-modal-overlay').classList.remove('active');
+            currentEditObject = null;
+            hideError();
+          }
+
+          // Handle field type change to show/hide conditional fields
+          function handleTypeChange() {
+            const type = document.getElementById('field-type').value;
+            
+            // Hide all conditional fields first
+            document.getElementById('field-length-group').classList.add('hidden');
+            document.getElementById('field-precision-group').classList.add('hidden');
+            document.getElementById('field-scale-group').classList.add('hidden');
+            document.getElementById('field-referenceTo-group').classList.add('hidden');
+            document.getElementById('field-relationshipName-group').classList.add('hidden');
+            document.getElementById('field-relationshipLabel-group').classList.add('hidden');
+
+            // Show relevant fields based on type
+            if (type === 'Text' || type === 'LongTextArea') {
+              document.getElementById('field-length-group').classList.remove('hidden');
+              document.getElementById('field-length').required = true;
+            } else {
+              document.getElementById('field-length').required = false;
+            }
+
+            if (type === 'Number' || type === 'Currency' || type === 'Percent') {
+              document.getElementById('field-precision-group').classList.remove('hidden');
+              document.getElementById('field-scale-group').classList.remove('hidden');
+              document.getElementById('field-precision').required = true;
+            } else {
+              document.getElementById('field-precision').required = false;
+            }
+
+            if (type === 'Lookup' || type === 'MasterDetail') {
+              document.getElementById('field-referenceTo-group').classList.remove('hidden');
+              document.getElementById('field-relationshipName-group').classList.remove('hidden');
+              document.getElementById('field-relationshipLabel-group').classList.remove('hidden');
+              document.getElementById('field-referenceTo').required = true;
+            } else {
+              document.getElementById('field-referenceTo').required = false;
+            }
+          }
+
+          // Handle form submission
+          function handleFormSubmit(event) {
+            event.preventDefault();
+
+            if (!currentEditObject) {
+              showError('No object selected');
+              return;
+            }
+
+            // Disable save button
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            // Collect form data
+            const formData = new FormData(event.target);
+            const field = {
+              fullName: formData.get('fullName'),
+              label: formData.get('label'),
+              type: formData.get('type'),
+              required: formData.get('required') === 'on',
+              externalId: formData.get('externalId') === 'on',
+              unique: formData.get('unique') === 'on',
+              description: formData.get('description') || undefined
+            };
+
+            // Add type-specific fields
+            if (field.type === 'Text' || field.type === 'LongTextArea') {
+              const length = formData.get('length');
+              if (length) field.length = parseInt(length);
+            }
+
+            if (field.type === 'Number' || field.type === 'Currency' || field.type === 'Percent') {
+              const precision = formData.get('precision');
+              const scale = formData.get('scale');
+              if (precision) field.precision = parseInt(precision);
+              if (scale) field.scale = parseInt(scale);
+            }
+
+            if (field.type === 'Lookup' || field.type === 'MasterDetail') {
+              field.referenceTo = formData.get('referenceTo');
+              field.relationshipName = formData.get('relationshipName') || undefined;
+              field.relationshipLabel = formData.get('relationshipLabel') || undefined;
+            }
+
+            // Send mutation to extension
+            vscode.postMessage({
+              type: 'field.add',
+              payload: {
+                objectName: currentEditObject,
+                field: field
+              }
+            });
+          }
+
+          // Handle result from extension
+          function handleApplyResult(result) {
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Field';
+
+            if (result.success) {
+              // Close modal
+              closeEditModal();
+              hideError();
+              
+              // The diagram will be automatically refreshed by the extension
+            } else {
+              // Show error
+              showError(result.error || 'Failed to save field');
+            }
+          }
+
+          // Show error message
+          function showError(message) {
+            const errorEl = document.getElementById('edit-error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+          }
+
+          // Hide error message
+          function hideError() {
+            const errorEl = document.getElementById('edit-error');
+            errorEl.textContent = '';
+            errorEl.classList.remove('show');
+          }
+
+          // Add edit button to field details panel header
+          function addEditButtonToPanel(objectName) {
+            const panelHeader = document.querySelector('.panel-header');
+            if (!panelHeader) return;
+
+            // Remove existing edit button if any
+            const existingBtn = panelHeader.querySelector('.edit-object-btn');
+            if (existingBtn) {
+              existingBtn.remove();
+            }
+
+            // Only add edit button for custom objects
+            if (!objectName.endsWith('__c')) {
+              return;
+            }
+
+            // Add edit button
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-primary edit-object-btn';
+            editBtn.textContent = '➕ Add Field';
+            editBtn.style.marginTop = '15px';
+            editBtn.style.width = '100%';
+            editBtn.onclick = () => openEditModal(objectName);
+            
+            panelHeader.appendChild(editBtn);
+          }
+
+          // Modify showFieldDetails to add edit button
+          const originalShowFieldDetails = showFieldDetails;
+          showFieldDetails = function(objectName) {
+            originalShowFieldDetails(objectName);
+            
+            // Add edit button after panel is populated
+            setTimeout(() => {
+              addEditButtonToPanel(objectName);
+            }, 100);
+          };
         </script>
       </body>
       </html>
@@ -13926,6 +14599,1077 @@ exports.LwrServer = LwrServer;
 
 "use strict";
 module.exports = require("child_process");
+
+/***/ }),
+/* 72 */
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.EditorRegistry = void 0;
+/**
+ * Registry for metadata editors
+ * Manages multiple editor implementations and routes to the appropriate one
+ */
+class EditorRegistry {
+    constructor() {
+        this.editors = [];
+    }
+    /**
+     * Register a new metadata editor
+     */
+    register(editor) {
+        this.editors.push(editor);
+    }
+    /**
+     * Get the appropriate editor for a given URI
+     */
+    getEditor(uri) {
+        return this.editors.find(editor => editor.supports(uri));
+    }
+    /**
+     * Get editor by artifact type
+     */
+    getEditorByType(artifactType) {
+        return this.editors.find(editor => editor.getArtifactType() === artifactType);
+    }
+    /**
+     * Check if any editor supports the given URI
+     */
+    supports(uri) {
+        return this.editors.some(editor => editor.supports(uri));
+    }
+    /**
+     * Apply a mutation using the appropriate editor
+     */
+    async applyMutation(uri, mutation) {
+        const editor = this.getEditor(uri);
+        if (!editor) {
+            throw new Error(`No editor found for file: ${uri.fsPath}`);
+        }
+        // Validate first
+        const validation = editor.validate(mutation);
+        if (!validation.valid) {
+            const errorMessages = validation.errors
+                .filter((e) => e.severity === 'error')
+                .map((e) => `${e.field}: ${e.message}`)
+                .join(', ');
+            throw new Error(`Validation failed: ${errorMessages}`);
+        }
+        // Apply the mutation
+        return await editor.applyMutation(uri, mutation);
+    }
+    /**
+     * Dispose all editors
+     */
+    dispose() {
+        this.editors = [];
+    }
+}
+exports.EditorRegistry = EditorRegistry;
+
+
+/***/ }),
+/* 73 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ObjectEditor = void 0;
+const vscode = __importStar(__webpack_require__(1));
+const fs = __importStar(__webpack_require__(4));
+const path = __importStar(__webpack_require__(3));
+const fast_xml_parser_1 = __webpack_require__(6);
+const mutations_1 = __webpack_require__(74);
+const validation_1 = __webpack_require__(75);
+const ObjectParser_1 = __webpack_require__(5);
+/**
+ * Editor for Salesforce Object metadata files
+ */
+class ObjectEditor {
+    constructor() {
+        // XML parser for reading only
+        this.parser = new fast_xml_parser_1.XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: '@_',
+            textNodeName: '#text',
+            parseTagValue: false,
+            trimValues: true,
+            preserveOrder: false,
+            ignoreDeclaration: false,
+            processEntities: true
+        });
+        // XMLBuilder not used - we generate XML via templates for reliability
+        this.builder = new fast_xml_parser_1.XMLBuilder({
+            ignoreAttributes: false,
+            attributeNamePrefix: '@_',
+            textNodeName: '#text',
+            format: true,
+            indentBy: '    ',
+            suppressEmptyNode: false,
+            preserveOrder: false,
+            processEntities: true
+        });
+        this.objectParser = new ObjectParser_1.ObjectParser();
+    }
+    supports(uri) {
+        return uri.fsPath.endsWith('.object-meta.xml');
+    }
+    getArtifactType() {
+        return 'object';
+    }
+    async loadModel(uri) {
+        const obj = this.objectParser.parseObjectFile(uri.fsPath);
+        if (!obj) {
+            throw new Error(`Failed to parse object file: ${uri.fsPath}`);
+        }
+        return obj;
+    }
+    validate(mutation) {
+        if (!(0, mutations_1.isFieldMutation)(mutation)) {
+            return (0, validation_1.validationError)('type', 'Invalid mutation type');
+        }
+        const field = mutation.field;
+        // Validate API name
+        const apiNameValidation = validation_1.ValidationPatterns.validateApiName(field.fullName);
+        if (!apiNameValidation.valid) {
+            return apiNameValidation;
+        }
+        // Validate label
+        const labelValidation = validation_1.ValidationPatterns.validateLabel(field.label);
+        if (!labelValidation.valid) {
+            return labelValidation;
+        }
+        // Validate type-specific constraints
+        const lengthValidation = validation_1.ValidationPatterns.validateLength(field.length, field.type);
+        const precisionValidation = validation_1.ValidationPatterns.validatePrecisionScale(field.precision, field.scale, field.type);
+        const relationshipValidation = validation_1.ValidationPatterns.validateRelationship(field.referenceTo, field.type);
+        return (0, validation_1.combineValidation)(apiNameValidation, labelValidation, lengthValidation, precisionValidation, relationshipValidation);
+    }
+    async applyMutation(uri, mutation) {
+        try {
+            // Validate first
+            const validation = this.validate(mutation);
+            if (!validation.valid) {
+                return {
+                    success: false,
+                    error: validation.errors.map(e => `${e.field}: ${e.message}`).join('; ')
+                };
+            }
+            // Detect format: SFDX (separate field files) vs Classic (inline fields)
+            const objectDir = path.dirname(uri.fsPath);
+            const fieldsDir = path.join(objectDir, 'fields');
+            const isSFDXFormat = fs.existsSync(fieldsDir) && fs.statSync(fieldsDir).isDirectory();
+            console.log(`Object format: ${isSFDXFormat ? 'SFDX' : 'Classic'}`);
+            console.log(`Fields directory: ${fieldsDir}, exists: ${fs.existsSync(fieldsDir)}`);
+            if (isSFDXFormat) {
+                // SFDX format: Create separate field file
+                return await this.applySFDXMutation(uri, mutation, fieldsDir);
+            }
+            else {
+                // Classic format: Inline fields in object XML
+                return await this.applyClassicMutation(uri, mutation);
+            }
+        }
+        catch (error) {
+            console.error('Error in applyMutation:', error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error)
+            };
+        }
+    }
+    /**
+     * Apply mutation for SFDX format (separate field files)
+     */
+    async applySFDXMutation(objectUri, mutation, fieldsDir) {
+        const edit = new vscode.WorkspaceEdit();
+        try {
+            switch (mutation.type) {
+                case 'field.add':
+                    // Step 1: Create the field XML file
+                    const fieldFileName = `${mutation.field.fullName}.field-meta.xml`;
+                    const fieldFilePath = path.join(fieldsDir, fieldFileName);
+                    const fieldXml = this.generateFieldXml(mutation.field);
+                    // Create the file
+                    const fieldUri = vscode.Uri.file(fieldFilePath);
+                    edit.createFile(fieldUri, { overwrite: false, ignoreIfExists: false });
+                    // Write content to the new file
+                    edit.insert(fieldUri, new vscode.Position(0, 0), fieldXml);
+                    console.log(`Creating field file: ${fieldFilePath}`);
+                    // Step 2: Add field reference to object-meta.xml
+                    try {
+                        await this.addFieldReferenceToObjectXml(objectUri, mutation.field, edit);
+                        console.log('✅ Field reference added successfully');
+                    }
+                    catch (error) {
+                        console.error('❌ Error adding field reference to object XML:', error);
+                        throw error; // Re-throw to be caught by outer catch
+                    }
+                    break;
+                case 'field.update':
+                    // Update existing field file
+                    const updateFieldPath = path.join(fieldsDir, `${mutation.field.fullName}.field-meta.xml`);
+                    if (!fs.existsSync(updateFieldPath)) {
+                        return {
+                            success: false,
+                            error: `Field file not found: ${updateFieldPath}`
+                        };
+                    }
+                    const updateFieldXml = this.generateFieldXml(mutation.field);
+                    const updateUri = vscode.Uri.file(updateFieldPath);
+                    // Read the current content to get line count
+                    const updateContent = fs.readFileSync(updateFieldPath, 'utf-8');
+                    const updateLineCount = updateContent.split('\n').length;
+                    const updateRange = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(updateLineCount, 0));
+                    edit.replace(updateUri, updateRange, updateFieldXml);
+                    // Also update the reference in object-meta.xml
+                    await this.updateFieldReferenceInObjectXml(objectUri, mutation.field, edit);
+                    break;
+                case 'field.delete':
+                    // Delete field file
+                    const deleteFieldPath = path.join(fieldsDir, `${mutation.field.fullName}.field-meta.xml`);
+                    if (fs.existsSync(deleteFieldPath)) {
+                        const deleteUri = vscode.Uri.file(deleteFieldPath);
+                        edit.deleteFile(deleteUri);
+                    }
+                    // Remove field reference from object-meta.xml
+                    await this.removeFieldReferenceFromObjectXml(objectUri, mutation.field.fullName, edit);
+                    break;
+            }
+            // Apply the edit
+            console.log('Applying workspace edit...');
+            const success = await vscode.workspace.applyEdit(edit);
+            if (success) {
+                console.log('Workspace edit applied successfully');
+                // For newly created files, explicitly open and save them
+                // WorkspaceEdit.createFile doesn't mark files as needing save
+                if (mutation.type === 'field.add') {
+                    const fieldFileName = `${mutation.field.fullName}.field-meta.xml`;
+                    const fieldFilePath = path.join(fieldsDir, fieldFileName);
+                    const fieldUri = vscode.Uri.file(fieldFilePath);
+                    console.log(`📝 Explicitly opening & saving new field file: ${fieldFileName}`);
+                    try {
+                        // Open the document to bring it into VS Code's tracking
+                        const doc = await vscode.workspace.openTextDocument(fieldUri);
+                        console.log(`   ✓ Opened document, isDirty: ${doc.isDirty}`);
+                        // Save it explicitly
+                        const saved = await doc.save();
+                        console.log(`   ✓ Saved: ${saved ? 'SUCCESS' : 'FAILED'}`);
+                    }
+                    catch (saveError) {
+                        console.error(`   ❌ Error opening/saving field file:`, saveError);
+                        // Continue - saveAll below might still work
+                    }
+                }
+                // Save all documents (catches the object file and any other changes)
+                console.log('💾 Saving all documents...');
+                await vscode.workspace.saveAll(false); // false = don't prompt for untitled files
+                console.log('   ✓ saveAll() completed');
+                // Small delay to ensure file system catches up
+                await new Promise(resolve => setTimeout(resolve, 100));
+                return {
+                    success: true,
+                    message: `Field ${mutation.type === 'field.add' ? 'added' : mutation.type === 'field.update' ? 'updated' : 'deleted'} successfully`,
+                    updatedModel: await this.loadModel(objectUri)
+                };
+            }
+            else {
+                console.error('Failed to apply workspace edit');
+                return {
+                    success: false,
+                    error: 'Failed to apply workspace edit'
+                };
+            }
+        }
+        catch (error) {
+            console.error('Error in applySFDXMutation:', error);
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error)
+            };
+        }
+    }
+    /**
+     * Add field reference to object-meta.xml using template-based generation
+     */
+    async addFieldReferenceToObjectXml(objectUri, field, edit) {
+        console.log('🔧 Adding field reference to object XML using template approach...');
+        console.log('   Object URI:', objectUri.fsPath);
+        console.log('   Field name:', field.fullName);
+        try {
+            // Read current object XML
+            console.log('   Reading object XML file...');
+            let content = fs.readFileSync(objectUri.fsPath, 'utf-8');
+            console.log('   Object XML file read successfully, length:', content.length);
+            // Fix: Remove duplicate XML declarations if present
+            const lines = content.split('\n');
+            if (lines.filter(line => line.trim().startsWith('<?xml')).length > 1) {
+                console.log('   ⚠️ Found duplicate XML declarations, cleaning...');
+                const firstXmlLine = lines.findIndex(line => line.trim().startsWith('<?xml'));
+                const cleanedLines = lines.filter((line, idx) => idx === firstXmlLine || !line.trim().startsWith('<?xml'));
+                content = cleanedLines.join('\n');
+                console.log('   ✓ Cleaned duplicate XML declarations');
+            }
+            // Generate the field XML block (matching exact Salesforce format)
+            const fieldXml = this.generateFieldXmlTemplate(field);
+            console.log('   Generated field XML template');
+            // Find insertion point - after the LAST </fields> tag to keep fields grouped
+            const lastFieldsClose = content.lastIndexOf('</fields>');
+            let newContent;
+            if (lastFieldsClose !== -1) {
+                // Insert after the last </fields> tag (to keep all fields together)
+                console.log('   Inserting after last </fields> tag (keeping fields grouped)');
+                const insertPoint = lastFieldsClose + '</fields>'.length;
+                newContent =
+                    content.substring(0, insertPoint) +
+                        '\n' + fieldXml.trimEnd() + // Add newline before, remove trailing newline from fieldXml
+                        content.substring(insertPoint);
+            }
+            else {
+                // No fields exist yet, insert after </enableStreamingApi>
+                console.log('   No existing fields, inserting after enableStreamingApi');
+                const enableStreamingApiIndex = content.indexOf('</enableStreamingApi>');
+                if (enableStreamingApiIndex === -1) {
+                    throw new Error('Could not find insertion point in object XML');
+                }
+                const insertPoint = content.indexOf('\n', enableStreamingApiIndex) + 1;
+                newContent =
+                    content.substring(0, insertPoint) +
+                        fieldXml +
+                        content.substring(insertPoint);
+            }
+            console.log('   New content generated, length:', newContent.length);
+            // Replace the object file content
+            console.log('   Opening object document...');
+            const doc = await vscode.workspace.openTextDocument(objectUri);
+            console.log('   Document opened, line count:', doc.lineCount);
+            const fullRange = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(doc.lineCount, 0));
+            console.log('   Adding replace edit to WorkspaceEdit...');
+            edit.replace(objectUri, fullRange, newContent);
+            console.log('   ✅ Replace edit added to WorkspaceEdit');
+        }
+        catch (error) {
+            console.error('   ❌ ERROR in addFieldReferenceToObjectXml:', error);
+            if (error instanceof Error) {
+                console.error('   Error message:', error.message);
+                console.error('   Error stack:', error.stack);
+            }
+            throw error;
+        }
+    }
+    /**
+     * Generate field XML block using template (exact Salesforce format)
+     * Element order matches Salesforce metadata API specification
+     */
+    generateFieldXmlTemplate(field) {
+        let xml = '    <fields>\n';
+        // 1. fullName (required, always first)
+        xml += `        <fullName>${this.escapeXml(field.fullName)}</fullName>\n`;
+        // 2. description (optional, comes before externalId)
+        if (field.description) {
+            xml += `        <description>${this.escapeXml(field.description)}</description>\n`;
+        }
+        // 3. external (optional)
+        xml += `        <externalId>${field.externalId ? 'true' : 'false'}</externalId>\n`;
+        // 4. label (optional)
+        if (field.label) {
+            xml += `        <label>${this.escapeXml(field.label)}</label>\n`;
+        }
+        // 5. Type-specific fields (length, precision/scale, etc.)
+        if (field.length && (field.type === 'Text' || field.type === 'LongTextArea')) {
+            xml += `        <length>${field.length}</length>\n`;
+        }
+        if (field.precision && (field.type === 'Number' || field.type === 'Currency' || field.type === 'Percent')) {
+            xml += `        <precision>${field.precision}</precision>\n`;
+            if (field.scale !== undefined) {
+                xml += `        <scale>${field.scale}</scale>\n`;
+            }
+        }
+        // 6. Relationship fields (only for Lookup/MasterDetail)
+        if (field.referenceTo && (field.type === 'Lookup' || field.type === 'MasterDetail')) {
+            xml += `        <referenceTo>${this.escapeXml(field.referenceTo)}</referenceTo>\n`;
+            if (field.relationshipLabel) {
+                xml += `        <relationshipLabel>${this.escapeXml(field.relationshipLabel)}</relationshipLabel>\n`;
+            }
+            if (field.relationshipName) {
+                xml += `        <relationshipName>${this.escapeXml(field.relationshipName)}</relationshipName>\n`;
+            }
+            xml += `        <relationshipOrder>0</relationshipOrder>\n`;
+            // MasterDetail specific fields
+            if (field.type === 'MasterDetail') {
+                xml += `        <reparentableMasterDetail>false</reparentableMasterDetail>\n`;
+                xml += `        <deleteConstraint>SetNull</deleteConstraint>\n`;
+            }
+        }
+        // 7. required
+        xml += `        <required>${field.required ? 'true' : 'false'}</required>\n`;
+        // 8. Track fields (always in this order)
+        xml += `        <trackFeedHistory>false</trackFeedHistory>\n`;
+        xml += `        <trackHistory>false</trackHistory>\n`;
+        xml += `        <trackTrending>false</trackTrending>\n`;
+        // 9. type (required, near the end)
+        xml += `        <type>${this.escapeXml(field.type)}</type>\n`;
+        // 10. unique (optional, at the very end)
+        if (field.unique) {
+            xml += `        <unique>true</unique>\n`;
+        }
+        xml += '    </fields>\n';
+        return xml;
+    }
+    /**
+     * Update field reference in object-meta.xml using template approach
+     */
+    async updateFieldReferenceInObjectXml(objectUri, field, edit) {
+        console.log('🔧 Updating field reference in object XML...');
+        try {
+            // Read current content
+            const content = fs.readFileSync(objectUri.fsPath, 'utf-8');
+            // Find the field block to replace using regex
+            const fieldPattern = new RegExp(`(    <fields>\\s*<fullName>${field.fullName}</fullName>[\\s\\S]*?    </fields>)`, 'g');
+            const match = content.match(fieldPattern);
+            if (!match || match.length === 0) {
+                throw new Error(`Field ${field.fullName} not found in object XML`);
+            }
+            // Generate new field XML
+            const newFieldXml = this.generateFieldXmlTemplate(field);
+            // Replace the old field block with new one
+            const newContent = content.replace(fieldPattern, newFieldXml);
+            // Apply the update
+            const doc = await vscode.workspace.openTextDocument(objectUri);
+            const fullRange = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(doc.lineCount, 0));
+            edit.replace(objectUri, fullRange, newContent);
+            console.log('   ✅ Field reference updated in object XML');
+        }
+        catch (error) {
+            console.error('   ❌ ERROR in updateFieldReferenceInObjectXml:', error);
+            throw error;
+        }
+    }
+    /**
+     * Remove field reference from object-meta.xml using template approach
+     */
+    async removeFieldReferenceFromObjectXml(objectUri, fieldName, edit) {
+        console.log('🔧 Removing field reference from object XML...');
+        try {
+            // Read current content
+            const content = fs.readFileSync(objectUri.fsPath, 'utf-8');
+            // Find and remove the field block
+            const fieldPattern = new RegExp(`    <fields>\\s*<fullName>${fieldName}</fullName>[\\s\\S]*?    </fields>\\s*\\n`, 'g');
+            const newContent = content.replace(fieldPattern, '');
+            // Apply the update
+            const doc = await vscode.workspace.openTextDocument(objectUri);
+            const fullRange = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(doc.lineCount, 0));
+            edit.replace(objectUri, fullRange, newContent);
+            console.log('   ✅ Field reference removed from object XML');
+        }
+        catch (error) {
+            console.error('   ❌ ERROR in removeFieldReferenceFromObjectXml:', error);
+            throw error;
+        }
+    }
+    /**
+     * Apply mutation for classic format (inline fields)
+     */
+    async applyClassicMutation(uri, mutation) {
+        // Read the current file
+        const content = fs.readFileSync(uri.fsPath, 'utf-8');
+        // Create backup
+        await this.createBackup(uri);
+        // Parse as ordered array
+        const parsed = this.parser.parse(content);
+        // Apply the mutation
+        let updated;
+        switch (mutation.type) {
+            case 'field.add':
+                updated = this.addField(parsed, mutation.field);
+                break;
+            case 'field.update':
+                updated = this.updateField(parsed, mutation.field, mutation.originalName);
+                break;
+            case 'field.delete':
+                updated = this.deleteField(parsed, mutation.field.fullName);
+                break;
+            default:
+                return {
+                    success: false,
+                    error: 'Unknown mutation type'
+                };
+        }
+        // Serialize back to XML
+        const newContent = this.serialize(updated);
+        // Apply via WorkspaceEdit for undo/redo support
+        const edit = new vscode.WorkspaceEdit();
+        const fullRange = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(content.split('\n').length, 0));
+        edit.replace(uri, fullRange, newContent);
+        const success = await vscode.workspace.applyEdit(edit);
+        if (success) {
+            // Save the document
+            const doc = await vscode.workspace.openTextDocument(uri);
+            await doc.save();
+            return {
+                success: true,
+                message: `Field ${mutation.type === 'field.add' ? 'added' : mutation.type === 'field.update' ? 'updated' : 'deleted'} successfully`,
+                updatedModel: await this.loadModel(uri)
+            };
+        }
+        else {
+            return {
+                success: false,
+                error: 'Failed to apply workspace edit'
+            };
+        }
+    }
+    /**
+     * Add a new field to the object
+     */
+    addField(parsed, field) {
+        // Find CustomObject element
+        const customObjectIndex = parsed.findIndex((item) => item.CustomObject !== undefined);
+        if (customObjectIndex === -1) {
+            throw new Error('CustomObject element not found');
+        }
+        const customObject = parsed[customObjectIndex].CustomObject;
+        // Build field element
+        const fieldElement = this.buildFieldElement(field);
+        // Add to fields array
+        if (!Array.isArray(customObject)) {
+            throw new Error('Invalid CustomObject structure');
+        }
+        // Find where to insert the field (after other fields or at appropriate position)
+        let insertIndex = -1;
+        for (let i = 0; i < customObject.length; i++) {
+            if (customObject[i].fields !== undefined) {
+                insertIndex = i + 1; // Insert after last field
+            }
+        }
+        if (insertIndex === -1) {
+            // No fields yet, insert after label or at beginning
+            insertIndex = customObject.findIndex((item) => item.label !== undefined);
+            if (insertIndex !== -1) {
+                insertIndex++;
+            }
+            else {
+                insertIndex = 0;
+            }
+        }
+        customObject.splice(insertIndex, 0, { fields: [fieldElement] });
+        return parsed;
+    }
+    /**
+     * Update an existing field
+     */
+    updateField(parsed, field, originalName) {
+        const customObjectIndex = parsed.findIndex((item) => item.CustomObject !== undefined);
+        if (customObjectIndex === -1) {
+            throw new Error('CustomObject element not found');
+        }
+        const customObject = parsed[customObjectIndex].CustomObject;
+        const fieldName = originalName || field.fullName;
+        // Find the field to update
+        let fieldFound = false;
+        for (let i = 0; i < customObject.length; i++) {
+            if (customObject[i].fields !== undefined) {
+                const fields = customObject[i].fields;
+                if (!Array.isArray(fields)) {
+                    continue;
+                }
+                for (let j = 0; j < fields.length; j++) {
+                    const fieldObj = fields[j];
+                    // Find fullName element
+                    const fullNameIndex = fieldObj.findIndex((item) => item.fullName !== undefined);
+                    if (fullNameIndex !== -1 && fieldObj[fullNameIndex].fullName[0]['#text'] === fieldName) {
+                        // Replace the entire field
+                        customObject[i].fields[j] = this.buildFieldElement(field);
+                        fieldFound = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!fieldFound) {
+            throw new Error(`Field ${fieldName} not found`);
+        }
+        return parsed;
+    }
+    /**
+     * Delete a field
+     */
+    deleteField(parsed, fieldName) {
+        const customObjectIndex = parsed.findIndex((item) => item.CustomObject !== undefined);
+        if (customObjectIndex === -1) {
+            throw new Error('CustomObject element not found');
+        }
+        const customObject = parsed[customObjectIndex].CustomObject;
+        // Find and remove the field
+        for (let i = 0; i < customObject.length; i++) {
+            if (customObject[i].fields !== undefined) {
+                const fields = customObject[i].fields;
+                if (!Array.isArray(fields)) {
+                    continue;
+                }
+                for (let j = 0; j < fields.length; j++) {
+                    const fieldObj = fields[j];
+                    const fullNameIndex = fieldObj.findIndex((item) => item.fullName !== undefined);
+                    if (fullNameIndex !== -1 && fieldObj[fullNameIndex].fullName[0]['#text'] === fieldName) {
+                        // Remove this field
+                        customObject[i].fields.splice(j, 1);
+                        // If no more fields in this fields element, remove it
+                        if (customObject[i].fields.length === 0) {
+                            customObject.splice(i, 1);
+                        }
+                        return parsed;
+                    }
+                }
+            }
+        }
+        throw new Error(`Field ${fieldName} not found`);
+    }
+    /**
+     * Build a field element in the correct format for XML serialization
+     */
+    buildFieldElement(field) {
+        const elements = [];
+        // Add fullName first
+        elements.push({ fullName: [{ '#text': field.fullName }] });
+        // Add description if present
+        if (field.description) {
+            elements.push({ description: [{ '#text': field.description }] });
+        }
+        // Add externalId if true
+        if (field.externalId) {
+            elements.push({ externalId: [{ '#text': 'true' }] });
+        }
+        // Add label
+        if (field.label) {
+            elements.push({ label: [{ '#text': field.label }] });
+        }
+        // Add length for text fields
+        if (field.length && (field.type === 'Text' || field.type === 'LongTextArea')) {
+            elements.push({ length: [{ '#text': String(field.length) }] });
+        }
+        // Add precision and scale for numeric fields
+        if (field.precision && (field.type === 'Number' || field.type === 'Currency' || field.type === 'Percent')) {
+            elements.push({ precision: [{ '#text': String(field.precision) }] });
+            if (field.scale !== undefined) {
+                elements.push({ scale: [{ '#text': String(field.scale) }] });
+            }
+        }
+        // Add referenceTo for relationship fields
+        if (field.referenceTo && (field.type === 'Lookup' || field.type === 'MasterDetail')) {
+            elements.push({ referenceTo: [{ '#text': field.referenceTo }] });
+        }
+        // Add relationshipLabel
+        if (field.relationshipLabel) {
+            elements.push({ relationshipLabel: [{ '#text': field.relationshipLabel }] });
+        }
+        // Add relationshipName
+        if (field.relationshipName) {
+            elements.push({ relationshipName: [{ '#text': field.relationshipName }] });
+        }
+        // Add required
+        if (field.required) {
+            elements.push({ required: [{ '#text': 'true' }] });
+        }
+        // Add type
+        elements.push({ type: [{ '#text': field.type }] });
+        // Add unique if true
+        if (field.unique) {
+            elements.push({ unique: [{ '#text': 'true' }] });
+        }
+        return elements;
+    }
+    getFormSchema(context) {
+        const isUpdate = context.operation === 'update';
+        return {
+            type: 'object',
+            properties: {
+                fullName: {
+                    type: 'string',
+                    title: 'API Name',
+                    description: 'Must end with __c (e.g., MyField__c)',
+                    required: true,
+                    pattern: '^[A-Za-z][A-Za-z0-9_]*__c$'
+                },
+                label: {
+                    type: 'string',
+                    title: 'Label',
+                    description: 'Display name for the field',
+                    required: true
+                },
+                type: {
+                    type: 'string',
+                    title: 'Field Type',
+                    enum: [
+                        'Text',
+                        'LongTextArea',
+                        'Number',
+                        'Currency',
+                        'Percent',
+                        'Date',
+                        'DateTime',
+                        'Checkbox',
+                        'Picklist',
+                        'Email',
+                        'Phone',
+                        'Url',
+                        'Lookup',
+                        'MasterDetail'
+                    ],
+                    required: true
+                },
+                required: {
+                    type: 'boolean',
+                    title: 'Required',
+                    default: false
+                },
+                description: {
+                    type: 'string',
+                    title: 'Description',
+                    description: 'Help text for this field'
+                },
+                length: {
+                    type: 'number',
+                    title: 'Length',
+                    description: 'For Text and LongTextArea fields',
+                    dependsOn: 'type',
+                    showWhen: ['Text', 'LongTextArea']
+                },
+                precision: {
+                    type: 'number',
+                    title: 'Precision',
+                    description: 'Total number of digits',
+                    dependsOn: 'type',
+                    showWhen: ['Number', 'Currency', 'Percent']
+                },
+                scale: {
+                    type: 'number',
+                    title: 'Scale',
+                    description: 'Number of decimal places',
+                    dependsOn: 'type',
+                    showWhen: ['Number', 'Currency', 'Percent']
+                },
+                referenceTo: {
+                    type: 'string',
+                    title: 'Reference To',
+                    description: 'The object this field references',
+                    dependsOn: 'type',
+                    showWhen: ['Lookup', 'MasterDetail'],
+                    required: true
+                },
+                relationshipName: {
+                    type: 'string',
+                    title: 'Relationship Name',
+                    description: 'API name for the relationship',
+                    dependsOn: 'type',
+                    showWhen: ['Lookup', 'MasterDetail']
+                },
+                relationshipLabel: {
+                    type: 'string',
+                    title: 'Relationship Label',
+                    description: 'Display name for the relationship',
+                    dependsOn: 'type',
+                    showWhen: ['Lookup', 'MasterDetail']
+                },
+                externalId: {
+                    type: 'boolean',
+                    title: 'External ID',
+                    default: false
+                },
+                unique: {
+                    type: 'boolean',
+                    title: 'Unique',
+                    default: false
+                }
+            },
+            required: ['fullName', 'label', 'type']
+        };
+    }
+    serialize(model) {
+        // Add XML declaration
+        const xmlDeclaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
+        const xmlContent = this.builder.build(model);
+        return xmlDeclaration + xmlContent;
+    }
+    /**
+     * Generate standalone field XML for SFDX format
+     */
+    generateFieldXml(field) {
+        const xmlDeclaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
+        let xml = '<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">\n';
+        // Add fullName
+        xml += `    <fullName>${field.fullName}</fullName>\n`;
+        // Add description if present
+        if (field.description) {
+            xml += `    <description>${this.escapeXml(field.description)}</description>\n`;
+        }
+        // Add externalId
+        xml += `    <externalId>${field.externalId ? 'true' : 'false'}</externalId>\n`;
+        // Add label
+        if (field.label) {
+            xml += `    <label>${this.escapeXml(field.label)}</label>\n`;
+        }
+        // Add length for text fields
+        if (field.length && (field.type === 'Text' || field.type === 'LongTextArea')) {
+            xml += `    <length>${field.length}</length>\n`;
+        }
+        // Add precision and scale for numeric fields
+        if (field.precision && (field.type === 'Number' || field.type === 'Currency' || field.type === 'Percent')) {
+            xml += `    <precision>${field.precision}</precision>\n`;
+            if (field.scale !== undefined) {
+                xml += `    <scale>${field.scale}</scale>\n`;
+            }
+        }
+        // Add referenceTo for relationship fields
+        if (field.referenceTo && (field.type === 'Lookup' || field.type === 'MasterDetail')) {
+            xml += `    <referenceTo>${field.referenceTo}</referenceTo>\n`;
+        }
+        // Add relationshipLabel
+        if (field.relationshipLabel) {
+            xml += `    <relationshipLabel>${this.escapeXml(field.relationshipLabel)}</relationshipLabel>\n`;
+        }
+        // Add relationshipName
+        if (field.relationshipName) {
+            xml += `    <relationshipName>${field.relationshipName}</relationshipName>\n`;
+        }
+        // Add relationshipOrder for relationship fields (default to 0)
+        if (field.type === 'Lookup' || field.type === 'MasterDetail') {
+            xml += `    <relationshipOrder>0</relationshipOrder>\n`;
+        }
+        // Add required
+        xml += `    <required>${field.required ? 'true' : 'false'}</required>\n`;
+        // Add track fields (standard for SFDX)
+        xml += `    <trackFeedHistory>false</trackFeedHistory>\n`;
+        xml += `    <trackHistory>false</trackHistory>\n`;
+        xml += `    <trackTrending>false</trackTrending>\n`;
+        // Add type
+        xml += `    <type>${field.type}</type>\n`;
+        // Add unique if true
+        if (field.unique) {
+            xml += `    <unique>true</unique>\n`;
+        }
+        xml += '</CustomField>\n';
+        return xmlDeclaration + xml;
+    }
+    /**
+     * Escape XML special characters
+     */
+    escapeXml(text) {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
+    }
+    /**
+     * Create a backup of the file before modifying
+     */
+    async createBackup(uri) {
+        const backupPath = uri.fsPath + '.bak';
+        // Only create backup if it doesn't exist
+        if (!fs.existsSync(backupPath)) {
+            const content = fs.readFileSync(uri.fsPath, 'utf-8');
+            fs.writeFileSync(backupPath, content, 'utf-8');
+        }
+    }
+}
+exports.ObjectEditor = ObjectEditor;
+
+
+/***/ }),
+/* 74 */
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.isFieldMutation = isFieldMutation;
+exports.createFieldMutation = createFieldMutation;
+/**
+ * Type guards
+ */
+function isFieldMutation(mutation) {
+    return mutation.artifactType === 'object' &&
+        (mutation.type === 'field.add' || mutation.type === 'field.update' || mutation.type === 'field.delete');
+}
+/**
+ * Helper to create a field mutation
+ */
+function createFieldMutation(type, objectName, field, originalName) {
+    return {
+        type,
+        artifactType: 'object',
+        objectName,
+        field,
+        originalName
+    };
+}
+
+
+/***/ }),
+/* 75 */
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ValidationPatterns = void 0;
+exports.validationSuccess = validationSuccess;
+exports.validationError = validationError;
+exports.combineValidation = combineValidation;
+/**
+ * Create a successful validation result
+ */
+function validationSuccess() {
+    return {
+        valid: true,
+        errors: []
+    };
+}
+/**
+ * Create a failed validation result
+ */
+function validationError(field, message, severity = 'error') {
+    return {
+        valid: false,
+        errors: [{ field, message, severity }]
+    };
+}
+/**
+ * Combine multiple validation results
+ */
+function combineValidation(...results) {
+    const errors = [];
+    for (const result of results) {
+        errors.push(...result.errors);
+    }
+    return {
+        valid: errors.filter(e => e.severity === 'error').length === 0,
+        errors
+    };
+}
+/**
+ * Common validation patterns
+ */
+class ValidationPatterns {
+    /**
+     * Validate that a string is a valid API name
+     */
+    static validateApiName(name) {
+        if (!name) {
+            return validationError('fullName', 'Field name is required');
+        }
+        if (!this.API_NAME.test(name)) {
+            return validationError('fullName', 'Field name must start with a letter, contain only letters, numbers, and underscores, and end with __c');
+        }
+        return validationSuccess();
+    }
+    /**
+     * Validate that a label is present
+     */
+    static validateLabel(label) {
+        if (!label || !label.trim()) {
+            return validationError('label', 'Field label is required');
+        }
+        return validationSuccess();
+    }
+    /**
+     * Validate field length
+     */
+    static validateLength(length, fieldType) {
+        if (fieldType === 'Text' || fieldType === 'LongTextArea') {
+            if (!length || length <= 0) {
+                return validationError('length', 'Length must be greater than 0');
+            }
+            if (fieldType === 'Text' && length > 255) {
+                return validationError('length', 'Text field length cannot exceed 255');
+            }
+            if (fieldType === 'LongTextArea' && length > 131072) {
+                return validationError('length', 'Long Text Area length cannot exceed 131,072');
+            }
+        }
+        return validationSuccess();
+    }
+    /**
+     * Validate precision and scale for numeric fields
+     */
+    static validatePrecisionScale(precision, scale, fieldType) {
+        if (fieldType === 'Number' || fieldType === 'Currency' || fieldType === 'Percent') {
+            if (!precision || precision <= 0) {
+                return validationError('precision', 'Precision is required for numeric fields');
+            }
+            if (precision > 18) {
+                return validationError('precision', 'Precision cannot exceed 18');
+            }
+            if (scale !== undefined && (scale < 0 || scale > precision)) {
+                return validationError('scale', 'Scale must be between 0 and precision');
+            }
+        }
+        return validationSuccess();
+    }
+    /**
+     * Validate relationship fields
+     */
+    static validateRelationship(referenceTo, fieldType) {
+        if (fieldType === 'MasterDetail' || fieldType === 'Lookup') {
+            if (!referenceTo || !referenceTo.trim()) {
+                return validationError('referenceTo', `${fieldType} fields must reference another object`);
+            }
+        }
+        return validationSuccess();
+    }
+}
+exports.ValidationPatterns = ValidationPatterns;
+/**
+ * Validate Salesforce API name (custom field)
+ * Must start with letter, contain only alphanumeric and underscore, end with __c
+ */
+ValidationPatterns.API_NAME = /^[A-Za-z][A-Za-z0-9_]*__c$/;
+/**
+ * Validate label (any non-empty string)
+ */
+ValidationPatterns.LABEL = /^.+$/;
+/**
+ * Validate numeric values
+ */
+ValidationPatterns.NUMERIC = /^\d+$/;
+
 
 /***/ })
 /******/ 	]);

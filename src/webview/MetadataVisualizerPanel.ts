@@ -2,6 +2,11 @@ import * as vscode from 'vscode';
 import { SalesforceObject } from '../parser/ObjectParser';
 import { ERDPanel } from './ERDPanel';
 
+// Forward declaration to avoid circular dependency
+interface IPreviewManager {
+  handleWebviewMessage(message: any): Promise<void>;
+}
+
 /**
  * Main panel for visualizing Salesforce metadata
  * Supports multiple visualization types (ERD, flows, validation rules, etc.)
@@ -11,20 +16,33 @@ export class MetadataVisualizerPanel {
   private readonly _panel: vscode.WebviewPanel;
   private readonly _erdPanel: ERDPanel;
   private _disposables: vscode.Disposable[] = [];
+  private _previewManager?: IPreviewManager;
 
-  private constructor(panel: vscode.WebviewPanel) {
+  private constructor(panel: vscode.WebviewPanel, previewManager?: IPreviewManager) {
     this._panel = panel;
     this._erdPanel = new ERDPanel();
+    this._previewManager = previewManager;
 
     // Handle panel disposal
     this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
+
+    // Handle messages from webview
+    this._panel.webview.onDidReceiveMessage(
+      async (message) => {
+        if (this._previewManager) {
+          await this._previewManager.handleWebviewMessage(message);
+        }
+      },
+      null,
+      this._disposables
+    );
   }
 
   /**
    * Create or show the metadata visualizer panel
    * Always opens in ViewColumn.Two (right side) as a separate section
    */
-  public static createOrShow(extensionUri: vscode.Uri): MetadataVisualizerPanel {
+  public static createOrShow(extensionUri: vscode.Uri, previewManager?: IPreviewManager): MetadataVisualizerPanel {
     // Always use ViewColumn.Two for the visualizer - treats it as a separate section
     const column = vscode.ViewColumn.Two;
 
@@ -32,6 +50,10 @@ export class MetadataVisualizerPanel {
     if (MetadataVisualizerPanel.currentPanel) {
       // Use preserveFocus: true to prevent the panel from being selected
       MetadataVisualizerPanel.currentPanel._panel.reveal(column, true);
+      // Update the preview manager reference
+      if (previewManager) {
+        MetadataVisualizerPanel.currentPanel._previewManager = previewManager;
+      }
       return MetadataVisualizerPanel.currentPanel;
     }
 
@@ -48,7 +70,7 @@ export class MetadataVisualizerPanel {
       }
     );
 
-    MetadataVisualizerPanel.currentPanel = new MetadataVisualizerPanel(panel);
+    MetadataVisualizerPanel.currentPanel = new MetadataVisualizerPanel(panel, previewManager);
     return MetadataVisualizerPanel.currentPanel;
   }
 
@@ -344,6 +366,13 @@ export class MetadataVisualizerPanel {
       </body>
       </html>
     `;
+  }
+
+  /**
+   * Post a message to the webview
+   */
+  public postMessage(message: any): void {
+    this._panel.webview.postMessage(message);
   }
 
   public dispose(): void {

@@ -8,6 +8,9 @@ import { FlexipageParser } from '../parser/FlexipageParser';
 import { FlexipagePreviewGenerator } from './FlexipagePreviewGenerator';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 import { LwrServer } from '../server/LwrServer';
+import { EditorRegistry } from '../editing/core/EditorRegistry';
+import { ObjectEditor } from '../editing/object/ObjectEditor';
+import { MetadataMutation } from '../editing/core/mutations';
 
 export class PreviewManager {
   private objectParser: ObjectParser;
@@ -20,6 +23,8 @@ export class PreviewManager {
   private lwrServer?: LwrServer;
   private lwrServerPort: number = 3333;
   private context: vscode.ExtensionContext;
+  private editorRegistry: EditorRegistry;
+  private currentDocumentUri?: vscode.Uri;
 
   constructor(context: vscode.ExtensionContext) {
     this.context = context;
@@ -28,6 +33,10 @@ export class PreviewManager {
     this.flowDiagramGenerator = new FlowDiagramGenerator();
     this.flexipageParser = new FlexipageParser();
     this.flexipagePreviewGenerator = new FlexipagePreviewGenerator();
+    
+    // Initialize editor registry
+    this.editorRegistry = new EditorRegistry();
+    this.editorRegistry.register(new ObjectEditor());
   }
 
   /**
@@ -128,6 +137,9 @@ export class PreviewManager {
   ): Promise<void> {
     const filePath = documentUri.fsPath;
     console.log('🔍 showPreview called for:', filePath);
+    
+    // Store current document URI for editing operations
+    this.currentDocumentUri = documentUri;
 
     // Check if it's an LWC file
     const isLwc = this.isLwcFile(filePath);
@@ -154,8 +166,8 @@ export class PreviewManager {
 
     // Otherwise, handle as object file
     console.log('✅ Detected as Object file');
-    // Create or show the panel
-    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    // Create or show the panel with message handler
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri, this);
     panel.showLoading();
 
     // Scan workspace for all objects
@@ -208,7 +220,7 @@ export class PreviewManager {
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri
   ): Promise<void> {
-    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri, this);
     panel.showLoading();
 
     try {
@@ -410,6 +422,167 @@ export class PreviewManager {
   }
 
   /**
+   * Handle messages from webview
+   */
+  public async handleWebviewMessage(message: any): Promise<void> {
+    const panel = MetadataVisualizerPanel.currentPanel;
+    if (!panel) {
+      return;
+    }
+
+    try {
+      switch (message.type) {
+        case 'edit.open':
+          await this.handleEditOpen(message.payload, panel);
+          break;
+        
+        case 'field.add':
+        case 'field.update':
+          await this.handleFieldMutation(message.type, message.payload, panel);
+          break;
+
+        case 'edit.getSchema':
+          await this.handleGetSchema(message.payload, panel);
+          break;
+
+        default:
+          console.warn('Unknown message type:', message.type);
+      }
+    } catch (error) {
+      console.error('Error handling webview message:', error);
+      panel.postMessage({
+        type: 'error',
+        payload: {
+          message: error instanceof Error ? error.message : String(error)
+        }
+      });
+    }
+  }
+
+  /**
+   * Handle edit open request
+   */
+  private async handleEditOpen(payload: any, panel: MetadataVisualizerPanel): Promise<void> {
+    const { artifactType, objectName } = payload;
+
+    if (!this.currentDocumentUri) {
+      throw new Error('No document URI available');
+    }
+
+    // Check if it's a standard object (cannot edit)
+    const obj = this.allObjects.find(o => o.name === objectName);
+    if (obj && !obj.name.endsWith('__c')) {
+      panel.postMessage({
+        type: 'edit.blocked',
+        payload: {
+          reason: 'Standard objects cannot be edited',
+          objectName
+        }
+      });
+      return;
+    }
+
+    // Get the editor
+    const editor = this.editorRegistry.getEditorByType(artifactType);
+    if (!editor) {
+      throw new Error(`No editor found for artifact type: ${artifactType}`);
+    }
+
+    // Get form schema
+    const schema = editor.getFormSchema({
+      operation: 'add',
+      artifactType,
+      metadata: obj
+    });
+
+    // Send schema to webview
+    panel.postMessage({
+      type: 'edit.schema',
+      payload: {
+        schema,
+        objectName,
+        artifactType
+      }
+    });
+  }
+
+  /**
+   * Handle field mutation (add/update)
+   */
+  private async handleFieldMutation(type: string, payload: any, panel: MetadataVisualizerPanel): Promise<void> {
+    if (!this.currentDocumentUri) {
+      throw new Error('No document URI available');
+    }
+
+    const mutation: MetadataMutation = {
+      type,
+      artifactType: 'object',
+      ...payload
+    };
+
+    // Apply the mutation
+    const result = await this.editorRegistry.applyMutation(this.currentDocumentUri, mutation);
+
+    if (result.success) {
+      // Refresh the preview
+      await this.scanWorkspace();
+      
+      if (this.allObjects.length > 0) {
+        panel.showERD(this.allObjects, this.currentHighlightedObject);
+      }
+
+      // Send success message
+      panel.postMessage({
+        type: 'edit.applyResult',
+        payload: {
+          success: true,
+          message: result.message
+        }
+      });
+
+      // Show VS Code notification
+      vscode.window.showInformationMessage(result.message || 'Field saved successfully');
+    } else {
+      // Send error message
+      panel.postMessage({
+        type: 'edit.applyResult',
+        payload: {
+          success: false,
+          error: result.error
+        }
+      });
+    }
+  }
+
+  /**
+   * Handle get schema request
+   */
+  private async handleGetSchema(payload: any, panel: MetadataVisualizerPanel): Promise<void> {
+    const { artifactType, operation, objectName } = payload;
+
+    const editor = this.editorRegistry.getEditorByType(artifactType);
+    if (!editor) {
+      throw new Error(`No editor found for artifact type: ${artifactType}`);
+    }
+
+    const schema = editor.getFormSchema({
+      operation,
+      artifactType,
+      metadata: this.allObjects.find(o => o.name === objectName)
+    });
+
+    panel.postMessage({
+      type: 'edit.schema',
+      payload: {
+        schema,
+        objectName,
+        artifactType,
+        operation
+      }
+    });
+  }
+
+  /**
    * Dispose resources (cleanup)
    */
   public dispose(): void {
@@ -417,6 +590,7 @@ export class PreviewManager {
       this.lwrServer.stop();
       this.lwrServer = undefined;
     }
+    this.editorRegistry.dispose();
   }
 }
 

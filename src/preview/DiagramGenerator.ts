@@ -806,6 +806,177 @@ export class DiagramGenerator {
             background: #2d3748;
             box-shadow: 0 0 6px rgba(168, 85, 247, 0.4), 0 0 12px rgba(168, 85, 247, 0.2);
           }
+
+          /* Edit Modal Styles */
+          #edit-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+          }
+
+          #edit-modal-overlay.active {
+            display: flex;
+          }
+
+          #edit-modal {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+          }
+
+          #edit-modal h2 {
+            margin: 0 0 20px 0;
+            color: #4fc3f7;
+            font-size: 24px;
+          }
+
+          .form-group {
+            margin-bottom: 20px;
+          }
+
+          .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #e0e0e0;
+            font-weight: 600;
+            font-size: 14px;
+          }
+
+          .form-group label .required {
+            color: #f44336;
+            margin-left: 4px;
+          }
+
+          .form-group input,
+          .form-group select,
+          .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 14px;
+            font-family: inherit;
+            transition: all 0.2s;
+          }
+
+          .form-group input:focus,
+          .form-group select:focus,
+          .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+          }
+
+          .form-group .help-text {
+            margin-top: 6px;
+            color: #9e9e9e;
+            font-size: 12px;
+          }
+
+          .form-group.hidden {
+            display: none;
+          }
+
+          .form-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 30px;
+          }
+
+          .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+
+          .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+          }
+
+          .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+          }
+
+          .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+
+          .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+          }
+
+          .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+          }
+
+          .error-message {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid #f44336;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+            color: #f44336;
+            font-size: 14px;
+            display: none;
+          }
+
+          .error-message.show {
+            display: block;
+          }
+
+          /* Pencil Edit Icon */
+          .edit-icon {
+            display: none;
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            cursor: pointer;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 16px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transition: all 0.2s;
+            z-index: 10;
+          }
+
+          .edit-icon:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+          }
+
+          .edit-icon.show {
+            display: flex;
+          }
         </style>
       </head>
       <body>
@@ -835,6 +1006,111 @@ ${erdDiagram}
           <div id="field-details-panel">
             <button class="close-button" onclick="closeFieldDetails()">✕ Close</button>
             <div class="panel-content"></div>
+          </div>
+        </div>
+
+        <!-- Edit Modal -->
+        <div id="edit-modal-overlay" onclick="closeEditModal(event)">
+          <div id="edit-modal" onclick="event.stopPropagation()">
+            <h2 id="modal-title">Add Field</h2>
+            <div class="error-message" id="edit-error"></div>
+            <form id="edit-form" onsubmit="handleFormSubmit(event)">
+              <div class="form-group">
+                <label for="field-fullName">API Name <span class="required">*</span></label>
+                <input type="text" id="field-fullName" name="fullName" required 
+                       pattern="^[A-Za-z][A-Za-z0-9_]*__c$" 
+                       placeholder="e.g., MyField__c">
+                <div class="help-text">Must start with a letter and end with __c</div>
+              </div>
+
+              <div class="form-group">
+                <label for="field-label">Label <span class="required">*</span></label>
+                <input type="text" id="field-label" name="label" required placeholder="e.g., My Field">
+              </div>
+
+              <div class="form-group">
+                <label for="field-type">Field Type <span class="required">*</span></label>
+                <select id="field-type" name="type" required onchange="handleTypeChange()">
+                  <option value="">-- Select Type --</option>
+                  <option value="Text">Text</option>
+                  <option value="LongTextArea">Long Text Area</option>
+                  <option value="Number">Number</option>
+                  <option value="Currency">Currency</option>
+                  <option value="Percent">Percent</option>
+                  <option value="Date">Date</option>
+                  <option value="DateTime">Date/Time</option>
+                  <option value="Checkbox">Checkbox</option>
+                  <option value="Picklist">Picklist</option>
+                  <option value="Email">Email</option>
+                  <option value="Phone">Phone</option>
+                  <option value="Url">URL</option>
+                  <option value="Lookup">Lookup Relationship</option>
+                  <option value="MasterDetail">Master-Detail Relationship</option>
+                </select>
+              </div>
+
+              <div class="form-group" id="field-length-group">
+                <label for="field-length">Length</label>
+                <input type="number" id="field-length" name="length" min="1" placeholder="255">
+              </div>
+
+              <div class="form-group" id="field-precision-group">
+                <label for="field-precision">Precision</label>
+                <input type="number" id="field-precision" name="precision" min="1" max="18" placeholder="18">
+              </div>
+
+              <div class="form-group" id="field-scale-group">
+                <label for="field-scale">Scale</label>
+                <input type="number" id="field-scale" name="scale" min="0" placeholder="2">
+              </div>
+
+              <div class="form-group" id="field-referenceTo-group">
+                <label for="field-referenceTo">Reference To <span class="required">*</span></label>
+                <input type="text" id="field-referenceTo" name="referenceTo" placeholder="e.g., Account">
+                <div class="help-text">The object this field references</div>
+              </div>
+
+              <div class="form-group" id="field-relationshipName-group">
+                <label for="field-relationshipName">Relationship Name</label>
+                <input type="text" id="field-relationshipName" name="relationshipName" placeholder="e.g., Account">
+              </div>
+
+              <div class="form-group" id="field-relationshipLabel-group">
+                <label for="field-relationshipLabel">Relationship Label</label>
+                <input type="text" id="field-relationshipLabel" name="relationshipLabel" placeholder="e.g., Accounts">
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-required" name="required">
+                  Required
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-externalId" name="externalId">
+                  External ID
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="field-unique" name="unique">
+                  Unique
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="field-description">Description</label>
+                <textarea id="field-description" name="description" rows="3" placeholder="Optional description"></textarea>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="save-btn">Save Field</button>
+              </div>
+            </form>
           </div>
         </div>
 
@@ -1657,6 +1933,237 @@ ${erdDiagram}
             
             console.log('✅ Finished processing all class diagram boxes');
           }, 1500);
+
+          // ==================== EDIT FUNCTIONALITY ====================
+          
+          // VS Code API for messaging
+          const vscode = acquireVsCodeApi();
+          let currentEditObject = null;
+
+          // Listen for messages from extension
+          window.addEventListener('message', (event) => {
+            const message = event.data;
+            console.log('Received message from extension:', message);
+
+            switch (message.type) {
+              case 'edit.schema':
+                // Schema received, form is ready (already rendered in HTML)
+                break;
+              
+              case 'edit.applyResult':
+                handleApplyResult(message.payload);
+                break;
+              
+              case 'edit.blocked':
+                showError('Standard objects cannot be edited. This feature only works with custom objects.');
+                break;
+              
+              case 'error':
+                showError(message.payload.message);
+                break;
+            }
+          });
+
+          // Open edit modal for a specific object
+          function openEditModal(objectName) {
+            const obj = objectDataMap[objectName];
+            if (!obj) {
+              console.error('Object not found:', objectName);
+              return;
+            }
+
+            currentEditObject = objectName;
+            
+            // Check if it's a standard object
+            if (!objectName.endsWith('__c')) {
+              showError('Standard objects cannot be edited. This feature only works with custom objects.');
+              return;
+            }
+
+            // Reset form
+            document.getElementById('edit-form').reset();
+            document.getElementById('modal-title').textContent = \`Add Field to \${objectName}\`;
+            hideError();
+
+            // Show type-specific fields
+            handleTypeChange();
+
+            // Show modal
+            document.getElementById('edit-modal-overlay').classList.add('active');
+          }
+
+          // Close edit modal
+          function closeEditModal(event) {
+            if (event && event.target.id !== 'edit-modal-overlay') {
+              return;
+            }
+            document.getElementById('edit-modal-overlay').classList.remove('active');
+            currentEditObject = null;
+            hideError();
+          }
+
+          // Handle field type change to show/hide conditional fields
+          function handleTypeChange() {
+            const type = document.getElementById('field-type').value;
+            
+            // Hide all conditional fields first
+            document.getElementById('field-length-group').classList.add('hidden');
+            document.getElementById('field-precision-group').classList.add('hidden');
+            document.getElementById('field-scale-group').classList.add('hidden');
+            document.getElementById('field-referenceTo-group').classList.add('hidden');
+            document.getElementById('field-relationshipName-group').classList.add('hidden');
+            document.getElementById('field-relationshipLabel-group').classList.add('hidden');
+
+            // Show relevant fields based on type
+            if (type === 'Text' || type === 'LongTextArea') {
+              document.getElementById('field-length-group').classList.remove('hidden');
+              document.getElementById('field-length').required = true;
+            } else {
+              document.getElementById('field-length').required = false;
+            }
+
+            if (type === 'Number' || type === 'Currency' || type === 'Percent') {
+              document.getElementById('field-precision-group').classList.remove('hidden');
+              document.getElementById('field-scale-group').classList.remove('hidden');
+              document.getElementById('field-precision').required = true;
+            } else {
+              document.getElementById('field-precision').required = false;
+            }
+
+            if (type === 'Lookup' || type === 'MasterDetail') {
+              document.getElementById('field-referenceTo-group').classList.remove('hidden');
+              document.getElementById('field-relationshipName-group').classList.remove('hidden');
+              document.getElementById('field-relationshipLabel-group').classList.remove('hidden');
+              document.getElementById('field-referenceTo').required = true;
+            } else {
+              document.getElementById('field-referenceTo').required = false;
+            }
+          }
+
+          // Handle form submission
+          function handleFormSubmit(event) {
+            event.preventDefault();
+
+            if (!currentEditObject) {
+              showError('No object selected');
+              return;
+            }
+
+            // Disable save button
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            // Collect form data
+            const formData = new FormData(event.target);
+            const field = {
+              fullName: formData.get('fullName'),
+              label: formData.get('label'),
+              type: formData.get('type'),
+              required: formData.get('required') === 'on',
+              externalId: formData.get('externalId') === 'on',
+              unique: formData.get('unique') === 'on',
+              description: formData.get('description') || undefined
+            };
+
+            // Add type-specific fields
+            if (field.type === 'Text' || field.type === 'LongTextArea') {
+              const length = formData.get('length');
+              if (length) field.length = parseInt(length);
+            }
+
+            if (field.type === 'Number' || field.type === 'Currency' || field.type === 'Percent') {
+              const precision = formData.get('precision');
+              const scale = formData.get('scale');
+              if (precision) field.precision = parseInt(precision);
+              if (scale) field.scale = parseInt(scale);
+            }
+
+            if (field.type === 'Lookup' || field.type === 'MasterDetail') {
+              field.referenceTo = formData.get('referenceTo');
+              field.relationshipName = formData.get('relationshipName') || undefined;
+              field.relationshipLabel = formData.get('relationshipLabel') || undefined;
+            }
+
+            // Send mutation to extension
+            vscode.postMessage({
+              type: 'field.add',
+              payload: {
+                objectName: currentEditObject,
+                field: field
+              }
+            });
+          }
+
+          // Handle result from extension
+          function handleApplyResult(result) {
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Field';
+
+            if (result.success) {
+              // Close modal
+              closeEditModal();
+              hideError();
+              
+              // The diagram will be automatically refreshed by the extension
+            } else {
+              // Show error
+              showError(result.error || 'Failed to save field');
+            }
+          }
+
+          // Show error message
+          function showError(message) {
+            const errorEl = document.getElementById('edit-error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+          }
+
+          // Hide error message
+          function hideError() {
+            const errorEl = document.getElementById('edit-error');
+            errorEl.textContent = '';
+            errorEl.classList.remove('show');
+          }
+
+          // Add edit button to field details panel header
+          function addEditButtonToPanel(objectName) {
+            const panelHeader = document.querySelector('.panel-header');
+            if (!panelHeader) return;
+
+            // Remove existing edit button if any
+            const existingBtn = panelHeader.querySelector('.edit-object-btn');
+            if (existingBtn) {
+              existingBtn.remove();
+            }
+
+            // Only add edit button for custom objects
+            if (!objectName.endsWith('__c')) {
+              return;
+            }
+
+            // Add edit button
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-primary edit-object-btn';
+            editBtn.textContent = '➕ Add Field';
+            editBtn.style.marginTop = '15px';
+            editBtn.style.width = '100%';
+            editBtn.onclick = () => openEditModal(objectName);
+            
+            panelHeader.appendChild(editBtn);
+          }
+
+          // Modify showFieldDetails to add edit button
+          const originalShowFieldDetails = showFieldDetails;
+          showFieldDetails = function(objectName) {
+            originalShowFieldDetails(objectName);
+            
+            // Add edit button after panel is populated
+            setTimeout(() => {
+              addEditButtonToPanel(objectName);
+            }, 100);
+          };
         </script>
       </body>
       </html>

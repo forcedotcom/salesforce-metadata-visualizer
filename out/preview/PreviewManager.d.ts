@@ -10,6 +10,8 @@ export declare class PreviewManager {
     private lwrServer?;
     private lwrServerPort;
     private context;
+    private editorRegistry;
+    private currentDocumentUri?;
     constructor(context: vscode.ExtensionContext);
     /**
      * Initialize LWR server for LWC preview
@@ -76,6 +78,22 @@ export declare class PreviewManager {
      * Extract LWC component info from file path
      */
     private getLwcComponentInfoFromPath;
+    /**
+     * Handle messages from webview
+     */
+    handleWebviewMessage(message: any): Promise<void>;
+    /**
+     * Handle edit open request
+     */
+    private handleEditOpen;
+    /**
+     * Handle field mutation (add/update)
+     */
+    private handleFieldMutation;
+    /**
+     * Handle get schema request
+     */
+    private handleGetSchema;
     /**
      * Dispose resources (cleanup)
      */

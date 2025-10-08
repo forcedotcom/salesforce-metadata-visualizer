@@ -87,14 +87,11 @@ export function activate(context: vscode.ExtensionContext) {
           } else if (previewManager.isSalesforceFlowFile(editor.document.fileName) || 
                      previewManager.isSalesforceFlexipageFile(editor.document.fileName) ||
                      previewManager.isSalesforceAppFile(editor.document.fileName) ||
-                     previewManager.isPermissionSetFile(editor.document.fileName)) {
-            // Flow, FlexiPage, App, or Permission Set file - show preview
-            console.log('🔍 Switching to Flow/FlexiPage/App/PermissionSet file, showing preview');
+                     previewManager.isPermissionSetFile(editor.document.fileName) ||
+                     previewManager.isSalesforceObjectFile(editor.document.fileName)) {
+            // Flow, FlexiPage, App, Permission Set, or Object file - show preview
+            console.log('🔍 Switching to Flow/FlexiPage/App/PermissionSet/Object file, showing preview');
             await previewManager.showPreview(editor.document.uri, context.extensionUri);
-          } else {
-            // Object file - update highlight
-            console.log('🔍 Switching to Object file, updating highlight');
-            await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
           }
         } else {
           // Show unsupported message if a non-Salesforce file is opened
@@ -112,17 +109,15 @@ export function activate(context: vscode.ExtensionContext) {
       if (previewManager.isSupportedFile(document.fileName)) {
         console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
         
-        // For LWC, flows, flexipages, apps, and permission sets, refresh by showing preview again; for objects, refresh
+        // For all supported metadata types, refresh by showing preview again
         if (previewManager.isLwcFile(document.fileName) ||
             previewManager.isSalesforceFlowFile(document.fileName) || 
             previewManager.isSalesforceFlexipageFile(document.fileName) ||
             previewManager.isSalesforceAppFile(document.fileName) ||
-            previewManager.isPermissionSetFile(document.fileName)) {
-          console.log('🔍 Refreshing LWC/Flow/FlexiPage/App/PermissionSet preview');
+            previewManager.isPermissionSetFile(document.fileName) ||
+            previewManager.isSalesforceObjectFile(document.fileName)) {
+          console.log('🔍 Refreshing LWC/Flow/FlexiPage/App/PermissionSet/Object preview');
           await previewManager.showPreview(document.uri, context.extensionUri);
-        } else {
-          console.log('🔍 Refreshing Object preview');
-          await previewManager.refreshPreview(context.extensionUri);
         }
       }
     }

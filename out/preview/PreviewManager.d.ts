@@ -7,6 +7,7 @@ export declare class PreviewManager {
     private flexipagePreviewGenerator;
     private appParser;
     private appPreviewGenerator;
+    private permissionSetParser;
     private allObjects;
     private currentHighlightedObject?;
     private lwrServer?;
@@ -43,6 +44,10 @@ export declare class PreviewManager {
      */
     showAppPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
+     * Show preview for a Permission Set file
+     */
+    showPermissionSetPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
+    /**
      * Refresh the preview (rescan workspace)
      */
     refreshPreview(extensionUri: vscode.Uri): Promise<void>;
@@ -70,6 +75,10 @@ export declare class PreviewManager {
      * Check if a file is a Salesforce Custom Application file
      */
     isSalesforceAppFile(filePath: string): boolean;
+    /**
+     * Check if a file is a Permission Set file
+     */
+    isPermissionSetFile(filePath: string): boolean;
     /**
      * Check if a file is an LWC file
      */

@@ -102,6 +102,14 @@ export class MetadataVisualizerPanel {
     this._panel.webview.html = flexiHTML;
   }
 
+  /**
+   * Show LWC interactive preview
+   */
+  public showLwcPreview(previewUrl: string, componentName: string): void {
+    this._panel.title = `⚡ ${componentName} - LWC Preview`;
+    this._panel.webview.html = this.getLwcPreviewHTML(previewUrl, componentName);
+  }
+
   private getLoadingHTML(): string {
     return `
       <!DOCTYPE html>
@@ -292,6 +300,47 @@ export class MetadataVisualizerPanel {
           <h2>Preview is not supported yet</h2>
           <p>The Salesforce Metadata Visualizer does not support this metadata.</p>
         </div>
+      </body>
+      </html>
+    `;
+  }
+
+  private getLwcPreviewHTML(previewUrl: string, componentName: string): string {
+    return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>LWC Preview - ${componentName}</title>
+        <style>
+          body {
+            margin: 0;
+            padding: 0;
+            background-color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+          }
+          iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+          }
+        </style>
+      </head>
+      <body>
+        <iframe id="preview-frame" src="${previewUrl}" title="LWC Preview"></iframe>
+        <script>
+          // Auto-reload on file changes
+          const vscode = acquireVsCodeApi();
+          window.addEventListener('message', (event) => {
+            const message = event.data;
+            if (message.type === 'reload') {
+              document.getElementById('preview-frame').contentWindow.location.reload();
+            }
+          });
+        </script>
       </body>
       </html>
     `;

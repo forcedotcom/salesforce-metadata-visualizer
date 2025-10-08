@@ -43,20 +43,75 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.PreviewManager = void 0;
 const vscode = __importStar(__webpack_require__(2));
 const path = __importStar(__webpack_require__(3));
-const ObjectParser_1 = __webpack_require__(4);
+const fs = __importStar(__webpack_require__(4));
+const ObjectParser_1 = __webpack_require__(5);
 const FlowParser_1 = __webpack_require__(19);
 const FlowDiagramGenerator_1 = __webpack_require__(64);
 const FlexipageParser_1 = __webpack_require__(65);
 const FlexipagePreviewGenerator_1 = __webpack_require__(66);
 const MetadataVisualizerPanel_1 = __webpack_require__(67);
+const LwrServer_1 = __webpack_require__(70);
 class PreviewManager {
-    constructor() {
+    constructor(context) {
         this.allObjects = [];
+        this.lwrServerPort = 3333;
+        this.context = context;
         this.objectParser = new ObjectParser_1.ObjectParser();
         this.flowParser = new FlowParser_1.FlowParser();
         this.flowDiagramGenerator = new FlowDiagramGenerator_1.FlowDiagramGenerator();
         this.flexipageParser = new FlexipageParser_1.FlexipageParser();
         this.flexipagePreviewGenerator = new FlexipagePreviewGenerator_1.FlexipagePreviewGenerator();
+    }
+    /**
+     * Initialize LWR server for LWC preview
+     * @param extensionUri - VS Code extension URI
+     */
+    async initializeLwrServer(extensionUri) {
+        console.log('🔍 initializeLwrServer called');
+        console.log('🔍 Current lwrServer state:', this.lwrServer ? 'EXISTS' : 'NULL');
+        if (!this.lwrServer) {
+            console.log('🔍 Creating new LWR server...');
+            const workspaceFolders = vscode.workspace.workspaceFolders;
+            if (!workspaceFolders || workspaceFolders.length === 0) {
+                console.error('❌ No workspace folder found');
+                throw new Error('No workspace folder found');
+            }
+            console.log('🔍 Workspace folder:', workspaceFolders[0].uri.fsPath);
+            // Get extension path (read-only)
+            let extensionPath;
+            if (extensionUri) {
+                extensionPath = extensionUri.fsPath;
+                console.log('🔍 Using extension URI:', extensionPath);
+            }
+            else {
+                // Fallback to relative path
+                extensionPath = path.join(__dirname, '..', '..');
+                console.log('🔍 Using relative path:', extensionPath);
+            }
+            // Get workspace storage path (writable!)
+            const workspaceStoragePath = this.context.storageUri?.fsPath || this.context.globalStorageUri.fsPath;
+            // Ensure storage directory exists
+            if (!fs.existsSync(workspaceStoragePath)) {
+                fs.mkdirSync(workspaceStoragePath, { recursive: true });
+            }
+            console.log('📁 Extension Path (read-only):', extensionPath);
+            console.log('📁 Workspace Storage (writable):', workspaceStoragePath);
+            // Create LWR server with both paths
+            this.lwrServer = new LwrServer_1.LwrServer(extensionPath, workspaceStoragePath);
+            console.log('🔍 LWR server instance created');
+            try {
+                console.log('🔍 Starting LWR server...');
+                this.lwrServerPort = await this.lwrServer.start();
+                console.log(`🚀 LWR Server started on port ${this.lwrServerPort}`);
+            }
+            catch (error) {
+                console.error('❌ Failed to start LWR server:', error);
+                throw error;
+            }
+        }
+        else {
+            console.log('✅ LWR server already running on port', this.lwrServerPort);
+        }
     }
     /**
      * Scan workspace for all .object-meta.xml files
@@ -82,21 +137,33 @@ class PreviewManager {
         return fileName.replace('.object-meta.xml', '');
     }
     /**
-     * Show preview for a specific file (object or flow)
+     * Show preview for a specific file (object, flow, flexipage, or LWC)
      */
     async showPreview(documentUri, extensionUri) {
         const filePath = documentUri.fsPath;
+        console.log('🔍 showPreview called for:', filePath);
+        // Check if it's an LWC file
+        const isLwc = this.isLwcFile(filePath);
+        console.log('🔍 isLwcFile check:', isLwc);
+        if (isLwc) {
+            console.log('✅ Detected as LWC file, calling showLwcPreview...');
+            await this.showLwcPreview(documentUri, extensionUri);
+            return;
+        }
         // Check if it's a flow file
         if (this.isSalesforceFlowFile(filePath)) {
+            console.log('✅ Detected as Flow file');
             await this.showFlowPreview(documentUri, extensionUri);
             return;
         }
         // Check if it's a FlexiPage file
         if (this.isSalesforceFlexipageFile(filePath)) {
+            console.log('✅ Detected as FlexiPage file');
             await this.showFlexipagePreview(documentUri, extensionUri);
             return;
         }
         // Otherwise, handle as object file
+        console.log('✅ Detected as Object file');
         // Create or show the panel
         const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
         panel.showLoading();
@@ -215,10 +282,101 @@ class PreviewManager {
         return filePath.endsWith('.flexipage-meta.xml');
     }
     /**
+     * Check if a file is an LWC file
+     */
+    isLwcFile(filePath) {
+        // LWC files are .js, .html, .css files inside lwc/ or force-app/main/default/lwc/ directories
+        const normalizedPath = filePath.replace(/\\/g, '/');
+        return ((normalizedPath.includes('/lwc/') || normalizedPath.includes('/force-app/main/default/lwc/')) &&
+            (filePath.endsWith('.js') || filePath.endsWith('.html') || filePath.endsWith('.css')));
+    }
+    /**
      * Check if a file is any supported Salesforce metadata file
      */
     isSupportedFile(filePath) {
-        return this.isSalesforceFlowFile(filePath) || this.isSalesforceFlexipageFile(filePath) || filePath.endsWith('.object-meta.xml');
+        return (this.isLwcFile(filePath) ||
+            this.isSalesforceFlowFile(filePath) ||
+            this.isSalesforceFlexipageFile(filePath) ||
+            filePath.endsWith('.object-meta.xml'));
+    }
+    /**
+     * Show interactive preview for an LWC component
+     */
+    async showLwcPreview(documentUri, extensionUri) {
+        const filePath = documentUri.fsPath;
+        console.log('🔍 showLwcPreview called for:', filePath);
+        try {
+            // Initialize LWR server if not already running
+            console.log('🔍 Initializing LWR server...');
+            await this.initializeLwrServer(extensionUri);
+            console.log('🔍 LWR server initialization complete');
+            // Get component info from file path
+            console.log('🔍 Extracting component info from path...');
+            const componentInfo = this.getLwcComponentInfoFromPath(filePath);
+            if (!componentInfo) {
+                console.error('❌ Could not determine LWC component from file path:', filePath);
+                vscode.window.showErrorMessage('Could not determine LWC component from file path');
+                return;
+            }
+            const { namespace, componentName } = componentInfo;
+            console.log(`🔍 Component info: ${namespace}/${componentName}`);
+            // Create or show the panel
+            console.log('🔍 Creating/showing panel...');
+            const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
+            panel.showLoading();
+            // Sync component to LWR modules
+            console.log(`🔄 Syncing component to LWR modules...`);
+            const synced = await this.lwrServer.syncComponent(namespace, componentName);
+            if (!synced) {
+                console.error(`❌ Failed to sync component`);
+                vscode.window.showErrorMessage(`Failed to sync component ${componentName}`);
+                return;
+            }
+            // Generate preview URL
+            const previewUrl = this.lwrServer.getPreviewUrl(namespace, componentName);
+            console.log('🔍 Preview URL:', previewUrl);
+            // Show LWC preview in panel
+            panel.showLwcPreview(previewUrl, componentName);
+            console.log(`✅ Showing LWC preview for ${namespace}/${componentName}`);
+        }
+        catch (error) {
+            console.error('❌ Failed to show LWC preview:', error);
+            vscode.window.showErrorMessage(`Failed to show LWC preview: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+    /**
+     * Extract LWC component info from file path
+     */
+    getLwcComponentInfoFromPath(filePath) {
+        console.log('🔍 getLwcComponentInfoFromPath - input:', filePath);
+        // Normalize path separators
+        const normalizedPath = filePath.replace(/\\/g, '/');
+        console.log('🔍 Normalized path:', normalizedPath);
+        // Match pattern: .../lwc/componentName/componentName.js
+        // This should match: force-app/main/default/lwc/myButton/myButton.html
+        // Or: test-lwc/myButton/myButton.html
+        // Or: lwc/myButton/myButton.html
+        const lwcMatch = normalizedPath.match(/\/lwc\/([^/]+)\//);
+        console.log('🔍 LWC match result:', lwcMatch);
+        if (lwcMatch) {
+            const componentName = lwcMatch[1];
+            console.log('✅ Extracted component name:', componentName);
+            return {
+                namespace: 'c', // Default namespace for custom components
+                componentName
+            };
+        }
+        console.log('❌ No match found in path');
+        return null;
+    }
+    /**
+     * Dispose resources (cleanup)
+     */
+    dispose() {
+        if (this.lwrServer) {
+            this.lwrServer.stop();
+            this.lwrServer = undefined;
+        }
     }
 }
 exports.PreviewManager = PreviewManager;
@@ -240,6 +398,13 @@ module.exports = require("path");
 
 /***/ }),
 /* 4 */
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("fs");
+
+/***/ }),
+/* 5 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -279,8 +444,8 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ObjectParser = void 0;
-const fast_xml_parser_1 = __webpack_require__(5);
-const fs = __importStar(__webpack_require__(18));
+const fast_xml_parser_1 = __webpack_require__(6);
+const fs = __importStar(__webpack_require__(4));
 const path = __importStar(__webpack_require__(3));
 class ObjectParser {
     constructor() {
@@ -383,15 +548,15 @@ exports.ObjectParser = ObjectParser;
 
 
 /***/ }),
-/* 5 */
+/* 6 */
 /***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
 "use strict";
 
 
-const validator = __webpack_require__(6);
-const XMLParser = __webpack_require__(8);
-const XMLBuilder = __webpack_require__(16);
+const validator = __webpack_require__(7);
+const XMLParser = __webpack_require__(9);
+const XMLBuilder = __webpack_require__(17);
 
 module.exports = {
   XMLParser: XMLParser,
@@ -400,13 +565,13 @@ module.exports = {
 }
 
 /***/ }),
-/* 6 */
+/* 7 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 
-const util = __webpack_require__(7);
+const util = __webpack_require__(8);
 
 const defaultOptions = {
   allowBooleanAttributes: false, //A tag can have attributes without any value
@@ -832,7 +997,7 @@ function getPositionFromMatch(match) {
 
 
 /***/ }),
-/* 7 */
+/* 8 */
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -911,13 +1076,13 @@ exports.nameRegexp = nameRegexp;
 
 
 /***/ }),
-/* 8 */
+/* 9 */
 /***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
-const { buildOptions} = __webpack_require__(9);
-const OrderedObjParser = __webpack_require__(10);
-const { prettify} = __webpack_require__(15);
-const validator = __webpack_require__(6);
+const { buildOptions} = __webpack_require__(10);
+const OrderedObjParser = __webpack_require__(11);
+const { prettify} = __webpack_require__(16);
+const validator = __webpack_require__(7);
 
 class XMLParser{
     
@@ -974,7 +1139,7 @@ class XMLParser{
 module.exports = XMLParser;
 
 /***/ }),
-/* 9 */
+/* 10 */
 /***/ ((__unused_webpack_module, exports) => {
 
 
@@ -1027,18 +1192,18 @@ exports.buildOptions = buildOptions;
 exports.defaultOptions = defaultOptions;
 
 /***/ }),
-/* 10 */
+/* 11 */
 /***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
 "use strict";
 
 ///@ts-check
 
-const util = __webpack_require__(7);
-const xmlNode = __webpack_require__(11);
-const readDocType = __webpack_require__(12);
-const toNumber = __webpack_require__(13);
-const getIgnoreAttributesFn = __webpack_require__(14)
+const util = __webpack_require__(8);
+const xmlNode = __webpack_require__(12);
+const readDocType = __webpack_require__(13);
+const toNumber = __webpack_require__(14);
+const getIgnoreAttributesFn = __webpack_require__(15)
 
 // const regx =
 //   '<((!\\[CDATA\\[([\\s\\S]*?)(]]>))|((NAME:)?(NAME))([^>]*)>|((\\/)(NAME)\\s*>))([^<]*)'
@@ -1640,7 +1805,7 @@ module.exports = OrderedObjParser;
 
 
 /***/ }),
-/* 11 */
+/* 12 */
 /***/ ((module) => {
 
 "use strict";
@@ -1671,10 +1836,10 @@ class XmlNode{
 module.exports = XmlNode;
 
 /***/ }),
-/* 12 */
+/* 13 */
 /***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
-const util = __webpack_require__(7);
+const util = __webpack_require__(8);
 
 //TODO: handle comments
 function readDocType(xmlData, i){
@@ -1830,7 +1995,7 @@ module.exports = readDocType;
 
 
 /***/ }),
-/* 13 */
+/* 14 */
 /***/ ((module) => {
 
 const hexRegex = /^[-+]?0x[a-fA-F0-9]+$/;
@@ -1946,7 +2111,7 @@ function parse_int(numStr, base){
 module.exports = toNumber;
 
 /***/ }),
-/* 14 */
+/* 15 */
 /***/ ((module) => {
 
 function getIgnoreAttributesFn(ignoreAttributes) {
@@ -1971,7 +2136,7 @@ function getIgnoreAttributesFn(ignoreAttributes) {
 module.exports = getIgnoreAttributesFn
 
 /***/ }),
-/* 15 */
+/* 16 */
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -2091,14 +2256,14 @@ exports.prettify = prettify;
 
 
 /***/ }),
-/* 16 */
+/* 17 */
 /***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
 "use strict";
 
 //parse Empty Node as self closing node
-const buildFromOrderedJs = __webpack_require__(17);
-const getIgnoreAttributesFn = __webpack_require__(14)
+const buildFromOrderedJs = __webpack_require__(18);
+const getIgnoreAttributesFn = __webpack_require__(15)
 
 const defaultOptions = {
   attributeNamePrefix: '@_',
@@ -2384,7 +2549,7 @@ module.exports = Builder;
 
 
 /***/ }),
-/* 17 */
+/* 18 */
 /***/ ((module) => {
 
 const EOL = "\n";
@@ -2525,13 +2690,6 @@ module.exports = toXml;
 
 
 /***/ }),
-/* 18 */
-/***/ ((module) => {
-
-"use strict";
-module.exports = require("fs");
-
-/***/ }),
 /* 19 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
@@ -2572,7 +2730,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.FlowParser = void 0;
-const fs = __importStar(__webpack_require__(18));
+const fs = __importStar(__webpack_require__(4));
 const xml2js = __importStar(__webpack_require__(20));
 class FlowParser {
     /**
@@ -10792,7 +10950,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.FlexipageParser = void 0;
-const fs = __importStar(__webpack_require__(18));
+const fs = __importStar(__webpack_require__(4));
 const xml2js = __importStar(__webpack_require__(20));
 class FlexipageParser {
     /** Check if a file is a Salesforce FlexiPage file */
@@ -11284,6 +11442,13 @@ class MetadataVisualizerPanel {
     showFlexipage(flexiHTML) {
         this._panel.webview.html = flexiHTML;
     }
+    /**
+     * Show LWC interactive preview
+     */
+    showLwcPreview(previewUrl, componentName) {
+        this._panel.title = `⚡ ${componentName} - LWC Preview`;
+        this._panel.webview.html = this.getLwcPreviewHTML(previewUrl, componentName);
+    }
     getLoadingHTML() {
         return `
       <!DOCTYPE html>
@@ -11471,6 +11636,46 @@ class MetadataVisualizerPanel {
           <h2>Preview is not supported yet</h2>
           <p>The Salesforce Metadata Visualizer does not support this metadata.</p>
         </div>
+      </body>
+      </html>
+    `;
+    }
+    getLwcPreviewHTML(previewUrl, componentName) {
+        return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>LWC Preview - ${componentName}</title>
+        <style>
+          body {
+            margin: 0;
+            padding: 0;
+            background-color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+          }
+          iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+          }
+        </style>
+      </head>
+      <body>
+        <iframe id="preview-frame" src="${previewUrl}" title="LWC Preview"></iframe>
+        <script>
+          // Auto-reload on file changes
+          const vscode = acquireVsCodeApi();
+          window.addEventListener('message', (event) => {
+            const message = event.data;
+            if (message.type === 'reload') {
+              document.getElementById('preview-frame').contentWindow.location.reload();
+            }
+          });
+        </script>
       </body>
       </html>
     `;
@@ -13205,15 +13410,418 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.LwrServer = void 0;
+const path = __importStar(__webpack_require__(3));
+const fs = __importStar(__webpack_require__(4));
+const vscode = __importStar(__webpack_require__(2));
+const child_process_1 = __webpack_require__(71);
+/**
+ * Official LWR server manager
+ * Manages LWR server lifecycle and component syncing
+ */
+class LwrServer {
+    constructor(extensionPath, workspaceStoragePath) {
+        this.lwrProcess = null;
+        this.port = 3333;
+        this.isRunning = false;
+        this.extensionPath = extensionPath;
+        this.workspaceStoragePath = workspaceStoragePath;
+        // LWR project will be in workspace storage (writable!)
+        this.lwrProjectPath = path.join(workspaceStoragePath, 'lwr-preview');
+        this.lwrModulesPath = path.join(this.lwrProjectPath, 'src', 'modules', 'c');
+        console.log(`📁 Extension Path (read-only): ${extensionPath}`);
+        console.log(`📁 Workspace Storage Path (writable): ${workspaceStoragePath}`);
+        console.log(`📁 LWR Project Path: ${this.lwrProjectPath}`);
+        console.log(`📁 LWR Modules Path: ${this.lwrModulesPath}`);
+    }
+    /**
+     * Ensure LWR project exists in workspace storage
+     * Copies template from extension on first use
+     */
+    async ensureLwrProjectExists() {
+        // Check if LWR project already exists in workspace storage
+        if (fs.existsSync(this.lwrProjectPath)) {
+            console.log('✅ LWR project already exists in workspace storage');
+            return;
+        }
+        console.log('🔨 Initializing LWR project in workspace storage...');
+        // Find template in extension
+        const templatePath = path.join(this.extensionPath, 'lwr-preview-template');
+        if (!fs.existsSync(templatePath)) {
+            throw new Error(`LWR template not found at: ${templatePath}`);
+        }
+        // Ensure workspace storage directory exists
+        if (!fs.existsSync(this.workspaceStoragePath)) {
+            fs.mkdirSync(this.workspaceStoragePath, { recursive: true });
+        }
+        // Copy template to workspace storage (EXCLUDING node_modules - LWR runs from template)
+        console.log('📦 Copying template configuration (instant - no node_modules)...');
+        this.copyDirectoryRecursive(templatePath, this.lwrProjectPath, ['node_modules']);
+        // Create symlink to template's node_modules so LWR can find npm packages
+        const nodeModulesLink = path.join(this.lwrProjectPath, 'node_modules');
+        const nodeModulesTarget = path.join(templatePath, 'node_modules');
+        if (!fs.existsSync(nodeModulesLink)) {
+            try {
+                fs.symlinkSync(nodeModulesTarget, nodeModulesLink, 'junction');
+                console.log('🔗 Created symlink to node_modules');
+            }
+            catch (symlinkError) {
+                console.warn('⚠️ Could not create symlink, copying node_modules instead (this may take a moment)...');
+                this.copyDirectoryRecursive(nodeModulesTarget, nodeModulesLink);
+            }
+        }
+        console.log('✅ LWR project initialized in workspace storage');
+        console.log(`   Template: ${templatePath}`);
+        console.log(`   Target: ${this.lwrProjectPath}`);
+        console.log(`   💡 LWR will run from workspace storage with template's node_modules`);
+    }
+    /**
+     * Recursively copy directory
+     */
+    copyDirectoryRecursive(src, dest, exclude = []) {
+        // Create destination directory
+        if (!fs.existsSync(dest)) {
+            fs.mkdirSync(dest, { recursive: true });
+        }
+        // Read all entries in source directory
+        const entries = fs.readdirSync(src, { withFileTypes: true });
+        for (const entry of entries) {
+            // Skip excluded directories/files
+            if (exclude.includes(entry.name)) {
+                console.log(`   Skipping: ${entry.name}`);
+                continue;
+            }
+            const srcPath = path.join(src, entry.name);
+            const destPath = path.join(dest, entry.name);
+            if (entry.isDirectory()) {
+                // Recursively copy subdirectories
+                this.copyDirectoryRecursive(srcPath, destPath, exclude);
+            }
+            else {
+                // Copy file
+                fs.copyFileSync(srcPath, destPath);
+            }
+        }
+    }
+    /**
+     * Start the LWR server
+     */
+    async start() {
+        // Ensure LWR project exists first
+        await this.ensureLwrProjectExists();
+        if (this.isRunning) {
+            console.log(`⚠️ LWR Server already running on port ${this.port}`);
+            return this.port;
+        }
+        return new Promise((resolve, reject) => {
+            try {
+                console.log(`🚀 Starting LWR server...`);
+                console.log(`📂 Working directory: ${this.lwrProjectPath}`);
+                console.log(`🔍 Platform: ${process.platform}`);
+                console.log(`🔍 Node version: ${process.version}`);
+                console.log(`🔍 PATH: ${process.env.PATH?.substring(0, 200)}...`);
+                // Check if LWR project exists
+                if (!fs.existsSync(this.lwrProjectPath)) {
+                    throw new Error(`LWR project path does not exist: ${this.lwrProjectPath}`);
+                }
+                const lwrConfig = path.join(this.lwrProjectPath, 'lwr.config.json');
+                if (!fs.existsSync(lwrConfig)) {
+                    throw new Error(`lwr.config.json not found at: ${lwrConfig}`);
+                }
+                // Start LWR dev server
+                // Run lwr CLI from template (where node_modules actually is)
+                const templatePath = path.join(this.extensionPath, 'lwr-preview-template');
+                const lwrCliPath = path.join(templatePath, 'node_modules', 'lwr', 'build', 'es', 'cli', 'cli.js');
+                console.log(`🔍 Running command: node ${lwrCliPath} dev --port ${this.port}`);
+                console.log(`🔍 Working directory: ${this.lwrProjectPath}`);
+                console.log(`🔍 LWR CLI path exists: ${fs.existsSync(lwrCliPath)}`);
+                // Run LWR from template, but use workspace storage as working directory
+                this.lwrProcess = (0, child_process_1.spawn)('node', [lwrCliPath, 'dev', '--port', String(this.port)], {
+                    cwd: this.lwrProjectPath, // Runtime data (synced components) in workspace storage
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                    env: {
+                        ...process.env,
+                        NODE_OPTIONS: '--no-warnings',
+                        NODE_PATH: path.join(templatePath, 'node_modules') // Tell Node where to find modules
+                    }
+                });
+                // Handle stdout
+                this.lwrProcess.stdout?.on('data', (data) => {
+                    const output = data.toString();
+                    console.log(`[LWR] ${output.trim()}`);
+                    // Check if server started successfully
+                    if (output.includes('Server started') || output.includes(`http://localhost:${this.port}`)) {
+                        this.isRunning = true;
+                        console.log(`✅ LWR Server started on http://localhost:${this.port}`);
+                        resolve(this.port);
+                    }
+                });
+                // Handle stderr
+                this.lwrProcess.stderr?.on('data', (data) => {
+                    const error = data.toString();
+                    console.error(`[LWR Error] ${error.trim()}`);
+                });
+                // Handle process exit
+                this.lwrProcess.on('exit', (code) => {
+                    console.log(`[LWR] Process exited with code ${code}`);
+                    this.isRunning = false;
+                    this.lwrProcess = null;
+                });
+                // Handle process error
+                this.lwrProcess.on('error', (error) => {
+                    console.error(`[LWR] Process error:`, error);
+                    reject(error);
+                });
+                // Timeout after 30 seconds
+                setTimeout(() => {
+                    if (!this.isRunning) {
+                        console.log(`⏱️ LWR server start timeout - assuming it's running`);
+                        this.isRunning = true;
+                        resolve(this.port);
+                    }
+                }, 30000);
+            }
+            catch (error) {
+                console.error(`❌ Failed to start LWR server:`, error);
+                reject(error);
+            }
+        });
+    }
+    /**
+     * Stop the LWR server
+     */
+    async stop() {
+        if (this.lwrProcess) {
+            console.log(`🛑 Stopping LWR server...`);
+            this.lwrProcess.kill();
+            this.lwrProcess = null;
+            this.isRunning = false;
+            console.log(`✅ LWR server stopped`);
+        }
+    }
+    /**
+     * Get the server port
+     */
+    getPort() {
+        return this.port;
+    }
+    /**
+     * Check if server is running
+     */
+    isServerRunning() {
+        return this.isRunning;
+    }
+    /**
+     * Sync component from SFDX to LWR modules
+     */
+    async syncComponent(namespace, componentName) {
+        console.log(`🔄 Syncing component: ${namespace}/${componentName}`);
+        try {
+            // Find component in SFDX structure
+            const componentPath = await this.findComponentInSfdx(componentName);
+            if (!componentPath) {
+                console.log(`❌ Component not found: ${componentName}`);
+                return false;
+            }
+            console.log(`✅ Found component at: ${componentPath}`);
+            // Create target directory in LWR modules
+            const targetPath = path.join(this.lwrModulesPath, componentName);
+            if (!fs.existsSync(targetPath)) {
+                fs.mkdirSync(targetPath, { recursive: true });
+            }
+            // Copy all component files
+            const files = fs.readdirSync(componentPath);
+            for (const file of files) {
+                const srcFile = path.join(componentPath, file);
+                const destFile = path.join(targetPath, file);
+                if (fs.statSync(srcFile).isFile()) {
+                    fs.copyFileSync(srcFile, destFile);
+                    console.log(`📄 Copied: ${file}`);
+                }
+            }
+            // Create preview wrapper for this component
+            await this.createPreviewWrapper(namespace, componentName);
+            console.log(`✅ Component synced successfully`);
+            return true;
+        }
+        catch (error) {
+            console.error(`❌ Failed to sync component:`, error);
+            return false;
+        }
+    }
+    /**
+     * Create a preview wrapper component that imports and renders the target component
+     */
+    async createPreviewWrapper(namespace, componentName) {
+        const wrapperName = `${componentName}Preview`;
+        const wrapperPath = path.join(this.lwrModulesPath, wrapperName);
+        if (!fs.existsSync(wrapperPath)) {
+            fs.mkdirSync(wrapperPath, { recursive: true });
+        }
+        // Create JS file with import
+        const jsContent = `import { LightningElement } from "lwc";
+import ${componentName} from "${namespace}/${componentName}";
+
+export default class ${componentName.charAt(0).toUpperCase() + componentName.slice(1)}Preview extends LightningElement {
+  componentConstructor = ${componentName};
+}
+`;
+        // Create HTML file with lwc:dynamic
+        const htmlContent = `<template>
+  <div class="preview-wrapper">
+    <div class="preview-header">
+      <h1>⚡ Lightning Web Component Preview</h1>
+      <div class="component-name">${namespace}/${componentName}</div>
+    </div>
+    <div class="component-container">
+      <lwc:component lwc:is={componentConstructor}></lwc:component>
+    </div>
+  </div>
+</template>
+`;
+        // Create CSS file
+        const cssContent = `.preview-wrapper {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.preview-header {
+  background: white;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.preview-header h1 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  color: #1a1a1a;
+}
+
+.component-name {
+  font-family: "Courier New", monospace;
+  color: #667eea;
+  font-size: 14px;
+}
+
+.component-container {
+  background: white;
+  padding: 40px;
+  min-height: 400px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+`;
+        fs.writeFileSync(path.join(wrapperPath, `${wrapperName}.js`), jsContent);
+        fs.writeFileSync(path.join(wrapperPath, `${wrapperName}.html`), htmlContent);
+        fs.writeFileSync(path.join(wrapperPath, `${wrapperName}.css`), cssContent);
+        console.log(`✅ Created preview wrapper: ${wrapperName}`);
+    }
+    /**
+     * Find component in SFDX project structure
+     */
+    async findComponentInSfdx(componentName) {
+        const workspaceFolders = vscode.workspace.workspaceFolders;
+        if (workspaceFolders && workspaceFolders.length > 0) {
+            console.log(`📂 Searching in workspace: ${workspaceFolders[0].uri.fsPath}`);
+            // Search patterns for SFDX structure
+            const searchPatterns = [
+                `**/force-app/main/default/lwc/${componentName}`,
+                `**/lwc/${componentName}`,
+                `**/test-lwc/${componentName}`
+            ];
+            for (const pattern of searchPatterns) {
+                const files = await vscode.workspace.findFiles(`${pattern}/*.js`, '**/node_modules/**');
+                if (files.length > 0) {
+                    const componentDir = path.dirname(files[0].fsPath);
+                    console.log(`✅ Found using pattern: ${pattern}`);
+                    return componentDir;
+                }
+            }
+        }
+        // Fallback: Direct file system search
+        const possiblePaths = [
+            path.join(process.cwd(), 'force-app', 'main', 'default', 'lwc', componentName),
+            path.join(process.cwd(), 'lwc', componentName),
+            path.join(process.cwd(), 'test-lwc', componentName),
+            path.join(process.cwd(), 'src', 'lwc', componentName)
+        ];
+        for (const componentPath of possiblePaths) {
+            if (fs.existsSync(componentPath)) {
+                console.log(`✅ Found at: ${componentPath}`);
+                return componentPath;
+            }
+        }
+        return null;
+    }
+    /**
+     * Get preview URL for a component
+     */
+    getPreviewUrl(namespace, componentName) {
+        // Use LWR preview route with dynamic component loading
+        return `http://localhost:${this.port}/preview/${namespace}/${componentName}`;
+    }
+}
+exports.LwrServer = LwrServer;
+
+
+/***/ }),
+/* 71 */
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("child_process");
+
+/***/ }),
+/* 72 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(__webpack_require__(2));
 const PreviewManager_1 = __webpack_require__(1);
 let previewManager;
 function activate(context) {
-    console.log('Salesforce Metadata Visualizer extension is now active');
-    // Initialize preview manager
-    previewManager = new PreviewManager_1.PreviewManager();
+    console.log('========================================');
+    console.log('🚀 Salesforce Metadata Visualizer extension is now active');
+    console.log('📅 Activation time:', new Date().toISOString());
+    console.log('========================================');
+    // Initialize preview manager with context
+    previewManager = new PreviewManager_1.PreviewManager(context);
     // Register command to manually show visualizer
     const showPreviewCommand = vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
         const activeEditor = vscode.window.activeTextEditor;
@@ -13230,23 +13838,33 @@ function activate(context) {
             vscode.window.showInformationMessage('Please open a .object-meta.xml, .flow-meta.xml, or .flexipage-meta.xml file to view the metadata visualizer');
         }
     });
-    // Auto-show preview when opening .object-meta.xml or .flow-meta.xml files
-    const onDidOpenTextDocument = vscode.workspace.onDidOpenTextDocument(async (document) => {
-        if (previewManager.isSupportedFile(document.fileName)) {
-            // Show the document in ViewColumn.One (main editor) first
-            await vscode.window.showTextDocument(document, {
-                viewColumn: vscode.ViewColumn.One,
-                preserveFocus: false,
-                preview: false
+    // Register command to reveal workspace storage (for debugging)
+    const revealStorageCommand = vscode.commands.registerCommand('salesforce-metadata.revealStorage', async () => {
+        const storagePath = context.storageUri?.fsPath || context.globalStorageUri.fsPath;
+        if (storagePath) {
+            vscode.window.showInformationMessage(`Workspace Storage: ${storagePath}`, 'Open in Finder/Explorer', 'Copy Path').then(selection => {
+                if (selection === 'Open in Finder/Explorer') {
+                    vscode.env.openExternal(vscode.Uri.file(storagePath));
+                }
+                else if (selection === 'Copy Path') {
+                    vscode.env.clipboard.writeText(storagePath);
+                    vscode.window.showInformationMessage('Path copied to clipboard');
+                }
             });
-            // Then show the preview in ViewColumn.Two (right side)
-            await previewManager.showPreview(document.uri, context.extensionUri);
+        }
+        else {
+            vscode.window.showErrorMessage('Workspace storage not available');
         }
     });
-    // Update preview when switching between supported files
+    // Update preview when switching between supported files (also handles initial open)
     const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(async (editor) => {
+        console.log('🔍 onDidChangeActiveTextEditor event fired, editor:', editor ? 'EXISTS' : 'UNDEFINED');
         if (editor) {
-            if (previewManager.isSupportedFile(editor.document.fileName)) {
+            console.log('🔍 Editor file:', editor.document.fileName);
+            const isSupported = previewManager.isSupportedFile(editor.document.fileName);
+            console.log('🔍 isSupportedFile result:', isSupported);
+            if (isSupported) {
+                console.log('🔍 onDidChangeActiveTextEditor - file:', editor.document.fileName);
                 // Ensure the document is in ViewColumn.One
                 if (editor.viewColumn !== vscode.ViewColumn.One) {
                     await vscode.window.showTextDocument(editor.document, {
@@ -13255,17 +13873,28 @@ function activate(context) {
                         preview: false
                     });
                 }
-                // If it's a flow or flexipage file, show preview; if object, update highlight
-                if (previewManager.isSalesforceFlowFile(editor.document.fileName) || previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
+                // Check file type and handle accordingly
+                if (previewManager.isLwcFile(editor.document.fileName)) {
+                    // LWC file - show LWC preview
+                    console.log('🔍 Switching to LWC file, showing LWC preview');
+                    await previewManager.showPreview(editor.document.uri, context.extensionUri);
+                }
+                else if (previewManager.isSalesforceFlowFile(editor.document.fileName) ||
+                    previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
+                    // Flow or FlexiPage file - show preview
+                    console.log('🔍 Switching to Flow/FlexiPage file, showing preview');
                     await previewManager.showPreview(editor.document.uri, context.extensionUri);
                 }
                 else {
+                    // Object file - update highlight
+                    console.log('🔍 Switching to Object file, updating highlight');
                     await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
                 }
             }
             else {
                 // Show unsupported message if a non-Salesforce file is opened
                 // (only if the preview panel is already open)
+                console.log('🔍 Unsupported file type');
                 previewManager.showUnsupported();
             }
         }
@@ -13273,11 +13902,16 @@ function activate(context) {
     // Refresh preview when files change
     const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(async (document) => {
         if (previewManager.isSupportedFile(document.fileName)) {
-            // For flows and flexipages, refresh by showing preview again; for objects, refresh
-            if (previewManager.isSalesforceFlowFile(document.fileName) || previewManager.isSalesforceFlexipageFile(document.fileName)) {
+            console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
+            // For LWC, flows, and flexipages, refresh by showing preview again; for objects, refresh
+            if (previewManager.isLwcFile(document.fileName) ||
+                previewManager.isSalesforceFlowFile(document.fileName) ||
+                previewManager.isSalesforceFlexipageFile(document.fileName)) {
+                console.log('🔍 Refreshing LWC/Flow/FlexiPage preview');
                 await previewManager.showPreview(document.uri, context.extensionUri);
             }
             else {
+                console.log('🔍 Refreshing Object preview');
                 await previewManager.refreshPreview(context.extensionUri);
             }
         }
@@ -13295,10 +13929,14 @@ function activate(context) {
         });
     }
     // Add all disposables to context
-    context.subscriptions.push(showPreviewCommand, onDidOpenTextDocument, onDidChangeActiveTextEditor, onDidSaveTextDocument);
+    context.subscriptions.push(showPreviewCommand, revealStorageCommand, onDidChangeActiveTextEditor, onDidSaveTextDocument);
 }
 function deactivate() {
     console.log('Salesforce Metadata Visualizer extension is now deactivated');
+    // Cleanup resources
+    if (previewManager) {
+        previewManager.dispose();
+    }
 }
 
 
@@ -13354,7 +13992,7 @@ Object.defineProperty(exports, "FlowDiagramGenerator", ({ enumerable: true, get:
 var FlexipagePreviewGenerator_1 = __webpack_require__(66);
 Object.defineProperty(exports, "FlexipagePreviewGenerator", ({ enumerable: true, get: function () { return FlexipagePreviewGenerator_1.FlexipagePreviewGenerator; } }));
 // Export parsers
-var ObjectParser_1 = __webpack_require__(4);
+var ObjectParser_1 = __webpack_require__(5);
 Object.defineProperty(exports, "ObjectParser", ({ enumerable: true, get: function () { return ObjectParser_1.ObjectParser; } }));
 var FlowParser_1 = __webpack_require__(19);
 Object.defineProperty(exports, "FlowParser", ({ enumerable: true, get: function () { return FlowParser_1.FlowParser; } }));
@@ -13366,7 +14004,7 @@ Object.defineProperty(exports, "MetadataVisualizerPanel", ({ enumerable: true, g
 var ERDPanel_1 = __webpack_require__(68);
 Object.defineProperty(exports, "ERDPanel", ({ enumerable: true, get: function () { return ERDPanel_1.ERDPanel; } }));
 // Re-export extension activation functions for standalone usage
-var extension_1 = __webpack_require__(70);
+var extension_1 = __webpack_require__(72);
 Object.defineProperty(exports, "activate", ({ enumerable: true, get: function () { return extension_1.activate; } }));
 Object.defineProperty(exports, "deactivate", ({ enumerable: true, get: function () { return extension_1.deactivate; } }));
 

@@ -27,6 +27,10 @@ const extensionConfig = {
           },
         ],
       },
+      {
+        test: /\.node$/,
+        loader: "ignore-loader",
+      },
     ],
   },
   devtool: "nosources-source-map",
@@ -61,6 +65,10 @@ const libraryConfig = {
             loader: "ts-loader",
           },
         ],
+      },
+      {
+        test: /\.node$/,
+        loader: "ignore-loader",
       },
     ],
   },

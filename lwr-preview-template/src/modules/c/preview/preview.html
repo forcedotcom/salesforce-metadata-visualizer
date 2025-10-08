@@ -1,0 +1,15 @@
+<template>
+  <!-- Pure component preview - no chrome, no distractions -->
+  <template if:true={hasComponent}>
+    <lwc:component lwc:is={componentConstructor}></lwc:component>
+  </template>
+  
+  <!-- Show error only if failed (minimal styling) -->
+  <template if:true={hasError}>
+    <div class="error-message">
+      <h3>❌ Component Loading Failed</h3>
+      <p>{errorMessage}</p>
+    </div>
+  </template>
+</template>
+

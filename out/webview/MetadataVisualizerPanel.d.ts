@@ -43,10 +43,15 @@ export declare class MetadataVisualizerPanel {
      * Show FlexiPage preview
      */
     showFlexipage(flexiHTML: string): void;
+    /**
+     * Show LWC interactive preview
+     */
+    showLwcPreview(previewUrl: string, componentName: string): void;
     private getLoadingHTML;
     private getErrorHTML;
     private getEmptyHTML;
     private getUnsupportedHTML;
+    private getLwcPreviewHTML;
     dispose(): void;
 }
 //# sourceMappingURL=MetadataVisualizerPanel.d.ts.map

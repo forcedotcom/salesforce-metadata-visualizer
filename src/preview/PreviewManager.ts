@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import { ObjectParser, SalesforceObject } from '../parser/ObjectParser';
 import { FlowParser, SalesforceFlow } from '../parser/FlowParser';
 import { FlowDiagramGenerator } from './FlowDiagramGenerator';
 import { FlexipageParser } from '../parser/FlexipageParser';
 import { FlexipagePreviewGenerator } from './FlexipagePreviewGenerator';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
+import { LwrServer } from '../server/LwrServer';
 
 export class PreviewManager {
   private objectParser: ObjectParser;
@@ -15,13 +17,74 @@ export class PreviewManager {
   private flexipagePreviewGenerator: FlexipagePreviewGenerator;
   private allObjects: SalesforceObject[] = [];
   private currentHighlightedObject?: string;
+  private lwrServer?: LwrServer;
+  private lwrServerPort: number = 3333;
+  private context: vscode.ExtensionContext;
 
-  constructor() {
+  constructor(context: vscode.ExtensionContext) {
+    this.context = context;
     this.objectParser = new ObjectParser();
     this.flowParser = new FlowParser();
     this.flowDiagramGenerator = new FlowDiagramGenerator();
     this.flexipageParser = new FlexipageParser();
     this.flexipagePreviewGenerator = new FlexipagePreviewGenerator();
+  }
+
+  /**
+   * Initialize LWR server for LWC preview
+   * @param extensionUri - VS Code extension URI
+   */
+  private async initializeLwrServer(extensionUri?: vscode.Uri): Promise<void> {
+    console.log('🔍 initializeLwrServer called');
+    console.log('🔍 Current lwrServer state:', this.lwrServer ? 'EXISTS' : 'NULL');
+    
+    if (!this.lwrServer) {
+      console.log('🔍 Creating new LWR server...');
+      const workspaceFolders = vscode.workspace.workspaceFolders;
+      if (!workspaceFolders || workspaceFolders.length === 0) {
+        console.error('❌ No workspace folder found');
+        throw new Error('No workspace folder found');
+      }
+
+      console.log('🔍 Workspace folder:', workspaceFolders[0].uri.fsPath);
+      
+      // Get extension path (read-only)
+      let extensionPath: string;
+      if (extensionUri) {
+        extensionPath = extensionUri.fsPath;
+        console.log('🔍 Using extension URI:', extensionPath);
+      } else {
+        // Fallback to relative path
+        extensionPath = path.join(__dirname, '..', '..');
+        console.log('🔍 Using relative path:', extensionPath);
+      }
+
+      // Get workspace storage path (writable!)
+      const workspaceStoragePath = this.context.storageUri?.fsPath || this.context.globalStorageUri.fsPath;
+      
+      // Ensure storage directory exists
+      if (!fs.existsSync(workspaceStoragePath)) {
+        fs.mkdirSync(workspaceStoragePath, { recursive: true });
+      }
+
+      console.log('📁 Extension Path (read-only):', extensionPath);
+      console.log('📁 Workspace Storage (writable):', workspaceStoragePath);
+      
+      // Create LWR server with both paths
+      this.lwrServer = new LwrServer(extensionPath, workspaceStoragePath);
+      console.log('🔍 LWR server instance created');
+      
+      try {
+        console.log('🔍 Starting LWR server...');
+        this.lwrServerPort = await this.lwrServer.start();
+        console.log(`🚀 LWR Server started on port ${this.lwrServerPort}`);
+      } catch (error) {
+        console.error('❌ Failed to start LWR server:', error);
+        throw error;
+      }
+    } else {
+      console.log('✅ LWR server already running on port', this.lwrServerPort);
+    }
   }
 
   /**
@@ -57,27 +120,40 @@ export class PreviewManager {
   }
 
   /**
-   * Show preview for a specific file (object or flow)
+   * Show preview for a specific file (object, flow, flexipage, or LWC)
    */
   public async showPreview(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri
   ): Promise<void> {
     const filePath = documentUri.fsPath;
+    console.log('🔍 showPreview called for:', filePath);
+
+    // Check if it's an LWC file
+    const isLwc = this.isLwcFile(filePath);
+    console.log('🔍 isLwcFile check:', isLwc);
+    if (isLwc) {
+      console.log('✅ Detected as LWC file, calling showLwcPreview...');
+      await this.showLwcPreview(documentUri, extensionUri);
+      return;
+    }
 
     // Check if it's a flow file
     if (this.isSalesforceFlowFile(filePath)) {
+      console.log('✅ Detected as Flow file');
       await this.showFlowPreview(documentUri, extensionUri);
       return;
     }
 
     // Check if it's a FlexiPage file
     if (this.isSalesforceFlexipageFile(filePath)) {
+      console.log('✅ Detected as FlexiPage file');
       await this.showFlexipagePreview(documentUri, extensionUri);
       return;
     }
 
     // Otherwise, handle as object file
+    console.log('✅ Detected as Object file');
     // Create or show the panel
     const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
     panel.showLoading();
@@ -222,10 +298,125 @@ export class PreviewManager {
   }
 
   /**
+   * Check if a file is an LWC file
+   */
+  public isLwcFile(filePath: string): boolean {
+    // LWC files are .js, .html, .css files inside lwc/ or force-app/main/default/lwc/ directories
+    const normalizedPath = filePath.replace(/\\/g, '/');
+    return (
+      (normalizedPath.includes('/lwc/') || normalizedPath.includes('/force-app/main/default/lwc/')) &&
+      (filePath.endsWith('.js') || filePath.endsWith('.html') || filePath.endsWith('.css'))
+    );
+  }
+
+  /**
    * Check if a file is any supported Salesforce metadata file
    */
   public isSupportedFile(filePath: string): boolean {
-    return this.isSalesforceFlowFile(filePath) || this.isSalesforceFlexipageFile(filePath) || filePath.endsWith('.object-meta.xml');
+    return (
+      this.isLwcFile(filePath) ||
+      this.isSalesforceFlowFile(filePath) ||
+      this.isSalesforceFlexipageFile(filePath) ||
+      filePath.endsWith('.object-meta.xml')
+    );
+  }
+
+  /**
+   * Show interactive preview for an LWC component
+   */
+  public async showLwcPreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const filePath = documentUri.fsPath;
+    console.log('🔍 showLwcPreview called for:', filePath);
+
+    try {
+      // Initialize LWR server if not already running
+      console.log('🔍 Initializing LWR server...');
+      await this.initializeLwrServer(extensionUri);
+      console.log('🔍 LWR server initialization complete');
+
+      // Get component info from file path
+      console.log('🔍 Extracting component info from path...');
+      const componentInfo = this.getLwcComponentInfoFromPath(filePath);
+      if (!componentInfo) {
+        console.error('❌ Could not determine LWC component from file path:', filePath);
+        vscode.window.showErrorMessage('Could not determine LWC component from file path');
+        return;
+      }
+
+      const { namespace, componentName } = componentInfo;
+      console.log(`🔍 Component info: ${namespace}/${componentName}`);
+
+      // Create or show the panel
+      console.log('🔍 Creating/showing panel...');
+      const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+      panel.showLoading();
+
+      // Sync component to LWR modules
+      console.log(`🔄 Syncing component to LWR modules...`);
+      const synced = await this.lwrServer!.syncComponent(namespace, componentName);
+      if (!synced) {
+        console.error(`❌ Failed to sync component`);
+        vscode.window.showErrorMessage(`Failed to sync component ${componentName}`);
+        return;
+      }
+
+      // Generate preview URL
+      const previewUrl = this.lwrServer!.getPreviewUrl(namespace, componentName);
+      console.log('🔍 Preview URL:', previewUrl);
+
+      // Show LWC preview in panel
+      panel.showLwcPreview(previewUrl, componentName);
+
+      console.log(`✅ Showing LWC preview for ${namespace}/${componentName}`);
+    } catch (error) {
+      console.error('❌ Failed to show LWC preview:', error);
+      vscode.window.showErrorMessage(
+        `Failed to show LWC preview: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Extract LWC component info from file path
+   */
+  private getLwcComponentInfoFromPath(filePath: string): { namespace: string; componentName: string } | null {
+    console.log('🔍 getLwcComponentInfoFromPath - input:', filePath);
+    
+    // Normalize path separators
+    const normalizedPath = filePath.replace(/\\/g, '/');
+    console.log('🔍 Normalized path:', normalizedPath);
+
+    // Match pattern: .../lwc/componentName/componentName.js
+    // This should match: force-app/main/default/lwc/myButton/myButton.html
+    // Or: test-lwc/myButton/myButton.html
+    // Or: lwc/myButton/myButton.html
+    const lwcMatch = normalizedPath.match(/\/lwc\/([^/]+)\//);
+    console.log('🔍 LWC match result:', lwcMatch);
+    
+    if (lwcMatch) {
+      const componentName = lwcMatch[1];
+      console.log('✅ Extracted component name:', componentName);
+      return {
+        namespace: 'c', // Default namespace for custom components
+        componentName
+      };
+    }
+
+    console.log('❌ No match found in path');
+    return null;
+  }
+
+  /**
+   * Dispose resources (cleanup)
+   */
+  public dispose(): void {
+    if (this.lwrServer) {
+      this.lwrServer.stop();
+      this.lwrServer = undefined;
+    }
   }
 }
 

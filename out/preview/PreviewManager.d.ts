@@ -7,7 +7,15 @@ export declare class PreviewManager {
     private flexipagePreviewGenerator;
     private allObjects;
     private currentHighlightedObject?;
-    constructor();
+    private lwrServer?;
+    private lwrServerPort;
+    private context;
+    constructor(context: vscode.ExtensionContext);
+    /**
+     * Initialize LWR server for LWC preview
+     * @param extensionUri - VS Code extension URI
+     */
+    private initializeLwrServer;
     /**
      * Scan workspace for all .object-meta.xml files
      */
@@ -17,7 +25,7 @@ export declare class PreviewManager {
      */
     private getObjectNameFromPath;
     /**
-     * Show preview for a specific file (object or flow)
+     * Show preview for a specific file (object, flow, flexipage, or LWC)
      */
     showPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
@@ -53,8 +61,24 @@ export declare class PreviewManager {
      */
     isSalesforceFlexipageFile(filePath: string): boolean;
     /**
+     * Check if a file is an LWC file
+     */
+    isLwcFile(filePath: string): boolean;
+    /**
      * Check if a file is any supported Salesforce metadata file
      */
     isSupportedFile(filePath: string): boolean;
+    /**
+     * Show interactive preview for an LWC component
+     */
+    showLwcPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
+    /**
+     * Extract LWC component info from file path
+     */
+    private getLwcComponentInfoFromPath;
+    /**
+     * Dispose resources (cleanup)
+     */
+    dispose(): void;
 }
 //# sourceMappingURL=PreviewManager.d.ts.map

@@ -1,0 +1,36 @@
+{
+  "lwc": {
+    "modules": [
+      {
+        "dir": "$rootDir/src/modules"
+      },
+      {
+        "npm": "lightning-base-components"
+      }
+    ]
+  },
+  "routes": [
+    {
+      "id": "preview",
+      "path": "/preview/:namespace/:componentName",
+      "rootComponent": "c/preview",
+      "bootstrap": {
+        "syntheticShadow": true
+      }
+    },
+    {
+      "id": "home",
+      "path": "/",
+      "rootComponent": "c/home",
+      "bootstrap": {
+        "syntheticShadow": true
+      }
+    }
+  ],
+  "assets": [
+    {
+      "dir": "$rootDir/src/assets",
+      "urlPath": "/assets"
+    }
+  ]
+}

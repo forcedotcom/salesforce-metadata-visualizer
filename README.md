@@ -316,4 +316,38 @@ To add support for additional metadata types (e.g., Approval Processes, Lightnin
 
 ---
 
-**Enjoy visualizing your Salesforce metadata! 🚀**
+## In-Visualizer Editing Framework
+
+The extension includes an **extensible editing framework** that allows users to modify Salesforce metadata directly from the visualization, without manually editing XML files. This is particularly useful for low-code users who prefer visual interfaces over raw XML.
+
+### Current Features (POC)
+
+- ✅ **Object Field Editing**: Add, edit, and delete custom fields with visual forms
+- ✅ **Multiple Field Types**: Text, Number, Date, Picklist, Lookup, Master-Detail, and more
+- ✅ **SFDX & Classic Support**: Automatically detects and handles both project formats
+- ✅ **Real-time Validation**: Prevents invalid field configurations before saving
+- ✅ **Auto-sync**: Changes immediately reflected in XML files and visualization
+
+### Quick Start
+
+1. Open any `.object-meta.xml` file to see the data model visualization
+2. Click on an object to view its fields
+3. Use the **Add Field** button or the ✏️/🗑️ icons to manage fields
+4. Fill out the form and save - XML files are updated automatically!
+
+### Extending the Framework
+
+The editing framework is designed to be extended for other Salesforce metadata types (Flows, FlexiPages, Custom Apps, etc.). 
+
+**📖 For detailed architecture, implementation guides, and best practices, see:**
+**[Editing Framework Documentation →](src/editing/EDITING-README.md)**
+
+Topics covered:
+- Architecture overview (Core interfaces, EditorRegistry, validation)
+- Step-by-step guide for adding new metadata editors
+- Code examples for Flows, FlexiPages, and more
+- Best practices and testing strategies
+
+---
+
+**Enjoy visualizing and editing your Salesforce metadata! 🚀**

@@ -42,6 +42,10 @@ export declare class PreviewManager {
      */
     showPermissionSetPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
+     * Show preview for an Object file
+     */
+    showObjectPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
+    /**
      * Refresh the preview (rescan workspace)
      */
     refreshPreview(extensionUri: vscode.Uri): Promise<void>;
@@ -54,9 +58,9 @@ export declare class PreviewManager {
      */
     showUnsupported(): void;
     /**
-     * Check if a document is a Salesforce object file
+     * Check if a file is a Salesforce object file
      */
-    isSalesforceObjectFile(document: vscode.TextDocument): boolean;
+    isSalesforceObjectFile(filePath: string): boolean;
     /**
      * Check if a file is a Salesforce flow file
      */

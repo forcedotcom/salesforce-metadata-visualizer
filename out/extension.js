@@ -110,15 +110,11 @@ function activate(context) {
                 }
                 else if (previewManager.isSalesforceFlowFile(editor.document.fileName) ||
                     previewManager.isSalesforceFlexipageFile(editor.document.fileName) ||
-                    previewManager.isPermissionSetFile(editor.document.fileName)) {
-                    // Flow, FlexiPage, or Permission Set file - show preview
-                    console.log('🔍 Switching to Flow/FlexiPage/PermissionSet file, showing preview');
+                    previewManager.isPermissionSetFile(editor.document.fileName) ||
+                    previewManager.isSalesforceObjectFile(editor.document.fileName)) {
+                    // Flow, FlexiPage, Permission Set, or Object file - show preview
+                    console.log('🔍 Switching to Flow/FlexiPage/PermissionSet/Object file, showing preview');
                     await previewManager.showPreview(editor.document.uri, context.extensionUri);
-                }
-                else {
-                    // Object file - update highlight
-                    console.log('🔍 Switching to Object file, updating highlight');
-                    await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
                 }
             }
             else {
@@ -133,17 +129,14 @@ function activate(context) {
     const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(async (document) => {
         if (previewManager.isSupportedFile(document.fileName)) {
             console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
-            // For LWC, flows, flexipages, and permission sets, refresh by showing preview again; for objects, refresh
+            // For all supported metadata types, refresh by showing preview again
             if (previewManager.isLwcFile(document.fileName) ||
                 previewManager.isSalesforceFlowFile(document.fileName) ||
                 previewManager.isSalesforceFlexipageFile(document.fileName) ||
-                previewManager.isPermissionSetFile(document.fileName)) {
-                console.log('🔍 Refreshing LWC/Flow/FlexiPage/PermissionSet preview');
+                previewManager.isPermissionSetFile(document.fileName) ||
+                previewManager.isSalesforceObjectFile(document.fileName)) {
+                console.log('🔍 Refreshing LWC/Flow/FlexiPage/PermissionSet/Object preview');
                 await previewManager.showPreview(document.uri, context.extensionUri);
-            }
-            else {
-                console.log('🔍 Refreshing Object preview');
-                await previewManager.refreshPreview(context.extensionUri);
             }
         }
     });
@@ -336,22 +329,17 @@ class PreviewManager {
             await this.showPermissionSetPreview(documentUri, extensionUri);
             return;
         }
-        // Otherwise, handle as object file
-        console.log('✅ Detected as Object file');
-        // Create or show the panel
-        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
-        panel.showLoading();
-        // Scan workspace for all objects
-        await this.scanWorkspace();
-        // Determine which object to highlight
-        const objectName = this.getObjectNameFromPath(documentUri.fsPath);
-        this.currentHighlightedObject = objectName;
-        // Update the diagram
-        if (this.allObjects.length === 0) {
-            panel.showEmpty();
+        // Check if it's an Object file
+        if (this.isSalesforceObjectFile(filePath)) {
+            console.log('✅ Detected as Object file');
+            await this.showObjectPreview(documentUri, extensionUri);
+            return;
         }
-        else {
-            panel.showERD(this.allObjects, this.currentHighlightedObject);
+        // If we get here, it's an unsupported file type
+        console.log('❌ Unsupported file type');
+        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.currentPanel;
+        if (panel) {
+            panel.showUnsupported();
         }
     }
     /**
@@ -414,6 +402,32 @@ class PreviewManager {
         }
     }
     /**
+     * Show preview for an Object file
+     */
+    async showObjectPreview(documentUri, extensionUri) {
+        const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.createOrShow(extensionUri);
+        panel.showLoading();
+        try {
+            // Scan workspace for all objects
+            await this.scanWorkspace();
+            // Determine which object to highlight
+            const objectName = this.getObjectNameFromPath(documentUri.fsPath);
+            this.currentHighlightedObject = objectName;
+            // Update the diagram
+            if (this.allObjects.length === 0) {
+                panel.showEmpty();
+            }
+            else {
+                panel.showERD(this.allObjects, this.currentHighlightedObject);
+            }
+        }
+        catch (error) {
+            console.error('Error showing Object preview:', error);
+            vscode.window.showErrorMessage(`Failed to show Object preview: ${error}`);
+            panel.showUnsupported();
+        }
+    }
+    /**
      * Refresh the preview (rescan workspace)
      */
     async refreshPreview(extensionUri) {
@@ -458,10 +472,10 @@ class PreviewManager {
         }
     }
     /**
-     * Check if a document is a Salesforce object file
+     * Check if a file is a Salesforce object file
      */
-    isSalesforceObjectFile(document) {
-        return document.fileName.endsWith('.object-meta.xml');
+    isSalesforceObjectFile(filePath) {
+        return filePath.endsWith('.object-meta.xml');
     }
     /**
      * Check if a file is a Salesforce flow file
@@ -498,7 +512,7 @@ class PreviewManager {
             this.isSalesforceFlowFile(filePath) ||
             this.isSalesforceFlexipageFile(filePath) ||
             this.isPermissionSetFile(filePath) ||
-            filePath.endsWith('.object-meta.xml'));
+            this.isSalesforceObjectFile(filePath));
     }
     /**
      * Show interactive preview for an LWC component

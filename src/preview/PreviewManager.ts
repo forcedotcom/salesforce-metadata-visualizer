@@ -162,24 +162,18 @@ export class PreviewManager {
       return;
     }
 
-    // Otherwise, handle as object file
-    console.log('✅ Detected as Object file');
-    // Create or show the panel
-    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
-    panel.showLoading();
+    // Check if it's an Object file
+    if (this.isSalesforceObjectFile(filePath)) {
+      console.log('✅ Detected as Object file');
+      await this.showObjectPreview(documentUri, extensionUri);
+      return;
+    }
 
-    // Scan workspace for all objects
-    await this.scanWorkspace();
-
-    // Determine which object to highlight
-    const objectName = this.getObjectNameFromPath(documentUri.fsPath);
-    this.currentHighlightedObject = objectName;
-
-    // Update the diagram
-    if (this.allObjects.length === 0) {
-      panel.showEmpty();
-    } else {
-      panel.showERD(this.allObjects, this.currentHighlightedObject);
+    // If we get here, it's an unsupported file type
+    console.log('❌ Unsupported file type');
+    const panel = MetadataVisualizerPanel.currentPanel;
+    if (panel) {
+      panel.showUnsupported();
     }
   }
 
@@ -260,6 +254,37 @@ export class PreviewManager {
   }
 
   /**
+   * Show preview for an Object file
+   */
+  public async showObjectPreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    panel.showLoading();
+
+    try {
+      // Scan workspace for all objects
+      await this.scanWorkspace();
+
+      // Determine which object to highlight
+      const objectName = this.getObjectNameFromPath(documentUri.fsPath);
+      this.currentHighlightedObject = objectName;
+
+      // Update the diagram
+      if (this.allObjects.length === 0) {
+        panel.showEmpty();
+      } else {
+        panel.showERD(this.allObjects, this.currentHighlightedObject);
+      }
+    } catch (error) {
+      console.error('Error showing Object preview:', error);
+      vscode.window.showErrorMessage(`Failed to show Object preview: ${error}`);
+      panel.showUnsupported();
+    }
+  }
+
+  /**
    * Refresh the preview (rescan workspace)
    */
   public async refreshPreview(extensionUri: vscode.Uri): Promise<void> {
@@ -313,10 +338,10 @@ export class PreviewManager {
   }
 
   /**
-   * Check if a document is a Salesforce object file
+   * Check if a file is a Salesforce object file
    */
-  public isSalesforceObjectFile(document: vscode.TextDocument): boolean {
-    return document.fileName.endsWith('.object-meta.xml');
+  public isSalesforceObjectFile(filePath: string): boolean {
+    return filePath.endsWith('.object-meta.xml');
   }
 
   /**
@@ -361,7 +386,7 @@ export class PreviewManager {
       this.isSalesforceFlowFile(filePath) ||
       this.isSalesforceFlexipageFile(filePath) ||
       this.isPermissionSetFile(filePath) ||
-      filePath.endsWith('.object-meta.xml')
+      this.isSalesforceObjectFile(filePath)
     );
   }
 

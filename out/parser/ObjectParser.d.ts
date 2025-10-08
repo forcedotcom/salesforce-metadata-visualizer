@@ -43,6 +43,10 @@ export declare class ObjectParser {
      */
     private extractObjectName;
     /**
+     * Parse picklist values from a .field-meta.xml file
+     */
+    private parsePicklistValues;
+    /**
      * Parse a single .object-meta.xml file
      */
     parseObjectFile(filePath: string): SalesforceObject | null;

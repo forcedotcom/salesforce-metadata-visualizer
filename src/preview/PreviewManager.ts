@@ -483,7 +483,12 @@ export class PreviewManager {
         
         case 'field.add':
         case 'field.update':
+        case 'field.delete':
           await this.handleFieldMutation(message.type, message.payload, panel);
+          break;
+
+        case 'field.confirmDelete':
+          await this.handleDeleteConfirmation(message.payload, panel);
           break;
 
         case 'edit.getSchema':
@@ -597,6 +602,45 @@ export class PreviewManager {
         }
       });
     }
+  }
+
+  /**
+   * Handle delete confirmation request
+   */
+  private async handleDeleteConfirmation(payload: any, panel: MetadataVisualizerPanel): Promise<void> {
+    const { objectName, fieldName } = payload;
+
+    // Find the complete field object from parsed objects
+    const objectData = this.allObjects.find(o => o.name === objectName);
+    if (!objectData) {
+      vscode.window.showErrorMessage(`Object not found: ${objectName}`);
+      return;
+    }
+
+    const field = objectData.fields.find(f => f.fullName === fieldName);
+    if (!field) {
+      vscode.window.showErrorMessage(`Field not found: ${fieldName}`);
+      return;
+    }
+
+    // Show VS Code confirmation dialog
+    const confirmMessage = `Are you sure you want to delete the field "${fieldName}"?\n\nThis action cannot be undone and will:\n• Delete the field XML file\n• Remove the field from ${objectName}\n• Affect all records that use this field`;
+    
+    const choice = await vscode.window.showWarningMessage(
+      confirmMessage,
+      { modal: true },
+      'Delete',
+      'Cancel'
+    );
+
+    if (choice === 'Delete') {
+      // User confirmed, proceed with deletion using complete field object
+      await this.handleFieldMutation('field.delete', {
+        objectName: objectName,
+        field: field // Pass complete field object for validation
+      }, panel);
+    }
+    // If cancelled, do nothing
   }
 
   /**

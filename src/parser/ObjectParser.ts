@@ -65,6 +65,46 @@ export class ObjectParser {
   }
 
   /**
+   * Parse picklist values from a .field-meta.xml file
+   */
+  private parsePicklistValues(fieldFilePath: string): PicklistValue[] {
+    try {
+      if (!fs.existsSync(fieldFilePath)) {
+        return [];
+      }
+
+      const content = fs.readFileSync(fieldFilePath, 'utf-8');
+      const parsed = this.parser.parse(content);
+
+      if (!parsed.CustomField || !parsed.CustomField.valueSet) {
+        return [];
+      }
+
+      const valueSet = parsed.CustomField.valueSet;
+      const valueSetDefinition = valueSet.valueSetDefinition;
+      
+      if (!valueSetDefinition || !valueSetDefinition.value) {
+        return [];
+      }
+
+      // Normalize to array
+      let values = valueSetDefinition.value;
+      if (!Array.isArray(values)) {
+        values = [values];
+      }
+
+      return values.map((v: any) => ({
+        fullName: v.fullName || '',
+        label: v.label || v.fullName || '',
+        default: v.default === 'true' || v.default === true || false
+      }));
+    } catch (error) {
+      console.error(`Error parsing picklist values from ${fieldFilePath}:`, error);
+      return [];
+    }
+  }
+
+  /**
    * Parse a single .object-meta.xml file
    */
   public parseObjectFile(filePath: string): SalesforceObject | null {
@@ -81,6 +121,10 @@ export class ObjectParser {
       const objectName = this.extractObjectName(filePath);
       const fields: SalesforceField[] = [];
       const relationships: SalesforceRelationship[] = [];
+      
+      // Get the directory containing the object file for SFDX format
+      const objectDir = path.dirname(filePath);
+      const fieldsDir = path.join(objectDir, 'fields');
 
       // Parse fields
       let fieldArray = customObject.fields;
@@ -106,6 +150,16 @@ export class ObjectParser {
             externalId: field.externalId === 'true' || field.externalId === true,
             unique: field.unique === 'true' || field.unique === true
           };
+
+          // For picklist fields, try to load picklist values from the field XML file (SFDX format)
+          if (field.type === 'Picklist' || field.type === 'MultiselectPicklist') {
+            const fieldFileName = `${field.fullName}.field-meta.xml`;
+            const fieldFilePath = path.join(fieldsDir, fieldFileName);
+            const picklistValues = this.parsePicklistValues(fieldFilePath);
+            if (picklistValues.length > 0) {
+              fieldInfo.picklistValues = picklistValues;
+            }
+          }
 
           fields.push(fieldInfo);
 

@@ -488,12 +488,62 @@ export class DiagramGenerator {
             border-radius: 8px;
             padding: 12px 15px;
             transition: all 0.2s;
+            position: relative;
           }
 
           .field-item:hover {
             background: rgba(255, 255, 255, 0.08);
             border-color: rgba(102, 126, 234, 0.4);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+          }
+
+          .field-item:hover .field-actions {
+            opacity: 1;
+          }
+
+          .field-actions {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.2s;
+          }
+
+          .field-action-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            border: 1px solid;
+          }
+
+          .field-action-btn.edit {
+            background: rgba(102, 126, 234, 0.1);
+            border-color: rgba(102, 126, 234, 0.3);
+            color: #667eea;
+          }
+
+          .field-action-btn.edit:hover {
+            background: rgba(102, 126, 234, 0.2);
+            box-shadow: 0 0 8px rgba(102, 126, 234, 0.3);
+          }
+
+          .field-action-btn.delete {
+            background: rgba(244, 67, 54, 0.1);
+            border-color: rgba(244, 67, 54, 0.3);
+            color: #f44336;
+          }
+
+          .field-action-btn.delete:hover {
+            background: rgba(244, 67, 54, 0.2);
+            box-shadow: 0 0 8px rgba(244, 67, 54, 0.3);
           }
 
           .field-name {
@@ -504,6 +554,7 @@ export class DiagramGenerator {
             display: flex;
             align-items: center;
             gap: 8px;
+            padding-right: 70px; /* Make room for action buttons */
           }
 
           .field-name .required-badge {
@@ -1604,8 +1655,19 @@ ${erdDiagram}
                 const attributesHTML = attributes.length > 0 ? 
                   \`<div class="field-detail"><strong>Attributes:</strong> \${attributes.join(', ')}</div>\` : '';
                 
+                // Serialize field data for edit/delete actions
+                const fieldDataJson = JSON.stringify(field).replace(/"/g, '&quot;');
+                
                 fieldsHTML += \`
                   <div class="field-item">
+                    <div class="field-actions">
+                      <div class="field-action-btn edit" onclick="handleEditField('\${field.fullName}', '\${objectName}')" title="Edit Field">
+                        ✏️
+                      </div>
+                      <div class="field-action-btn delete" onclick="handleDeleteField('\${field.fullName}', '\${objectName}')" title="Delete Field">
+                        🗑️
+                      </div>
+                    </div>
                     <div class="field-name">
                       <span>\${field.fullName}</span>
                       \${isRequired}
@@ -2104,7 +2166,12 @@ ${erdDiagram}
             }
           }
 
-          // Open edit modal for a specific object
+          // Track if we're in edit mode
+          let isEditMode = false;
+          let originalFieldName = null;
+          let originalFieldData = null; // Store complete original field data
+
+          // Open edit modal for a specific object (Add Field)
           function openEditModal(objectName) {
             const obj = objectDataMap[objectName];
             if (!obj) {
@@ -2113,6 +2180,9 @@ ${erdDiagram}
             }
 
             currentEditObject = objectName;
+            isEditMode = false;
+            originalFieldName = null;
+            originalFieldData = null; // Reset for new field
             
             // Check if it's a standard object
             if (!objectName.endsWith('__c')) {
@@ -2123,6 +2193,7 @@ ${erdDiagram}
             // Reset form
             document.getElementById('edit-form').reset();
             document.getElementById('modal-title').textContent = \`Add Field to \${objectName}\`;
+            document.getElementById('field-fullName').disabled = false; // Allow editing API name for new fields
             hideError();
 
             // Show type-specific fields
@@ -2130,6 +2201,81 @@ ${erdDiagram}
 
             // Show modal
             document.getElementById('edit-modal-overlay').classList.add('active');
+          }
+
+          // Handle edit field action
+          function handleEditField(fieldName, objectName) {
+            console.log('Edit field:', fieldName, 'on object:', objectName);
+            
+            // Find the field data
+            const obj = objectDataMap[objectName];
+            if (!obj) {
+              console.error('Object not found:', objectName);
+              return;
+            }
+
+            const field = obj.fields.find(f => f.fullName === fieldName);
+            if (!field) {
+              console.error('Field not found:', fieldName);
+              return;
+            }
+
+            // Set edit mode and store complete original field data
+            currentEditObject = objectName;
+            isEditMode = true;
+            originalFieldName = fieldName;
+            originalFieldData = { ...field }; // Deep copy to preserve all properties
+
+            // Reset form
+            document.getElementById('edit-form').reset();
+            document.getElementById('modal-title').textContent = \`Edit Field: \${fieldName}\`;
+            hideError();
+
+            // Prefill form with field data
+            document.getElementById('field-fullName').value = field.fullName || '';
+            document.getElementById('field-fullName').disabled = true; // Cannot change API name during edit
+            document.getElementById('field-label').value = field.label || '';
+            document.getElementById('field-type').value = field.type || '';
+            document.getElementById('field-description').value = field.description || '';
+            document.getElementById('field-required').checked = field.required || false;
+            document.getElementById('field-externalId').checked = field.externalId || false;
+            document.getElementById('field-unique').checked = field.unique || false;
+
+            // Show type-specific fields FIRST (this makes picklist section visible if needed)
+            handleTypeChange();
+
+            // Type-specific fields
+            if (field.length) document.getElementById('field-length').value = field.length;
+            if (field.precision) document.getElementById('field-precision').value = field.precision;
+            if (field.scale) document.getElementById('field-scale').value = field.scale;
+            if (field.referenceTo) document.getElementById('field-referenceTo').value = field.referenceTo;
+            if (field.relationshipName) document.getElementById('field-relationshipName').value = field.relationshipName;
+            if (field.relationshipLabel) document.getElementById('field-relationshipLabel').value = field.relationshipLabel;
+
+            // Handle picklist values if present (AFTER handleTypeChange so container is visible)
+            if (field.picklistValues && field.picklistValues.length > 0) {
+              document.getElementById('picklist-values-container').innerHTML = '';
+              field.picklistValues.forEach(value => {
+                addPicklistValue(value);
+              });
+            }
+
+            // Show modal
+            document.getElementById('edit-modal-overlay').classList.add('active');
+          }
+
+          // Handle delete field action
+          function handleDeleteField(fieldName, objectName) {
+            console.log('Delete field:', fieldName, 'on object:', objectName);
+            
+            // Send confirmation request to extension (can't use confirm() in sandboxed webview)
+            vscode.postMessage({
+              type: 'field.confirmDelete',
+              payload: {
+                objectName: objectName,
+                fieldName: fieldName
+              }
+            });
           }
 
           // Close edit modal
@@ -2262,15 +2408,33 @@ ${erdDiagram}
 
             // Collect form data
             const formData = new FormData(event.target);
-            const field = {
-              fullName: formData.get('fullName'),
-              label: formData.get('label'),
-              type: formData.get('type'),
-              required: formData.get('required') === 'on',
-              externalId: formData.get('externalId') === 'on',
-              unique: formData.get('unique') === 'on',
-              description: formData.get('description') || undefined
-            };
+            
+            // Start with original field data (if editing) or empty object (if adding)
+            const field = isEditMode && originalFieldData ? { ...originalFieldData } : {};
+            
+            // Update with form data
+            // Note: fullName is disabled in edit mode, so it won't be in formData
+            // Use original if editing, otherwise get from form
+            if (!isEditMode) {
+              field.fullName = formData.get('fullName');
+            }
+            // fullName is already preserved from originalFieldData in edit mode
+            
+            field.label = formData.get('label');
+            field.type = formData.get('type');
+            field.required = formData.get('required') === 'on';
+            field.externalId = formData.get('externalId') === 'on';
+            field.unique = formData.get('unique') === 'on';
+            field.description = formData.get('description') || undefined;
+
+            // Clear all type-specific properties first (in case type changed)
+            delete field.length;
+            delete field.precision;
+            delete field.scale;
+            delete field.referenceTo;
+            delete field.relationshipName;
+            delete field.relationshipLabel;
+            delete field.picklistValues;
 
             // Add type-specific fields
             if (field.type === 'Text' || field.type === 'LongTextArea') {
@@ -2315,12 +2479,14 @@ ${erdDiagram}
               field.picklistValues = picklistValues;
             }
 
-            // Send mutation to extension
+            // Send mutation to extension (either add or update)
+            const messageType = isEditMode ? 'field.update' : 'field.add';
             vscode.postMessage({
-              type: 'field.add',
+              type: messageType,
               payload: {
                 objectName: currentEditObject,
-                field: field
+                field: field,
+                originalName: isEditMode ? originalFieldName : undefined
               }
             });
           }

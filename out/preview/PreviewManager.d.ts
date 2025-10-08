@@ -95,6 +95,10 @@ export declare class PreviewManager {
      */
     private handleFieldMutation;
     /**
+     * Handle delete confirmation request
+     */
+    private handleDeleteConfirmation;
+    /**
      * Handle get schema request
      */
     private handleGetSchema;

@@ -9918,7 +9918,7 @@ class FlowDiagramGenerator {
             gap: 12px;
             padding: 16px 24px;
             background: linear-gradient(180deg, rgba(26, 32, 44, 0.98) 0%, rgba(20, 26, 38, 0.98) 100%);
-            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            border-bottom: 1px solid rgba(34, 211, 238, 0.2);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
             z-index: 10;
             flex-shrink: 0;
@@ -9930,8 +9930,8 @@ class FlowDiagramGenerator {
             align-items: center;
             gap: 6px;
             padding: 4px 10px;
-            background: rgba(102, 126, 234, 0.15);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            background: rgba(34, 211, 238, 0.15);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 6px;
             color: #94a3b8;
             font-size: 11px;
@@ -9957,7 +9957,7 @@ class FlowDiagramGenerator {
         .flow-icon {
             width: 32px;
             height: 32px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
             border-radius: 8px;
             display: flex;
             align-items: center;
@@ -10119,7 +10119,7 @@ class FlowDiagramGenerator {
             width: 44px;
             height: 44px;
             background: rgba(26, 26, 46, 0.95);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 8px;
             color: #e2e8f0;
             font-size: 20px;
@@ -10133,8 +10133,8 @@ class FlowDiagramGenerator {
         }
         
         .zoom-btn:hover {
-            background: rgba(102, 126, 234, 0.3);
-            border-color: rgba(102, 126, 234, 0.5);
+            background: rgba(34, 211, 238, 0.3);
+            border-color: rgba(34, 211, 238, 0.5);
             transform: scale(1.1);
         }
         
@@ -10146,9 +10146,9 @@ class FlowDiagramGenerator {
             width: 44px;
             height: 32px;
             background: rgba(26, 26, 46, 0.95);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 8px;
-            color: #667eea;
+            color: #22d3ee;
             font-size: 11px;
             font-weight: 700;
             display: flex;
@@ -10221,23 +10221,24 @@ class FlowDiagramGenerator {
         #details-panel {
             position: fixed;
             top: 0;
-            right: -450px;
-            width: 450px;
+            right: -480px;
+            width: 480px;
             height: 100vh;
-            background: rgba(26, 26, 46, 0.95);
-            backdrop-filter: blur(20px);
-            border-left: 1px solid rgba(102, 126, 234, 0.3);
+            background: linear-gradient(165deg, rgba(26, 26, 46, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+            backdrop-filter: blur(30px) saturate(180%);
+            border-left: 2px solid transparent;
+            border-image: linear-gradient(180deg, rgba(34, 211, 238, 0.5), rgba(139, 92, 246, 0.5)) 1;
             overflow-y: auto;
-            transition: right 0.3s ease, opacity 0.3s ease;
+            transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
             padding: 0;
             opacity: 0;
             z-index: 50;
-            box-shadow: -4px 0 24px rgba(0, 0, 0, 0.5);
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.6), inset 1px 0 1px rgba(255, 255, 255, 0.05);
         }
 
         #details-panel.open {
             right: 0;
-            padding: 24px;
+            padding: 28px;
             opacity: 1;
         }
 
@@ -10245,46 +10246,78 @@ class FlowDiagramGenerator {
             position: sticky;
             top: 0;
             float: right;
-            background: rgba(239, 68, 68, 0.2);
-            border: 1px solid #ef4444;
-            color: #ef4444;
-            padding: 8px 16px;
-            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.15) 100%);
+            border: 2px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+            padding: 8px 18px;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 13px;
-            font-weight: 600;
-            transition: all 0.2s;
-            margin-bottom: 16px;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-bottom: 24px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
         }
 
         #details-panel .close-button:hover {
-            background: rgba(239, 68, 68, 0.3);
-            transform: scale(1.05);
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(220, 38, 38, 0.3) 100%);
+            border-color: rgba(239, 68, 68, 0.8);
+            color: #fee2e2;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
         }
 
         #details-panel h2 {
-            color: #e2e8f0;
-            font-size: 18px;
+            color: #67e8f9;
+            font-size: 22px;
             font-weight: 700;
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 2px solid rgba(102, 126, 234, 0.3);
+            margin-bottom: 20px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            border-radius: 12px;
             clear: both;
+            position: relative;
+            overflow: hidden;
+            text-shadow: 0 2px 8px rgba(34, 211, 238, 0.3);
+            box-shadow: 0 4px 16px rgba(34, 211, 238, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        #details-panel h2::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #22d3ee, transparent);
+            opacity: 0.6;
         }
 
         #details-panel .element-type-badge {
             display: inline-block;
-            padding: 4px 10px;
-            border-radius: 6px;
+            padding: 5px 12px;
+            border-radius: 8px;
             font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-left: 8px;
+            letter-spacing: 0.8px;
+            margin-left: 10px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(124, 58, 237, 0.2) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.4);
+            color: #c4b5fd;
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.2);
         }
 
         #details-panel .detail-section {
-            margin-bottom: 20px;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.5) 100%);
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            backdrop-filter: blur(10px);
         }
 
         #details-panel .detail-label {
@@ -10292,63 +10325,141 @@ class FlowDiagramGenerator {
             font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 6px;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #details-panel .detail-label::before {
+            content: '▪';
+            color: #22d3ee;
+            font-size: 16px;
         }
 
         #details-panel .detail-value {
             color: #e2e8f0;
-            font-size: 13px;
-            line-height: 1.6;
-            background: rgba(102, 126, 234, 0.1);
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid rgba(102, 126, 234, 0.2);
+            font-size: 14px;
+            line-height: 1.7;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(34, 211, 238, 0.25);
             word-wrap: break-word;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
         }
 
         #details-panel .field-item {
-            background: rgba(59, 130, 246, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(59, 130, 246, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(37, 99, 235, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .field-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .field-item:hover {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(37, 99, 235, 0.2) 100%);
+            border-color: rgba(59, 130, 246, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
         }
 
         #details-panel .field-name {
-            color: #60a5fa;
-            font-weight: 600;
-            font-size: 13px;
-            margin-bottom: 4px;
+            color: #93c5fd;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 6px;
+            text-shadow: 0 1px 2px rgba(59, 130, 246, 0.3);
         }
 
         #details-panel .field-type {
-            color: #94a3b8;
+            color: #cbd5e1;
             font-size: 11px;
             font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.8;
         }
 
         #details-panel .condition-item {
-            background: rgba(245, 158, 11, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(245, 158, 11, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .condition-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .condition-item:hover {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.2) 100%);
+            border-color: rgba(245, 158, 11, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
         }
 
         #details-panel .rule-item {
-            background: rgba(16, 185, 129, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(16, 185, 129, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .rule-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .rule-item:hover {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
+            border-color: rgba(16, 185, 129, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
         }
 
         #details-panel .rule-label {
-            color: #10b981;
-            font-weight: 600;
-            font-size: 13px;
-            margin-bottom: 6px;
+            color: #6ee7b7;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 8px;
+            text-shadow: 0 1px 2px rgba(16, 185, 129, 0.3);
         }
         
         .mermaid .node {
@@ -10396,10 +10507,10 @@ class FlowDiagramGenerator {
         }
         
         .stat-card {
-            background: rgba(102, 126, 234, 0.15);
+            background: rgba(34, 211, 238, 0.15);
             padding: 6px 12px;
             border-radius: 6px;
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -10408,7 +10519,7 @@ class FlowDiagramGenerator {
         .stat-value {
             font-size: 16px;
             font-weight: 700;
-            color: #667eea;
+            color: #22d3ee;
         }
         
         .stat-label {
@@ -11309,27 +11420,27 @@ class FlexipagePreviewGenerator {
     .container { padding: 20px 24px 120px; max-width: 1200px; margin: 0 auto; }
     .header {
       display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;
-      padding: 16px 20px; border: 1px solid rgba(102,126,234,.25); border-radius: 10px;
+      padding: 16px 20px; border: 1px solid rgba(34,211,238,.25); border-radius: 10px;
       background: rgba(255,255,255,0.04); backdrop-filter: blur(8px);
     }
     .title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; }
-    .icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#22c1c3,#667eea); }
+    .icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#22d3ee,#06b6d4); }
     .subtitle { color: #94a3b8; font-size: 12px; }
     .meta { display: flex; flex-wrap: wrap; gap: 12px; }
-    .meta-item { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(102,126,234,.25); border-radius: 8px; padding: 6px 10px; }
+    .meta-item { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(34,211,238,.25); border-radius: 8px; padding: 6px 10px; }
     .label { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
     .value { color: #e2e8f0; font-size: 13px; font-weight: 700; }
     .grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;
     }
-    .region { border: 1px solid rgba(102,126,234,.25); background: rgba(255,255,255,0.04); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-    .region-title { padding: 12px 14px; font-weight: 700; background: rgba(102,126,234,0.12); border-bottom: 1px solid rgba(102,126,234,.25); }
-    .region-sub { padding: 8px 14px; color: #94a3b8; font-size: 12px; border-bottom: 1px dashed rgba(102,126,234,.2); }
+    .region { border: 1px solid rgba(34,211,238,.25); background: rgba(255,255,255,0.04); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .region-title { padding: 12px 14px; font-weight: 700; background: rgba(34,211,238,0.12); border-bottom: 1px solid rgba(34,211,238,.25); }
+    .region-sub { padding: 8px 14px; color: #94a3b8; font-size: 12px; border-bottom: 1px dashed rgba(34,211,238,.2); }
     .components { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
     .component { border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px; background: rgba(255,255,255,0.03); }
     .component-header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
     .component-name { font-weight: 700; color: #cbd5e1; }
-    .component-type { font-size: 11px; color: #60a5fa; font-weight: 700; }
+    .component-type { font-size: 11px; color: #22d3ee; font-weight: 700; }
     .properties { display: flex; flex-direction: column; gap: 6px; }
     .prop { display: grid; grid-template-columns: 140px 1fr; gap: 10px; font-size: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 6px 8px; border-radius: 6px; }
     .prop .k { color: #94a3b8; font-weight: 700; }
@@ -12299,7 +12410,7 @@ class DiagramGenerator {
             gap: 12px;
             padding: 20px 24px;
             background: linear-gradient(180deg, rgba(26, 32, 44, 0.98) 0%, rgba(20, 26, 38, 0.98) 100%);
-            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            border-bottom: 1px solid rgba(34, 211, 238, 0.2);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
             z-index: 10;
             flex-shrink: 0;
@@ -12308,54 +12419,67 @@ class DiagramGenerator {
 
           .toggle-btn {
             position: relative;
-            padding: 12px 24px;
-            background: rgba(45, 55, 72, 0.6);
+            padding: 10px 24px;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(45, 55, 72, 0.8) 100%);
             border: 2px solid rgba(255, 255, 255, 0.08);
             border-radius: 10px;
             color: #94a3b8;
-            font-size: 14px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 700;
             cursor: pointer;
-            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             overflow: hidden;
-            letter-spacing: 0.3px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
           }
           
           .toggle-btn::before {
             content: '';
             position: absolute;
             top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-            opacity: 0;
-            transition: opacity 0.35s ease;
-            z-index: -1;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s ease;
           }
 
           .toggle-btn:hover {
-            background: rgba(55, 65, 82, 0.8);
-            border-color: rgba(102, 126, 234, 0.4);
-            color: #e2e8f0;
+            background: linear-gradient(135deg, rgba(45, 55, 72, 0.95) 0%, rgba(55, 65, 82, 0.95) 100%);
+            border-color: rgba(34, 211, 238, 0.4);
+            color: #cbd5e1;
             transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+            box-shadow: 0 4px 10px rgba(34, 211, 238, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.1);
           }
           
           .toggle-btn:hover::before {
-            opacity: 1;
+            left: 100%;
           }
 
-          .toggle-btn.active {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-color: rgba(255, 255, 255, 0.3);
+          /* Class Diagram Button - Cyan Theme */
+          .toggle-btn[data-diagram="class"].active {
+            background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 50%, #0891b2 100%);
+            border: 2px solid rgba(34, 211, 238, 0.5);
             color: white;
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5), 0 0 0 3px rgba(102, 126, 234, 0.1);
+            box-shadow: 0 4px 12px rgba(34, 211, 238, 0.3), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.2);
             transform: translateY(0);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+          }
+
+          /* ERD Button - Violet/Purple Theme */
+          .toggle-btn[data-diagram="erd"].active {
+            background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 50%, #7c3aed 100%);
+            border: 2px solid rgba(167, 139, 250, 0.5);
+            color: white;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            transform: translateY(0);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
           }
           
           .toggle-btn.active::after {
@@ -12366,13 +12490,21 @@ class DiagramGenerator {
             transform: translateX(-50%);
             width: 60%;
             height: 3px;
-            background: linear-gradient(90deg, transparent, white, transparent);
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
             border-radius: 2px 2px 0 0;
-            box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+          }
+
+          .toggle-btn.active::before {
+            animation: none;
+          }
+
+          @keyframes shimmer {
+            0% { left: -100%; }
+            50%, 100% { left: 100%; }
           }
           
           .toggle-btn:active {
-            transform: translateY(0) scale(0.98);
+            transform: translateY(1px) scale(0.98);
           }
 
           #diagram-container {
@@ -12388,7 +12520,7 @@ class DiagramGenerator {
           }
 
           #diagram-container.with-panel {
-            width: calc(100% - 400px);
+            width: calc(100% - 420px);
           }
 
           /* Diagram containers - hidden by default */
@@ -12432,22 +12564,25 @@ class DiagramGenerator {
           #field-details-panel {
             position: fixed;
             top: 0;
-            right: -400px;
-            width: 400px;
-            height: calc(100vh - 80px);
-            background: rgba(26, 26, 46, 0.95);
-            backdrop-filter: blur(20px);
-            border-left: 1px solid rgba(102, 126, 234, 0.3);
+            right: -420px;
+            width: 420px;
+            height: 100vh;
+            background: linear-gradient(165deg, rgba(26, 26, 46, 1) 0%, rgba(15, 23, 42, 1) 100%);
+            backdrop-filter: blur(30px) saturate(180%);
+            border-left: 2px solid transparent;
+            border-image: linear-gradient(180deg, rgba(34, 211, 238, 0.5), rgba(139, 92, 246, 0.5)) 1;
             overflow-y: auto;
-            transition: right 0.3s ease, opacity 0.3s ease;
+            overflow-x: hidden;
+            transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
             padding: 0;
             opacity: 0;
-            z-index: 50;
+            z-index: 100;
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.8), inset 1px 0 1px rgba(255, 255, 255, 0.05);
           }
 
           #field-details-panel.open {
             right: 0;
-            padding: 20px;
+            padding: 24px;
             opacity: 1;
           }
 
@@ -12455,110 +12590,181 @@ class DiagramGenerator {
             position: sticky;
             top: 0;
             float: right;
-            background: rgba(245, 87, 108, 0.2);
-            border: 1px solid #f5576c;
-            color: #f5576c;
-            padding: 8px 16px;
-            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.15) 100%);
+            border: 2px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+            padding: 8px 18px;
+            border-radius: 8px;
             cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            transition: all 0.2s;
-            margin-bottom: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-bottom: 24px;
             z-index: 10;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
           }
 
           #field-details-panel .close-button:hover {
-            background: rgba(245, 87, 108, 0.3);
-            box-shadow: 0 0 10px rgba(245, 87, 108, 0.4);
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(220, 38, 38, 0.3) 100%);
+            border-color: rgba(239, 68, 68, 0.8);
+            color: #fee2e2;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
           }
 
           .panel-header {
             clear: both;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 2px solid rgba(102, 126, 234, 0.3);
+            margin-bottom: 28px;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(34, 211, 238, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            position: relative;
+            overflow: hidden;
+          }
+
+          .panel-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #22d3ee, transparent);
+            opacity: 0.6;
           }
 
           .panel-header h2 {
-            margin: 0 0 5px 0;
-            color: #4fc3f7;
-            font-size: 24px;
-            font-weight: 600;
+            margin: 0 0 8px 0;
+            color: #22d3ee;
+            font-size: 26px;
+            font-weight: 700;
+            text-shadow: 0 2px 8px rgba(34, 211, 238, 0.3);
+            letter-spacing: -0.5px;
           }
 
           .panel-header .object-label {
-            color: #9e9e9e;
-            font-size: 14px;
-            font-style: italic;
+            color: #94a3b8;
+            font-size: 13px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
           }
 
           .field-list {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 14px;
           }
 
           .field-item {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(102, 126, 234, 0.2);
-            border-radius: 8px;
-            padding: 12px 15px;
-            transition: all 0.2s;
+            position: relative;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.6) 100%);
+            border: 1px solid rgba(34, 211, 238, 0.25);
+            border-radius: 12px;
+            padding: 16px 18px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+          }
+
+          .field-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #22d3ee 0%, #06b6d4 100%);
+            opacity: 0.6;
+            transition: opacity 0.3s ease;
           }
 
           .field-item:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(102, 126, 234, 0.4);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.8) 100%);
+            border-color: rgba(34, 211, 238, 0.5);
+            box-shadow: 0 6px 20px rgba(34, 211, 238, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+          }
+
+          .field-item:hover::before {
+            opacity: 1;
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.6);
           }
 
           .field-name {
-            font-size: 16px;
-            font-weight: 600;
-            color: #4fc3f7;
-            margin-bottom: 6px;
+            font-size: 17px;
+            font-weight: 700;
+            color: #67e8f9;
+            margin-bottom: 8px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
+            text-shadow: 0 1px 3px rgba(34, 211, 238, 0.3);
           }
 
           .field-name .required-badge {
-            background: #f44336;
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
             color: white;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 10px;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
           }
 
           .field-type {
-            color: #ffb74d;
-            font-size: 13px;
-            font-weight: 500;
-            margin-bottom: 4px;
+            display: inline-block;
+            background: linear-gradient(135deg, rgba(251, 146, 60, 0.15) 0%, rgba(249, 115, 22, 0.15) 100%);
+            color: #fbbf24;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(251, 146, 60, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
           }
 
           .field-detail {
-            color: #9e9e9e;
+            color: #cbd5e1;
             font-size: 12px;
-            margin: 3px 0;
+            margin: 6px 0;
+            line-height: 1.6;
+            padding-left: 12px;
+            border-left: 2px solid rgba(148, 163, 184, 0.2);
           }
 
           .field-detail strong {
-            color: #e0e0e0;
-            font-weight: 600;
+            color: #e2e8f0;
+            font-weight: 700;
           }
 
           .relationship-badge {
-            display: inline-block;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
             color: white;
-            padding: 4px 10px;
-            border-radius: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
             font-size: 12px;
-            font-weight: 600;
-            margin-top: 6px;
+            font-weight: 700;
+            margin-top: 8px;
+            box-shadow: 0 3px 10px rgba(34, 211, 238, 0.3);
+            transition: all 0.3s ease;
+          }
+
+          .relationship-badge:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(34, 211, 238, 0.5);
           }
 
           .no-fields {
@@ -12569,8 +12775,8 @@ class DiagramGenerator {
           }
 
           .standard-object-message {
-            background: rgba(102, 126, 234, 0.1);
-            border: 2px solid rgba(102, 126, 234, 0.3);
+            background: rgba(34, 211, 238, 0.1);
+            border: 2px solid rgba(34, 211, 238, 0.3);
             border-radius: 12px;
             padding: 30px;
             margin: 20px 0;
@@ -12583,7 +12789,7 @@ class DiagramGenerator {
           }
 
           .standard-object-message h3 {
-            color: #4fc3f7;
+            color: #22d3ee;
             font-size: 22px;
             margin: 0 0 15px 0;
             font-weight: 600;
@@ -12597,13 +12803,13 @@ class DiagramGenerator {
           }
 
           .standard-object-message strong {
-            color: #4fc3f7;
+            color: #22d3ee;
             font-weight: 600;
           }
 
           .standard-object-message .help-text {
-            background: rgba(79, 195, 247, 0.1);
-            border-left: 4px solid #4fc3f7;
+            background: rgba(34, 211, 238, 0.1);
+            border-left: 4px solid #22d3ee;
             padding: 15px;
             margin-top: 20px;
             border-radius: 6px;
@@ -12622,12 +12828,12 @@ class DiagramGenerator {
           }
 
           #field-details-panel::-webkit-scrollbar-thumb {
-            background: rgba(102, 126, 234, 0.5);
+            background: rgba(34, 211, 238, 0.5);
             border-radius: 4px;
           }
 
           #field-details-panel::-webkit-scrollbar-thumb:hover {
-            background: rgba(102, 126, 234, 0.7);
+            background: rgba(34, 211, 238, 0.7);
           }
 
           .mermaid {
@@ -12725,9 +12931,9 @@ class DiagramGenerator {
           }
 
           .er.relationshipLine {
-            stroke: #667eea !important;
+            stroke: #22d3ee !important;
             stroke-width: 2px !important;
-            filter: drop-shadow(0 2px 4px rgba(102, 126, 234, 0.3));
+            filter: drop-shadow(0 2px 4px rgba(34, 211, 238, 0.3));
           }
 
           /* Subtle glow animation for highlighted objects */
@@ -12754,12 +12960,12 @@ class DiagramGenerator {
           }
 
           ::-webkit-scrollbar-thumb {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
             border-radius: 5px;
           }
 
           ::-webkit-scrollbar-thumb:hover {
-            background: linear-gradient(135deg, #764ba2 0%, #f093fb 100%);
+            background: linear-gradient(135deg, #06b6d4 0%, #22d3ee 100%);
           }
 
           /* Legend */
@@ -12774,7 +12980,12 @@ class DiagramGenerator {
             bottom: 0;
             left: 10px;
             right: 10px;
-            z-index: 100;
+            z-index: 10;
+            transition: right 0.4s ease;
+          }
+
+          #legend.with-panel {
+            right: 430px;
           }
           
           .legend-content {
@@ -12800,7 +13011,7 @@ class DiagramGenerator {
           .legend-line {
             width: 40px;
             height: 3px;
-            background: #667eea;
+            background: #22d3ee;
             border-radius: 2px;
           }
 
@@ -12813,9 +13024,9 @@ class DiagramGenerator {
           }
 
           .legend-box.selected {
-            border: 2px solid #5da3f5;
-            background: #4a90e2;
-            box-shadow: 0 0 10px rgba(74, 144, 226, 0.6);
+            border: 2px solid #22d3ee;
+            background: #06b6d4;
+            box-shadow: 0 0 6px rgba(34, 211, 238, 0.4);
           }
 
           .legend-box.highlighted {
@@ -13018,8 +13229,13 @@ ${erdDiagram}
           function closeFieldDetails() {
             const panel = document.getElementById('field-details-panel');
             const diagramContainer = document.getElementById('diagram-container');
+            const legend = document.getElementById('legend');
+            
             panel.classList.remove('open');
             diagramContainer.classList.remove('with-panel');
+            if (legend) {
+              legend.classList.remove('with-panel');
+            }
             
             // Clear selection highlight
             if (selectedEntityBox) {
@@ -13294,6 +13510,12 @@ ${erdDiagram}
             // Open the panel
             panel.classList.add('open');
             diagramContainer.classList.add('with-panel');
+            
+            // Adjust legend position
+            const legend = document.getElementById('legend');
+            if (legend) {
+              legend.classList.add('with-panel');
+            }
             
             // Trigger resize to force diagram to shrink
             setTimeout(() => {

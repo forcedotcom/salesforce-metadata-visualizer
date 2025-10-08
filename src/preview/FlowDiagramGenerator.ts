@@ -163,7 +163,7 @@ export class FlowDiagramGenerator {
             gap: 12px;
             padding: 16px 24px;
             background: linear-gradient(180deg, rgba(26, 32, 44, 0.98) 0%, rgba(20, 26, 38, 0.98) 100%);
-            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            border-bottom: 1px solid rgba(34, 211, 238, 0.2);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
             z-index: 10;
             flex-shrink: 0;
@@ -175,8 +175,8 @@ export class FlowDiagramGenerator {
             align-items: center;
             gap: 6px;
             padding: 4px 10px;
-            background: rgba(102, 126, 234, 0.15);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            background: rgba(34, 211, 238, 0.15);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 6px;
             color: #94a3b8;
             font-size: 11px;
@@ -202,7 +202,7 @@ export class FlowDiagramGenerator {
         .flow-icon {
             width: 32px;
             height: 32px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
             border-radius: 8px;
             display: flex;
             align-items: center;
@@ -364,7 +364,7 @@ export class FlowDiagramGenerator {
             width: 44px;
             height: 44px;
             background: rgba(26, 26, 46, 0.95);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 8px;
             color: #e2e8f0;
             font-size: 20px;
@@ -378,8 +378,8 @@ export class FlowDiagramGenerator {
         }
         
         .zoom-btn:hover {
-            background: rgba(102, 126, 234, 0.3);
-            border-color: rgba(102, 126, 234, 0.5);
+            background: rgba(34, 211, 238, 0.3);
+            border-color: rgba(34, 211, 238, 0.5);
             transform: scale(1.1);
         }
         
@@ -391,9 +391,9 @@ export class FlowDiagramGenerator {
             width: 44px;
             height: 32px;
             background: rgba(26, 26, 46, 0.95);
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             border-radius: 8px;
-            color: #667eea;
+            color: #22d3ee;
             font-size: 11px;
             font-weight: 700;
             display: flex;
@@ -466,23 +466,24 @@ export class FlowDiagramGenerator {
         #details-panel {
             position: fixed;
             top: 0;
-            right: -450px;
-            width: 450px;
+            right: -480px;
+            width: 480px;
             height: 100vh;
-            background: rgba(26, 26, 46, 0.95);
-            backdrop-filter: blur(20px);
-            border-left: 1px solid rgba(102, 126, 234, 0.3);
+            background: linear-gradient(165deg, rgba(26, 26, 46, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+            backdrop-filter: blur(30px) saturate(180%);
+            border-left: 2px solid transparent;
+            border-image: linear-gradient(180deg, rgba(34, 211, 238, 0.5), rgba(139, 92, 246, 0.5)) 1;
             overflow-y: auto;
-            transition: right 0.3s ease, opacity 0.3s ease;
+            transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
             padding: 0;
             opacity: 0;
             z-index: 50;
-            box-shadow: -4px 0 24px rgba(0, 0, 0, 0.5);
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.6), inset 1px 0 1px rgba(255, 255, 255, 0.05);
         }
 
         #details-panel.open {
             right: 0;
-            padding: 24px;
+            padding: 28px;
             opacity: 1;
         }
 
@@ -490,46 +491,78 @@ export class FlowDiagramGenerator {
             position: sticky;
             top: 0;
             float: right;
-            background: rgba(239, 68, 68, 0.2);
-            border: 1px solid #ef4444;
-            color: #ef4444;
-            padding: 8px 16px;
-            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.15) 100%);
+            border: 2px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+            padding: 8px 18px;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 13px;
-            font-weight: 600;
-            transition: all 0.2s;
-            margin-bottom: 16px;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-bottom: 24px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
         }
 
         #details-panel .close-button:hover {
-            background: rgba(239, 68, 68, 0.3);
-            transform: scale(1.05);
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(220, 38, 38, 0.3) 100%);
+            border-color: rgba(239, 68, 68, 0.8);
+            color: #fee2e2;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
         }
 
         #details-panel h2 {
-            color: #e2e8f0;
-            font-size: 18px;
+            color: #67e8f9;
+            font-size: 22px;
             font-weight: 700;
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 2px solid rgba(102, 126, 234, 0.3);
+            margin-bottom: 20px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            border-radius: 12px;
             clear: both;
+            position: relative;
+            overflow: hidden;
+            text-shadow: 0 2px 8px rgba(34, 211, 238, 0.3);
+            box-shadow: 0 4px 16px rgba(34, 211, 238, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        #details-panel h2::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #22d3ee, transparent);
+            opacity: 0.6;
         }
 
         #details-panel .element-type-badge {
             display: inline-block;
-            padding: 4px 10px;
-            border-radius: 6px;
+            padding: 5px 12px;
+            border-radius: 8px;
             font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-left: 8px;
+            letter-spacing: 0.8px;
+            margin-left: 10px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(124, 58, 237, 0.2) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.4);
+            color: #c4b5fd;
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.2);
         }
 
         #details-panel .detail-section {
-            margin-bottom: 20px;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.5) 100%);
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            backdrop-filter: blur(10px);
         }
 
         #details-panel .detail-label {
@@ -537,63 +570,141 @@ export class FlowDiagramGenerator {
             font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 6px;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #details-panel .detail-label::before {
+            content: '▪';
+            color: #22d3ee;
+            font-size: 16px;
         }
 
         #details-panel .detail-value {
             color: #e2e8f0;
-            font-size: 13px;
-            line-height: 1.6;
-            background: rgba(102, 126, 234, 0.1);
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid rgba(102, 126, 234, 0.2);
+            font-size: 14px;
+            line-height: 1.7;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(34, 211, 238, 0.25);
             word-wrap: break-word;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
         }
 
         #details-panel .field-item {
-            background: rgba(59, 130, 246, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(59, 130, 246, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(37, 99, 235, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .field-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .field-item:hover {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(37, 99, 235, 0.2) 100%);
+            border-color: rgba(59, 130, 246, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
         }
 
         #details-panel .field-name {
-            color: #60a5fa;
-            font-weight: 600;
-            font-size: 13px;
-            margin-bottom: 4px;
+            color: #93c5fd;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 6px;
+            text-shadow: 0 1px 2px rgba(59, 130, 246, 0.3);
         }
 
         #details-panel .field-type {
-            color: #94a3b8;
+            color: #cbd5e1;
             font-size: 11px;
             font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.8;
         }
 
         #details-panel .condition-item {
-            background: rgba(245, 158, 11, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(245, 158, 11, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .condition-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .condition-item:hover {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.2) 100%);
+            border-color: rgba(245, 158, 11, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
         }
 
         #details-panel .rule-item {
-            background: rgba(16, 185, 129, 0.1);
-            padding: 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            border: 1px solid rgba(16, 185, 129, 0.2);
+            position: relative;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.12) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        #details-panel .rule-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            border-radius: 10px 0 0 10px;
+        }
+
+        #details-panel .rule-item:hover {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
+            border-color: rgba(16, 185, 129, 0.5);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
         }
 
         #details-panel .rule-label {
-            color: #10b981;
-            font-weight: 600;
-            font-size: 13px;
-            margin-bottom: 6px;
+            color: #6ee7b7;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 8px;
+            text-shadow: 0 1px 2px rgba(16, 185, 129, 0.3);
         }
         
         .mermaid .node {
@@ -641,10 +752,10 @@ export class FlowDiagramGenerator {
         }
         
         .stat-card {
-            background: rgba(102, 126, 234, 0.15);
+            background: rgba(34, 211, 238, 0.15);
             padding: 6px 12px;
             border-radius: 6px;
-            border: 1px solid rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(34, 211, 238, 0.3);
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -653,7 +764,7 @@ export class FlowDiagramGenerator {
         .stat-value {
             font-size: 16px;
             font-weight: 700;
-            color: #667eea;
+            color: #22d3ee;
         }
         
         .stat-label {

@@ -87,27 +87,27 @@ export class FlexipagePreviewGenerator {
     .container { padding: 20px 24px 120px; max-width: 1200px; margin: 0 auto; }
     .header {
       display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;
-      padding: 16px 20px; border: 1px solid rgba(102,126,234,.25); border-radius: 10px;
+      padding: 16px 20px; border: 1px solid rgba(34,211,238,.25); border-radius: 10px;
       background: rgba(255,255,255,0.04); backdrop-filter: blur(8px);
     }
     .title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; }
-    .icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#22c1c3,#667eea); }
+    .icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#22d3ee,#06b6d4); }
     .subtitle { color: #94a3b8; font-size: 12px; }
     .meta { display: flex; flex-wrap: wrap; gap: 12px; }
-    .meta-item { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(102,126,234,.25); border-radius: 8px; padding: 6px 10px; }
+    .meta-item { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(34,211,238,.25); border-radius: 8px; padding: 6px 10px; }
     .label { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
     .value { color: #e2e8f0; font-size: 13px; font-weight: 700; }
     .grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px;
     }
-    .region { border: 1px solid rgba(102,126,234,.25); background: rgba(255,255,255,0.04); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-    .region-title { padding: 12px 14px; font-weight: 700; background: rgba(102,126,234,0.12); border-bottom: 1px solid rgba(102,126,234,.25); }
-    .region-sub { padding: 8px 14px; color: #94a3b8; font-size: 12px; border-bottom: 1px dashed rgba(102,126,234,.2); }
+    .region { border: 1px solid rgba(34,211,238,.25); background: rgba(255,255,255,0.04); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .region-title { padding: 12px 14px; font-weight: 700; background: rgba(34,211,238,0.12); border-bottom: 1px solid rgba(34,211,238,.25); }
+    .region-sub { padding: 8px 14px; color: #94a3b8; font-size: 12px; border-bottom: 1px dashed rgba(34,211,238,.2); }
     .components { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
     .component { border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px; background: rgba(255,255,255,0.03); }
     .component-header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
     .component-name { font-weight: 700; color: #cbd5e1; }
-    .component-type { font-size: 11px; color: #60a5fa; font-weight: 700; }
+    .component-type { font-size: 11px; color: #22d3ee; font-weight: 700; }
     .properties { display: flex; flex-direction: column; gap: 6px; }
     .prop { display: grid; grid-template-columns: 140px 1fr; gap: 10px; font-size: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 6px 8px; border-radius: 6px; }
     .prop .k { color: #94a3b8; font-weight: 700; }

@@ -1,6 +1,10 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import { SalesforceObject } from '../parser/ObjectParser';
 import { ERDPanel } from './ERDPanel';
+import { PermissionSet } from '../parser/PermissionSetParser';
+import { PermissionSetPanel } from './PermissionSetPanel';
+import { PermissionSetWriter } from '../writer/PermissionSetWriter';
 
 /**
  * Main panel for visualizing Salesforce metadata
@@ -8,16 +12,32 @@ import { ERDPanel } from './ERDPanel';
  */
 export class MetadataVisualizerPanel {
   public static currentPanel: MetadataVisualizerPanel | undefined;
+  private static readonly PANEL_VIEW_TYPE = 'salesforceMetadataVisualizer';
   private readonly _panel: vscode.WebviewPanel;
   private readonly _erdPanel: ERDPanel;
+  private readonly _permissionSetPanel: PermissionSetPanel;
   private _disposables: vscode.Disposable[] = [];
 
   private constructor(panel: vscode.WebviewPanel) {
     this._panel = panel;
     this._erdPanel = new ERDPanel();
+    this._permissionSetPanel = new PermissionSetPanel();
 
     // Handle panel disposal
     this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
+
+    // Handle messages from the webview
+    this._panel.webview.onDidReceiveMessage(
+      async (message) => {
+        switch (message.type) {
+          case 'savePermissionSet':
+            await this.handleSavePermissionSet(message.data, message.filePath);
+            break;
+        }
+      },
+      null,
+      this._disposables
+    );
   }
 
   /**
@@ -25,22 +45,23 @@ export class MetadataVisualizerPanel {
    * Always opens in ViewColumn.Two (right side) as a separate section
    */
   public static createOrShow(extensionUri: vscode.Uri): MetadataVisualizerPanel {
-    // Always use ViewColumn.Two for the visualizer - treats it as a separate section
-    const column = vscode.ViewColumn.Two;
-
-    // If we already have a panel, reveal it without stealing focus
+    console.log('🔷 createOrShow called, currentPanel exists:', !!MetadataVisualizerPanel.currentPanel);
+    
+    // If we already have a panel, just reveal it (don't move it)
     if (MetadataVisualizerPanel.currentPanel) {
-      // Use preserveFocus: true to prevent the panel from being selected
-      MetadataVisualizerPanel.currentPanel._panel.reveal(column, true);
+      console.log('🔷 Reusing existing panel, revealing it');
+      // Reveal the panel in its current location without changing focus
+      MetadataVisualizerPanel.currentPanel._panel.reveal(undefined, true);
       return MetadataVisualizerPanel.currentPanel;
     }
 
+    console.log('🔷 Creating new panel');
     // Create a new panel in ViewColumn.Two (right side)
-    // This ensures it's always in a separate section from the main editor (ViewColumn.One)
+    // Use ViewColumn.Beside to open beside the active editor
     const panel = vscode.window.createWebviewPanel(
       'salesforceMetadataVisualizer',
       '🔷 Metadata Visualizer',
-      { viewColumn: column, preserveFocus: true },
+      { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       {
         enableScripts: true,
         retainContextWhenHidden: true,
@@ -49,6 +70,7 @@ export class MetadataVisualizerPanel {
     );
 
     MetadataVisualizerPanel.currentPanel = new MetadataVisualizerPanel(panel);
+    console.log('🔷 New panel created and set as currentPanel');
     return MetadataVisualizerPanel.currentPanel;
   }
 
@@ -115,6 +137,54 @@ export class MetadataVisualizerPanel {
    */
   public showApp(appHTML: string): void {
     this._panel.webview.html = appHTML;
+  }
+
+  /**
+   * Show Permission Set visualization
+   */
+  public showPermissionSet(permSet: PermissionSet, filePath?: string): void {
+    // Keep the original panel title "Metadata Visualizer" like other metadata types
+    const html = this._permissionSetPanel.generatePermissionSetView(permSet, filePath);
+    this._panel.webview.html = html;
+  }
+
+  /**
+   * Handle saving permission set changes
+   */
+  private async handleSavePermissionSet(permSetData: PermissionSet, filePath: string): Promise<void> {
+    try {
+      if (!filePath) {
+        throw new Error('File path is required to save changes');
+      }
+
+      // Convert permission set data to XML
+      const writer = new PermissionSetWriter();
+      const xml = writer.generateXML(permSetData);
+
+      // Write to file
+      fs.writeFileSync(filePath, xml, 'utf-8');
+
+      // Send success message to webview
+      this._panel.webview.postMessage({
+        type: 'saveDone'
+      });
+
+      // Show success notification
+      vscode.window.showInformationMessage('✅ Permission Set saved successfully!');
+
+      console.log('Permission set saved to:', filePath);
+    } catch (error) {
+      console.error('Error saving permission set:', error);
+      
+      // Send error message to webview
+      this._panel.webview.postMessage({
+        type: 'saveError',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+
+      // Show error notification
+      vscode.window.showErrorMessage(`Failed to save Permission Set: ${error instanceof Error ? error.message : error}`);
+    }
   }
 
   private getLoadingHTML(): string {
@@ -354,6 +424,7 @@ export class MetadataVisualizerPanel {
   }
 
   public dispose(): void {
+    console.log('🔷 Disposing panel, clearing currentPanel');
     MetadataVisualizerPanel.currentPanel = undefined;
 
     // Clean up resources

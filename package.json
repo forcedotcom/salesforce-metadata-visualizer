@@ -24,6 +24,9 @@
     "flow",
     "diagram",
     "data-model",
+    "permission-set",
+    "security",
+    "permissions",
     "sfdx",
     "salesforce-dx"
   ],

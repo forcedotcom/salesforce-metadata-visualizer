@@ -75,6 +75,20 @@ A VS Code extension that provides **side-by-side interactive previews** of Sales
         
 <img width="1546" alt="Screenshot 2025-10-06 at 12 18 03" src="https://git.soma.salesforce.com/apatange/salesforce-metadata-visualizer/assets/27966/3541a956-f109-4338-83e2-79a0a58d820a">
         
+    4. 🔐 **Permission Set Visualization**: Modern, comprehensive view for `.permissionset-meta.xml` files
+        - 📋 **Object Permissions**: Visual grid showing CRUD operations (Read, Create, Edit, Delete, View All, Modify All) with clear checkmarks and crosses
+        - 🔍 **Field Permissions**: Organized by object, showing Read/Edit access for each field with color-coded badges
+        - ⚡ **Flow Accesses**: Display enabled flows with status badges
+        - 👤 **User Permissions**: Shows enabled user-level permissions
+        - 🎨 **Modern Design**: 
+            - Beautiful gradient backgrounds and glass-morphism effects
+            - Color-coded permission badges (green for enabled, red for disabled)
+            - Card-based layout with hover effects
+            - Professional dark theme matching ERD styling
+        - 📊 **Summary Header**: Quick overview showing license type and total permission count
+        - 🔢 **Section Counters**: Each section shows the count of permissions with styled badges
+        - 📱 **Responsive Layout**: Adapts to different screen sizes with grid layout
+        - 🔄 **Auto-refresh**: Updates automatically when you save permission set changes
 
 ## Setup Instructions
 
@@ -151,7 +165,7 @@ There are two ways to run the extension:
 
 In the Extension Development Host window:
 
-1. **Open a Salesforce project** with `.object-meta.xml` and/or `.flow-meta.xml` files
+1. **Open a Salesforce project** with `.object-meta.xml`, `.flow-meta.xml`, and/or `.permissionset-meta.xml` files
 2. **Test Data Model Diagrams**:
    - Click on any object file (e.g., `Application__c.object-meta.xml`)
    - The preview panel should open automatically on the right side
@@ -162,6 +176,10 @@ In the Extension Development Host window:
    - Click on any flow file (e.g., `RecruitmentScreening.flow-meta.xml`)
    - The preview panel should show an interactive flowchart
    - Click on any element to see detailed information
+4. **Test Permission Set Visualization**:
+   - Click on any permission set file (e.g., `Recruitment_Screening_Flow_Execute.permissionset-meta.xml`)
+   - The preview panel should display a modern breakdown of all permissions
+   - View object permissions, field permissions, flow accesses, and user permissions
 
 ### Reloading Changes
 
@@ -214,6 +232,23 @@ Keep this running in a terminal while developing. You'll still need to reload th
 6. Use **mouse wheel to zoom** in/out
 7. **Click and drag** to pan around the diagram
 8. Use **zoom controls** in the bottom-right corner for precise navigation
+
+#### For Permission Set Visualization:
+1. Open any Salesforce project with `.permissionset-meta.xml` files
+2. Click on any `.permissionset-meta.xml` file (e.g., `Recruitment_Screening_Flow_Execute.permissionset-meta.xml`)
+3. The **Metadata Visualizer** panel opens automatically showing the permission set breakdown
+4. View a comprehensive breakdown of:
+   - **Flow Accesses**: Shows which flows are accessible with enabled/disabled badges
+   - **Object Permissions**: Visual grid showing CRUD operations (Create, Read, Edit, Delete, View All, Modify All) for each object
+   - **Field Permissions**: Organized by object, displaying Read/Edit access for each field
+   - **User Permissions**: Shows enabled user-level permissions
+5. View summary information in the header:
+   - Permission set label and name
+   - Description (if available)
+   - License type
+   - Total permission count
+6. Each section shows a count badge indicating the number of permissions in that category
+7. Modern card-based layout with hover effects for better readability
 
 ### Manual Preview
 

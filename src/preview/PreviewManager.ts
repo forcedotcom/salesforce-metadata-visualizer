@@ -8,6 +8,7 @@ import { FlexipageParser } from '../parser/FlexipageParser';
 import { FlexipagePreviewGenerator } from './FlexipagePreviewGenerator';
 import { CustomApplicationParser } from '../parser/CustomApplicationParser';
 import { AppPreviewGenerator } from './AppPreviewGenerator';
+import { PermissionSetParser } from '../parser/PermissionSetParser';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 import { LwrServer } from '../server/LwrServer';
 
@@ -19,6 +20,7 @@ export class PreviewManager {
   private flexipagePreviewGenerator: FlexipagePreviewGenerator;
   private appParser: CustomApplicationParser;
   private appPreviewGenerator: AppPreviewGenerator;
+  private permissionSetParser: PermissionSetParser;
   private allObjects: SalesforceObject[] = [];
   private currentHighlightedObject?: string;
   private lwrServer?: LwrServer;
@@ -34,6 +36,7 @@ export class PreviewManager {
     this.flexipagePreviewGenerator = new FlexipagePreviewGenerator();
     this.appParser = new CustomApplicationParser();
     this.appPreviewGenerator = new AppPreviewGenerator();
+    this.permissionSetParser = new PermissionSetParser();
   }
 
   /**
@@ -165,6 +168,13 @@ export class PreviewManager {
       return;
     }
 
+    // Check if it's a Permission Set file
+    if (this.isPermissionSetFile(filePath)) {
+      console.log('✅ Detected as Permission Set file');
+      await this.showPermissionSetPreview(documentUri, extensionUri);
+      return;
+    }
+
     // Otherwise, handle as object file
     console.log('✅ Detected as Object file');
     // Create or show the panel
@@ -263,6 +273,32 @@ export class PreviewManager {
   }
 
   /**
+   * Show preview for a Permission Set file
+   */
+  public async showPermissionSetPreview(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri
+  ): Promise<void> {
+    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
+    panel.showLoading();
+
+    try {
+      const permSet = this.permissionSetParser.parsePermissionSetFile(documentUri.fsPath);
+      
+      if (!permSet) {
+        throw new Error('Failed to parse permission set file');
+      }
+
+      // Pass file path to enable editing
+      panel.showPermissionSet(permSet, documentUri.fsPath);
+    } catch (error) {
+      console.error('Error parsing Permission Set file:', error);
+      vscode.window.showErrorMessage(`Failed to parse Permission Set file: ${error}`);
+      panel.showUnsupported();
+    }
+  }
+
+  /**
    * Refresh the preview (rescan workspace)
    */
   public async refreshPreview(extensionUri: vscode.Uri): Promise<void> {
@@ -344,6 +380,13 @@ export class PreviewManager {
   }
 
   /**
+   * Check if a file is a Permission Set file
+   */
+  public isPermissionSetFile(filePath: string): boolean {
+    return filePath.endsWith('.permissionset-meta.xml');
+  }
+
+  /**
    * Check if a file is an LWC file
    */
   public isLwcFile(filePath: string): boolean {
@@ -364,6 +407,7 @@ export class PreviewManager {
       this.isSalesforceFlowFile(filePath) ||
       this.isSalesforceFlexipageFile(filePath) ||
       this.isSalesforceAppFile(filePath) ||
+      this.isPermissionSetFile(filePath) ||
       filePath.endsWith('.object-meta.xml')
     );
   }

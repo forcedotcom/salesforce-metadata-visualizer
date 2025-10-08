@@ -550,14 +550,24 @@ class PreviewManager {
             // Open the document
             const document = await vscode.workspace.openTextDocument(fileUri);
             // Show it in the editor (in the first column, not preview mode)
+            // preserveFocus: true keeps webview focused so details panel stays open
             await vscode.window.showTextDocument(document, {
                 viewColumn: vscode.ViewColumn.One,
-                preserveFocus: false, // Give focus to the editor
+                preserveFocus: true, // Keep focus on webview so details panel stays open
                 preview: false // Don't open in preview mode
             });
             // Update the current document URI for editing operations
             this.currentDocumentUri = fileUri;
             this.currentHighlightedObject = objectName;
+            // Send message to webview to update highlighting without regenerating HTML
+            const panel = MetadataVisualizerPanel_1.MetadataVisualizerPanel.currentPanel;
+            if (panel) {
+                console.log('🎨 Updating highlighting for object:', objectName);
+                panel.postMessage({
+                    type: 'updateHighlighting',
+                    objectName: objectName
+                });
+            }
             console.log('✅ File opened successfully');
         }
         catch (error) {
@@ -13449,10 +13459,7 @@ ${erdDiagram}
               
               if (erdGroup) {
                 const groupId = erdGroup.getAttribute('id') || '';
-                const isCurrent = highlightedObject && (
-                  groupId.toLowerCase().includes(highlightedObject.toLowerCase()) ||
-                  groupId.replace(/_/g, '').toLowerCase().includes(highlightedObject.replace(/_/g, '').toLowerCase())
-                );
+                const isCurrent = groupId.toLowerCase().includes(highlightedObject.toLowerCase());
                 
                 if (isCurrent) {
                   selectedEntityBox.style.setProperty('fill', '#2d3748', 'important');
@@ -13463,12 +13470,7 @@ ${erdDiagram}
                 }
               } else if (classGroup) {
                 const groupId = classGroup.getAttribute('id') || '';
-                const extracted = groupId.replace(/^classId-/i, '');
-                const isCurrent = highlightedObject && (
-                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
-                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
-                  (extracted + '__c').toLowerCase() === highlightedObject.toLowerCase()
-                );
+                const isCurrent = groupId.toLowerCase().includes(highlightedObject.toLowerCase());
                 
                 if (isCurrent) {
                   selectedEntityBox.style.setProperty('fill', '#2d3748', 'important');
@@ -13523,10 +13525,7 @@ ${erdDiagram}
               
               if (prevERDGroup) {
                 const prevId = prevERDGroup.getAttribute('id') || '';
-                const wasCurrent = highlightedObject && (
-                  prevId.toLowerCase().includes(highlightedObject.toLowerCase()) ||
-                  prevId.replace(/_/g, '').toLowerCase().includes(highlightedObject.replace(/_/g, '').toLowerCase())
-                );
+                const wasCurrent = prevId.toLowerCase().includes(highlightedObject.toLowerCase());
                 
                 if (wasCurrent) {
                   selectedEntityBox.style.setProperty('fill', '#8b5cf6', 'important');
@@ -13537,12 +13536,7 @@ ${erdDiagram}
                 }
               } else if (prevClassGroup) {
                 const prevId = prevClassGroup.getAttribute('id') || '';
-                const extracted = prevId.replace(/^classId-/i, '');
-                const wasCurrent = highlightedObject && (
-                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
-                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
-                  (extracted + '__c').toLowerCase() === highlightedObject.toLowerCase()
-                );
+                const wasCurrent = prevId.toLowerCase().includes(highlightedObject.toLowerCase());
                 
                 if (wasCurrent) {
                   selectedEntityBox.style.setProperty('fill', '#8b5cf6', 'important');
@@ -13579,10 +13573,7 @@ ${erdDiagram}
               );
               
               if (isMatch) {
-                // IMPORTANT: Clear ALL existing inline styles first (including purple from current file)
-                box.removeAttribute('style');
-                
-                // Now apply BLUE selection highlight (clean slate)
+                // Apply BLUE selection highlight
                 box.style.setProperty('fill', '#4a90e2', 'important');
                 box.style.setProperty('stroke', '#5da3f5', 'important');
                 box.style.setProperty('stroke-width', '3px', 'important');
@@ -13728,7 +13719,10 @@ ${erdDiagram}
 
           // Apply highlighting and click handlers after Mermaid renders
           setTimeout(() => {
-            // Debug: Log all available object names
+            console.log('🎨 Starting initial highlighting...');
+            console.log('  highlightedObject:', highlightedObject);
+            console.log('  highlightedObject type:', typeof highlightedObject);
+            console.log('  highlightedObject empty?:', highlightedObject === '');
             console.log('Available objects in objectDataMap:', Object.keys(objectDataMap));
             
             // Find all entity groups (not individual boxes yet)
@@ -13861,25 +13855,13 @@ ${erdDiagram}
               }
               
               // Apply highlighting if this is the current object
-              // Use robust matching logic (same as click handlers)
-              if (highlightedObject) {
-                const extracted = id.match(/entity-([^-]+)/)?.[1] || '';
-                const isCurrentObject = (
-                  extracted === highlightedObject ||
-                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
-                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase()
-                );
-                
-                if (isCurrentObject) {
-                  console.log('  ✓ Highlighting current object on load:', entityName, 'ID:', id, 'highlightedObject:', highlightedObject);
-                  
-                  // Apply subtle purple glow with lighter border
-                  entityBox.style.setProperty('fill', '#2d3748', 'important');
-                  entityBox.style.setProperty('stroke', '#a78bfa', 'important');
-                  entityBox.style.setProperty('stroke-width', '2px', 'important');
-                  entityBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
-                  entityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
-                }
+              if (highlightedObject && id.toLowerCase().includes(highlightedObject.toLowerCase())) {
+                console.log('  ✓ Highlighting current object on load:', entityName, 'ID:', id);
+                entityBox.style.setProperty('fill', '#2d3748', 'important');
+                entityBox.style.setProperty('stroke', '#a78bfa', 'important');
+                entityBox.style.setProperty('stroke-width', '2px', 'important');
+                entityBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                entityBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
               }
               
               // Add click handler (now that we confirmed entityName exists in map)
@@ -13986,7 +13968,7 @@ ${erdDiagram}
               if (!extracted) {
                 extracted = id.replace(/^(classId-|class-|id-)/i, '');
               }
-              
+                            
               console.log('  Extracted:', extracted);
               
               if (extracted) {
@@ -14044,26 +14026,13 @@ ${erdDiagram}
               }
               
               // Apply highlighting if this is the current file object
-              if (highlightedObject) {
-                const isCurrentObject = (
-                  extracted === highlightedObject ||
-                  extracted.toLowerCase() === highlightedObject.toLowerCase() ||
-                  extracted.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase() ||
-                  className === highlightedObject ||
-                  className.toLowerCase() === highlightedObject.toLowerCase() ||
-                  className.replace(/_/g, '').toLowerCase() === highlightedObject.replace(/_/g, '').toLowerCase()
-                );
-                
-                if (isCurrentObject) {
-                  console.log('  ✅ Highlighting current file object in Class Diagram:', className, 'ID:', id);
-                  
-                  // Apply subtle purple glow with lighter border
-                  classBox.style.setProperty('fill', '#2d3748', 'important');
-                  classBox.style.setProperty('stroke', '#a78bfa', 'important');
-                  classBox.style.setProperty('stroke-width', '2px', 'important');
-                  classBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
-                  classBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
-                }
+              if (highlightedObject && id.toLowerCase().includes(highlightedObject.toLowerCase())) {
+                console.log('  ✓ Highlighting current file object in Class Diagram:', className, 'ID:', id);
+                classBox.style.setProperty('fill', '#2d3748', 'important');
+                classBox.style.setProperty('stroke', '#a78bfa', 'important');
+                classBox.style.setProperty('stroke-width', '2px', 'important');
+                classBox.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                classBox.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
               }
               
               console.log('  ✅ Adding click handler for class:', className);
@@ -14127,8 +14096,78 @@ ${erdDiagram}
               case 'error':
                 showError(message.payload.message);
                 break;
+              
+              case 'updateHighlighting':
+                updateHighlighting(message.objectName);
+                break;
             }
           });
+
+          /**
+           * Update highlighting to a new object without closing the details panel
+           */
+          function updateHighlighting(newObjectName) {
+            console.log('🎨 Updating highlighting to:', newObjectName);
+            
+            // Clear all existing highlights using removeProperty to handle !important styles
+            document.querySelectorAll('#erd-diagram .er.entityBox, #class-diagram rect').forEach(box => {
+              box.style.removeProperty('fill');
+              box.style.removeProperty('stroke');
+              box.style.removeProperty('stroke-width');
+              box.style.removeProperty('filter');
+              box.style.removeProperty('animation');
+            });
+            
+            let highlightedCount = 0;
+            const sanitizedName = newObjectName.replace(/[^a-zA-Z0-9_]/g, '_');
+            console.log('  Sanitized name:', sanitizedName, 'Original:', newObjectName);
+            
+            // Highlight in ERD diagram
+            const erdGroups = document.querySelectorAll('#erd-diagram [id*="entity-"]');
+            console.log('  Found', erdGroups.length, 'ERD groups');
+            
+            erdGroups.forEach(group => {
+              const groupId = group.getAttribute('id') || '';
+              if (groupId.toLowerCase().includes(newObjectName.toLowerCase())) {
+                const box = group.querySelector('.er.entityBox');
+                if (box) {
+                  box.style.setProperty('fill', '#2d3748', 'important');
+                  box.style.setProperty('stroke', '#a78bfa', 'important');
+                  box.style.setProperty('stroke-width', '2px', 'important');
+                  box.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                  box.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
+                  highlightedCount++;
+                  console.log('  ✅ Highlighted in ERD:', groupId);
+                }
+              }
+            });
+            
+            // Highlight in Class diagram
+            const classGroups = document.querySelectorAll('#class-diagram [id*="classId"]');
+            console.log('  Found', classGroups.length, 'Class diagram groups');
+            
+            classGroups.forEach(group => {
+              const groupId = group.getAttribute('id') || '';
+              if (groupId.toLowerCase().includes(newObjectName.toLowerCase())) {
+                const box = group.querySelector('rect');
+                if (box) {
+                  box.style.setProperty('fill', '#2d3748', 'important');
+                  box.style.setProperty('stroke', '#a78bfa', 'important');
+                  box.style.setProperty('stroke-width', '2px', 'important');
+                  box.style.setProperty('filter', 'drop-shadow(0 0 6px rgba(168, 85, 247, 0.4)) drop-shadow(0 0 12px rgba(168, 85, 247, 0.2))', 'important');
+                  box.style.setProperty('animation', 'glow 3s ease-in-out infinite', 'important');
+                  highlightedCount++;
+                  console.log('  ✅ Highlighted in Class Diagram:', groupId);
+                }
+              }
+            });
+            
+            if (highlightedCount === 0) {
+              console.warn('  ❌ No objects were highlighted for:', newObjectName);
+            } else {
+              console.log('  ✅ Total highlighted:', highlightedCount, 'object(s)');
+            }
+          }
 
           // Open edit modal for a specific object
           function openEditModal(objectName) {

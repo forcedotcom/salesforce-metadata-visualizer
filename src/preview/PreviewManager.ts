@@ -434,15 +434,26 @@ export class PreviewManager {
       const document = await vscode.workspace.openTextDocument(fileUri);
       
       // Show it in the editor (in the first column, not preview mode)
+      // preserveFocus: true keeps webview focused so details panel stays open
       await vscode.window.showTextDocument(document, {
         viewColumn: vscode.ViewColumn.One,
-        preserveFocus: false, // Give focus to the editor
+        preserveFocus: true, // Keep focus on webview so details panel stays open
         preview: false // Don't open in preview mode
       });
       
       // Update the current document URI for editing operations
       this.currentDocumentUri = fileUri;
       this.currentHighlightedObject = objectName;
+      
+      // Send message to webview to update highlighting without regenerating HTML
+      const panel = MetadataVisualizerPanel.currentPanel;
+      if (panel) {
+        console.log('🎨 Updating highlighting for object:', objectName);
+        panel.postMessage({
+          type: 'updateHighlighting',
+          objectName: objectName
+        });
+      }
       
       console.log('✅ File opened successfully');
     } catch (error) {

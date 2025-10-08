@@ -145,18 +145,6 @@ function activate(context) {
             }
         }
     });
-    // Auto-show preview for already open document on activation
-    const activeEditor = vscode.window.activeTextEditor;
-    if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
-        // Ensure document is in ViewColumn.One
-        vscode.window.showTextDocument(activeEditor.document, {
-            viewColumn: vscode.ViewColumn.One,
-            preserveFocus: false,
-            preview: false
-        }).then(() => {
-            previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
-        });
-    }
     // Add all disposables to context
     context.subscriptions.push(showPreviewCommand, revealStorageCommand, onDidChangeActiveTextEditor, onDidSaveTextDocument);
 }

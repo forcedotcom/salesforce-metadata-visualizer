@@ -541,6 +541,31 @@ class PreviewManager {
         return null;
     }
     /**
+     * Handle opening a file in the editor
+     */
+    async handleOpenFile(filePath, objectName) {
+        try {
+            console.log('📂 Opening file for object:', objectName, '→', filePath);
+            const fileUri = vscode.Uri.file(filePath);
+            // Open the document
+            const document = await vscode.workspace.openTextDocument(fileUri);
+            // Show it in the editor (in the first column, not preview mode)
+            await vscode.window.showTextDocument(document, {
+                viewColumn: vscode.ViewColumn.One,
+                preserveFocus: false, // Give focus to the editor
+                preview: false // Don't open in preview mode
+            });
+            // Update the current document URI for editing operations
+            this.currentDocumentUri = fileUri;
+            this.currentHighlightedObject = objectName;
+            console.log('✅ File opened successfully');
+        }
+        catch (error) {
+            console.error('❌ Error opening file:', error);
+            vscode.window.showErrorMessage(`Failed to open file: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+    /**
      * Handle messages from webview
      */
     async handleWebviewMessage(message) {
@@ -550,6 +575,9 @@ class PreviewManager {
         }
         try {
             switch (message.type) {
+                case 'object.openFile':
+                    await this.handleOpenFile(message.filePath, message.objectName);
+                    break;
                 case 'edit.open':
                     await this.handleEditOpen(message.payload, panel);
                     break;
@@ -13365,6 +13393,16 @@ ${erdDiagram}
             if (!obj) {
               console.error('Object not found:', objectName);
               return;
+            }
+
+            // Tell VS Code to open this object's file
+            if (obj.filePath) {
+              console.log('📂 Requesting VS Code to open file:', obj.filePath);
+              vscode.postMessage({
+                type: 'object.openFile',
+                filePath: obj.filePath,
+                objectName: obj.name
+              });
             }
 
             const panel = document.getElementById('field-details-panel');

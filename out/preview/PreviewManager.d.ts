@@ -79,6 +79,10 @@ export declare class PreviewManager {
      */
     private getLwcComponentInfoFromPath;
     /**
+     * Handle opening a file in the editor
+     */
+    private handleOpenFile;
+    /**
      * Handle messages from webview
      */
     handleWebviewMessage(message: any): Promise<void>;

@@ -1340,6 +1340,16 @@ ${erdDiagram}
               return;
             }
 
+            // Tell VS Code to open this object's file
+            if (obj.filePath) {
+              console.log('📂 Requesting VS Code to open file:', obj.filePath);
+              vscode.postMessage({
+                type: 'object.openFile',
+                filePath: obj.filePath,
+                objectName: obj.name
+              });
+            }
+
             const panel = document.getElementById('field-details-panel');
             const diagramContainer = document.getElementById('diagram-container');
             const content = panel.querySelector('.panel-content');

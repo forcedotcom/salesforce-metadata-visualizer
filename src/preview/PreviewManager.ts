@@ -422,6 +422,36 @@ export class PreviewManager {
   }
 
   /**
+   * Handle opening a file in the editor
+   */
+  private async handleOpenFile(filePath: string, objectName: string): Promise<void> {
+    try {
+      console.log('📂 Opening file for object:', objectName, '→', filePath);
+      
+      const fileUri = vscode.Uri.file(filePath);
+      
+      // Open the document
+      const document = await vscode.workspace.openTextDocument(fileUri);
+      
+      // Show it in the editor (in the first column, not preview mode)
+      await vscode.window.showTextDocument(document, {
+        viewColumn: vscode.ViewColumn.One,
+        preserveFocus: false, // Give focus to the editor
+        preview: false // Don't open in preview mode
+      });
+      
+      // Update the current document URI for editing operations
+      this.currentDocumentUri = fileUri;
+      this.currentHighlightedObject = objectName;
+      
+      console.log('✅ File opened successfully');
+    } catch (error) {
+      console.error('❌ Error opening file:', error);
+      vscode.window.showErrorMessage(`Failed to open file: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /**
    * Handle messages from webview
    */
   public async handleWebviewMessage(message: any): Promise<void> {
@@ -432,6 +462,10 @@ export class PreviewManager {
 
     try {
       switch (message.type) {
+        case 'object.openFile':
+          await this.handleOpenFile(message.filePath, message.objectName);
+          break;
+
         case 'edit.open':
           await this.handleEditOpen(message.payload, panel);
           break;

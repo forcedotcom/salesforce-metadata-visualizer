@@ -15,10 +15,15 @@ export { FlexipagePreviewGenerator } from './preview/FlexipagePreviewGenerator';
 export { ObjectParser } from './parser/ObjectParser';
 export { FlowParser } from './parser/FlowParser';
 export { FlexipageParser } from './parser/FlexipageParser';
+export { PermissionSetParser } from './parser/PermissionSetParser';
+
+// Export writers
+export { PermissionSetWriter } from './writer/PermissionSetWriter';
 
 // Export webview panels
 export { MetadataVisualizerPanel } from './webview/MetadataVisualizerPanel';
 export { ERDPanel } from './webview/ERDPanel';
+export { PermissionSetPanel } from './webview/PermissionSetPanel';
 
 // Export types from ObjectParser
 export type {
@@ -36,6 +41,15 @@ export type {
   FlowMetadata,
   SalesforceFlow
 } from './parser/FlowParser';
+
+// Export types from PermissionSetParser
+export type {
+  PermissionSet,
+  ObjectPermission,
+  FieldPermission,
+  FlowAccess,
+  UserPermission
+} from './parser/PermissionSetParser';
 
 // Re-export extension activation functions for standalone usage
 export { activate, deactivate } from './extension';

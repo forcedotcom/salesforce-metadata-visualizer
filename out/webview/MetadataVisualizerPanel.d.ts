@@ -1,13 +1,16 @@
 import * as vscode from 'vscode';
 import { SalesforceObject } from '../parser/ObjectParser';
+import { PermissionSet } from '../parser/PermissionSetParser';
 /**
  * Main panel for visualizing Salesforce metadata
  * Supports multiple visualization types (ERD, flows, validation rules, etc.)
  */
 export declare class MetadataVisualizerPanel {
     static currentPanel: MetadataVisualizerPanel | undefined;
+    private static readonly PANEL_VIEW_TYPE;
     private readonly _panel;
     private readonly _erdPanel;
+    private readonly _permissionSetPanel;
     private _disposables;
     private constructor();
     /**
@@ -47,6 +50,14 @@ export declare class MetadataVisualizerPanel {
      * Show LWC interactive preview
      */
     showLwcPreview(previewUrl: string, componentName: string): void;
+    /**
+     * Show Permission Set visualization
+     */
+    showPermissionSet(permSet: PermissionSet, filePath?: string): void;
+    /**
+     * Handle saving permission set changes
+     */
+    private handleSavePermissionSet;
     private getLoadingHTML;
     private getErrorHTML;
     private getEmptyHTML;

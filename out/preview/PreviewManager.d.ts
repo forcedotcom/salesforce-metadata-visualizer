@@ -5,6 +5,7 @@ export declare class PreviewManager {
     private flowDiagramGenerator;
     private flexipageParser;
     private flexipagePreviewGenerator;
+    private permissionSetParser;
     private allObjects;
     private currentHighlightedObject?;
     private lwrServer?;
@@ -37,6 +38,10 @@ export declare class PreviewManager {
      */
     showFlexipagePreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
     /**
+     * Show preview for a Permission Set file
+     */
+    showPermissionSetPreview(documentUri: vscode.Uri, extensionUri: vscode.Uri): Promise<void>;
+    /**
      * Refresh the preview (rescan workspace)
      */
     refreshPreview(extensionUri: vscode.Uri): Promise<void>;
@@ -60,6 +65,10 @@ export declare class PreviewManager {
      * Check if a file is a Salesforce FlexiPage file
      */
     isSalesforceFlexipageFile(filePath: string): boolean;
+    /**
+     * Check if a file is a Permission Set file
+     */
+    isPermissionSetFile(filePath: string): boolean;
     /**
      * Check if a file is an LWC file
      */

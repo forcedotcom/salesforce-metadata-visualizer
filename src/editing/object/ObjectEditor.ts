@@ -407,6 +407,28 @@ export class ObjectEditor implements IMetadataEditor<SalesforceObject, FieldMuta
     // 7. required
     xml += `        <required>${field.required ? 'true' : 'false'}</required>\n`;
     
+    // 7.5. Picklist values (for Picklist/MultiselectPicklist types)
+    if ((field.type === 'Picklist' || field.type === 'MultiselectPicklist') && field.picklistValues && field.picklistValues.length > 0) {
+      xml += `        <valueSet>\n`;
+      xml += `            <restricted>true</restricted>\n`;
+      xml += `            <valueSetDefinition>\n`;
+      xml += `                <sorted>false</sorted>\n`;
+      
+      // Add each picklist value
+      field.picklistValues.forEach(value => {
+        xml += `                <value>\n`;
+        xml += `                    <fullName>${this.escapeXml(value.fullName)}</fullName>\n`;
+        xml += `                    <default>${value.default ? 'true' : 'false'}</default>\n`;
+        if (value.label) {
+          xml += `                    <label>${this.escapeXml(value.label)}</label>\n`;
+        }
+        xml += `                </value>\n`;
+      });
+      
+      xml += `            </valueSetDefinition>\n`;
+      xml += `        </valueSet>\n`;
+    }
+    
     // 8. Track fields (always in this order)
     xml += `        <trackFeedHistory>false</trackFeedHistory>\n`;
     xml += `        <trackHistory>false</trackHistory>\n`;
@@ -951,6 +973,28 @@ export class ObjectEditor implements IMetadataEditor<SalesforceObject, FieldMuta
     // Add unique if true
     if (field.unique) {
       xml += `    <unique>true</unique>\n`;
+    }
+    
+    // Add picklist values (for Picklist/MultiselectPicklist types)
+    if ((field.type === 'Picklist' || field.type === 'MultiselectPicklist') && field.picklistValues && field.picklistValues.length > 0) {
+      xml += `    <valueSet>\n`;
+      xml += `        <restricted>true</restricted>\n`;
+      xml += `        <valueSetDefinition>\n`;
+      xml += `            <sorted>false</sorted>\n`;
+      
+      // Add each picklist value
+      field.picklistValues.forEach(value => {
+        xml += `            <value>\n`;
+        xml += `                <fullName>${this.escapeXml(value.fullName)}</fullName>\n`;
+        xml += `                <default>${value.default ? 'true' : 'false'}</default>\n`;
+        if (value.label) {
+          xml += `                <label>${this.escapeXml(value.label)}</label>\n`;
+        }
+        xml += `            </value>\n`;
+      });
+      
+      xml += `        </valueSetDefinition>\n`;
+      xml += `    </valueSet>\n`;
     }
     
     xml += '</CustomField>\n';

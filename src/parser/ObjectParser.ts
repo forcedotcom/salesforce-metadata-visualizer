@@ -2,6 +2,12 @@ import { XMLParser } from 'fast-xml-parser';
 import * as fs from 'fs';
 import * as path from 'path';
 
+export interface PicklistValue {
+  fullName: string;
+  label?: string;
+  default: boolean;
+}
+
 export interface SalesforceField {
   fullName: string;
   label?: string;
@@ -16,6 +22,7 @@ export interface SalesforceField {
   scale?: number;
   externalId?: boolean;
   unique?: boolean;
+  picklistValues?: PicklistValue[];  // For Picklist and MultiselectPicklist types
 }
 
 export interface SalesforceObject {

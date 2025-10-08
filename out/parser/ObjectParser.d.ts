@@ -1,3 +1,8 @@
+export interface PicklistValue {
+    fullName: string;
+    label?: string;
+    default: boolean;
+}
 export interface SalesforceField {
     fullName: string;
     label?: string;
@@ -12,6 +17,7 @@ export interface SalesforceField {
     scale?: number;
     externalId?: boolean;
     unique?: boolean;
+    picklistValues?: PicklistValue[];
 }
 export interface SalesforceObject {
     name: string;

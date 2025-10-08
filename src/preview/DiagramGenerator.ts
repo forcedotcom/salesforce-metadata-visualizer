@@ -861,7 +861,7 @@ export class DiagramGenerator {
             margin-left: 4px;
           }
 
-          .form-group input,
+          .form-group input:not([type="checkbox"]),
           .form-group select,
           .form-group textarea {
             width: 100%;
@@ -875,12 +875,27 @@ export class DiagramGenerator {
             transition: all 0.2s;
           }
 
-          .form-group input:focus,
+          .form-group input:not([type="checkbox"]):focus,
           .form-group select:focus,
           .form-group textarea:focus {
             outline: none;
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+          }
+
+          /* Checkbox styling */
+          .form-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+            cursor: pointer;
+            transform: scale(1.2);
+          }
+
+          .form-group label.checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-weight: 500;
           }
 
           .form-group .help-text {
@@ -891,6 +906,82 @@ export class DiagramGenerator {
 
           .form-group.hidden {
             display: none;
+          }
+
+          /* Picklist values section */
+          #picklist-values-section {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+          }
+
+          #picklist-values-section h4 {
+            margin: 0 0 12px 0;
+            color: #4fc3f7;
+            font-size: 16px;
+          }
+
+          .picklist-value-item {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            align-items: center;
+          }
+
+          .picklist-value-item input[type="text"] {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 13px;
+          }
+
+          .picklist-value-item label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin: 0;
+            font-size: 12px;
+            color: #e0e0e0;
+            white-space: nowrap;
+          }
+
+          .picklist-value-item input[type="checkbox"] {
+            margin: 0;
+          }
+
+          .picklist-value-item button {
+            padding: 6px 10px;
+            background: rgba(244, 67, 54, 0.2);
+            border: 1px solid #f44336;
+            border-radius: 4px;
+            color: #f44336;
+            cursor: pointer;
+            font-size: 12px;
+          }
+
+          .picklist-value-item button:hover {
+            background: rgba(244, 67, 54, 0.3);
+          }
+
+          #add-picklist-value-btn {
+            margin-top: 8px;
+            padding: 8px 16px;
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid #4caf50;
+            border-radius: 6px;
+            color: #4caf50;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+          }
+
+          #add-picklist-value-btn:hover {
+            background: rgba(76, 175, 80, 0.3);
           }
 
           .form-actions {
@@ -1081,24 +1172,34 @@ ${erdDiagram}
               </div>
 
               <div class="form-group">
-                <label>
+                <label class="checkbox-label">
                   <input type="checkbox" id="field-required" name="required">
                   Required
                 </label>
               </div>
 
               <div class="form-group">
-                <label>
+                <label class="checkbox-label">
                   <input type="checkbox" id="field-externalId" name="externalId">
                   External ID
                 </label>
               </div>
 
               <div class="form-group">
-                <label>
+                <label class="checkbox-label">
                   <input type="checkbox" id="field-unique" name="unique">
                   Unique
                 </label>
+              </div>
+
+              <!-- Picklist Values Section (Hidden by default, shown for Picklist types) -->
+              <div id="picklist-values-section" class="form-group hidden">
+                <h4>Picklist Values <span class="required">*</span></h4>
+                <div id="picklist-values-container">
+                  <!-- Picklist value items will be added here dynamically -->
+                </div>
+                <button type="button" id="add-picklist-value-btn" onclick="addPicklistValue()">+ Add Value</button>
+                <div class="help-text">Add at least one picklist value. One value must be marked as default.</div>
               </div>
 
               <div class="form-group">
@@ -2023,6 +2124,7 @@ ${erdDiagram}
             document.getElementById('field-referenceTo-group').classList.add('hidden');
             document.getElementById('field-relationshipName-group').classList.add('hidden');
             document.getElementById('field-relationshipLabel-group').classList.add('hidden');
+            document.getElementById('picklist-values-section').classList.add('hidden');
 
             // Show relevant fields based on type
             if (type === 'Text' || type === 'LongTextArea') {
@@ -2048,6 +2150,71 @@ ${erdDiagram}
             } else {
               document.getElementById('field-referenceTo').required = false;
             }
+
+            // Show picklist values for Picklist and MultiselectPicklist
+            if (type === 'Picklist' || type === 'MultiselectPicklist') {
+              document.getElementById('picklist-values-section').classList.remove('hidden');
+              // Add one default value if container is empty
+              const container = document.getElementById('picklist-values-container');
+              if (container.children.length === 0) {
+                addPicklistValue();
+              }
+            } else {
+              // Clear picklist values when switching away from picklist type
+              document.getElementById('picklist-values-container').innerHTML = '';
+            }
+          }
+
+          // Add a picklist value row
+          let picklistValueCounter = 0;
+          function addPicklistValue(valueData) {
+            const container = document.getElementById('picklist-values-container');
+            const id = picklistValueCounter++;
+            const value = valueData?.fullName || '';
+            const label = valueData?.label || '';
+            const isDefault = valueData?.default || false;
+            
+            const item = document.createElement('div');
+            item.className = 'picklist-value-item';
+            item.setAttribute('data-id', id);
+            item.innerHTML = \`
+              <input type="text" placeholder="API Name (e.g., High)" value="\${value}" data-field="value" required>
+              <input type="text" placeholder="Label (optional)" value="\${label}" data-field="label">
+              <label>
+                <input type="checkbox" data-field="default" \${isDefault ? 'checked' : ''}>
+                Default
+              </label>
+              <button type="button" onclick="removePicklistValue(this)">Remove</button>
+            \`;
+            container.appendChild(item);
+          }
+
+          // Remove a picklist value row
+          function removePicklistValue(button) {
+            button.parentElement.remove();
+          }
+
+          // Collect picklist values from the form
+          function collectPicklistValues() {
+            const container = document.getElementById('picklist-values-container');
+            const items = container.querySelectorAll('.picklist-value-item');
+            const values = [];
+            
+            items.forEach(item => {
+              const valueInput = item.querySelector('[data-field="value"]');
+              const labelInput = item.querySelector('[data-field="label"]');
+              const defaultCheckbox = item.querySelector('[data-field="default"]');
+              
+              if (valueInput.value.trim()) {
+                values.push({
+                  fullName: valueInput.value.trim(),
+                  label: labelInput.value.trim() || valueInput.value.trim(),
+                  default: defaultCheckbox.checked
+                });
+              }
+            });
+            
+            return values;
           }
 
           // Handle form submission
@@ -2093,6 +2260,30 @@ ${erdDiagram}
               field.referenceTo = formData.get('referenceTo');
               field.relationshipName = formData.get('relationshipName') || undefined;
               field.relationshipLabel = formData.get('relationshipLabel') || undefined;
+            }
+
+            // Add picklist values for Picklist types
+            if (field.type === 'Picklist' || field.type === 'MultiselectPicklist') {
+              const picklistValues = collectPicklistValues();
+              
+              // Validate picklist values
+              if (picklistValues.length === 0) {
+                showError('Please add at least one picklist value');
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save Field';
+                return;
+              }
+              
+              // Check if at least one value is marked as default
+              const hasDefault = picklistValues.some(v => v.default);
+              if (!hasDefault) {
+                showError('Please mark at least one picklist value as default');
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save Field';
+                return;
+              }
+              
+              field.picklistValues = picklistValues;
             }
 
             // Send mutation to extension

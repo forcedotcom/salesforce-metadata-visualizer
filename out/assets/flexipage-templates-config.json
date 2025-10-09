@@ -1,0 +1,2113 @@
+{
+  "version": "1.0",
+  "description": "Flexipage template configurations including regions and layout ratios",
+  "widthMappings": {
+    "SMALL": {
+      "columns": 1,
+      "percentage": 33.33,
+      "description": "1/3 of layout width"
+    },
+    "MEDIUM": {
+      "columns": 2,
+      "percentage": 66.67,
+      "description": "2/3 of layout width"
+    },
+    "LARGE": {
+      "columns": 3,
+      "percentage": 100,
+      "description": "Full layout width"
+    }
+  },
+  "templates": {
+    "flexipage:appHomeTemplateHeaderThreeColumns": {
+      "name": "flexipage:appHomeTemplateHeaderThreeColumns",
+      "componentName": "appHomeTemplateHeaderThreeColumns",
+      "label": "app Home Template Header Three Columns",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region4",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderThreeColumns/appHomeTemplateHeaderThreeColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderThreeColumns/appHomeTemplateHeaderThreeColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderThreeColumns/appHomeTemplateHeaderThreeColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderThreeColumns/appHomeTemplateHeaderThreeColumns.css"
+      }
+    },
+    "flexipage:appHomeTemplateHeaderTwoColumns": {
+      "name": "flexipage:appHomeTemplateHeaderTwoColumns",
+      "componentName": "appHomeTemplateHeaderTwoColumns",
+      "label": "app Home Template Header Two Columns",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns/appHomeTemplateHeaderTwoColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns/appHomeTemplateHeaderTwoColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns/appHomeTemplateHeaderTwoColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns/appHomeTemplateHeaderTwoColumns.css"
+      }
+    },
+    "flexipage:appHomeTemplateHeaderTwoColumns15LeftSidebar": {
+      "name": "flexipage:appHomeTemplateHeaderTwoColumns15LeftSidebar",
+      "componentName": "appHomeTemplateHeaderTwoColumns15LeftSidebar",
+      "label": "app Home Template Header Two Columns15Left Sidebar",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns15LeftSidebar/appHomeTemplateHeaderTwoColumns15LeftSidebar.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns15LeftSidebar/appHomeTemplateHeaderTwoColumns15LeftSidebar.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns15LeftSidebar/appHomeTemplateHeaderTwoColumns15LeftSidebar.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumns15LeftSidebar/appHomeTemplateHeaderTwoColumns15LeftSidebar.css"
+      }
+    },
+    "flexipage:appHomeTemplateHeaderTwoColumnsEqualWidth": {
+      "name": "flexipage:appHomeTemplateHeaderTwoColumnsEqualWidth",
+      "componentName": "appHomeTemplateHeaderTwoColumnsEqualWidth",
+      "label": "app Home Template Header Two Columns Equal Width",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsEqualWidth/appHomeTemplateHeaderTwoColumnsEqualWidth.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsEqualWidth/appHomeTemplateHeaderTwoColumnsEqualWidth.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsEqualWidth/appHomeTemplateHeaderTwoColumnsEqualWidth.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsEqualWidth/appHomeTemplateHeaderTwoColumnsEqualWidth.css"
+      }
+    },
+    "flexipage:appHomeTemplateHeaderTwoColumnsLeftSidebar": {
+      "name": "flexipage:appHomeTemplateHeaderTwoColumnsLeftSidebar",
+      "componentName": "appHomeTemplateHeaderTwoColumnsLeftSidebar",
+      "label": "app Home Template Header Two Columns Left Sidebar",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsLeftSidebar/appHomeTemplateHeaderTwoColumnsLeftSidebar.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsLeftSidebar/appHomeTemplateHeaderTwoColumnsLeftSidebar.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsLeftSidebar/appHomeTemplateHeaderTwoColumnsLeftSidebar.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateHeaderTwoColumnsLeftSidebar/appHomeTemplateHeaderTwoColumnsLeftSidebar.css"
+      }
+    },
+    "flexipage:appHomeTemplateThreeColumns": {
+      "name": "flexipage:appHomeTemplateThreeColumns",
+      "componentName": "appHomeTemplateThreeColumns",
+      "label": "app Home Template Three Columns",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateThreeColumns/appHomeTemplateThreeColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateThreeColumns/appHomeTemplateThreeColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateThreeColumns/appHomeTemplateThreeColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateThreeColumns/appHomeTemplateThreeColumns.css"
+      }
+    },
+    "flexipage:appHomeTemplateTwoColumns": {
+      "name": "flexipage:appHomeTemplateTwoColumns",
+      "componentName": "appHomeTemplateTwoColumns",
+      "label": "app Home Template Two Columns",
+      "templateType": "AppHome",
+      "description": "",
+      "regions": [
+        {
+          "name": "column1",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "column2",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumns/appHomeTemplateTwoColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumns/appHomeTemplateTwoColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumns/appHomeTemplateTwoColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumns/appHomeTemplateTwoColumns.css"
+      }
+    },
+    "flexipage:appHomeTemplateTwoColumnsStacked": {
+      "name": "flexipage:appHomeTemplateTwoColumnsStacked",
+      "componentName": "appHomeTemplateTwoColumnsStacked",
+      "label": "app Home Template Two Columns Stacked",
+      "templateType": "AppHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumnsStacked/appHomeTemplateTwoColumnsStacked.cmp",
+        "design": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumnsStacked/appHomeTemplateTwoColumnsStacked.design",
+        "svg": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumnsStacked/appHomeTemplateTwoColumnsStacked.svg",
+        "css": "ui-flexipage-components/components/flexipage/appHomeTemplateTwoColumnsStacked/appHomeTemplateTwoColumnsStacked.css"
+      }
+    },
+    "flexipage:defaultAppHomeTemplate": {
+      "name": "flexipage:defaultAppHomeTemplate",
+      "componentName": "defaultAppHomeTemplate",
+      "label": "default App Home Template",
+      "templateType": "AppHome",
+      "description": "Region 'main'",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultAppHomeTemplate/defaultAppHomeTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultAppHomeTemplate/defaultAppHomeTemplate.design",
+        "svg": "ui-flexipage-components/components/flexipage/defaultAppHomeTemplate/defaultAppHomeTemplate.svg",
+        "css": "ui-flexipage-components/components/flexipage/defaultAppHomeTemplate/defaultAppHomeTemplate.css"
+      }
+    },
+    "flexipage:defaultCardHomeTemplate": {
+      "name": "flexipage:defaultCardHomeTemplate",
+      "componentName": "defaultCardHomeTemplate",
+      "label": "default Card Home Template",
+      "templateType": "Unknown",
+      "description": "API name of the FlexiPage",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultCardHomeTemplate/defaultCardHomeTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultCardHomeTemplate/defaultCardHomeTemplate.design",
+        "svg": "ui-flexipage-components/components/flexipage/defaultCardHomeTemplate/defaultCardHomeTemplate.svg",
+        "css": null
+      }
+    },
+    "flexipage:defaultObjectHomeTemplate": {
+      "name": "flexipage:defaultObjectHomeTemplate",
+      "componentName": "defaultObjectHomeTemplate",
+      "label": "default Object Home Template",
+      "templateType": "ObjectHome",
+      "description": "Region 'main'",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultObjectHomeTemplate/defaultObjectHomeTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultObjectHomeTemplate/defaultObjectHomeTemplate.design",
+        "svg": "ui-flexipage-components/components/flexipage/defaultObjectHomeTemplate/defaultObjectHomeTemplate.svg",
+        "css": null
+      }
+    },
+    "flexipage:defaultSlackAppHomeTemplate": {
+      "name": "flexipage:defaultSlackAppHomeTemplate",
+      "componentName": "defaultSlackAppHomeTemplate",
+      "label": "default Slack App Home Template",
+      "templateType": "Unknown",
+      "description": "Region 'main'",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultSlackAppHomeTemplate/defaultSlackAppHomeTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultSlackAppHomeTemplate/defaultSlackAppHomeTemplate.design",
+        "svg": null,
+        "css": null
+      }
+    },
+    "flexipage:defaultSlackMessageTemplate": {
+      "name": "flexipage:defaultSlackMessageTemplate",
+      "componentName": "defaultSlackMessageTemplate",
+      "label": "default Slack Message Template",
+      "templateType": "Unknown",
+      "description": "Alt Text",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultSlackMessageTemplate/defaultSlackMessageTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultSlackMessageTemplate/defaultSlackMessageTemplate.design",
+        "svg": null,
+        "css": null
+      }
+    },
+    "flexipage:defaultSlackModalTemplate": {
+      "name": "flexipage:defaultSlackModalTemplate",
+      "componentName": "defaultSlackModalTemplate",
+      "label": "default Slack Modal Template",
+      "templateType": "Unknown",
+      "description": "Modal Header",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultSlackModalTemplate/defaultSlackModalTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultSlackModalTemplate/defaultSlackModalTemplate.design",
+        "svg": null,
+        "css": null
+      }
+    },
+    "flexipage:defaultSlackNotificationTemplate": {
+      "name": "flexipage:defaultSlackNotificationTemplate",
+      "componentName": "defaultSlackNotificationTemplate",
+      "label": "default Slack Notification Template",
+      "templateType": "Unknown",
+      "description": "Alt Text",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultSlackNotificationTemplate/defaultSlackNotificationTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultSlackNotificationTemplate/defaultSlackNotificationTemplate.design",
+        "svg": null,
+        "css": null
+      }
+    },
+    "flexipage:defaultStandardTabTemplate": {
+      "name": "flexipage:defaultStandardTabTemplate",
+      "componentName": "defaultStandardTabTemplate",
+      "label": "default Standard Tab Template",
+      "templateType": "Unknown",
+      "description": "A flexipage template that describes a standard tab",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "widthRatio": 3,
+          "widthPercentage": 100.0,
+          "formFactors": [
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/defaultStandardTabTemplate/defaultStandardTabTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/defaultStandardTabTemplate/defaultStandardTabTemplate.design",
+        "svg": null,
+        "css": null
+      }
+    },
+    "flexipage:objectHomeTemplateThreeColumns": {
+      "name": "flexipage:objectHomeTemplateThreeColumns",
+      "componentName": "objectHomeTemplateThreeColumns",
+      "label": "object Home Template Three Columns",
+      "templateType": "ObjectHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/objectHomeTemplateThreeColumns/objectHomeTemplateThreeColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/objectHomeTemplateThreeColumns/objectHomeTemplateThreeColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/objectHomeTemplateThreeColumns/objectHomeTemplateThreeColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/objectHomeTemplateThreeColumns/objectHomeTemplateThreeColumns.css"
+      }
+    },
+    "flexipage:objectHomeTemplateTwoColumns": {
+      "name": "flexipage:objectHomeTemplateTwoColumns",
+      "componentName": "objectHomeTemplateTwoColumns",
+      "label": "object Home Template Two Columns",
+      "templateType": "ObjectHome",
+      "description": "Region 'column1'",
+      "regions": [
+        {
+          "name": "column1",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        },
+        {
+          "name": "column2",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumns/objectHomeTemplateTwoColumns.cmp",
+        "design": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumns/objectHomeTemplateTwoColumns.design",
+        "svg": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumns/objectHomeTemplateTwoColumns.svg",
+        "css": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumns/objectHomeTemplateTwoColumns.css"
+      }
+    },
+    "flexipage:objectHomeTemplateTwoColumnsStacked": {
+      "name": "flexipage:objectHomeTemplateTwoColumnsStacked",
+      "componentName": "objectHomeTemplateTwoColumnsStacked",
+      "label": "object Home Template Two Columns Stacked",
+      "templateType": "ObjectHome",
+      "description": "Region 'region1'",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Small"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumnsStacked/objectHomeTemplateTwoColumnsStacked.cmp",
+        "design": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumnsStacked/objectHomeTemplateTwoColumnsStacked.design",
+        "svg": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumnsStacked/objectHomeTemplateTwoColumnsStacked.svg",
+        "css": "ui-flexipage-components/components/flexipage/objectHomeTemplateTwoColumnsStacked/objectHomeTemplateTwoColumnsStacked.css"
+      }
+    },
+    "flexipage:recordHomeLeftSidebarTemplateDesktop": {
+      "name": "flexipage:recordHomeLeftSidebarTemplateDesktop",
+      "componentName": "recordHomeLeftSidebarTemplateDesktop",
+      "label": "record Home Left Sidebar Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop with left sidebar (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeLeftSidebarTemplateDesktop/recordHomeLeftSidebarTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeLeftSidebarTemplateDesktop/recordHomeLeftSidebarTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeLeftSidebarTemplateDesktop/recordHomeLeftSidebarTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeLeftSidebarTemplateDesktop/recordHomeLeftSidebarTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedHeaderLeftSidebarTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedHeaderLeftSidebarTemplateDesktop",
+      "componentName": "recordHomePinnedHeaderLeftSidebarTemplateDesktop",
+      "label": "record Home Pinned Header Left Sidebar Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with header with the left column and header pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "XLARGE",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTemplateDesktop/recordHomePinnedHeaderLeftSidebarTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTemplateDesktop/recordHomePinnedHeaderLeftSidebarTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTemplateDesktop/recordHomePinnedHeaderLeftSidebarTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTemplateDesktop/recordHomePinnedHeaderLeftSidebarTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop",
+      "componentName": "recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop",
+      "label": "record Home Pinned Header Left Sidebar Two Col Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for two columns with header with the left column and header pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "XLARGE",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop/recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedHeaderTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedHeaderTemplateDesktop",
+      "componentName": "recordHomePinnedHeaderTemplateDesktop",
+      "label": "record Home Pinned Header Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with header with the header pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "XLARGE",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderTemplateDesktop/recordHomePinnedHeaderTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderTemplateDesktop/recordHomePinnedHeaderTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderTemplateDesktop/recordHomePinnedHeaderTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedHeaderTemplateDesktop/recordHomePinnedHeaderTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedLeftRightSidebarsTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedLeftRightSidebarsTemplateDesktop",
+      "componentName": "recordHomePinnedLeftRightSidebarsTemplateDesktop",
+      "label": "record Home Pinned Left Right Sidebars Template Desktop",
+      "templateType": "RecordHome",
+      "description": "Flexipage template that lays out record home for desktop with three columns; the left and right columns are pinned; LARGE form factor.",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftRightSidebarsTemplateDesktop/recordHomePinnedLeftRightSidebarsTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftRightSidebarsTemplateDesktop/recordHomePinnedLeftRightSidebarsTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftRightSidebarsTemplateDesktop/recordHomePinnedLeftRightSidebarsTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftRightSidebarsTemplateDesktop/recordHomePinnedLeftRightSidebarsTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop",
+      "componentName": "recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop",
+      "label": "record Home Pinned Left Sidebar Collapsible Regions Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with the left column pinned (LARGE formFactor), and left and right collumns are collapsible",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "MEDIUM",
+          "widthRatio": 2,
+          "widthPercentage": 66.67,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": "SMALL",
+          "widthRatio": 1,
+          "widthPercentage": 33.33,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop/recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedLeftSidebarTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedLeftSidebarTemplateDesktop",
+      "componentName": "recordHomePinnedLeftSidebarTemplateDesktop",
+      "label": "record Home Pinned Left Sidebar Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with the left column pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTemplateDesktop/recordHomePinnedLeftSidebarTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTemplateDesktop/recordHomePinnedLeftSidebarTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTemplateDesktop/recordHomePinnedLeftSidebarTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTemplateDesktop/recordHomePinnedLeftSidebarTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedLeftSidebarTwoColTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedLeftSidebarTwoColTemplateDesktop",
+      "componentName": "recordHomePinnedLeftSidebarTwoColTemplateDesktop",
+      "label": "record Home Pinned Left Sidebar Two Col Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for two columns with the left column pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTwoColTemplateDesktop/recordHomePinnedLeftSidebarTwoColTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTwoColTemplateDesktop/recordHomePinnedLeftSidebarTwoColTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTwoColTemplateDesktop/recordHomePinnedLeftSidebarTwoColTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedLeftSidebarTwoColTemplateDesktop/recordHomePinnedLeftSidebarTwoColTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomePinnedRightSidebarTemplateDesktop": {
+      "name": "flexipage:recordHomePinnedRightSidebarTemplateDesktop",
+      "componentName": "recordHomePinnedRightSidebarTemplateDesktop",
+      "label": "record Home Pinned Right Sidebar Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with the right column pinned (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomePinnedRightSidebarTemplateDesktop/recordHomePinnedRightSidebarTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomePinnedRightSidebarTemplateDesktop/recordHomePinnedRightSidebarTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomePinnedRightSidebarTemplateDesktop/recordHomePinnedRightSidebarTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomePinnedRightSidebarTemplateDesktop/recordHomePinnedRightSidebarTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeSimpleViewTemplate": {
+      "name": "flexipage:recordHomeSimpleViewTemplate",
+      "componentName": "recordHomeSimpleViewTemplate",
+      "label": "record Home Simple View Template",
+      "templateType": "RecordHome",
+      "description": "Special flexipage template for simple record home to override/provide special header styling. Do not replicate. ",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeSimpleViewTemplate/recordHomeSimpleViewTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeSimpleViewTemplate/recordHomeSimpleViewTemplate.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeSimpleViewTemplate/recordHomeSimpleViewTemplate.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeSimpleViewTemplate/recordHomeSimpleViewTemplate.css"
+      }
+    },
+    "flexipage:recordHomeSingleColNoHeaderTemplateDesktop": {
+      "name": "flexipage:recordHomeSingleColNoHeaderTemplateDesktop",
+      "componentName": "recordHomeSingleColNoHeaderTemplateDesktop",
+      "label": "record Home Single Col No Header Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A single-column flexipage without a header template that lays out record home for desktop (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "Large",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeSingleColNoHeaderTemplateDesktop/recordHomeSingleColNoHeaderTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeSingleColNoHeaderTemplateDesktop/recordHomeSingleColNoHeaderTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeSingleColNoHeaderTemplateDesktop/recordHomeSingleColNoHeaderTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeSingleColNoHeaderTemplateDesktop/recordHomeSingleColNoHeaderTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeSingleColTemplateDesktop": {
+      "name": "flexipage:recordHomeSingleColTemplateDesktop",
+      "componentName": "recordHomeSingleColTemplateDesktop",
+      "label": "record Home Single Col Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A single-column flexipage template that lays out record home for desktop (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeSingleColTemplateDesktop/recordHomeSingleColTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeSingleColTemplateDesktop/recordHomeSingleColTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeSingleColTemplateDesktop/recordHomeSingleColTemplateDesktop.svg",
+        "css": null
+      }
+    },
+    "flexipage:recordHomeTemplateDesktop": {
+      "name": "flexipage:recordHomeTemplateDesktop",
+      "componentName": "recordHomeTemplateDesktop",
+      "label": "record Home Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeTemplateDesktop/recordHomeTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeTemplateDesktop/recordHomeTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeTemplateDesktop/recordHomeTemplateDesktop.svg",
+        "css": null
+      }
+    },
+    "flexipage:recordHomeThreeColHeaderTemplateDesktop": {
+      "name": "flexipage:recordHomeThreeColHeaderTemplateDesktop",
+      "componentName": "recordHomeThreeColHeaderTemplateDesktop",
+      "label": "record Home Three Col Header Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns with header (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "XLARGE",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeThreeColHeaderTemplateDesktop/recordHomeThreeColHeaderTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeThreeColHeaderTemplateDesktop/recordHomeThreeColHeaderTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeThreeColHeaderTemplateDesktop/recordHomeThreeColHeaderTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeThreeColHeaderTemplateDesktop/recordHomeThreeColHeaderTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeThreeColTemplateDesktop": {
+      "name": "flexipage:recordHomeThreeColTemplateDesktop",
+      "componentName": "recordHomeThreeColTemplateDesktop",
+      "label": "record Home Three Col Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop for three columns (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeThreeColTemplateDesktop/recordHomeThreeColTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeThreeColTemplateDesktop/recordHomeThreeColTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeThreeColTemplateDesktop/recordHomeThreeColTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeThreeColTemplateDesktop/recordHomeThreeColTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeTwoColEqualHeaderTemplateDesktop": {
+      "name": "flexipage:recordHomeTwoColEqualHeaderTemplateDesktop",
+      "componentName": "recordHomeTwoColEqualHeaderTemplateDesktop",
+      "label": "record Home Two Col Equal Header Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template that lays out record home for desktop with two equal columns (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "XLARGE",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "leftcol",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "rightcol",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeTwoColEqualHeaderTemplateDesktop/recordHomeTwoColEqualHeaderTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeTwoColEqualHeaderTemplateDesktop/recordHomeTwoColEqualHeaderTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeTwoColEqualHeaderTemplateDesktop/recordHomeTwoColEqualHeaderTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeTwoColEqualHeaderTemplateDesktop/recordHomeTwoColEqualHeaderTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeWithSubheaderLeftSidebarTemplateDesktop": {
+      "name": "flexipage:recordHomeWithSubheaderLeftSidebarTemplateDesktop",
+      "componentName": "recordHomeWithSubheaderLeftSidebarTemplateDesktop",
+      "label": "record Home With Subheader Left Sidebar Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template with a subheader region (Left Sb) that lays out record home for desktop (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "subheader",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderLeftSidebarTemplateDesktop/recordHomeWithSubheaderLeftSidebarTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderLeftSidebarTemplateDesktop/recordHomeWithSubheaderLeftSidebarTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderLeftSidebarTemplateDesktop/recordHomeWithSubheaderLeftSidebarTemplateDesktop.svg",
+        "css": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderLeftSidebarTemplateDesktop/recordHomeWithSubheaderLeftSidebarTemplateDesktop.css"
+      }
+    },
+    "flexipage:recordHomeWithSubheaderTemplateDesktop": {
+      "name": "flexipage:recordHomeWithSubheaderTemplateDesktop",
+      "componentName": "recordHomeWithSubheaderTemplateDesktop",
+      "label": "record Home With Subheader Template Desktop",
+      "templateType": "RecordHome",
+      "description": "A flexipage template with a subheader region that lays out record home for desktop (LARGE formFactor)",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "subheader",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            },
+            {
+              "type": "MEDIUM",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "MEDIUM",
+              "columns": 2,
+              "percentage": 66.67
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            },
+            {
+              "type": "MEDIUM",
+              "width": "SMALL",
+              "columns": 1,
+              "percentage": 33.33
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Small",
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderTemplateDesktop/recordHomeWithSubheaderTemplateDesktop.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderTemplateDesktop/recordHomeWithSubheaderTemplateDesktop.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordHomeWithSubheaderTemplateDesktop/recordHomeWithSubheaderTemplateDesktop.svg",
+        "css": null
+      }
+    },
+    "flexipage:recordPrintableViewTemplate": {
+      "name": "flexipage:recordPrintableViewTemplate",
+      "componentName": "recordPrintableViewTemplate",
+      "label": "record Printable View Template",
+      "templateType": "RecordHome",
+      "description": "Single-column flexipage template for a Printable View of a record",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        },
+        {
+          "name": "footer",
+          "defaultWidth": null,
+          "widthRatio": 1,
+          "widthPercentage": null,
+          "formFactors": [
+            {
+              "type": "LARGE",
+              "width": "LARGE",
+              "columns": 3,
+              "percentage": 100.0
+            }
+          ]
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "files": {
+        "cmp": "ui-flexipage-components/components/flexipage/recordPrintableViewTemplate/recordPrintableViewTemplate.cmp",
+        "design": "ui-flexipage-components/components/flexipage/recordPrintableViewTemplate/recordPrintableViewTemplate.design",
+        "svg": "ui-flexipage-components/components/flexipage/recordPrintableViewTemplate/recordPrintableViewTemplate.svg",
+        "css": null
+      }
+    }
+  }
+}

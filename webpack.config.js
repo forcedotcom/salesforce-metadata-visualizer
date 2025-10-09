@@ -1,4 +1,5 @@
 const path = require("path");
+const CopyPlugin = require("copy-webpack-plugin");
 
 // Configuration for the extension entry point
 const extensionConfig = {
@@ -33,6 +34,13 @@ const extensionConfig = {
       },
     ],
   },
+  plugins: [
+    new CopyPlugin({
+      patterns: [
+        { from: "src/assets", to: "assets" }
+      ],
+    }),
+  ],
   devtool: "nosources-source-map",
   infrastructureLogging: {
     level: "log",

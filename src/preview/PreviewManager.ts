@@ -218,8 +218,8 @@ export class PreviewManager {
     try {
       const flexi = await this.flexipageParser.parseFlexipageFile(documentUri.fsPath);
       const fileName = path.basename(documentUri.fsPath);
-      const html = this.flexipagePreviewGenerator.generateHTML(flexi, fileName);
-      panel.showFlexipage(html);
+      const html = this.flexipagePreviewGenerator.generateHTML(flexi, fileName, documentUri.fsPath);
+      panel.showFlexipage(html, documentUri.fsPath);
     } catch (error) {
       console.error('Error parsing FlexiPage file:', error);
       vscode.window.showErrorMessage(`Failed to parse FlexiPage file: ${error}`);

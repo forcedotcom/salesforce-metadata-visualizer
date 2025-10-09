@@ -19,6 +19,7 @@ export { PermissionSetParser } from './parser/PermissionSetParser';
 
 // Export writers
 export { PermissionSetWriter } from './writer/PermissionSetWriter';
+export { FlexipageWriter } from './writer/FlexipageWriter';
 
 // Export webview panels
 export { MetadataVisualizerPanel } from './webview/MetadataVisualizerPanel';

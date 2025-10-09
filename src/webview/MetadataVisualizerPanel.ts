@@ -1,10 +1,14 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
+import * as path from 'path';
 import { SalesforceObject } from '../parser/ObjectParser';
 import { ERDPanel } from './ERDPanel';
 import { PermissionSet } from '../parser/PermissionSetParser';
 import { PermissionSetPanel } from './PermissionSetPanel';
 import { PermissionSetWriter } from '../writer/PermissionSetWriter';
+import { FlexipageParser, SalesforceFlexipage } from '../parser/FlexipageParser';
+import { FlexipageWriter } from '../writer/FlexipageWriter';
+import { FlexipagePreviewGenerator } from '../preview/FlexipagePreviewGenerator';
 
 /**
  * Main panel for visualizing Salesforce metadata
@@ -17,6 +21,7 @@ export class MetadataVisualizerPanel {
   private readonly _erdPanel: ERDPanel;
   private readonly _permissionSetPanel: PermissionSetPanel;
   private _disposables: vscode.Disposable[] = [];
+  private _currentFlexipagePath?: string;
 
   private constructor(panel: vscode.WebviewPanel) {
     this._panel = panel;
@@ -32,6 +37,12 @@ export class MetadataVisualizerPanel {
         switch (message.type) {
           case 'savePermissionSet':
             await this.handleSavePermissionSet(message.data, message.filePath);
+            break;
+          case 'saveFlexipage':
+            await this.handleSaveFlexipage(message.data, message.filePath);
+            break;
+          case 'reloadFlexipage':
+            await this.handleReloadFlexipage(message.filePath);
             break;
         }
       },
@@ -120,7 +131,8 @@ export class MetadataVisualizerPanel {
   /**
    * Show FlexiPage preview
    */
-  public showFlexipage(flexiHTML: string): void {
+  public showFlexipage(flexiHTML: string, filePath?: string): void {
+    this._currentFlexipagePath = filePath;
     this._panel.webview.html = flexiHTML;
   }
 
@@ -177,6 +189,118 @@ export class MetadataVisualizerPanel {
 
       // Show error notification
       vscode.window.showErrorMessage(`Failed to save Permission Set: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+
+  /**
+   * Handle saving FlexiPage changes
+   */
+  private async handleSaveFlexipage(data: any, filePath: string): Promise<void> {
+    try {
+      if (!filePath) {
+        throw new Error('File path is required to save changes');
+      }
+
+      console.log('Saving FlexiPage changes to:', filePath);
+      console.log('Layout data:', data.layout);
+      console.log('Changes:', data.changes);
+
+      // Parse the existing FlexiPage file
+      const parser = new FlexipageParser();
+      const flexi = await parser.parseFlexipageFile(filePath);
+
+      // Update the FlexiPage structure with the new layout
+      const updatedFlexi = this.applyLayoutChanges(flexi, data.layout);
+
+      // Convert updated FlexiPage to XML
+      const writer = new FlexipageWriter();
+      const xml = writer.generateXML(updatedFlexi);
+
+      // Write to file
+      fs.writeFileSync(filePath, xml, 'utf-8');
+
+      // Send success message to webview
+      this._panel.webview.postMessage({
+        type: 'saveDone'
+      });
+
+      // Show success notification
+      vscode.window.showInformationMessage('✅ FlexiPage saved successfully!');
+
+      console.log('FlexiPage saved to:', filePath);
+    } catch (error) {
+      console.error('Error saving FlexiPage:', error);
+      
+      // Send error message to webview
+      this._panel.webview.postMessage({
+        type: 'saveError',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+
+      // Show error notification
+      vscode.window.showErrorMessage(`Failed to save FlexiPage: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+
+  /**
+   * Apply layout changes from the webview to the FlexiPage structure
+   */
+  private applyLayoutChanges(flexi: SalesforceFlexipage, layout: any): SalesforceFlexipage {
+    // Create a map of components by their ID for quick lookup
+    const componentMap = new Map<string, any>();
+    
+    // Collect all components from all regions
+    flexi.regions.forEach(region => {
+      region.componentInstances.forEach(comp => {
+        const key = comp.componentName || comp.identifier;
+        componentMap.set(key, comp);
+      });
+    });
+
+    // Update regions with new component arrangement
+    flexi.regions.forEach(region => {
+      const regionName = region.name;
+      const newComponents = layout[regionName] || [];
+      
+      // Map the component IDs back to actual component objects
+      region.componentInstances = newComponents
+        .map((comp: any) => componentMap.get(comp.id || comp.name))
+        .filter((comp: any) => comp !== undefined);
+    });
+
+    return flexi;
+  }
+
+  /**
+   * Handle reloading FlexiPage from disk (discard changes)
+   */
+  private async handleReloadFlexipage(filePath: string): Promise<void> {
+    try {
+      if (!filePath) {
+        throw new Error('File path is required to reload');
+      }
+
+      // Check if file exists
+      if (!fs.existsSync(filePath)) {
+        throw new Error(`File not found: ${filePath}`);
+      }
+
+      // Parse the file fresh from disk
+      const parser = new FlexipageParser();
+      const flexi = await parser.parseFlexipageFile(filePath);
+
+      // Generate fresh HTML
+      const fileName = path.basename(filePath);
+      const generator = new FlexipagePreviewGenerator();
+      const html = generator.generateHTML(flexi, fileName, filePath);
+
+      // Update the webview with fresh content
+      this._panel.webview.html = html;
+    } catch (error) {
+      console.error('Error reloading FlexiPage:', error);
+      
+      // Show error notification
+      vscode.window.showErrorMessage(`Failed to reload FlexiPage: ${error instanceof Error ? error.message : error}`);
     }
   }
 

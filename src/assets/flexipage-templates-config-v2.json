@@ -1,0 +1,1588 @@
+{
+  "templates": [
+    {
+      "templateName": "flexipage:appHomeTemplateHeaderThreeColumns",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region4",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1 region1\" \"region2 region3 region4\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1 region1\" \"region2 region3 region4\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr 1fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\" \"region2 region4\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\" \"region4\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateHeaderTwoColumns",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "MediumLandscape": {
+            "grid-template-columns": "2fr 1fr",
+            "grid-template-rows": "1fr 2fr",
+            "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateHeaderTwoColumns15LeftSidebar",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 2fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateHeaderTwoColumnsEqualWidth",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },  
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateHeaderTwoColumnsLeftSidebar",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 2fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 2fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateThreeColumns",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"region1 region2 region3\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"region1 region2 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateTwoColumns",
+      "regions": [
+        {
+          "name": "column1",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        },
+        {
+          "name": "column2",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto",
+          "grid-template-areas": "\"column1\" \"column2\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:appHomeTemplateTwoColumnsStacked",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "auto auto",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "auto auto",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultAppHomeTemplate",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultCardHomeTemplate",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultObjectHomeTemplate",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultSlackAppHomeTemplate",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultSlackMessageTemplate",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultSlackModalTemplate",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultSlackNotificationTemplate",
+      "regions": [
+        {
+          "name": "components",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"components\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:defaultStandardTabTemplate",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "LARGE",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:objectHomeTemplateThreeColumns",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {  
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"region1 region2 region3\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"region1 region2 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:objectHomeTemplateTwoColumns",
+      "regions": [
+        {
+          "name": "column1",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "column2",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"column1 column2\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto",
+          "grid-template-areas": "\"column1\" \"column2\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:objectHomeTemplateTwoColumnsStacked",
+      "regions": [
+        {
+          "name": "region1",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "region2",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "region3",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"region1 region2\" \"region1 region3\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"region1 region1\" \"region2 region3\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"region1\" \"region2\" \"region3\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeLeftSidebarTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"sidebar main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"sidebar main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"sidebar main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"header\" \"sidebar\" \"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedHeaderLeftSidebarTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedHeaderLeftSidebarTwoColTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"leftsidebar main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedHeaderTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedLeftRightSidebarsTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedLeftSidebarCollapsibleRegionsTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": "MEDIUM",
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": "SMALL",
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedLeftSidebarTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedLeftSidebarTwoColTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"main leftsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomePinnedRightSidebarTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "auto",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeSimpleViewTemplate",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"header\" \"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeSingleColNoHeaderTemplateDesktop",
+      "regions": [
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeSingleColTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header\" \"main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"header\" \"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"main main sidebar\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"main main sidebar\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"main sidebar\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"header\" \"main\" \"sidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeThreeColHeaderTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"leftsidebar main rightsidebar\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header header\" \"leftsidebar main rightsidebar\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr 1fr 1fr",
+          "grid-template-areas": "\"header header\" \"leftsidebar main\" \"leftsidebar main\" \"leftsidebar rightsidebar\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto auto",
+          "grid-template-areas": "\"header\" \"leftsidebar\" \"main\" \"rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeThreeColTemplateDesktop",
+      "regions": [
+        {
+          "name": "leftsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightsidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr 1fr",
+          "grid-template-rows": "1fr",
+          "grid-template-areas": "\"leftsidebar main rightsidebar\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr",
+          "grid-template-areas": "\"leftsidebar main\" \"leftsidebar rightsidebar\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"leftsidebar\" \"main\" \"rightsidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeTwoColEqualHeaderTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "leftcol",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "rightcol",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"leftcol rightcol\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"leftcol rightcol\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 2fr",
+          "grid-template-areas": "\"header header\" \"leftcol rightcol\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto",
+          "grid-template-areas": "\"header\" \"leftcol\" \"rightcol\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeWithSubheaderLeftSidebarTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "subheader",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr 2fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"sidebar main\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr 2fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"sidebar main\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"sidebar main\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto auto",
+          "grid-template-areas": "\"header\" \"subheader\" \"sidebar\" \"main\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordHomeWithSubheaderTemplateDesktop",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "subheader",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "sidebar",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"main sidebar\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "2fr 1fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"main sidebar\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr 1fr",
+          "grid-template-rows": "1fr 1fr 2fr",
+          "grid-template-areas": "\"header header\" \"subheader subheader\" \"main sidebar\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "auto auto auto auto",
+          "grid-template-areas": "\"header\" \"subheader\" \"main\" \"sidebar\""
+        }
+      }
+    },
+    {
+      "templateName": "flexipage:recordPrintableViewTemplate",
+      "regions": [
+        {
+          "name": "header",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "main",
+          "defaultWidth": null,
+          "formFactors": []
+        },
+        {
+          "name": "footer",
+          "defaultWidth": null,
+          "formFactors": []
+        }
+      ],
+      "supportedFormFactors": [
+        "Large",
+        "MediumLandscape",
+        "Medium",
+        "Small"
+      ],
+      "cssGrid": {
+        "Large": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr 1fr",
+          "grid-template-areas": "\"header\" \"main\" \"footer\""
+        },
+        "MediumLandscape": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr 1fr",
+          "grid-template-areas": "\"header\" \"main\" \"footer\""
+        },
+        "Medium": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr 1fr",
+          "grid-template-areas": "\"header\" \"main\" \"footer\""
+        },
+        "Small": {
+          "grid-template-columns": "1fr",
+          "grid-template-rows": "1fr 2fr 1fr",
+          "grid-template-areas": "\"header\" \"main\" \"footer\""
+        }
+      }
+    }
+  ]
+}

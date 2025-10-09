@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { PreviewManager } from './preview/PreviewManager';
+import { ObjectMetaXmlEditorProvider } from './customEditors';
 
 let previewManager: PreviewManager;
 
@@ -9,8 +10,38 @@ export function activate(context: vscode.ExtensionContext) {
   console.log('📅 Activation time:', new Date().toISOString());
   console.log('========================================');
 
+  // Register custom editor for object metadata files
+  const objectEditorProvider = new ObjectMetaXmlEditorProvider(context);
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(
+      ObjectMetaXmlEditorProvider.viewType,
+      objectEditorProvider,
+      {
+        webviewOptions: {
+          retainContextWhenHidden: true
+        }
+      }
+    )
+  );
+  console.log('✅ Custom editor registered for *.object-meta.xml files');
+
   // Initialize preview manager with context
   previewManager = new PreviewManager(context);
+
+  // Register command to open custom editor as text
+  const openAsTextCommand = vscode.commands.registerCommand(
+    'salesforce-metadata.openAsText',
+    async () => {
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      // @ts-ignore: tab input varies by VS Code version
+      const uri: vscode.Uri | undefined = tab?.input?.uri ?? vscode.window.activeTextEditor?.document?.uri;
+      if (uri) {
+        await vscode.commands.executeCommand('vscode.openWith', uri, 'default', { preview: false });
+      }
+    }
+  );
+  context.subscriptions.push(openAsTextCommand);
+  console.log('✅ Command registered: salesforce-metadata.openAsText');
 
   // Register command to manually show visualizer
   const showPreviewCommand = vscode.commands.registerCommand(
@@ -90,9 +121,8 @@ export function activate(context: vscode.ExtensionContext) {
             console.log('🔍 Switching to Flow/FlexiPage file, showing preview');
             await previewManager.showPreview(editor.document.uri, context.extensionUri);
           } else {
-            // Object file - update highlight
-            console.log('🔍 Switching to Object file, updating highlight');
-            await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
+            // Object file - handled by custom editor, no side panel needed
+            console.log('🔍 Object file detected - handled by custom editor, skipping side panel');
           }
         } else {
           // Show unsupported message if a non-Salesforce file is opened
@@ -110,15 +140,15 @@ export function activate(context: vscode.ExtensionContext) {
       if (previewManager.isSupportedFile(document.fileName)) {
         console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
         
-        // For LWC, flows, and flexipages, refresh by showing preview again; for objects, refresh
+        // For LWC, flows, and flexipages, refresh by showing preview again
+        // Object files are handled by custom editor's file watcher, no need to refresh here
         if (previewManager.isLwcFile(document.fileName) ||
             previewManager.isSalesforceFlowFile(document.fileName) || 
             previewManager.isSalesforceFlexipageFile(document.fileName)) {
           console.log('🔍 Refreshing LWC/Flow/FlexiPage preview');
           await previewManager.showPreview(document.uri, context.extensionUri);
         } else {
-          console.log('🔍 Refreshing Object preview');
-          await previewManager.refreshPreview(context.extensionUri);
+          console.log('🔍 Object file saved - handled by custom editor file watcher, skipping refresh');
         }
       }
     }

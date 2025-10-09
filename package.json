@@ -59,6 +59,32 @@
         "command": "salesforce-metadata.revealStorage",
         "title": "Reveal Workspace Storage (Debug)",
         "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.openAsText",
+        "title": "Open as XML",
+        "icon": "$(file-code)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "salesforce-metadata.openAsText",
+          "when": "activeCustomEditorId == salesforce.objectMetaXml",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "salesforce.objectMetaXml",
+        "displayName": "Salesforce Object Metadata Visualizer",
+        "selector": [
+          {
+            "filenamePattern": "*.object-meta.xml"
+          }
+        ],
+        "priority": "default"
       }
     ]
   },

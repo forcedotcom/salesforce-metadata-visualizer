@@ -43,14 +43,34 @@ exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(__webpack_require__(1));
 const PreviewManager_1 = __webpack_require__(2);
+const customEditors_1 = __webpack_require__(76);
 let previewManager;
 function activate(context) {
     console.log('========================================');
     console.log('🚀 Salesforce Metadata Visualizer extension is now active');
     console.log('📅 Activation time:', new Date().toISOString());
     console.log('========================================');
+    // Register custom editor for object metadata files
+    const objectEditorProvider = new customEditors_1.ObjectMetaXmlEditorProvider(context);
+    context.subscriptions.push(vscode.window.registerCustomEditorProvider(customEditors_1.ObjectMetaXmlEditorProvider.viewType, objectEditorProvider, {
+        webviewOptions: {
+            retainContextWhenHidden: true
+        }
+    }));
+    console.log('✅ Custom editor registered for *.object-meta.xml files');
     // Initialize preview manager with context
     previewManager = new PreviewManager_1.PreviewManager(context);
+    // Register command to open custom editor as text
+    const openAsTextCommand = vscode.commands.registerCommand('salesforce-metadata.openAsText', async () => {
+        const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+        // @ts-ignore: tab input varies by VS Code version
+        const uri = tab?.input?.uri ?? vscode.window.activeTextEditor?.document?.uri;
+        if (uri) {
+            await vscode.commands.executeCommand('vscode.openWith', uri, 'default', { preview: false });
+        }
+    });
+    context.subscriptions.push(openAsTextCommand);
+    console.log('✅ Command registered: salesforce-metadata.openAsText');
     // Register command to manually show visualizer
     const showPreviewCommand = vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
         const activeEditor = vscode.window.activeTextEditor;
@@ -115,9 +135,8 @@ function activate(context) {
                     await previewManager.showPreview(editor.document.uri, context.extensionUri);
                 }
                 else {
-                    // Object file - update highlight
-                    console.log('🔍 Switching to Object file, updating highlight');
-                    await previewManager.updateHighlight(editor.document.uri, context.extensionUri);
+                    // Object file - handled by custom editor, no side panel needed
+                    console.log('🔍 Object file detected - handled by custom editor, skipping side panel');
                 }
             }
             else {
@@ -132,7 +151,8 @@ function activate(context) {
     const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(async (document) => {
         if (previewManager.isSupportedFile(document.fileName)) {
             console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
-            // For LWC, flows, and flexipages, refresh by showing preview again; for objects, refresh
+            // For LWC, flows, and flexipages, refresh by showing preview again
+            // Object files are handled by custom editor's file watcher, no need to refresh here
             if (previewManager.isLwcFile(document.fileName) ||
                 previewManager.isSalesforceFlowFile(document.fileName) ||
                 previewManager.isSalesforceFlexipageFile(document.fileName)) {
@@ -140,8 +160,7 @@ function activate(context) {
                 await previewManager.showPreview(document.uri, context.extensionUri);
             }
             else {
-                console.log('🔍 Refreshing Object preview');
-                await previewManager.refreshPreview(context.extensionUri);
+                console.log('🔍 Object file saved - handled by custom editor file watcher, skipping refresh');
             }
         }
     });
@@ -16219,6 +16238,496 @@ ValidationPatterns.LABEL = /^.+$/;
  * Validate numeric values
  */
 ValidationPatterns.NUMERIC = /^\d+$/;
+
+
+/***/ }),
+/* 76 */
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Custom Editors Module
+ *
+ * This module provides extensible custom editor support for Salesforce metadata types.
+ * Custom editors replace the default text editor with rich visualizations and will
+ * support in-place editing in future versions.
+ *
+ * Architecture:
+ * - BaseReadonlyCustomEditorProvider: Abstract base class for all custom editors
+ * - Type-specific providers (e.g., ObjectMetaXmlEditorProvider) for each metadata type
+ *
+ * Usage:
+ * 1. Register providers in extension.ts activation
+ * 2. Add corresponding contributions to package.json
+ * 3. Suppress side-panel preview for types with custom editors
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ObjectMetaXmlEditorProvider = exports.BaseReadonlyCustomEditorProvider = void 0;
+var BaseReadonlyCustomEditorProvider_1 = __webpack_require__(77);
+Object.defineProperty(exports, "BaseReadonlyCustomEditorProvider", ({ enumerable: true, get: function () { return BaseReadonlyCustomEditorProvider_1.BaseReadonlyCustomEditorProvider; } }));
+var ObjectMetaXmlEditorProvider_1 = __webpack_require__(78);
+Object.defineProperty(exports, "ObjectMetaXmlEditorProvider", ({ enumerable: true, get: function () { return ObjectMetaXmlEditorProvider_1.ObjectMetaXmlEditorProvider; } }));
+
+
+/***/ }),
+/* 77 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.BaseReadonlyCustomEditorProvider = void 0;
+const vscode = __importStar(__webpack_require__(1));
+/**
+ * Base class for custom readonly editors for Salesforce metadata types.
+ *
+ * This abstract class provides common functionality for custom editors:
+ * - Document lifecycle management (open/close)
+ * - File system watching and auto-refresh
+ * - Webview rendering pipeline
+ *
+ * Subclasses need only implement:
+ * - viewType: unique identifier for the editor
+ * - filenameGlob: pattern to match files (e.g., "**\/*.object-meta.xml")
+ * - parse(uri): convert file to typed model
+ * - render(model, webview): generate HTML from model
+ *
+ * @template TModel The type of the parsed metadata model
+ */
+class BaseReadonlyCustomEditorProvider {
+    constructor(context) {
+        this.context = context;
+    }
+    /**
+     * Called when a custom document is opened.
+     * For readonly editors, this is minimal - just track the URI.
+     */
+    async openCustomDocument(uri) {
+        return {
+            uri,
+            dispose: () => {
+                // Cleanup if needed
+            }
+        };
+    }
+    /**
+     * Called to set up the webview for the custom editor.
+     * This method:
+     * - Configures webview options (scripts, etc.)
+     * - Performs initial render
+     * - Sets up file watchers for auto-refresh
+     * - Handles cleanup on dispose
+     */
+    async resolveCustomEditor(document, webviewPanel) {
+        // Enable scripts and other options
+        webviewPanel.webview.options = {
+            enableScripts: true,
+            localResourceRoots: [this.context.extensionUri]
+        };
+        // Render function
+        const render = async () => {
+            try {
+                const model = await this.parse(document.uri);
+                webviewPanel.webview.html = this.render(model, webviewPanel.webview);
+            }
+            catch (error) {
+                console.error(`Error rendering ${document.uri.fsPath}:`, error);
+                webviewPanel.webview.html = this.renderError(`Failed to render ${document.uri.fsPath}`, error);
+            }
+        };
+        // Initial render
+        await render();
+        // Set up file system watcher for this metadata type
+        const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
+        const pattern = new vscode.RelativePattern(workspaceFolder ?? document.uri, this.filenameGlob);
+        const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+        // Debounced rerender to avoid excessive updates
+        let renderTimeout;
+        const debouncedRender = () => {
+            if (renderTimeout) {
+                clearTimeout(renderTimeout);
+            }
+            renderTimeout = setTimeout(() => {
+                render().catch(error => {
+                    console.error('Error during debounced render:', error);
+                });
+            }, 300); // 300ms debounce
+        };
+        // Watch for changes
+        const changeSubscription = watcher.onDidChange(() => debouncedRender());
+        const createSubscription = watcher.onDidCreate(() => debouncedRender());
+        const deleteSubscription = watcher.onDidDelete(() => debouncedRender());
+        // Cleanup when webview is disposed
+        webviewPanel.onDidDispose(() => {
+            watcher.dispose();
+            changeSubscription.dispose();
+            createSubscription.dispose();
+            deleteSubscription.dispose();
+            if (renderTimeout) {
+                clearTimeout(renderTimeout);
+            }
+        });
+    }
+    /**
+     * Generate error HTML when rendering fails.
+     * Subclasses can override to provide custom error UI.
+     */
+    renderError(message, error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const errorStack = error instanceof Error ? error.stack : '';
+        return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Error</title>
+        <style>
+          body {
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+            padding: 20px;
+            line-height: 1.6;
+          }
+          .error-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: var(--vscode-editorWidget-background);
+            border: 1px solid var(--vscode-editorWidget-border);
+            border-radius: 4px;
+            padding: 20px;
+          }
+          h1 {
+            color: var(--vscode-errorForeground);
+            margin-top: 0;
+          }
+          .error-message {
+            background-color: var(--vscode-inputValidation-errorBackground);
+            border: 1px solid var(--vscode-inputValidation-errorBorder);
+            padding: 12px;
+            border-radius: 4px;
+            margin: 16px 0;
+          }
+          .error-details {
+            font-family: var(--vscode-editor-font-family);
+            font-size: var(--vscode-editor-font-size);
+            background-color: var(--vscode-textCodeBlock-background);
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="error-container">
+          <h1>⚠️ Rendering Error</h1>
+          <p>${this.escapeHtml(message)}</p>
+          <div class="error-message">
+            <strong>Error:</strong> ${this.escapeHtml(errorMessage)}
+          </div>
+          ${errorStack ? `
+            <details>
+              <summary><strong>Stack Trace</strong></summary>
+              <div class="error-details">${this.escapeHtml(errorStack)}</div>
+            </details>
+          ` : ''}
+        </div>
+      </body>
+      </html>
+    `;
+    }
+    /**
+     * Escape HTML to prevent XSS
+     */
+    escapeHtml(unsafe) {
+        return unsafe
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+exports.BaseReadonlyCustomEditorProvider = BaseReadonlyCustomEditorProvider;
+
+
+/***/ }),
+/* 78 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ObjectMetaXmlEditorProvider = void 0;
+const vscode = __importStar(__webpack_require__(1));
+const BaseReadonlyCustomEditorProvider_1 = __webpack_require__(77);
+const ObjectParser_1 = __webpack_require__(5);
+const ERDPanel_1 = __webpack_require__(68);
+/**
+ * Custom editor provider for Salesforce Object metadata files (*.object-meta.xml).
+ *
+ * This editor replaces the default text editor with an Entity-Relationship Diagram (ERD)
+ * visualization when opening object metadata files. Users can toggle back to XML view
+ * using the "Open as XML" toolbar button.
+ *
+ * Features:
+ * - Auto-opens ERD visualization for *.object-meta.xml files
+ * - Watches workspace for changes to all object files and auto-refreshes
+ * - Highlights the currently open object in the diagram
+ * - Shows relationships between objects
+ * - Displays field details, types, and constraints
+ */
+class ObjectMetaXmlEditorProvider extends BaseReadonlyCustomEditorProvider_1.BaseReadonlyCustomEditorProvider {
+    constructor(context) {
+        super(context);
+        this.viewType = ObjectMetaXmlEditorProvider.viewType;
+        /**
+         * Glob pattern to watch all object metadata files in the workspace.
+         */
+        this.filenameGlob = '**/*.object-meta.xml';
+        this.objectParser = new ObjectParser_1.ObjectParser();
+        this.erdPanel = new ERDPanel_1.ERDPanel();
+    }
+    /**
+     * Parse an object metadata file into a SalesforceObject model.
+     * @param uri The URI of the object file to parse
+     * @returns The parsed SalesforceObject or null if parsing fails
+     */
+    async parse(uri) {
+        try {
+            return this.objectParser.parseObjectFile(uri.fsPath);
+        }
+        catch (error) {
+            console.error(`Failed to parse object file ${uri.fsPath}:`, error);
+            return null;
+        }
+    }
+    /**
+     * Render the ERD visualization for the given object.
+     * This method:
+     * - Parses the current object
+     * - Discovers all other objects in the workspace
+     * - Generates an ERD showing all objects with the current one highlighted
+     *
+     * @param model The parsed SalesforceObject (or null if parsing failed)
+     * @param webview The webview instance
+     * @returns HTML string containing the ERD visualization
+     */
+    render(model, webview) {
+        if (!model) {
+            return this.renderEmpty();
+        }
+        try {
+            // Find all object files in the workspace
+            // Note: This is synchronous for initial render; file watcher handles updates
+            const workspaceFolders = vscode.workspace.workspaceFolders;
+            if (!workspaceFolders || workspaceFolders.length === 0) {
+                return this.renderSingleObject(model);
+            }
+            // Use findFiles to discover all object metadata files
+            // This returns a Promise, but we'll handle it synchronously for the initial render
+            // The file watcher will trigger re-renders when files change
+            const allObjects = this.findAndParseAllObjects();
+            // Generate ERD HTML with the current object highlighted
+            return this.erdPanel.generateERDView(allObjects, model.name);
+        }
+        catch (error) {
+            console.error('Error rendering ERD:', error);
+            return this.renderError('Failed to generate ERD visualization', error);
+        }
+    }
+    /**
+     * Find and parse all object metadata files in the workspace.
+     * This is called during rendering to build the complete ERD.
+     *
+     * @returns Array of all parsed SalesforceObject instances
+     */
+    findAndParseAllObjects() {
+        try {
+            const workspaceFolders = vscode.workspace.workspaceFolders;
+            if (!workspaceFolders) {
+                return [];
+            }
+            const allObjects = [];
+            // Synchronously find all object files
+            // We use a simple file system approach here since we're in a render context
+            const fs = __webpack_require__(4);
+            const path = __webpack_require__(3);
+            const findObjectFilesRecursive = (dir) => {
+                const results = [];
+                try {
+                    const items = fs.readdirSync(dir, { withFileTypes: true });
+                    for (const item of items) {
+                        const fullPath = path.join(dir, item.name);
+                        // Skip node_modules and hidden directories
+                        if (item.isDirectory() && !item.name.startsWith('.') && item.name !== 'node_modules') {
+                            results.push(...findObjectFilesRecursive(fullPath));
+                        }
+                        else if (item.isFile() && item.name.endsWith('.object-meta.xml')) {
+                            results.push(fullPath);
+                        }
+                    }
+                }
+                catch (error) {
+                    // Ignore permission errors, etc.
+                    console.warn(`Cannot read directory ${dir}:`, error);
+                }
+                return results;
+            };
+            // Search all workspace folders
+            for (const folder of workspaceFolders) {
+                const objectFiles = findObjectFilesRecursive(folder.uri.fsPath);
+                const parsedObjects = this.objectParser.parseObjects(objectFiles);
+                allObjects.push(...parsedObjects);
+            }
+            return allObjects;
+        }
+        catch (error) {
+            console.error('Error finding object files:', error);
+            return [];
+        }
+    }
+    /**
+     * Render a single object when no workspace context is available.
+     */
+    renderSingleObject(model) {
+        return this.erdPanel.generateERDView([model], model.name);
+    }
+    /**
+     * Render an empty state when no object could be parsed.
+     */
+    renderEmpty() {
+        return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>No Object Data</title>
+        <style>
+          body {
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            padding: 20px;
+          }
+          .empty-state {
+            text-align: center;
+            max-width: 500px;
+          }
+          .empty-state h1 {
+            color: var(--vscode-descriptionForeground);
+            font-size: 24px;
+            margin-bottom: 16px;
+          }
+          .empty-state p {
+            color: var(--vscode-descriptionForeground);
+            line-height: 1.6;
+          }
+          .icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="empty-state">
+          <div class="icon">📊</div>
+          <h1>Unable to Display Object</h1>
+          <p>
+            The object metadata file could not be parsed or does not contain valid CustomObject data.
+          </p>
+          <p>
+            Please ensure the file is a valid <code>*.object-meta.xml</code> file.
+          </p>
+        </div>
+      </body>
+      </html>
+    `;
+    }
+}
+exports.ObjectMetaXmlEditorProvider = ObjectMetaXmlEditorProvider;
+/**
+ * Unique identifier for this custom editor.
+ * Must match the viewType in package.json customEditors contribution.
+ */
+ObjectMetaXmlEditorProvider.viewType = 'salesforce.objectMetaXml';
 
 
 /***/ })

@@ -56,6 +56,24 @@ export declare abstract class BaseReadonlyCustomEditorProvider<TModel> implement
      */
     resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel): Promise<void>;
     /**
+     * Handle messages received from the webview.
+     * Subclasses can override to handle custom messages.
+     *
+     * @param message The message received from the webview
+     * @param document The custom document
+     * @param webviewPanel The webview panel
+     */
+    protected handleMessage(message: any, document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel): Promise<void>;
+    /**
+     * Handle opening a file in the editor.
+     * This is called when the user clicks on an object in the visualization.
+     *
+     * @param filePath Path to the object file
+     * @param objectName Name of the object
+     * @param webviewPanel The current webview panel (to close before opening new one)
+     */
+    private handleOpenFile;
+    /**
      * Generate error HTML when rendering fails.
      * Subclasses can override to provide custom error UI.
      */

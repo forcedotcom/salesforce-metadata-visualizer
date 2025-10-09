@@ -16371,6 +16371,10 @@ class BaseReadonlyCustomEditorProvider {
         };
         // Initial render
         await render();
+        // Set up message handling from webview
+        const messageSubscription = webviewPanel.webview.onDidReceiveMessage(async (message) => {
+            await this.handleMessage(message, document, webviewPanel);
+        });
         // Set up file system watcher for this metadata type
         const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
         const pattern = new vscode.RelativePattern(workspaceFolder ?? document.uri, this.filenameGlob);
@@ -16393,6 +16397,7 @@ class BaseReadonlyCustomEditorProvider {
         const deleteSubscription = watcher.onDidDelete(() => debouncedRender());
         // Cleanup when webview is disposed
         webviewPanel.onDidDispose(() => {
+            messageSubscription.dispose();
             watcher.dispose();
             changeSubscription.dispose();
             createSubscription.dispose();
@@ -16401,6 +16406,55 @@ class BaseReadonlyCustomEditorProvider {
                 clearTimeout(renderTimeout);
             }
         });
+    }
+    /**
+     * Handle messages received from the webview.
+     * Subclasses can override to handle custom messages.
+     *
+     * @param message The message received from the webview
+     * @param document The custom document
+     * @param webviewPanel The webview panel
+     */
+    async handleMessage(message, document, webviewPanel) {
+        switch (message.type) {
+            case 'object.openFile':
+                await this.handleOpenFile(message.filePath, message.objectName, webviewPanel);
+                break;
+            default:
+                console.log('Unknown message type:', message.type);
+        }
+    }
+    /**
+     * Handle opening a file in the editor.
+     * This is called when the user clicks on an object in the visualization.
+     *
+     * @param filePath Path to the object file
+     * @param objectName Name of the object
+     * @param webviewPanel The current webview panel (to close before opening new one)
+     */
+    async handleOpenFile(filePath, objectName, webviewPanel) {
+        try {
+            console.log('📂 Opening file for object:', objectName, '→', filePath);
+            const fileUri = vscode.Uri.file(filePath);
+            const targetColumn = webviewPanel.viewColumn;
+            // Close the current webview panel to ensure the new file replaces it
+            // We must do this BEFORE opening the new file to prevent multiple tabs
+            webviewPanel.dispose();
+            // Small delay to ensure the disposal is processed
+            await new Promise(resolve => setTimeout(resolve, 10));
+            // Open the new document in the custom editor
+            // This will open in the same column since we closed the previous one
+            await vscode.commands.executeCommand('vscode.openWith', fileUri, this.viewType, {
+                viewColumn: targetColumn,
+                preview: false,
+                preserveFocus: false
+            });
+            console.log('✅ File opened successfully');
+        }
+        catch (error) {
+            console.error('❌ Error opening file:', error);
+            vscode.window.showErrorMessage(`Failed to open file: ${error instanceof Error ? error.message : String(error)}`);
+        }
     }
     /**
      * Generate error HTML when rendering fails.

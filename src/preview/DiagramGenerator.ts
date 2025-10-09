@@ -1119,6 +1119,68 @@ export class DiagramGenerator {
           .edit-icon.show {
             display: flex;
           }
+
+          /* Transition Overlay */
+          #transition-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(26, 32, 44, 0.95);
+            backdrop-filter: blur(8px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            animation: fadeIn 200ms ease-out;
+          }
+
+          #transition-overlay.show {
+            display: flex;
+          }
+
+          @keyframes fadeIn {
+            from {
+              opacity: 0;
+            }
+            to {
+              opacity: 1;
+            }
+          }
+
+          .transition-content {
+            text-align: center;
+            color: #e2e8f0;
+          }
+
+          .transition-spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(102, 126, 234, 0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 24px;
+          }
+
+          @keyframes spin {
+            to { transform: rotate(360deg); }
+          }
+
+          .transition-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: #cbd5e0;
+            margin-bottom: 8px;
+          }
+
+          .transition-object {
+            font-size: 14px;
+            color: #667eea;
+            font-weight: 500;
+          }
         </style>
       </head>
       <body>
@@ -2560,7 +2622,31 @@ ${erdDiagram}
               addEditButtonToPanel(objectName);
             }, 100);
           };
+
+          // Handle transition overlay messages from extension
+          window.addEventListener('message', (event) => {
+            const message = event.data;
+            
+            if (message.type === 'prepareTransition') {
+              const overlay = document.getElementById('transition-overlay');
+              const objectNameEl = document.getElementById('transition-object-name');
+              
+              if (overlay && objectNameEl) {
+                objectNameEl.textContent = message.nextObject;
+                overlay.classList.add('show');
+              }
+            }
+          });
         </script>
+
+        <!-- Transition Overlay -->
+        <div id="transition-overlay">
+          <div class="transition-content">
+            <div class="transition-spinner"></div>
+            <div class="transition-text">Loading Object</div>
+            <div class="transition-object" id="transition-object-name"></div>
+          </div>
+        </div>
       </body>
       </html>
     `;

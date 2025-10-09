@@ -196,12 +196,18 @@ export abstract class BaseReadonlyCustomEditorProvider<TModel> implements vscode
       
       const targetColumn = webviewPanel.viewColumn;
       
+      // Send message to webview to show transition overlay
+      webviewPanel.webview.postMessage({
+        type: 'prepareTransition',
+        nextObject: objectName
+      });
+      
+      // Brief delay to let the overlay animation show (improves perceived performance)
+      await new Promise(resolve => setTimeout(resolve, 200));
+      
       // Close the current webview panel to ensure the new file replaces it
       // We must do this BEFORE opening the new file to prevent multiple tabs
       webviewPanel.dispose();
-      
-      // Small delay to ensure the disposal is processed
-      await new Promise(resolve => setTimeout(resolve, 10));
       
       // Open the new document in the custom editor
       // This will open in the same column since we closed the previous one

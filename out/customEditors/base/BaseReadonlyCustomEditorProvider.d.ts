@@ -70,7 +70,8 @@ export declare abstract class BaseReadonlyCustomEditorProvider<TModel> implement
      *
      * @param filePath Path to the object file
      * @param objectName Name of the object
-     * @param webviewPanel The current webview panel (to close before opening new one)
+     * @param currentDocument The current document being viewed
+     * @param webviewPanel The current webview panel
      */
     private handleOpenFile;
     /**

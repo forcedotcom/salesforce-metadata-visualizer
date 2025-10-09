@@ -157,7 +157,7 @@ export abstract class BaseReadonlyCustomEditorProvider<TModel> implements vscode
   ): Promise<void> {
     switch (message.type) {
       case 'object.openFile':
-        await this.handleOpenFile(message.filePath, message.objectName, webviewPanel);
+        await this.handleOpenFile(message.filePath, message.objectName, document, webviewPanel);
         break;
       default:
         console.log('Unknown message type:', message.type);
@@ -170,17 +170,30 @@ export abstract class BaseReadonlyCustomEditorProvider<TModel> implements vscode
    * 
    * @param filePath Path to the object file
    * @param objectName Name of the object
-   * @param webviewPanel The current webview panel (to close before opening new one)
+   * @param currentDocument The current document being viewed
+   * @param webviewPanel The current webview panel
    */
   private async handleOpenFile(
     filePath: string, 
-    objectName: string, 
+    objectName: string,
+    currentDocument: vscode.CustomDocument,
     webviewPanel: vscode.WebviewPanel
   ): Promise<void> {
     try {
-      console.log('📂 Opening file for object:', objectName, '→', filePath);
-      
       const fileUri = vscode.Uri.file(filePath);
+      
+      // Check if we're already viewing this file
+      if (currentDocument.uri.fsPath === fileUri.fsPath) {
+        console.log('📂 Already viewing this object:', objectName, '- no action needed');
+        // Already viewing this file - do nothing
+        // This allows the webview's side panel to stay open
+        return;
+      }
+      
+      console.log('📂 Opening different file for object:', objectName, '→', filePath);
+      console.log('   Current:', currentDocument.uri.fsPath);
+      console.log('   Target:', fileUri.fsPath);
+      
       const targetColumn = webviewPanel.viewColumn;
       
       // Close the current webview panel to ensure the new file replaces it

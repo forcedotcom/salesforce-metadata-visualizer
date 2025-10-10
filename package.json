@@ -70,7 +70,7 @@
       "editor/title": [
         {
           "command": "salesforce-metadata.openAsText",
-          "when": "activeCustomEditorId == salesforce.objectMetaXml",
+          "when": "activeCustomEditorId == salesforce.objectMetaXml || activeCustomEditorId == salesforce.flowMetaXml",
           "group": "navigation@1"
         }
       ]
@@ -78,10 +78,20 @@
     "customEditors": [
       {
         "viewType": "salesforce.objectMetaXml",
-        "displayName": "Salesforce Object Metadata Visualizer",
+        "displayName": "Metadata Visualizer",
         "selector": [
           {
             "filenamePattern": "*.object-meta.xml"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "salesforce.flowMetaXml",
+        "displayName": "Metadata Visualizer",
+        "selector": [
+          {
+            "filenamePattern": "*.flow-meta.xml"
           }
         ],
         "priority": "default"

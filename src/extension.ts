@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { PreviewManager } from './preview/PreviewManager';
-import { ObjectMetaXmlEditorProvider } from './customEditors';
+import { ObjectMetaXmlEditorProvider, FlowMetaXmlEditorProvider } from './customEditors';
 
 let previewManager: PreviewManager;
 
@@ -24,6 +24,21 @@ export function activate(context: vscode.ExtensionContext) {
     )
   );
   console.log('✅ Custom editor registered for *.object-meta.xml files');
+
+  // Register custom editor for flow metadata files
+  const flowEditorProvider = new FlowMetaXmlEditorProvider(context);
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(
+      FlowMetaXmlEditorProvider.viewType,
+      flowEditorProvider,
+      {
+        webviewOptions: {
+          retainContextWhenHidden: true
+        }
+      }
+    )
+  );
+  console.log('✅ Custom editor registered for *.flow-meta.xml files');
 
   // Initialize preview manager with context
   previewManager = new PreviewManager(context);
@@ -115,11 +130,13 @@ export function activate(context: vscode.ExtensionContext) {
             // LWC file - show LWC preview
             console.log('🔍 Switching to LWC file, showing LWC preview');
             await previewManager.showPreview(editor.document.uri, context.extensionUri);
-          } else if (previewManager.isSalesforceFlowFile(editor.document.fileName) || 
-                     previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
-            // Flow or FlexiPage file - show preview
-            console.log('🔍 Switching to Flow/FlexiPage file, showing preview');
+          } else if (previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
+            // FlexiPage file - show preview
+            console.log('🔍 Switching to FlexiPage file, showing preview');
             await previewManager.showPreview(editor.document.uri, context.extensionUri);
+          } else if (previewManager.isSalesforceFlowFile(editor.document.fileName)) {
+            // Flow file - handled by custom editor, no side panel needed
+            console.log('🔍 Flow file detected - handled by custom editor, skipping side panel');
           } else {
             // Object file - handled by custom editor, no side panel needed
             console.log('🔍 Object file detected - handled by custom editor, skipping side panel');
@@ -140,13 +157,14 @@ export function activate(context: vscode.ExtensionContext) {
       if (previewManager.isSupportedFile(document.fileName)) {
         console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
         
-        // For LWC, flows, and flexipages, refresh by showing preview again
-        // Object files are handled by custom editor's file watcher, no need to refresh here
+        // For LWC and flexipages, refresh by showing preview again
+        // Object and Flow files are handled by custom editor's file watcher, no need to refresh here
         if (previewManager.isLwcFile(document.fileName) ||
-            previewManager.isSalesforceFlowFile(document.fileName) || 
             previewManager.isSalesforceFlexipageFile(document.fileName)) {
-          console.log('🔍 Refreshing LWC/Flow/FlexiPage preview');
+          console.log('🔍 Refreshing LWC/FlexiPage preview');
           await previewManager.showPreview(document.uri, context.extensionUri);
+        } else if (previewManager.isSalesforceFlowFile(document.fileName)) {
+          console.log('🔍 Flow file saved - handled by custom editor file watcher, skipping refresh');
         } else {
           console.log('🔍 Object file saved - handled by custom editor file watcher, skipping refresh');
         }

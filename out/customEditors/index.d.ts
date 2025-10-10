@@ -16,4 +16,5 @@
  */
 export { BaseReadonlyCustomEditorProvider } from './base/BaseReadonlyCustomEditorProvider';
 export { ObjectMetaXmlEditorProvider } from './ObjectMetaXmlEditorProvider';
+export { FlowMetaXmlEditorProvider } from './FlowMetaXmlEditorProvider';
 //# sourceMappingURL=index.d.ts.map

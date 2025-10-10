@@ -16209,6 +16209,14 @@ function activate(context) {
         }
     }));
     console.log('✅ Custom editor registered for *.object-meta.xml files');
+    // Register custom editor for flow metadata files
+    const flowEditorProvider = new customEditors_1.FlowMetaXmlEditorProvider(context);
+    context.subscriptions.push(vscode.window.registerCustomEditorProvider(customEditors_1.FlowMetaXmlEditorProvider.viewType, flowEditorProvider, {
+        webviewOptions: {
+            retainContextWhenHidden: true
+        }
+    }));
+    console.log('✅ Custom editor registered for *.flow-meta.xml files');
     // Initialize preview manager with context
     previewManager = new PreviewManager_1.PreviewManager(context);
     // Register command to open custom editor as text
@@ -16279,11 +16287,14 @@ function activate(context) {
                     console.log('🔍 Switching to LWC file, showing LWC preview');
                     await previewManager.showPreview(editor.document.uri, context.extensionUri);
                 }
-                else if (previewManager.isSalesforceFlowFile(editor.document.fileName) ||
-                    previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
-                    // Flow or FlexiPage file - show preview
-                    console.log('🔍 Switching to Flow/FlexiPage file, showing preview');
+                else if (previewManager.isSalesforceFlexipageFile(editor.document.fileName)) {
+                    // FlexiPage file - show preview
+                    console.log('🔍 Switching to FlexiPage file, showing preview');
                     await previewManager.showPreview(editor.document.uri, context.extensionUri);
+                }
+                else if (previewManager.isSalesforceFlowFile(editor.document.fileName)) {
+                    // Flow file - handled by custom editor, no side panel needed
+                    console.log('🔍 Flow file detected - handled by custom editor, skipping side panel');
                 }
                 else {
                     // Object file - handled by custom editor, no side panel needed
@@ -16302,13 +16313,15 @@ function activate(context) {
     const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(async (document) => {
         if (previewManager.isSupportedFile(document.fileName)) {
             console.log('🔍 onDidSaveTextDocument - file:', document.fileName);
-            // For LWC, flows, and flexipages, refresh by showing preview again
-            // Object files are handled by custom editor's file watcher, no need to refresh here
+            // For LWC and flexipages, refresh by showing preview again
+            // Object and Flow files are handled by custom editor's file watcher, no need to refresh here
             if (previewManager.isLwcFile(document.fileName) ||
-                previewManager.isSalesforceFlowFile(document.fileName) ||
                 previewManager.isSalesforceFlexipageFile(document.fileName)) {
-                console.log('🔍 Refreshing LWC/Flow/FlexiPage preview');
+                console.log('🔍 Refreshing LWC/FlexiPage preview');
                 await previewManager.showPreview(document.uri, context.extensionUri);
+            }
+            else if (previewManager.isSalesforceFlowFile(document.fileName)) {
+                console.log('🔍 Flow file saved - handled by custom editor file watcher, skipping refresh');
             }
             else {
                 console.log('🔍 Object file saved - handled by custom editor file watcher, skipping refresh');
@@ -16350,11 +16363,13 @@ function deactivate() {
  * 3. Suppress side-panel preview for types with custom editors
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.ObjectMetaXmlEditorProvider = exports.BaseReadonlyCustomEditorProvider = void 0;
+exports.FlowMetaXmlEditorProvider = exports.ObjectMetaXmlEditorProvider = exports.BaseReadonlyCustomEditorProvider = void 0;
 var BaseReadonlyCustomEditorProvider_1 = __webpack_require__(78);
 Object.defineProperty(exports, "BaseReadonlyCustomEditorProvider", ({ enumerable: true, get: function () { return BaseReadonlyCustomEditorProvider_1.BaseReadonlyCustomEditorProvider; } }));
 var ObjectMetaXmlEditorProvider_1 = __webpack_require__(79);
 Object.defineProperty(exports, "ObjectMetaXmlEditorProvider", ({ enumerable: true, get: function () { return ObjectMetaXmlEditorProvider_1.ObjectMetaXmlEditorProvider; } }));
+var FlowMetaXmlEditorProvider_1 = __webpack_require__(80);
+Object.defineProperty(exports, "FlowMetaXmlEditorProvider", ({ enumerable: true, get: function () { return FlowMetaXmlEditorProvider_1.FlowMetaXmlEditorProvider; } }));
 
 
 /***/ }),
@@ -16445,6 +16460,13 @@ class BaseReadonlyCustomEditorProvider {
             enableScripts: true,
             localResourceRoots: [this.context.extensionUri]
         };
+        // Note: VS Code custom editors always display the filename in the tab title.
+        // This is by design and cannot be overridden. The displayName in package.json
+        // appears in the "Open With..." menu, but the tab always shows the filename.
+        // This is a known limitation tracked in VS Code issue #105299:
+        // https://github.com/microsoft/vscode/issues/105299
+        // See also: https://code.visualstudio.com/api/extension-guides/custom-editors
+        webviewPanel.title = "Metadata Visualizer";
         // Render function
         const render = async () => {
             try {
@@ -16884,6 +16906,182 @@ exports.ObjectMetaXmlEditorProvider = ObjectMetaXmlEditorProvider;
  * Must match the viewType in package.json customEditors contribution.
  */
 ObjectMetaXmlEditorProvider.viewType = 'salesforce.objectMetaXml';
+
+
+/***/ }),
+/* 80 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.FlowMetaXmlEditorProvider = void 0;
+const BaseReadonlyCustomEditorProvider_1 = __webpack_require__(78);
+const FlowParser_1 = __webpack_require__(19);
+const FlowDiagramGenerator_1 = __webpack_require__(64);
+const path = __importStar(__webpack_require__(3));
+/**
+ * Custom editor provider for Salesforce Flow metadata files (*.flow-meta.xml).
+ *
+ * This editor replaces the default text editor with an interactive Flow diagram
+ * visualization when opening flow metadata files. Users can toggle back to XML view
+ * using the "Open as XML" toolbar button.
+ *
+ * Features:
+ * - Auto-opens Flow diagram visualization for *.flow-meta.xml files
+ * - Watches workspace for changes to the flow file and auto-refreshes
+ * - Interactive flow diagram with element details
+ * - Shows flow structure, decisions, screens, and record operations
+ */
+class FlowMetaXmlEditorProvider extends BaseReadonlyCustomEditorProvider_1.BaseReadonlyCustomEditorProvider {
+    constructor(context) {
+        super(context);
+        this.viewType = FlowMetaXmlEditorProvider.viewType;
+        /**
+         * Glob pattern to watch all flow metadata files in the workspace.
+         */
+        this.filenameGlob = '**/*.flow-meta.xml';
+        this.flowParser = new FlowParser_1.FlowParser();
+        this.flowDiagramGenerator = new FlowDiagramGenerator_1.FlowDiagramGenerator();
+    }
+    /**
+     * Parse a flow metadata file into a SalesforceFlow model.
+     * @param uri The URI of the flow file to parse
+     * @returns The parsed SalesforceFlow or null if parsing fails
+     */
+    async parse(uri) {
+        try {
+            return await this.flowParser.parseFlowFile(uri.fsPath);
+        }
+        catch (error) {
+            console.error(`Failed to parse flow file ${uri.fsPath}:`, error);
+            return null;
+        }
+    }
+    /**
+     * Render the Flow diagram visualization for the given flow.
+     * This method:
+     * - Parses the current flow
+     * - Generates an interactive flow diagram
+     * - Shows flow elements, connectors, and metadata
+     *
+     * @param model The parsed SalesforceFlow (or null if parsing failed)
+     * @param webview The webview instance
+     * @returns HTML string containing the Flow diagram visualization
+     */
+    render(model, webview) {
+        if (!model) {
+            return this.renderEmpty();
+        }
+        try {
+            // Extract just the filename from the full path for display
+            const fileName = path.basename(model.metadata.label || 'Untitled Flow');
+            // Generate Flow diagram HTML
+            return this.flowDiagramGenerator.generateHTML(model, fileName);
+        }
+        catch (error) {
+            console.error('Error rendering Flow diagram:', error);
+            return this.renderError('Failed to generate Flow diagram visualization', error);
+        }
+    }
+    /**
+     * Render an empty state when no flow could be parsed.
+     */
+    renderEmpty() {
+        return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>No Flow Data</title>
+        <style>
+          body {
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            padding: 20px;
+          }
+          .empty-state {
+            text-align: center;
+            max-width: 500px;
+          }
+          .empty-state h1 {
+            color: var(--vscode-descriptionForeground);
+            font-size: 24px;
+            margin-bottom: 16px;
+          }
+          .empty-state p {
+            color: var(--vscode-descriptionForeground);
+            line-height: 1.6;
+          }
+          .icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="empty-state">
+          <div class="icon">⚡</div>
+          <h1>Unable to Display Flow</h1>
+          <p>
+            The flow metadata file could not be parsed or does not contain valid Flow data.
+          </p>
+          <p>
+            Please ensure the file is a valid <code>*.flow-meta.xml</code> file.
+          </p>
+        </div>
+      </body>
+      </html>
+    `;
+    }
+}
+exports.FlowMetaXmlEditorProvider = FlowMetaXmlEditorProvider;
+/**
+ * Unique identifier for this custom editor.
+ * Must match the viewType in package.json customEditors contribution.
+ */
+FlowMetaXmlEditorProvider.viewType = 'salesforce.flowMetaXml';
 
 
 /***/ })

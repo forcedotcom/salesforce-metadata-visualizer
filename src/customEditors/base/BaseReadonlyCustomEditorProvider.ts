@@ -78,6 +78,14 @@ export abstract class BaseReadonlyCustomEditorProvider<TModel> implements vscode
       localResourceRoots: [this.context.extensionUri]
     };
 
+    // Note: VS Code custom editors always display the filename in the tab title.
+    // This is by design and cannot be overridden. The displayName in package.json
+    // appears in the "Open With..." menu, but the tab always shows the filename.
+    // This is a known limitation tracked in VS Code issue #105299:
+    // https://github.com/microsoft/vscode/issues/105299
+    // See also: https://code.visualstudio.com/api/extension-guides/custom-editors
+    webviewPanel.title = "Metadata Visualizer";
+
     // Render function
     const render = async () => {
       try {

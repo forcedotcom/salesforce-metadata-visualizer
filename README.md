@@ -310,7 +310,7 @@ To add support for additional metadata types (e.g., Approval Processes, Lightnin
    - Add preview generation logic
    - Handle file save/update events
 
-4. **Update Extension** (`src/extension.ts`)
+4. **Update Extension** (`src/exteZnsion.ts`)
    - Add file pattern detection in event handlers
    - Update supported file checks
 

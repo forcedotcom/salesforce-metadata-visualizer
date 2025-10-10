@@ -142,6 +142,34 @@ export class MetadataVisualizerPanel {
   }
 
   /**
+   * Show generic visualization (for plugin framework)
+   */
+  public showVisualization(pluginId: string, html: string): void {
+    this._panel.webview.html = html;
+  }
+
+  /**
+   * Get the underlying webview panel
+   */
+  public getPanel(): vscode.WebviewPanel {
+    return this._panel;
+  }
+
+  /**
+   * Register a message handler for webview messages
+   */
+  public onDidReceiveMessage(handler: (message: any) => void): vscode.Disposable {
+    return this._panel.webview.onDidReceiveMessage(handler, null, this._disposables);
+  }
+
+  /**
+   * Post a message to the webview
+   */
+  public postMessage(message: any): void {
+    this._panel.webview.postMessage(message);
+  }
+
+  /**
    * Handle saving permission set changes
    */
   private async handleSavePermissionSet(permSetData: PermissionSet, filePath: string): Promise<void> {

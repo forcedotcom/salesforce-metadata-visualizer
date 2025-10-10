@@ -1,0 +1,49 @@
+/**
+ * Logger utility for plugins
+ */
+export class Logger {
+  constructor(private prefix: string) {}
+
+  /**
+   * Log info message
+   */
+  info(message: string, ...args: any[]): void {
+    console.log(`[${this.prefix}] ℹ️ ${message}`, ...args);
+  }
+
+  /**
+   * Log warning message
+   */
+  warn(message: string, ...args: any[]): void {
+    console.warn(`[${this.prefix}] ⚠️ ${message}`, ...args);
+  }
+
+  /**
+   * Log error message
+   */
+  error(message: string, ...args: any[]): void {
+    console.error(`[${this.prefix}] ❌ ${message}`, ...args);
+  }
+
+  /**
+   * Log debug message
+   */
+  debug(message: string, ...args: any[]): void {
+    console.debug(`[${this.prefix}] 🔍 ${message}`, ...args);
+  }
+
+  /**
+   * Log success message
+   */
+  success(message: string, ...args: any[]): void {
+    console.log(`[${this.prefix}] ✅ ${message}`, ...args);
+  }
+
+  /**
+   * Create a child logger with extended prefix
+   */
+  child(suffix: string): Logger {
+    return new Logger(`${this.prefix}:${suffix}`);
+  }
+}
+

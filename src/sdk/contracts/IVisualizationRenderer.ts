@@ -1,0 +1,47 @@
+import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
+
+/**
+ * Contract for rendering visualizations
+ */
+export interface IVisualizationRenderer<TData> {
+  /**
+   * Render the visualization as HTML
+   */
+  render(data: TData, context: VisualizationContext, options?: RenderOptions): Promise<string>;
+
+  /**
+   * Get available view modes (e.g., 'diagram', 'list', 'tree')
+   */
+  getViewModes?(): ViewMode[];
+
+  /**
+   * Render a specific view mode
+   */
+  renderViewMode?(
+    mode: string,
+    data: TData,
+    context: VisualizationContext,
+    options?: RenderOptions
+  ): Promise<string>;
+
+  /**
+   * Get CSS styles for the visualization
+   */
+  getStyles?(): string;
+
+  /**
+   * Get JavaScript for interactivity
+   */
+  getScripts?(): string;
+}
+
+/**
+ * View mode definition
+ */
+export interface ViewMode {
+  id: string;
+  label: string;
+  icon?: string;
+  description?: string;
+}
+

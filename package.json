@@ -51,9 +51,9 @@
   "type": "commonjs",
   "exports": {
     ".": {
-      "types": "./out/extension.d.ts",
-      "require": "./out/extension.js",
-      "default": "./out/extension.js"
+      "types": "./out/index.d.ts",
+      "require": "./out/index.js",
+      "default": "./out/index.js"
     },
     "./sdk": {
       "types": "./out/sdk/index.d.ts",
@@ -97,6 +97,13 @@
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {
+        "salesforce-metadata-visualizer.enableCustomVisualizers": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Allow workspace-installed visualizer plugins to override bundled OOTB visualizers",
+          "markdownDescription": "Allow workspace-installed visualizer plugins to override bundled OOTB visualizers.\n\n**Default:** `false` (bundled visualizers have priority, workspace can add NEW types only)\n\n**When enabled:** Workspace plugins can override bundled visualizers\n\n**⚠️ Warning:** Custom visualizers must be compatible with the framework version. Ensure plugins declare `peerDependencies: { \"salesforce-metadata-visualizer\": \"^2.0.0\" }`"
+        },
         "salesforceMetadataVisualizer.enabledPlugins": {
           "type": "array",
           "items": {
@@ -157,6 +164,7 @@
     "fast-xml-parser": "^4.3.0",
     "lightning-base-components": "^1.27.2-alpha",
     "lwr": "^0.18.3",
+    "sf-metadata-viz-plugin": "file:../sf-metadata-viz-plugin",
     "xml2js": "^0.6.2"
   }
 }

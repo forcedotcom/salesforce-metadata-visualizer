@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { PluginManager } from './framework/PluginManager';
 import { PreviewManager } from './framework/PreviewManager';
+import { initializeVisualizer } from './framework/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
 
 let pluginManager: PluginManager;
@@ -14,14 +15,10 @@ export async function activate(context: vscode.ExtensionContext) {
   logger.info(`📅 Activation time: ${new Date().toISOString()}`);
   logger.info('========================================');
 
-  // Initialize plugin manager
-  pluginManager = new PluginManager(context);
-
-  // Load plugins from metadata-viz library
-  await loadPlugins(context);
-
-  // Initialize preview manager
-  previewManager = new PreviewManager(context, pluginManager);
+  // Initialize framework (handles plugin discovery, loading, and manager creation)
+  const visualizerContext = await initializeVisualizer(context);
+  pluginManager = visualizerContext.pluginManager;
+  previewManager = visualizerContext.previewManager;
 
   // Register commands
   registerCommands(context);
@@ -29,49 +26,12 @@ export async function activate(context: vscode.ExtensionContext) {
   // Register event handlers
   registerEventHandlers(context);
 
-  const pluginCount = pluginManager.getAllPlugins().length;
-  logger.success(`✅ Loaded ${pluginCount} visualizer plugin(s)`);
+  logger.success(`✅ Loaded ${visualizerContext.visualizerCount} visualizer(s) from ${visualizerContext.pluginCount} plugin(s)`);
   
   // Log plugin details
   pluginManager.getAllPlugins().forEach(plugin => {
     logger.info(`  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`);
   });
-}
-
-/**
- * Load all visualizer plugins from sf-metadata-viz-plugin library
- */
-async function loadPlugins(context: vscode.ExtensionContext) {
-  logger.info('Loading visualizers from sf-metadata-viz-plugin...');
-  
-  try {
-    // Import the library
-    const { getAllVisualizers } = await import('sf-metadata-viz-plugin');
-    const visualizers = getAllVisualizers();
-    
-    logger.info(`Found ${visualizers.length} visualizer(s) in library`);
-    
-    // Register all visualizers
-    for (const visualizer of visualizers) {
-      await pluginManager.register(visualizer);
-      logger.success(`✅ Registered: ${visualizer.metadata.name} v${visualizer.metadata.version}`);
-    }
-    
-    logger.success(`🎉 Successfully loaded ${visualizers.length} visualizer(s)`);
-  } catch (error) {
-    logger.error('Failed to load visualizers from library:', error);
-    logger.warn('⚠️  Library sf-metadata-viz-plugin not found or failed to load.');
-    logger.info('Setup instructions:');
-    logger.info('  1. cd ../sf-metadata-viz-plugin');
-    logger.info('  2. npm install && npm run build');
-    logger.info('  3. npm link');
-    logger.info('  4. cd ../salesforce-metadata-visualizer');
-    logger.info('  5. npm link sf-metadata-viz-plugin');
-    
-    vscode.window.showWarningMessage(
-      'Metadata visualizers library not found. Check Output panel for setup instructions.'
-    );
-  }
 }
 
 /**
@@ -143,9 +103,16 @@ function registerCommands(context: vscode.ExtensionContext) {
     'salesforce-metadata.reloadPlugins',
     async () => {
       try {
-        await pluginManager.reloadAll();
-        vscode.window.showInformationMessage('✅ Plugins reloaded successfully');
+        logger.info('Reloading plugins...');
+        // Dispose existing plugin manager
+        pluginManager.dispose();
+        // Re-initialize framework
+        const visualizerContext = await initializeVisualizer(context);
+        pluginManager = visualizerContext.pluginManager;
+        previewManager = visualizerContext.previewManager;
+        logger.success('Plugins reloaded successfully');
       } catch (error) {
+        logger.error('Failed to reload plugins:', error);
         vscode.window.showErrorMessage(`Failed to reload plugins: ${error}`);
       }
     }

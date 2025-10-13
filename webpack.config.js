@@ -13,6 +13,8 @@ const extensionConfig = {
   },
   externals: {
     vscode: "commonjs vscode",
+    // Don't bundle plugin packages - load them dynamically from node_modules
+    "sf-metadata-viz-plugin": "commonjs sf-metadata-viz-plugin",
   },
   resolve: {
     extensions: [".ts", ".js"],
@@ -36,9 +38,7 @@ const extensionConfig = {
   },
   plugins: [
     new CopyPlugin({
-      patterns: [
-        { from: "src/assets", to: "assets" }
-      ],
+      patterns: [{ from: "src/assets", to: "assets" }],
     }),
   ],
   devtool: "nosources-source-map",
@@ -59,6 +59,8 @@ const libraryConfig = {
   },
   externals: {
     vscode: "commonjs vscode",
+    // Don't bundle plugin packages - load them dynamically from node_modules
+    "sf-metadata-viz-plugin": "commonjs sf-metadata-viz-plugin",
   },
   resolve: {
     extensions: [".ts", ".js"],

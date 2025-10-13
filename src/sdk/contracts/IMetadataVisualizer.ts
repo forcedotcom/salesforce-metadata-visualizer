@@ -77,9 +77,6 @@ export interface PluginMetadata {
   /** File patterns this plugin handles */
   filePatterns: string[];
   
-  /** Priority (higher = higher priority) */
-  priority: number;
-  
   /** Icon for the visualizer */
   icon?: string;
   

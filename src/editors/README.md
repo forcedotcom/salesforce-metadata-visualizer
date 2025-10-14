@@ -64,6 +64,24 @@ Entry resolution order: `sfdxEditor`, `main`, then common defaults: `dist/index.
 - `salesforce-metadata-visualizer.enableCustomEditors`: enable/disable the custom editor subsystem.
 - `salesforceMetadataVisualizer.editorPluginPaths`: additional absolute paths to scan for editor plugins.
 
+### Multiple editors from a single npm package
+
+Preferred pattern: export a function `getAllEditors()` returning an array of `MetadataEditorPlugin` instances. Example:
+
+```ts
+import PermissionSetEditorPlugin from './permset';
+import ProfileEditorPlugin from './profile';
+
+export function getAllEditors() {
+  return [
+    new PermissionSetEditorPlugin(),   // handles *.permissionset-meta.xml
+    new ProfileEditorPlugin()          // handles *.profile-meta.xml
+  ];
+}
+```
+
+The discovery mechanism will call `getAllEditors()` if present and register all returned plugins. Each plugin must have a unique `id` and `viewType`.
+
 ### Coexistence with visualizer plugins
 
 Visualizer plugins can optionally provide editing via the SDK `IMetadataEditor`. You can publish a single package offering both visualization and editing, or separate packages; routing is handled independently.

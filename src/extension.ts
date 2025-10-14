@@ -275,6 +275,6 @@ async function initializeEditorsIfEnabled(context: vscode.ExtensionContext) {
   // Discover editor plugins
   const extra = config.get<string[]>('salesforceMetadataVisualizer.editorPluginPaths', []) || [];
   const discovery = new EditorPluginDiscovery();
-  const plugins = await discovery.discoverAll(extra);
+  const plugins = await discovery.discoverAll(extra, context);
   registry.registerPlugins(plugins, context);
 }

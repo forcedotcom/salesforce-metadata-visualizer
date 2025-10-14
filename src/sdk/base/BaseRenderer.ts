@@ -1,13 +1,13 @@
-import { IVisualizationRenderer, ViewMode } from '../contracts/IVisualizationRenderer';
+import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 import { HTMLBuilder } from '../utils/htmlBuilder';
 import { Logger } from '../utils/logger';
 
 /**
- * Base class for visualization renderers
+ * Base class for metadata renderers
  * Provides common functionality for rendering HTML
  */
-export abstract class BaseRenderer<TData> implements IVisualizationRenderer<TData> {
+export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
   protected logger: Logger;
 
   constructor(loggerPrefix: string) {

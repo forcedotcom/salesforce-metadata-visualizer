@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { IMetadataVisualizer, PluginMetadata, WebviewMessage, VisualizerAction } from '../contracts/IMetadataVisualizer';
 import { IMetadataParser } from '../contracts/IMetadataParser';
-import { IVisualizationRenderer } from '../contracts/IVisualizationRenderer';
+import { IMetadataRenderer } from '../contracts/IMetadataRenderer';
 import { IMetadataEditor } from '../contracts/IMetadataEditor';
 import { Logger } from '../utils/logger';
 
@@ -12,7 +12,7 @@ import { Logger } from '../utils/logger';
 export abstract class BaseVisualizer<TData> implements IMetadataVisualizer<TData> {
   abstract readonly metadata: PluginMetadata;
   abstract readonly parser: IMetadataParser<TData>;
-  abstract readonly renderer: IVisualizationRenderer<TData>;
+  abstract readonly renderer: IMetadataRenderer<TData>;
   readonly editor?: IMetadataEditor<TData>;
 
   protected logger: Logger;

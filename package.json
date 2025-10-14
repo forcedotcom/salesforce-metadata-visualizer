@@ -2,8 +2,8 @@
   "name": "salesforce-metadata-visualizer",
   "displayName": "Salesforce Metadata Visualizer",
   "description": "Extensible plugin-based framework for visualizing Salesforce metadata",
-  "version": "2.0.0",
-  "publisher": "Hemant Singh Bisht",
+  "version": "1.0.0",
+  "publisher": "Salesforce",
   "icon": "icon.png",
   "repository": {
     "type": "git",
@@ -164,7 +164,6 @@
     "fast-xml-parser": "^4.3.0",
     "lightning-base-components": "^1.27.2-alpha",
     "lwr": "^0.18.3",
-    "sf-metadata-viz-plugin": "file:../sf-metadata-viz-plugin",
     "xml2js": "^0.6.2"
   }
 }

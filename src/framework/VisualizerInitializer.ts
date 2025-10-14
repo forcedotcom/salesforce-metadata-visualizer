@@ -70,7 +70,7 @@ export async function initializeVisualizer(
     
     if (discoveredPlugins.length === 0) {
       logger.warn('⚠️  No visualizer plugins found.');
-      logger.info('Make sure sf-metadata-viz-plugin is installed and built.');
+      logger.info('Make sure salesforce-metadata-visualizer-plugins is installed and built.');
       vscode.window.showWarningMessage(
         'No metadata visualizer plugins found. Check Output panel for details.'
       );

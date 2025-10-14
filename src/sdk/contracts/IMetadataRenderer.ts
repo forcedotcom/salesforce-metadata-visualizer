@@ -1,9 +1,9 @@
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 
 /**
- * Contract for rendering visualizations
+ * Contract for rendering metadata visualizations
  */
-export interface IVisualizationRenderer<TData> {
+export interface IMetadataRenderer<TData> {
   /**
    * Render the visualization as HTML
    */

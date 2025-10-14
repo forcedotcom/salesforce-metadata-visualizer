@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { IMetadataService } from '../services/IMetadataService';
 
 /**
  * Context provided to visualizers during rendering
@@ -30,6 +31,13 @@ export interface VisualizationContext {
 
   /** Additional metadata */
   metadata?: Record<string, any>;
+
+  /** 
+   * Salesforce metadata service
+   * Provides access to org metadata via abstraction layer
+   * May be undefined if no metadata source available
+   */
+  metadataService?: IMetadataService;
 }
 
 /**

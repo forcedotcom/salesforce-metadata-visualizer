@@ -16,6 +16,11 @@ export * from './contracts/IVisualizationRenderer';
 export * from './contracts/IMetadataEditor';
 
 // ============================================================================
+// Services
+// ============================================================================
+export * from './services/IMetadataService';
+
+// ============================================================================
 // Types
 // ============================================================================
 export * from './types/VisualizationContext';

@@ -13,6 +13,8 @@ import { PluginManager } from './PluginManager';
 import { PreviewManager } from './PreviewManager';
 import { PluginDiscovery } from './PluginDiscovery';
 import { Logger } from '../sdk/utils/logger';
+import { IMetadataService } from '../sdk/services/IMetadataService';
+import { MetadataServiceFactory } from '../services/metadata/MetadataServiceFactory';
 
 /**
  * Result of visualizer initialization
@@ -23,6 +25,9 @@ export interface VisualizerContext {
   
   /** Preview manager instance for showing visualizations */
   previewManager: PreviewManager;
+  
+  /** Metadata service for accessing Salesforce org metadata */
+  metadataService: IMetadataService;
   
   /** Number of plugins loaded */
   pluginCount: number;
@@ -61,10 +66,16 @@ export async function initializeVisualizer(
   logger.info('Initializing metadata visualizer framework...');
   
   try {
-    // Step 1: Create plugin manager
+    // Step 1: Initialize metadata service
+    const metadataService = await MetadataServiceFactory.create(context);
+    const backendType = metadataService.getBackendType();
+    const isAvailable = await metadataService.isAvailable();
+    logger.info(`Metadata Service: ${backendType} (${isAvailable ? 'available' : 'unavailable'})`);
+    
+    // Step 2: Create plugin manager
     const pluginManager = new PluginManager(context);
     
-    // Step 2: Discover plugins
+    // Step 3: Discover plugins
     const discovery = new PluginDiscovery();
     const discoveredPlugins = await discovery.discoverAll(context);
     
@@ -78,7 +89,7 @@ export async function initializeVisualizer(
       logger.info(`Found ${discoveredPlugins.length} plugin package(s) to load`);
     }
     
-    // Step 3: Load and register visualizers from each plugin
+    // Step 4: Load and register visualizers from each plugin
     let totalVisualizers = 0;
     for (const plugin of discoveredPlugins) {
       const visualizers = await discovery.loadPlugin(plugin);
@@ -90,8 +101,8 @@ export async function initializeVisualizer(
       }
     }
     
-    // Step 4: Create preview manager
-    const previewManager = new PreviewManager(context, pluginManager);
+    // Step 5: Create preview manager with metadata service
+    const previewManager = new PreviewManager(context, pluginManager, metadataService);
     
     // Success!
     logger.success(`🎉 Initialization complete: ${totalVisualizers} visualizer(s) from ${discoveredPlugins.length} plugin(s)`);
@@ -99,6 +110,7 @@ export async function initializeVisualizer(
     return {
       pluginManager,
       previewManager,
+      metadataService,
       pluginCount: discoveredPlugins.length,
       visualizerCount: totalVisualizers
     };

@@ -53,7 +53,7 @@ const libraryConfig = {
   mode: "none",
   entry: "./src/index.ts",
   output: {
-    path: path.resolve(__dirname, "out"),
+    path: path.resolve(__dirname, "out/sdk"),
     filename: "index.js",
     libraryTarget: "commonjs2",
   },

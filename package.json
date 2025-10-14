@@ -92,6 +92,16 @@
         "command": "salesforce-metadata.revealStorage",
         "title": "Reveal Workspace Storage (Debug)",
         "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.showMetadataServiceInfo",
+        "title": "Show Metadata Service Info",
+        "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.refreshMetadataCache",
+        "title": "Refresh Metadata Cache",
+        "category": "Salesforce"
       }
     ],
     "configuration": {

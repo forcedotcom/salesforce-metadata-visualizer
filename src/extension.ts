@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
 import { PluginManager } from './framework/PluginManager';
 import { PreviewManager } from './framework/PreviewManager';
+import { IMetadataService } from './sdk/services/IMetadataService';
 import { initializeVisualizer } from './framework/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
+let metadataService: IMetadataService;
 let logger: Logger;
 
 export async function activate(context: vscode.ExtensionContext) {
@@ -19,6 +21,7 @@ export async function activate(context: vscode.ExtensionContext) {
   const visualizerContext = await initializeVisualizer(context);
   pluginManager = visualizerContext.pluginManager;
   previewManager = visualizerContext.previewManager;
+  metadataService = visualizerContext.metadataService;
 
   // Register commands
   registerCommands(context);
@@ -143,13 +146,65 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
+  // Command: Show metadata service info (for debugging)
+  const showMetadataServiceInfoCommand = vscode.commands.registerCommand(
+    'salesforce-metadata.showMetadataServiceInfo',
+    async () => {
+      const backend = metadataService.getBackendType();
+      const available = await metadataService.isAvailable();
+      
+      let details = `Backend: ${backend}\nAvailable: ${available}`;
+      
+      if (available) {
+        try {
+          const orgInfo = await metadataService.getOrgInfo();
+          details += `\n\nOrg Info:\nUsername: ${orgInfo.username}\nOrg ID: ${orgInfo.orgId}\nInstance: ${orgInfo.instanceUrl}`;
+        } catch {
+          details += '\n\n(Org info not available from this backend)';
+        }
+      }
+      
+      vscode.window.showInformationMessage(details, { modal: true });
+    }
+  );
+
+  // Command: Refresh metadata cache
+  const refreshMetadataCacheCommand = vscode.commands.registerCommand(
+    'salesforce-metadata.refreshMetadataCache',
+    async () => {
+      const backend = metadataService.getBackendType();
+      
+      // Check if we have org access
+      if (backend === 'noop' || backend === 'cache') {
+        vscode.window.showWarningMessage(
+          'Cannot refresh cache: No Salesforce org connection available. ' +
+          'Install Salesforce Extension Pack and authenticate to an org.'
+        );
+        return;
+      }
+
+      // Guide user to run the SFDX command manually
+      const choice = await vscode.window.showInformationMessage(
+        'To refresh the metadata cache, please run:\n"SFDX: Refresh SObject Definitions"\n\nThis ensures consistency with your Salesforce development workflow.',
+        'Open Command Palette',
+        'Cancel'
+      );
+
+      if (choice === 'Open Command Palette') {
+        await vscode.commands.executeCommand('workbench.action.showCommands');
+      }
+    }
+  );
+
   context.subscriptions.push(
     showVisualizerCommand,
     listPluginsCommand,
     refreshPreviewCommand,
     closePreviewCommand,
     reloadPluginsCommand,
-    revealStorageCommand
+    revealStorageCommand,
+    showMetadataServiceInfoCommand,
+    refreshMetadataCacheCommand
   );
 }
 

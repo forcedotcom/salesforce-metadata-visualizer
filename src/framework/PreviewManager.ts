@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { VisualizationContext } from '../sdk/types/VisualizationContext';
+import { IMetadataService } from '../sdk/services/IMetadataService';
 import { PluginManager } from './PluginManager';
 import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
 import { Logger } from '../sdk/utils/logger';
@@ -13,11 +14,17 @@ import { VSCodeHelpers } from '../sdk/utils/vscodeHelpers';
 export class PreviewManager {
   private pluginManager: PluginManager;
   private context: vscode.ExtensionContext;
+  private metadataService: IMetadataService;
   private logger: Logger;
 
-  constructor(context: vscode.ExtensionContext, pluginManager: PluginManager) {
+  constructor(
+    context: vscode.ExtensionContext, 
+    pluginManager: PluginManager,
+    metadataService: IMetadataService
+  ) {
     this.context = context;
     this.pluginManager = pluginManager;
+    this.metadataService = metadataService;
     this.logger = new Logger('PreviewManager');
   }
 
@@ -79,7 +86,8 @@ export class PreviewManager {
         panel: panel.getPanel(),
         extensionContext: this.context,
         theme: VSCodeHelpers.getCurrentTheme(),
-        config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer')
+        config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer'),
+        metadataService: this.metadataService
       };
 
       // Generate visualization

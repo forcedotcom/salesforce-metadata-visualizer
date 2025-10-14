@@ -44,27 +44,12 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
   private async openAsTextEditor(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): Promise<void> {
     try {
-      // Defer the disposal and reopening to avoid race conditions
-      // Use setImmediate to ensure we're outside the current call stack
-      setImmediate(async () => {
-        try {
-          // Open the document in the default text editor first
-          await vscode.window.showTextDocument(document.uri, {
-            preview: false,
-            viewColumn: vscode.ViewColumn.Active
-          });
-          
-          // Then dispose the custom editor panel after a short delay
-          setTimeout(() => {
-            if (!webviewPanel.visible) {
-              webviewPanel.dispose();
-            }
-          }, 100);
-        } catch (error) {
-          console.error('[GenericEditorProvider] Failed to open text editor:', error);
-          vscode.window.showErrorMessage(`Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`);
-        }
+      vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+      await vscode.window.showTextDocument(document.uri, {
+        preview: true,
+        viewColumn: vscode.ViewColumn.Active
       });
+      webviewPanel.dispose();
     } catch (error) {
       console.error('[GenericEditorProvider] Failed to fallback to text editor:', error);
       vscode.window.showErrorMessage(`Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`);

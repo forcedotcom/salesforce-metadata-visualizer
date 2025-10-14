@@ -3,10 +3,14 @@ import { PluginManager } from './framework/PluginManager';
 import { PreviewManager } from './framework/PreviewManager';
 import { initializeVisualizer } from './framework/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
+import { GenericEditorProvider } from './editors/GenericEditorProvider';
+import { EditorPluginDiscovery } from './editors/PluginDiscovery';
+import { getEditorPluginRegistry } from './editors/PluginRegistry';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
 let logger: Logger;
+let genericEditorDisposable: vscode.Disposable | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
   logger = new Logger('Extension');
@@ -19,6 +23,20 @@ export async function activate(context: vscode.ExtensionContext) {
   const visualizerContext = await initializeVisualizer(context);
   pluginManager = visualizerContext.pluginManager;
   previewManager = visualizerContext.previewManager;
+
+  // Always register the generic custom editor provider (it will fallback to text when disabled)
+  if (!genericEditorDisposable) {
+    const provider = new GenericEditorProvider();
+    genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+      'salesforce.metadataEditor',
+      provider,
+      { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }
+    );
+    context.subscriptions.push(genericEditorDisposable);
+  }
+
+  // Initialize custom editors (plugins) if enabled
+  await initializeEditorsIfEnabled(context);
 
   // Register commands
   registerCommands(context);
@@ -118,6 +136,26 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
+  // Commands: Enable/Disable editors and reset associations
+  const enableEditors = vscode.commands.registerCommand(
+    'salesforce-metadata.enableEditors',
+    async () => {
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', true, vscode.ConfigurationTarget.Workspace);
+      await initializeEditorsIfEnabled(context);
+      vscode.window.showInformationMessage('Salesforce custom editors enabled.');
+    }
+  );
+
+  const disableEditors = vscode.commands.registerCommand(
+    'salesforce-metadata.disableEditors',
+    async () => {
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', false, vscode.ConfigurationTarget.Workspace);
+      vscode.window.showInformationMessage('Salesforce custom editors disabled.');
+    }
+  );
+
   // Command: Reveal workspace storage (for debugging)
   const revealStorageCommand = vscode.commands.registerCommand(
     'salesforce-metadata.revealStorage',
@@ -149,7 +187,9 @@ function registerCommands(context: vscode.ExtensionContext) {
     refreshPreviewCommand,
     closePreviewCommand,
     reloadPluginsCommand,
-    revealStorageCommand
+    revealStorageCommand,
+    enableEditors,
+    disableEditors
   );
 }
 
@@ -202,6 +242,15 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
     onDidChangeActiveTextEditor,
     onDidSaveTextDocument
   );
+
+  // Re-initialize editors on config changes
+  const onDidChangeConfiguration = vscode.workspace.onDidChangeConfiguration(async (e) => {
+    if (e.affectsConfiguration('salesforce-metadata-visualizer.enableCustomEditors') ||
+        e.affectsConfiguration('salesforceMetadataVisualizer.editorPluginPaths')) {
+      await initializeEditorsIfEnabled(context);
+    }
+  });
+  context.subscriptions.push(onDidChangeConfiguration);
 }
 
 export function deactivate() {
@@ -211,4 +260,21 @@ export function deactivate() {
   if (pluginManager) {
     pluginManager.dispose();
   }
+}
+
+async function initializeEditorsIfEnabled(context: vscode.ExtensionContext) {
+  const config = vscode.workspace.getConfiguration(undefined, null);
+  const enabled = config.get<boolean>('salesforce-metadata-visualizer.enableCustomEditors', false);
+  if (!enabled) {
+    return;
+  }
+
+  const registry = getEditorPluginRegistry();
+  registry.clear();
+
+  // Discover editor plugins
+  const extra = config.get<string[]>('salesforceMetadataVisualizer.editorPluginPaths', []) || [];
+  const discovery = new EditorPluginDiscovery();
+  const plugins = await discovery.discoverAll(extra);
+  registry.registerPlugins(plugins, context);
 }

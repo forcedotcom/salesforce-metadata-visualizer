@@ -12,6 +12,7 @@
 // ============================================================================
 export * from './contracts/IMetadataVisualizer';
 export * from './contracts/IMetadataParser';
+export * from './contracts/IMetadataEditor';
 export * from './contracts/IVisualizationRenderer';
 export * from './contracts/IMetadataEditor';
 

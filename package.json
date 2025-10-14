@@ -92,6 +92,28 @@
         "command": "salesforce-metadata.revealStorage",
         "title": "Reveal Workspace Storage (Debug)",
         "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.enableEditors",
+        "title": "Enable Salesforce Custom Editors",
+        "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.disableEditors",
+        "title": "Disable Salesforce Custom Editors",
+        "category": "Salesforce"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "salesforce.metadataEditor",
+        "displayName": "Salesforce Metadata Editor",
+        "selector": [
+          {
+            "filenamePattern": "*-meta.xml"
+          }
+        ],
+        "priority": "default"
       }
     ],
     "configuration": {
@@ -123,6 +145,20 @@
           "default": [],
           "description": "Additional paths to load visualizer plugins from (for custom plugins)",
           "markdownDescription": "Additional paths to load visualizer plugins from. Useful for loading custom plugins during development."
+        },
+        "salesforce-metadata-visualizer.enableCustomEditors": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable custom metadata editors and route supported files to them.",
+          "markdownDescription": "Enable the custom editor subsystem. When enabled, the extension registers a generic custom editor provider and can make it the default via editor associations."
+        },
+        "salesforceMetadataVisualizer.editorPluginPaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Additional paths to load editor plugins from.",
+          "markdownDescription": "Additional absolute paths to load custom editor plugins from (useful for local development)."
         }
       }
     }

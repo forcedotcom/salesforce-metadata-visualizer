@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { VisualizationContext } from '../sdk/types/VisualizationContext';
 import { PluginManager } from './PluginManager';
-import { MetadataVisualizerPanel } from '../webview/MetadataVisualizerPanel';
+import { WebviewHost } from './WebviewHost';
 import { Logger } from '../sdk/utils/logger';
 import { VSCodeHelpers } from '../sdk/utils/vscodeHelpers';
 
@@ -36,18 +36,18 @@ export class PreviewManager {
 
     if (!plugin) {
       this.logger.warn('No plugin found for file type');
-      const panel = MetadataVisualizerPanel.currentPanel;
-      if (panel) {
-        panel.showUnsupported();
+      const host = WebviewHost.currentPanel;
+      if (host) {
+        host.showUnsupported();
       }
       return;
     }
 
     this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
-    // Create or show panel
-    const panel = MetadataVisualizerPanel.createOrShow(extensionUri);
-    panel.showLoading();
+    // Create or show webview host
+    const host = WebviewHost.createOrShow(extensionUri);
+    host.showLoading();
 
     try {
       // Parse metadata
@@ -76,7 +76,7 @@ export class PreviewManager {
         fileName: path.basename(filePath),
         extensionUri,
         workspaceUri: vscode.workspace.workspaceFolders?.[0]?.uri,
-        panel: panel.getPanel(),
+        panel: host.getPanel(),
         extensionContext: this.context,
         theme: VSCodeHelpers.getCurrentTheme(),
         config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer')
@@ -86,18 +86,18 @@ export class PreviewManager {
       this.logger.debug('Generating visualization...');
       const html = await plugin.renderer.render(data, vizContext);
 
-      // Show in panel
-      this.logger.debug('Showing visualization in panel...');
-      panel.showVisualization(plugin.metadata.id, html);
+      // Show in host
+      this.logger.debug('Showing visualization in webview host...');
+      host.showContent(plugin.metadata.id, html);
 
       // Setup message handler for webview messages
-      panel.onDidReceiveMessage(async (message) => {
+      host.onDidReceiveMessage(async (message) => {
         this.logger.debug('Received message from webview:', message.command);
         try {
           if (plugin.handleMessage) {
             const response = await plugin.handleMessage(message);
             if (response) {
-              panel.postMessage({
+              host.postMessage({
                 command: 'response',
                 requestId: message.payload?.requestId,
                 data: response
@@ -106,7 +106,7 @@ export class PreviewManager {
           }
         } catch (error) {
           this.logger.error('Error handling message:', error);
-          panel.postMessage({
+          host.postMessage({
             command: 'error',
             requestId: message.payload?.requestId,
             error: error instanceof Error ? error.message : String(error)
@@ -121,7 +121,7 @@ export class PreviewManager {
       VSCodeHelpers.showError(
         `Failed to visualize ${plugin.metadata.name}: ${error instanceof Error ? error.message : String(error)}`
       );
-      panel.showUnsupported();
+      host.showError(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -153,9 +153,9 @@ export class PreviewManager {
    * Close preview panel
    */
   closePreview(): void {
-    const panel = MetadataVisualizerPanel.currentPanel;
-    if (panel) {
-      panel.dispose();
+    const host = WebviewHost.currentPanel;
+    if (host) {
+      host.dispose();
     }
   }
 }

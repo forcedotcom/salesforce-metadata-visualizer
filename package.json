@@ -3,15 +3,15 @@
   "displayName": "Salesforce Metadata Visualizer",
   "description": "Extensible plugin-based framework for visualizing Salesforce metadata",
   "version": "1.0.0",
-  "publisher": "Salesforce",
+  "publisher": "salesforce",
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hsinghbisht/salesforce-metadata-visualizer"
+    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
   },
-  "homepage": "https://github.com/hsinghbisht/salesforce-metadata-visualizer#readme",
+  "homepage": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer#readme",
   "bugs": {
-    "url": "https://github.com/hsinghbisht/salesforce-metadata-visualizer/issues"
+    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues"
   },
   "license": "MIT",
   "keywords": [

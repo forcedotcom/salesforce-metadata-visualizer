@@ -38,7 +38,10 @@ const extensionConfig = {
   },
   plugins: [
     new CopyPlugin({
-      patterns: [{ from: "src/assets", to: "assets" }],
+      patterns: [
+        { from: "src/assets", to: "assets" },
+        { from: "src/templates", to: "templates" }
+      ],
     }),
   ],
   devtool: "nosources-source-map",
@@ -53,7 +56,7 @@ const libraryConfig = {
   mode: "none",
   entry: "./src/index.ts",
   output: {
-    path: path.resolve(__dirname, "out"),
+    path: path.resolve(__dirname, "out/sdk"),
     filename: "index.js",
     libraryTarget: "commonjs2",
   },

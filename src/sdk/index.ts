@@ -34,6 +34,7 @@ export * from './utils/xmlParser';
 export * from './utils/htmlBuilder';
 export * from './utils/logger';
 export * from './utils/vscodeHelpers';
+export { TemplateManager, getTemplateManager } from './utils/TemplateManager';
 
 // ============================================================================
 // SDK Version

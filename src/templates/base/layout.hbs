@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="{{cspContent}}">
+    <title>{{title}}</title>
+    
+    {{!-- Base styles --}}
+    <style>
+        {{{baseStyles}}}
+    </style>
+    
+    {{!-- Custom styles from visualizer --}}
+    {{#if customStyles}}
+    <style>
+        {{{customStyles}}}
+    </style>
+    {{/if}}
+    
+    {{!-- External stylesheets --}}
+    {{#each externalStyles}}
+    <link rel="stylesheet" href="{{this}}">
+    {{/each}}
+</head>
+<body>
+    {{!-- Main content from visualizer --}}
+    <div class="visualizer-container">
+        {{{content}}}
+    </div>
+    
+    {{!-- VS Code API --}}
+    <script>
+        const vscode = acquireVsCodeApi();
+    </script>
+    
+    {{!-- Base scripts --}}
+    <script>
+        {{{baseScripts}}}
+    </script>
+    
+    {{!-- Custom scripts from visualizer --}}
+    {{#if customScripts}}
+    <script>
+        {{{customScripts}}}
+    </script>
+    {{/if}}
+    
+    {{!-- External scripts --}}
+    {{#each externalScripts}}
+    <script src="{{this}}"></script>
+    {{/each}}
+</body>
+</html>
+

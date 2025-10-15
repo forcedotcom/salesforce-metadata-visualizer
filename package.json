@@ -102,6 +102,12 @@
         "command": "salesforce-metadata.disableEditors",
         "title": "Disable Salesforce Custom Editors",
         "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.openAsText",
+        "title": "Open as Text Editor",
+        "category": "Salesforce",
+        "icon": "$(go-to-file)"
       }
     ],
     "customEditors": [
@@ -116,6 +122,15 @@
         "priority": "default"
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "salesforce-metadata.openAsText",
+          "when": "activeCustomEditorId == salesforce.metadataEditor",
+          "group": "navigation@100"
+        }
+      ]
+    },
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {

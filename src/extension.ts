@@ -150,6 +150,35 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
+  // Command: Open current file as Text Editor (from custom editor)
+  const openAsText = vscode.commands.registerCommand(
+    'salesforce-metadata.openAsText',
+    async () => {
+      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      // Prefer the active document if available; fallback to visible editors
+      let targetUri: vscode.Uri | undefined;
+      if (activeTab && activeTab.input && (activeTab.input as any).uri) {
+        targetUri = (activeTab.input as any).uri as vscode.Uri;
+      } else if (vscode.window.activeTextEditor) {
+        targetUri = vscode.window.activeTextEditor.document.uri;
+      }
+
+      if (!targetUri) {
+        vscode.window.showWarningMessage('No active file to open as text.');
+        return;
+      }
+
+      try {
+        // Reopen the file with the default text editor
+        await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
+      } catch (err) {
+        // Fallback: show as regular text document
+        const document = await vscode.workspace.openTextDocument(targetUri);
+        await vscode.window.showTextDocument(document, { preview: true, viewColumn: vscode.ViewColumn.Active });
+      }
+    }
+  );
+
   // Command: Reveal workspace storage (for debugging)
   const revealStorageCommand = vscode.commands.registerCommand(
     'salesforce-metadata.revealStorage',
@@ -183,7 +212,8 @@ function registerCommands(context: vscode.ExtensionContext) {
     reloadPluginsCommand,
     revealStorageCommand,
     enableEditors,
-    disableEditors
+    disableEditors,
+    openAsText
   );
 }
 

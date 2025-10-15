@@ -231,6 +231,8 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      const editor = vscode.window.visibleTextEditors.find(editor => editor.document === document);
+      if (!editor) return;
       if (previewManager.isSupportedFile(document.fileName)) {
         logger.debug(`File saved: ${document.fileName}, refreshing preview`);
         await previewManager.showPreview(document.uri, context.extensionUri);

@@ -14,9 +14,6 @@ export { PluginManager } from './framework/PluginManager';
 export { PluginDiscovery } from './framework/PluginDiscovery';
 export { initializeVisualizer, VisualizerContext } from './framework/VisualizerInitializer';
 
-// Export editor interfaces for external extensions
-export { MetadataEditorPlugin } from './editors/PluginTypes'
-
 // Extension information
 export const EXTENSION_ID = 'salesforce-metadata-visualizer';
 export const EXTENSION_VERSION = '2.0.0';

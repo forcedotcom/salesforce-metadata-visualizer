@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
-import { VisualizationContext } from '../types/VisualizationContext';
 import { IMetadataParser } from './IMetadataParser';
-import { IVisualizationRenderer } from './IVisualizationRenderer';
+import { IMetadataRenderer } from './IMetadataRenderer';
 import { IMetadataEditor } from './IMetadataEditor';
 
 /**
@@ -22,7 +21,7 @@ export interface IMetadataVisualizer<TData = any> {
   /**
    * Renderer for visualization
    */
-  readonly renderer: IVisualizationRenderer<TData>;
+  readonly renderer: IMetadataRenderer<TData>;
 
   /**
    * Optional: Editor capabilities

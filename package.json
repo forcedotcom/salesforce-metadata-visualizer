@@ -164,6 +164,7 @@
     "fast-xml-parser": "^4.3.0",
     "lightning-base-components": "^1.27.2-alpha",
     "lwr": "^0.18.3",
+    "salesforce-metadata-visualizer-plugins": "file:../salesforce-metadata-visualizer-plugins",
     "xml2js": "^0.6.2"
   }
 }

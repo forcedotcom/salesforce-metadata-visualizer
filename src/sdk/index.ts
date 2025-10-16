@@ -19,6 +19,7 @@ export * from './contracts/IMetadataEditor';
 // Types
 // ============================================================================
 export * from './types/VisualizationContext';
+export * from './types/VisualizationMode';
 
 // ============================================================================
 // Base Classes

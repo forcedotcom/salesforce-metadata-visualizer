@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { VisualizationMode } from './VisualizationMode';
 
 /**
  * Context provided to visualizers during rendering
@@ -27,6 +28,13 @@ export interface VisualizationContext {
 
   /** Workspace configuration */
   config: vscode.WorkspaceConfiguration;
+  
+  /** 
+   * Current rendering mode
+   * 
+   * @see {@link VisualizationMode}
+   */
+  mode: VisualizationMode;
 
   /** Additional metadata */
   metadata?: Record<string, any>;
@@ -57,4 +65,3 @@ export interface RenderOptions {
   readOnly?: boolean;
   [key: string]: any;
 }
-

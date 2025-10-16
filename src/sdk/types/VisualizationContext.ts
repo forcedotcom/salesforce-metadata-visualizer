@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { VisualizationMode } from './VisualizationMode';
 
 /**
  * Context provided to visualizers during rendering
@@ -27,6 +28,21 @@ export interface VisualizationContext {
 
   /** Workspace configuration */
   config: vscode.WorkspaceConfiguration;
+  
+  /** 
+   * Current rendering mode
+   * 
+   * ⚠️ IMPORTANT FOR PLUGIN DEVELOPERS:
+   * This field is for framework use and informational purposes only.
+   * Plugins should NOT use this field to branch rendering logic.
+   * The framework will wrap your plugin's output with mode-specific chrome.
+   * 
+   * ✅ Correct: Always return the same pure visualization HTML
+   * ❌ Wrong: Check context.mode and return different HTML
+   * 
+   * @see {@link VisualizationMode}
+   */
+  mode: VisualizationMode;
 
   /** Additional metadata */
   metadata?: Record<string, any>;
@@ -57,4 +73,3 @@ export interface RenderOptions {
   readOnly?: boolean;
   [key: string]: any;
 }
-

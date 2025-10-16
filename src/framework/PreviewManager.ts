@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { VisualizationContext } from '../sdk/types/VisualizationContext';
+import { VisualizationMode } from '../sdk/types/VisualizationMode';
 import { PluginManager } from './PluginManager';
 import { WebviewHost } from './WebviewHost';
 import { Logger } from '../sdk/utils/logger';
 import { VSCodeHelpers } from '../sdk/utils/vscodeHelpers';
+import { VisualizerModeFactory, ChromeOptions } from './modes';
 
 /**
  * Manages preview generation using registered plugins
@@ -22,14 +24,18 @@ export class PreviewManager {
   }
 
   /**
-   * Show preview for a file
+   * Show preview for a file with optional mode
+   * @param documentUri URI of the document to visualize
+   * @param extensionUri URI of the extension
+   * @param mode Visualization mode (defaults to PRO_CODE)
    */
   async showPreview(
     documentUri: vscode.Uri,
-    extensionUri: vscode.Uri
+    extensionUri: vscode.Uri,
+    mode: VisualizationMode = VisualizationMode.PRO_CODE
   ): Promise<void> {
     const filePath = documentUri.fsPath;
-    this.logger.info(`Showing preview for: ${filePath}`);
+    this.logger.info(`Showing preview for: ${filePath} (mode: ${mode})`);
 
     // Find appropriate plugin
     const plugin = this.pluginManager.findPluginForFile(filePath);
@@ -45,8 +51,13 @@ export class PreviewManager {
 
     this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
-    // Create or show webview host
-    const host = WebviewHost.createOrShow(extensionUri);
+    // Get mode implementation to determine ViewColumn and panel options
+    const modeImpl = VisualizerModeFactory.getMode(mode);
+    const viewColumn = modeImpl.getViewColumn();
+    const panelOptions = modeImpl.getPanelOptions();
+
+    // Create or show webview host with mode-specific settings
+    const host = WebviewHost.createOrShow(extensionUri, viewColumn, panelOptions);
     host.showLoading();
 
     try {
@@ -70,7 +81,7 @@ export class PreviewManager {
         }
       }
 
-      // Create visualization context
+      // Create visualization context (with mode)
       const vizContext: VisualizationContext = {
         filePath,
         fileName: path.basename(filePath),
@@ -79,16 +90,53 @@ export class PreviewManager {
         panel: host.getPanel(),
         extensionContext: this.context,
         theme: VSCodeHelpers.getCurrentTheme(),
-        config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer')
+        config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer'),
+        mode
       };
 
-      // Generate visualization
-      this.logger.debug('Generating visualization...');
-      const html = await plugin.renderer.render(data, vizContext);
+      // 1. Generate visualization from plugin
+      this.logger.debug('Generating plugin visualization...');
+      const pluginHTML = await plugin.renderer.render(data, vizContext);
 
-      // Show in host
+      // 2. Check if plugin provides getStyles() and getScripts() methods
+      let completeHTML: string;
+      const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
+      const hasGetScripts = typeof plugin.renderer.getScripts === 'function';
+      
+      if (hasGetStyles && hasGetScripts) {
+        // Plugin supports split rendering - use mode wrapping
+        this.logger.debug('Plugin supports split rendering, applying mode chrome...');
+        
+        const pluginContent = pluginHTML; // Content from render()
+        const pluginCss = plugin.renderer.getStyles!();
+        const pluginScripts = plugin.renderer.getScripts!();
+        
+        this.logger.debug(`Plugin provides ${pluginCss.length} bytes of CSS and ${pluginScripts.length} bytes of JavaScript`);
+        
+        // Get the mode implementation
+        const modeImpl = VisualizerModeFactory.getMode(mode);
+        
+        // Apply mode-specific chrome around plugin content
+        const chromeOptions: ChromeOptions = {
+          theme: vizContext.theme,
+          pluginName: plugin.metadata.name,
+          pluginId: plugin.metadata.id,
+          filePath,
+          extensionResourceUri: extensionUri,
+          enableModeToggle: false,
+          customCss: pluginCss,
+          customScripts: pluginScripts
+        };
+        completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
+      } else {
+        // Legacy plugin - render directly without mode wrapping
+        this.logger.debug('Legacy plugin (no split rendering), rendering directly...');
+        completeHTML = pluginHTML;
+      }
+
+      // 3. Show in host
       this.logger.debug('Showing visualization in webview host...');
-      host.showContent(plugin.metadata.id, html);
+      host.showContent(plugin.metadata.id, completeHTML);
 
       // Setup message handler for webview messages
       host.onDidReceiveMessage(async (message) => {

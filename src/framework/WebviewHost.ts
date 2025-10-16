@@ -24,22 +24,27 @@ export class WebviewHost {
   /**
    * Create or get existing webview host
    */
-  public static createOrShow(extensionUri: vscode.Uri): WebviewHost {
+  public static createOrShow(
+    extensionUri: vscode.Uri,
+    viewColumn: vscode.ViewColumn = vscode.ViewColumn.Beside,
+    panelOptions?: vscode.WebviewPanelOptions
+  ): WebviewHost {
     // If we already have a panel, reveal it
     if (WebviewHost.currentInstance) {
-      WebviewHost.currentInstance.panel.reveal(undefined, true);
+      WebviewHost.currentInstance.panel.reveal(viewColumn, true);
       return WebviewHost.currentInstance;
     }
 
-    // Create new panel beside the active editor
+    // Create new panel with specified view column
     const panel = vscode.window.createWebviewPanel(
       'salesforceMetadataVisualizer',
       '🔷 Metadata Visualizer',
-      { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+      { viewColumn, preserveFocus: true },
       {
         enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [extensionUri]
+        retainContextWhenHidden: panelOptions?.retainContextWhenHidden ?? true,
+        localResourceRoots: [extensionUri],
+        ...panelOptions
       }
     );
 

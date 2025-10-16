@@ -3,6 +3,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from '../sdk/utils/logger';
 
+declare const __non_webpack_require__: NodeRequire;
+
+
 export interface DiscoveredPlugin {
   name: string;
   version: string;
@@ -254,13 +257,16 @@ export class PluginDiscovery {
   async loadPlugin(plugin: DiscoveredPlugin): Promise<any[]> {
     try {
       this.logger.info(`Loading plugin: ${plugin.name}@${plugin.version}`);
-      
-      // Use eval to completely hide require from webpack's static analysis
-      // This ensures we use Node.js's runtime require, not webpack's module system
-      // Use absolute path (mainEntry) instead of module name for reliable loading
-      // eslint-disable-next-line no-eval
-      const nodeRequire = eval('require');
-      const pluginModule = nodeRequire(plugin.mainEntry);
+
+      const pkgJsonPath = path.join(plugin.packagePath, 'package.json');
+      if (!fs.existsSync(pkgJsonPath)) return [];
+      const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+
+      const entry = this.resolveEntry(pkg, plugin.packagePath);
+      if (!entry) return [];
+
+      const nodeRequire = typeof __non_webpack_require__ !== 'undefined' ? __non_webpack_require__ : require;
+      const pluginModule = nodeRequire(entry);
       
       // Validate exports
       if (typeof pluginModule.getAllVisualizers !== 'function') {
@@ -286,6 +292,22 @@ export class PluginDiscovery {
       this.logger.error(`Failed to load plugin ${plugin.name}:`, error);
       return [];
     }
+  }
+
+  private resolveEntry(pkg: any, pkgPath: string): string | null {
+    const tryJoin = (rel: string | undefined) => rel ? path.join(pkgPath, rel) : undefined;
+    const candidates = [
+      tryJoin(pkg?.sfdxEditor),
+      tryJoin(pkg?.main),
+    ].filter(Boolean) as string[];
+    for (const c of candidates) {
+      if (c && fs.existsSync(c)) return c;
+    }
+    for (const rel of ['dist/index.js','dist/plugin.js','lib/index.js','lib/plugin.js','index.js','plugin.js']) {
+      const fp = path.join(pkgPath, rel);
+      if (fs.existsSync(fp)) return fp;
+    }
+    return null;
   }
 }
 

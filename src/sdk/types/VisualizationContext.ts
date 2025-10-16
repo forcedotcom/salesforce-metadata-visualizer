@@ -32,14 +32,6 @@ export interface VisualizationContext {
   /** 
    * Current rendering mode
    * 
-   * ⚠️ IMPORTANT FOR PLUGIN DEVELOPERS:
-   * This field is for framework use and informational purposes only.
-   * Plugins should NOT use this field to branch rendering logic.
-   * The framework will wrap your plugin's output with mode-specific chrome.
-   * 
-   * ✅ Correct: Always return the same pure visualization HTML
-   * ❌ Wrong: Check context.mode and return different HTML
-   * 
    * @see {@link VisualizationMode}
    */
   mode: VisualizationMode;

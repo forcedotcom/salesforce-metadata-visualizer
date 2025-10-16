@@ -3,10 +3,12 @@ import { PluginManager } from './framework/PluginManager';
 import { PreviewManager } from './framework/PreviewManager';
 import { initializeVisualizer } from './framework/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
+import { GenericEditorProvider } from './framework/GenericEditorProvider';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
 let logger: Logger;
+let genericEditorDisposable: vscode.Disposable | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
   logger = new Logger('Extension');
@@ -19,6 +21,17 @@ export async function activate(context: vscode.ExtensionContext) {
   const visualizerContext = await initializeVisualizer(context);
   pluginManager = visualizerContext.pluginManager;
   previewManager = visualizerContext.previewManager;
+
+  // Always register the generic custom editor provider (it will fallback to text when disabled)
+  if (!genericEditorDisposable) {
+    const provider = new GenericEditorProvider(pluginManager);
+    genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+      'salesforce.metadataEditor',
+      provider,
+      { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }
+    );
+    context.subscriptions.push(genericEditorDisposable);
+  }
 
   // Register commands
   registerCommands(context);
@@ -118,6 +131,54 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
+  // Commands: Enable/Disable editors and reset associations
+  const enableEditors = vscode.commands.registerCommand(
+    'salesforce-metadata.enableEditors',
+    async () => {
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', true, vscode.ConfigurationTarget.Workspace);
+      vscode.window.showInformationMessage('Salesforce custom editors enabled.');
+    }
+  );
+
+  const disableEditors = vscode.commands.registerCommand(
+    'salesforce-metadata.disableEditors',
+    async () => {
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', false, vscode.ConfigurationTarget.Workspace);
+      vscode.window.showInformationMessage('Salesforce custom editors disabled.');
+    }
+  );
+
+  // Command: Open current file as Text Editor (from custom editor)
+  const openAsText = vscode.commands.registerCommand(
+    'salesforce-metadata.openAsText',
+    async () => {
+      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      // Prefer the active document if available; fallback to visible editors
+      let targetUri: vscode.Uri | undefined;
+      if (activeTab && activeTab.input && (activeTab.input as any).uri) {
+        targetUri = (activeTab.input as any).uri as vscode.Uri;
+      } else if (vscode.window.activeTextEditor) {
+        targetUri = vscode.window.activeTextEditor.document.uri;
+      }
+
+      if (!targetUri) {
+        vscode.window.showWarningMessage('No active file to open as text.');
+        return;
+      }
+
+      try {
+        // Reopen the file with the default text editor
+        await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
+      } catch (err) {
+        // Fallback: show as regular text document
+        const document = await vscode.workspace.openTextDocument(targetUri);
+        await vscode.window.showTextDocument(document, { preview: true, viewColumn: vscode.ViewColumn.Active });
+      }
+    }
+  );
+
   // Command: Reveal workspace storage (for debugging)
   const revealStorageCommand = vscode.commands.registerCommand(
     'salesforce-metadata.revealStorage',
@@ -149,7 +210,10 @@ function registerCommands(context: vscode.ExtensionContext) {
     refreshPreviewCommand,
     closePreviewCommand,
     reloadPluginsCommand,
-    revealStorageCommand
+    revealStorageCommand,
+    enableEditors,
+    disableEditors,
+    openAsText
   );
 }
 
@@ -191,6 +255,8 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      const editor = vscode.window.visibleTextEditors.find(editor => editor.document === document);
+      if (!editor) return;
       if (previewManager.isSupportedFile(document.fileName)) {
         logger.debug(`File saved: ${document.fileName}, refreshing preview`);
         await previewManager.showPreview(document.uri, context.extensionUri);

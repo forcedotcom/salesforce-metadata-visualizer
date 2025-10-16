@@ -29,6 +29,13 @@ export interface IMetadataVisualizer<TData = any> {
   readonly editor?: IMetadataEditor<TData>;
 
   /**
+   * Priority for this editor
+   * - 'default': Default editor for the file type
+   * - 'option': Available as an option but not default
+   */
+  priority?: 'default' | 'option';
+
+  /**
    * Check if this visualizer can handle the given file
    */
   canHandle(filePath: string): boolean;

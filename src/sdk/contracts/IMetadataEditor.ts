@@ -1,10 +1,23 @@
+import * as vscode from 'vscode';
 import { EditorContext } from '../types/VisualizationContext';
-import { ValidationResult } from './IMetadataParser';
+import { IMetadataParser, ValidationResult } from './IMetadataParser';
+import { IMetadataRenderer } from './IMetadataRenderer';
 
 /**
  * Contract for editing metadata (optional capability)
  */
-export interface IMetadataEditor<TData> {
+export interface IMetadataEditor<TData> extends vscode.CustomTextEditorProvider {
+
+  /**
+   * Parser for the metadata type
+   */
+  readonly parser: IMetadataParser<TData>;
+
+  /**
+   * Renderer for visualization
+   */
+  readonly renderer: IMetadataRenderer<TData>;
+
   /**
    * Check if editing is supported for this data
    */
@@ -29,6 +42,15 @@ export interface IMetadataEditor<TData> {
    * Get edit history (optional)
    */
   getEditHistory?(filePath: string): Promise<EditHistoryEntry[]>;
+
+  /**
+   * Called when the custom editor is opened
+   */
+  resolveCustomTextEditor(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
+    _token: vscode.CancellationToken
+  ): Promise<void> 
 }
 
 /**

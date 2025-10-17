@@ -4,6 +4,7 @@ import { PreviewManager } from './core/PreviewManager';
 import { initializeVisualizer } from './core/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
 import { GenericEditorProvider } from './core/GenericEditorProvider';
+import { IMetadataApi, IMetadataVisualizer } from './sdk';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;

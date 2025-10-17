@@ -6,6 +6,8 @@ webpack.config.js
 # Build artifacts
 .vscode/**
 .vscode-test/**
+out/**
+**/*.map
 
 # Development files
 node_modules/**
@@ -38,3 +40,6 @@ publish-both.sh
 .DS_Store
 *.log
 *.vsix
+icon-backup-*
+icon-original.png
+webpack-stats.json

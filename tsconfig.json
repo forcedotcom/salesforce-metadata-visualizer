@@ -2,11 +2,11 @@
   "compilerOptions": {
     "module": "commonjs",
     "target": "ES2020",
-    "lib": ["ES2020", "DOM"],
-    "outDir": "out",
+    "lib": ["ES2020"],
+    "outDir": "dist",
+    "rootDir": "src",
     "sourceMap": true,
     "strict": true,
-    "rootDir": "src",
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
@@ -14,10 +14,9 @@
     "moduleResolution": "node",
     "types": ["node", "vscode"],
     "declaration": true,
-    "declarationMap": true,
-    "composite": false
+    "declarationMap": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", ".vscode-test"]
+  "exclude": ["node_modules", "dist", "packages"]
 }
 

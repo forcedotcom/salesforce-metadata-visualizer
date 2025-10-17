@@ -8,7 +8,6 @@ import { Logger } from '../sdk/utils/logger';
  */
 export class PluginManager {
   private plugins: Map<string, IMetadataVisualizer> = new Map();
-  private workspacePluginIds: Set<string> = new Set(); // Track workspace plugins for override priority
   private context: vscode.ExtensionContext;
   private logger: Logger;
 
@@ -20,9 +19,8 @@ export class PluginManager {
   /**
    * Register a plugin
    * @param plugin The visualizer plugin to register
-   * @param source Whether this plugin is bundled ('extension') or user-installed ('workspace')
    */
-  async register(plugin: IMetadataVisualizer, source?: 'extension' | 'workspace'): Promise<void> {
+  async register(plugin: IMetadataVisualizer): Promise<void> {
     try {
       // Check if plugin is enabled in settings
       if (!this.isPluginEnabled(plugin.metadata.id)) {
@@ -45,15 +43,9 @@ export class PluginManager {
 
       // Store in registry
       this.plugins.set(plugin.metadata.id, plugin);
-      
-      // Track workspace plugins for override priority
-      if (source === 'workspace') {
-        this.workspacePluginIds.add(plugin.metadata.id);
-        this.logger.debug(`Marked ${plugin.metadata.id} as workspace plugin (override priority)`);
-      }
 
       this.logger.success(
-        `Registered plugin: ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}${source ? ` [${source}]` : ''}`
+        `Registered plugin: ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
       );
     } catch (error) {
       this.logger.error(`Failed to register plugin ${plugin.metadata.id}:`, error);
@@ -70,7 +62,6 @@ export class PluginManager {
       try {
         plugin.dispose?.();
         this.plugins.delete(pluginId);
-        this.workspacePluginIds.delete(pluginId); // Clean up workspace tracking
         this.logger.info(`Unregistered plugin: ${pluginId}`);
       } catch (error) {
         this.logger.error(`Failed to unregister plugin ${pluginId}:`, error);
@@ -80,9 +71,7 @@ export class PluginManager {
 
   /**
    * Find the best plugin that can handle the given file
-   * Selection strategy:
-   * 1. Prefer workspace plugins over extension plugins (when enableCustomVisualizers=true)
-   * 2. Within each group, use registration order (first registered wins)
+   * Returns the first matching plugin based on registration order
    */
   findPluginForFile(filePath: string): IMetadataVisualizer | undefined {
     const candidates = Array.from(this.plugins.values())
@@ -93,29 +82,16 @@ export class PluginManager {
           this.logger.error(`Error checking if plugin ${plugin.metadata.id} can handle file:`, error);
           return false;
         }
-      })
-      .sort((a, b) => {
-        const aIsWorkspace = this.workspacePluginIds.has(a.metadata.id);
-        const bIsWorkspace = this.workspacePluginIds.has(b.metadata.id);
-        
-        // Prefer workspace plugins over extension plugins
-        if (aIsWorkspace && !bIsWorkspace) return -1; // a wins (workspace > extension)
-        if (!aIsWorkspace && bIsWorkspace) return 1;  // b wins (workspace > extension)
-        
-        // Within same source group, maintain registration order (stable sort)
-        return 0;
       });
 
     if (candidates.length > 0) {
       const selected = candidates[0];
-      const source = this.workspacePluginIds.has(selected.metadata.id) ? 'workspace' : 'extension';
-      this.logger.debug(`Selected ${selected.metadata.id} [${source}] for ${filePath}`);
+      this.logger.debug(`Selected ${selected.metadata.id} for ${filePath}`);
       
-      // Log warning if multiple workspace plugins match (helps debugging)
-      const workspaceCandidates = candidates.filter(c => this.workspacePluginIds.has(c.metadata.id));
-      if (workspaceCandidates.length > 1) {
+      // Log warning if multiple plugins match (helps debugging)
+      if (candidates.length > 1) {
         this.logger.warn(
-          `Multiple workspace plugins can handle ${filePath}: ${workspaceCandidates.map(c => c.metadata.id).join(', ')} - using first registered`
+          `Multiple plugins can handle ${filePath}: ${candidates.map(c => c.metadata.id).join(', ')} - using first registered`
         );
       }
       

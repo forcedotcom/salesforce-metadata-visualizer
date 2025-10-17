@@ -1,12 +1,42 @@
+# Source files
+src/**
+tsconfig.json
+webpack.config.js
+
+# Build artifacts
 .vscode/**
 .vscode-test/**
-src/**
-.gitignore
-.yarnrc
-webpack.config.js
-**/tsconfig.json
-**/.eslintrc.json
+out/**
 **/*.map
-**/*.ts
-node_modules/**
 
+# Development files
+node_modules/**
+.gitignore
+.npmignore
+package-lock.json
+package-old.json
+
+# Exclude plugins directory (already bundled by webpack)
+../salesforce-metadata-visualizer-plugins/**
+
+# Documentation (keep main README)
+*.md
+!README.md
+
+# Test files
+test/**
+*.test.ts
+*.spec.ts
+
+# CI/CD
+.github/**
+
+# Scripts
+publish-npm.sh
+publish-vscode.sh
+publish-both.sh
+
+# Misc
+.DS_Store
+*.log
+*.vsix

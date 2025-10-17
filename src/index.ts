@@ -1,19 +1,20 @@
 /**
- * Main extension exports
- * 
- * This file is for the extension itself.
- * For SDK exports, use: import { ... } from '@salesforce/metadata-visualizer-extension/sdk'
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 
-// Re-export SDK for convenience
+// Export core framework classes
+export { PluginManager } from './core/PluginManager';
+export { PreviewManager } from './core/PreviewManager';
+export { initializeVisualizer } from './core/VisualizerInitializer';
+export { GenericEditorProvider } from './core/GenericEditorProvider';
+
+// Export SDK types and utilities
 export * from './sdk';
 
-// Export framework components for external extensions (like Einstein GPT)
-export { PreviewManager } from './framework/PreviewManager';
-export { PluginManager } from './framework/PluginManager';
-export { PluginDiscovery } from './framework/PluginDiscovery';
-export { initializeVisualizer, VisualizerContext } from './framework/VisualizerInitializer';
+// Export mode-related types
+export { VisualizationMode } from './sdk/types/VisualizationMode';
 
-// Extension information
-export const EXTENSION_ID = 'salesforce-metadata-visualizer';
-export const EXTENSION_VERSION = '2.0.0';
+// Type re-exports for convenience
+export type { VisualizerContext } from './core/VisualizerInitializer';

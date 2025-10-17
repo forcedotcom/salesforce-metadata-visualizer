@@ -1,15 +1,8 @@
 /**
- * Visualization Modes Module
- * 
- * Exports all mode-related components for the Salesforce Metadata Visualizer Framework.
- * 
- * Structure:
- * - contracts/: Core interfaces (IVisualizerMode, ChromeOptions)
- * - implementations/: Mode implementations (ProCodeVisualizerMode, EasyVisualizerMode)
- * - factory/: Mode factory for registry and lookup
- * 
- * @module modes
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 
 // Contracts
 export * from './contracts/IVisualizerMode';

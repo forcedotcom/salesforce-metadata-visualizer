@@ -1,9 +1,14 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
-import { PluginManager } from './framework/PluginManager';
-import { PreviewManager } from './framework/PreviewManager';
-import { initializeVisualizer } from './framework/VisualizerInitializer';
+import { PluginManager } from './core/PluginManager';
+import { PreviewManager } from './core/PreviewManager';
+import { initializeVisualizer } from './core/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
-import { GenericEditorProvider } from './framework/GenericEditorProvider';
+import { GenericEditorProvider } from './core/GenericEditorProvider';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
@@ -28,7 +33,10 @@ export async function activate(context: vscode.ExtensionContext) {
     genericEditorDisposable = vscode.window.registerCustomEditorProvider(
       'salesforce.metadataEditor',
       provider,
-      { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }
+      {
+        webviewOptions: { retainContextWhenHidden: true },
+        supportsMultipleEditorsPerDocument: false,
+      }
     );
     context.subscriptions.push(genericEditorDisposable);
   }
@@ -39,11 +47,13 @@ export async function activate(context: vscode.ExtensionContext) {
   // Register event handlers
   registerEventHandlers(context);
 
-  logger.success(`✅ Loaded ${visualizerContext.visualizerCount} visualizer(s) from ${visualizerContext.pluginCount} plugin(s)`);
-  
+  logger.success(`✅ Loaded ${visualizerContext.visualizerCount} visualizer(s)`);
+
   // Log plugin details
-  pluginManager.getAllPlugins().forEach(plugin => {
-    logger.info(`  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`);
+  pluginManager.getAllPlugins().forEach((plugin) => {
+    logger.info(
+      `  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
+    );
   });
 }
 
@@ -61,7 +71,7 @@ function registerCommands(context: vscode.ExtensionContext) {
         await vscode.window.showTextDocument(activeEditor.document, {
           viewColumn: vscode.ViewColumn.One,
           preserveFocus: false,
-          preview: false
+          preview: false,
         });
         await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
       } else {
@@ -78,20 +88,22 @@ function registerCommands(context: vscode.ExtensionContext) {
     'salesforce-metadata.listPlugins',
     () => {
       const plugins = pluginManager.getAllPlugins();
-      
+
       if (plugins.length === 0) {
         vscode.window.showInformationMessage('No visualizer plugins loaded.');
         return;
       }
-      
-      const pluginInfo = plugins.map(p => 
-        `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
-      ).join('\n\n');
-      
-      vscode.window.showInformationMessage(
-        `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
-        { modal: true }
-      );
+
+      const pluginInfo = plugins
+        .map(
+          (p) =>
+            `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
+        )
+        .join('\n\n');
+
+      vscode.window.showInformationMessage(`Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`, {
+        modal: true,
+      });
     }
   );
 
@@ -136,7 +148,11 @@ function registerCommands(context: vscode.ExtensionContext) {
     'salesforce-metadata.enableEditors',
     async () => {
       const config = vscode.workspace.getConfiguration(undefined, null);
-      await config.update('salesforce-metadata-visualizer.enableCustomEditors', true, vscode.ConfigurationTarget.Workspace);
+      await config.update(
+        'salesforce-metadata-visualizer.enableCustomEditors',
+        true,
+        vscode.ConfigurationTarget.Workspace
+      );
       vscode.window.showInformationMessage('Salesforce custom editors enabled.');
     }
   );
@@ -145,59 +161,65 @@ function registerCommands(context: vscode.ExtensionContext) {
     'salesforce-metadata.disableEditors',
     async () => {
       const config = vscode.workspace.getConfiguration(undefined, null);
-      await config.update('salesforce-metadata-visualizer.enableCustomEditors', false, vscode.ConfigurationTarget.Workspace);
+      await config.update(
+        'salesforce-metadata-visualizer.enableCustomEditors',
+        false,
+        vscode.ConfigurationTarget.Workspace
+      );
       vscode.window.showInformationMessage('Salesforce custom editors disabled.');
     }
   );
 
   // Command: Open current file as Text Editor (from custom editor)
-  const openAsText = vscode.commands.registerCommand(
-    'salesforce-metadata.openAsText',
-    async () => {
-      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
-      // Prefer the active document if available; fallback to visible editors
-      let targetUri: vscode.Uri | undefined;
-      if (activeTab && activeTab.input && (activeTab.input as any).uri) {
-        targetUri = (activeTab.input as any).uri as vscode.Uri;
-      } else if (vscode.window.activeTextEditor) {
-        targetUri = vscode.window.activeTextEditor.document.uri;
-      }
-
-      if (!targetUri) {
-        vscode.window.showWarningMessage('No active file to open as text.');
-        return;
-      }
-
-      try {
-        // Reopen the file with the default text editor
-        await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
-      } catch (err) {
-        // Fallback: show as regular text document
-        const document = await vscode.workspace.openTextDocument(targetUri);
-        await vscode.window.showTextDocument(document, { preview: true, viewColumn: vscode.ViewColumn.Active });
-      }
+  const openAsText = vscode.commands.registerCommand('salesforce-metadata.openAsText', async () => {
+    const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+    // Prefer the active document if available; fallback to visible editors
+    let targetUri: vscode.Uri | undefined;
+    if (activeTab && activeTab.input && (activeTab.input as any).uri) {
+      targetUri = (activeTab.input as any).uri as vscode.Uri;
+    } else if (vscode.window.activeTextEditor) {
+      targetUri = vscode.window.activeTextEditor.document.uri;
     }
-  );
+
+    if (!targetUri) {
+      vscode.window.showWarningMessage('No active file to open as text.');
+      return;
+    }
+
+    try {
+      // Reopen the file with the default text editor
+      await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
+    } catch (_err) {
+      // Fallback: show as regular text document
+      const document = await vscode.workspace.openTextDocument(targetUri);
+      await vscode.window.showTextDocument(document, {
+        preview: true,
+        viewColumn: vscode.ViewColumn.Active,
+      });
+    }
+  });
 
   // Command: Reveal workspace storage (for debugging)
   const revealStorageCommand = vscode.commands.registerCommand(
     'salesforce-metadata.revealStorage',
     async () => {
       const storagePath = context.storageUri?.fsPath || context.globalStorageUri.fsPath;
-      
+
       if (storagePath) {
-        vscode.window.showInformationMessage(
-          `Workspace Storage: ${storagePath}`,
-          'Open in Finder/Explorer',
-          'Copy Path'
-        ).then(selection => {
-          if (selection === 'Open in Finder/Explorer') {
-            vscode.env.openExternal(vscode.Uri.file(storagePath));
-          } else if (selection === 'Copy Path') {
-            vscode.env.clipboard.writeText(storagePath);
-            vscode.window.showInformationMessage('Path copied to clipboard');
-          }
-        });
+        vscode.window
+          .showInformationMessage(
+            `Workspace Storage: ${storagePath}`,
+            'Open in Finder/Explorer',
+            'Copy Path'
+          )
+          .then((selection) => {
+            if (selection === 'Open in Finder/Explorer') {
+              vscode.env.openExternal(vscode.Uri.file(storagePath));
+            } else if (selection === 'Copy Path') {
+              vscode.env.clipboard.writeText(storagePath);
+              vscode.window.showInformationMessage('Path copied to clipboard');
+            }
+          });
       } else {
         vscode.window.showErrorMessage('Workspace storage not available');
       }
@@ -232,19 +254,19 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
       logger.debug(`Active editor changed: ${filePath}`);
 
       const isSupported = previewManager.isSupportedFile(filePath);
-      
+
       if (isSupported) {
         logger.debug('File is supported, showing preview');
-        
+
         // Ensure the document is in ViewColumn.One
         if (editor.viewColumn !== vscode.ViewColumn.One) {
           await vscode.window.showTextDocument(editor.document, {
             viewColumn: vscode.ViewColumn.One,
             preserveFocus: false,
-            preview: false
+            preview: false,
           });
         }
-        
+
         await previewManager.showPreview(editor.document.uri, context.extensionUri);
       } else {
         logger.debug('File is not supported');
@@ -255,8 +277,12 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
-      const editor = vscode.window.visibleTextEditors.find(editor => editor.document === document);
-      if (!editor) return;
+      const editor = vscode.window.visibleTextEditors.find(
+        (editor) => editor.document === document
+      );
+      if (!editor) {
+        return;
+      }
       if (previewManager.isSupportedFile(document.fileName)) {
         logger.debug(`File saved: ${document.fileName}, refreshing preview`);
         await previewManager.showPreview(document.uri, context.extensionUri);
@@ -264,15 +290,12 @@ function registerEventHandlers(context: vscode.ExtensionContext) {
     }
   );
 
-  context.subscriptions.push(
-    onDidChangeActiveTextEditor,
-    onDidSaveTextDocument
-  );
+  context.subscriptions.push(onDidChangeActiveTextEditor, onDidSaveTextDocument);
 }
 
 export function deactivate() {
   logger.info('Salesforce Metadata Visualizer extension is now deactivated');
-  
+
   // Cleanup resources
   if (pluginManager) {
     pluginManager.dispose();

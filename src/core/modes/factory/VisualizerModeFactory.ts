@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import { VisualizationMode } from '../../../sdk/types/VisualizationMode';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ProCodeVisualizerMode } from '../implementations/ProCodeVisualizerMode';
@@ -6,15 +11,15 @@ import { Logger } from '../../../sdk/utils/logger';
 
 /**
  * Factory for managing visualization mode implementations
- * 
+ *
  * Provides centralized registry of mode implementations and lookup functionality.
  * Supports custom mode registration for extensibility.
- * 
+ *
  * @example
  * ```typescript
  * // Get a mode implementation
  * const mode = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
- * 
+ *
  * // Register a custom mode
  * VisualizerModeFactory.registerMode(
  *   VisualizationMode.CUSTOM,
@@ -49,9 +54,9 @@ export class VisualizerModeFactory {
 
   /**
    * Register a custom mode implementation
-   * 
+   *
    * This allows external extensions to add their own visualization modes.
-   * 
+   *
    * @param mode The visualization mode to register
    * @param modeImpl The mode implementation
    */
@@ -80,4 +85,3 @@ export class VisualizerModeFactory {
     return Array.from(VisualizerModeFactory.modes.keys());
   }
 }
-

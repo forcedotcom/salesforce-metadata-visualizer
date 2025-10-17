@@ -3,12 +3,9 @@
   "tasks": [
     {
       "type": "npm",
-      "script": "watch",
-      "problemMatcher": "$tsc-watch",
-      "isBackground": true,
-      "presentation": {
-        "reveal": "never"
-      },
+      "script": "compile",
+      "problemMatcher": [],
+      "label": "npm: compile",
       "group": {
         "kind": "build",
         "isDefault": true
@@ -16,13 +13,10 @@
     },
     {
       "type": "npm",
-      "script": "compile",
-      "problemMatcher": "$tsc",
-      "presentation": {
-        "reveal": "never"
-      },
-      "group": "build"
+      "script": "watch",
+      "problemMatcher": "$tsc-watch",
+      "isBackground": true,
+      "label": "npm: watch"
     }
   ]
 }
-

@@ -160,7 +160,7 @@
             "filenamePattern": "*-meta.xml"
           }
         ],
-        "priority": "option"
+        "priority": "default"
       }
     ],
     "menus": {

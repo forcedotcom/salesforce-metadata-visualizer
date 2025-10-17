@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { PluginManager } from './PluginManager';
+import { EditorContext } from '../sdk/types/VisualizationContext';
 
 export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
@@ -27,16 +28,24 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
     const editor = plugin.editor;
 
-    if (editor && typeof editor.resolveCustomTextEditor === 'function') {
-      try {
-        return await editor.resolveCustomTextEditor(document, webviewPanel, _token);
-      } catch {
-        await this.openAsTextEditor(document, webviewPanel);
-        return;
-      }
+    // Check if editor has renderEditor function
+    if (typeof editor.renderEditor !== 'function') {
+      await this.openAsTextEditor(document, webviewPanel);
+      return;
     }
 
-    // Fallback to text editor if provider is not available
+    try {
+      const renderedHtml = await editor.renderEditor(document, {} as EditorContext);
+      
+      if (renderedHtml && renderedHtml.trim()) {
+        webviewPanel.webview.html = renderedHtml;
+        return; // Success - don't fallback
+      }
+    } catch (error) {
+      console.error('[GenericEditorProvider] Editor rendering failed:', error);
+    }
+
+    // Fallback to text editor if rendering failed or returned empty
     await this.openAsTextEditor(document, webviewPanel);
   }
 

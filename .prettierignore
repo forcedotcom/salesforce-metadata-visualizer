@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+coverage/
+*.log
+*.map
+package-lock.json
+lwr-preview-template/
+.vscode-test/
+.husky/
+

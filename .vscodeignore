@@ -6,6 +6,8 @@ webpack.config.js
 # Build artifacts
 .vscode/**
 .vscode-test/**
+out/**
+**/*.map
 
 # Development files
 node_modules/**

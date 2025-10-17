@@ -4,9 +4,6 @@ import { PreviewManager } from './core/PreviewManager';
 import { initializeVisualizer } from './core/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
 import { GenericEditorProvider } from './core/GenericEditorProvider';
-import { VisualizationMode } from './sdk/types/VisualizationMode';
-import { getAllVisualizers } from 'salesforce-metadata-visualizer-plugins';
-import { IMetadataApi, IMetadataVisualizer } from './sdk';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
@@ -16,17 +13,16 @@ let genericEditorDisposable: vscode.Disposable | undefined;
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   logger = new Logger('Extension');
   logger.info('========================================');
-  logger.info('🚀 Salesforce Metadata Visualizer extension is now active (v1.0)');
+  logger.info('🚀 Salesforce Metadata Visualizer extension is now active');
   logger.info(`📅 Activation time: ${new Date().toISOString()}`);
   logger.info('========================================');
 
-  const visualizers = getAllVisualizers();
-  logger.info(`📦 Loaded ${visualizers.length} official visualizer(s) (bundled)`);
-
-  const visualizerContext = await initializeVisualizer(context, visualizers);
+  // Initialize framework (handles plugin discovery, loading, and manager creation)
+  const visualizerContext = await initializeVisualizer(context);
   pluginManager = visualizerContext.pluginManager;
   previewManager = visualizerContext.previewManager;
-  
+
+  // Always register the generic custom editor provider (it will fallback to text when disabled)
   if (!genericEditorDisposable) {
     const provider = new GenericEditorProvider(pluginManager);
     genericEditorDisposable = vscode.window.registerCustomEditorProvider(
@@ -135,8 +131,8 @@ function registerCommands(context: vscode.ExtensionContext) {
         logger.info('Reloading plugins...');
         // Dispose existing plugin manager
         pluginManager.dispose();
-        const visualizers = getAllVisualizers();
-        const visualizerContext = await initializeVisualizer(context, visualizers);
+        // Re-initialize framework
+        const visualizerContext = await initializeVisualizer(context);
         pluginManager = visualizerContext.pluginManager;
         previewManager = visualizerContext.previewManager;
         logger.success('Plugins reloaded successfully');
@@ -147,37 +143,22 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
-  // Commands: Switch between Easy and Pro modes
-  const switchToEasyMode = vscode.commands.registerCommand(
-    'salesforce-metadata.switchToEasyMode',
-    async () => {
-      const config = vscode.workspace.getConfiguration(undefined, null);
-      await config.update('salesforce-metadata-visualizer.mode', VisualizationMode.EASY_MODE, vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('✨ Switched to Easy Mode: Full-screen custom editors enabled.');
-    }
-  );
-
-  const switchToProMode = vscode.commands.registerCommand(
-    'salesforce-metadata.switchToProMode',
-    async () => {
-      const config = vscode.workspace.getConfiguration(undefined, null);
-      await config.update('salesforce-metadata-visualizer.mode', VisualizationMode.PRO_CODE, vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('⚡ Switched to Pro Code Mode: Text editor + side panel preview enabled.');
-    }
-  );
-
-  // Legacy commands for backward compatibility
+  // Commands: Enable/Disable editors and reset associations
   const enableEditors = vscode.commands.registerCommand(
     'salesforce-metadata.enableEditors',
     async () => {
-      await vscode.commands.executeCommand('salesforce-metadata.switchToEasyMode');
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', true, vscode.ConfigurationTarget.Workspace);
+      vscode.window.showInformationMessage('Salesforce custom editors enabled.');
     }
   );
 
   const disableEditors = vscode.commands.registerCommand(
     'salesforce-metadata.disableEditors',
     async () => {
-      await vscode.commands.executeCommand('salesforce-metadata.switchToProMode');
+      const config = vscode.workspace.getConfiguration(undefined, null);
+      await config.update('salesforce-metadata-visualizer.enableCustomEditors', false, vscode.ConfigurationTarget.Workspace);
+      vscode.window.showInformationMessage('Salesforce custom editors disabled.');
     }
   );
 
@@ -242,8 +223,6 @@ function registerCommands(context: vscode.ExtensionContext) {
     closePreviewCommand,
     reloadPluginsCommand,
     revealStorageCommand,
-    switchToEasyMode,
-    switchToProMode,
     enableEditors,
     disableEditors,
     openAsText

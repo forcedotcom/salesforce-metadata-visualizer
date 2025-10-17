@@ -6,8 +6,6 @@ dist
 # Dependencies
 node_modules
 .npm
-.yarn
-.pnpm-debug.log*
 
 # VS Code
 .vscode-test
@@ -88,10 +86,3 @@ docs/api
 *.seed
 *.pid.lock
 .eslintcache
-
-# LWR Preview
-# Template is in version control, runtime artifacts are ignored
-**/workspaceStorage/**/lwr-preview/
-lwr-preview-template/__lwr_cache__/
-lwr-preview-template/lwr-preview/
-lwr-preview-template/public/

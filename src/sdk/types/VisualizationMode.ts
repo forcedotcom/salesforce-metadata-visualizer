@@ -3,6 +3,12 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
+
+/**
+ * Visualization modes define how metadata visualizations are presented
+ *
+ */
+
 export enum VisualizationMode {
   /**
    * Pro Code: Split view with XML editor + visualization panel side-by-side

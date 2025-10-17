@@ -4,6 +4,12 @@
  * Licensed under the MIT License.
  **/
 
+/**
+ * Salesforce Metadata Visualizer Framework SDK
+ *
+ * Public API for building metadata visualizers
+ */
+
 // Export all contracts/interfaces
 export * from './contracts/IMetadataVisualizer';
 export * from './contracts/IMetadataParser';

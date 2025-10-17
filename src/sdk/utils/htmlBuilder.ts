@@ -3,6 +3,11 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
+
+/**
+ * HTML builder utility for creating visualizations
+ */
+
 export class HTMLBuilder {
   private html: string[] = [];
 

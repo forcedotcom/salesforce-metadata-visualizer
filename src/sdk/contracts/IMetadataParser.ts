@@ -3,6 +3,11 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
+
+/**
+ * Contract for parsing metadata files
+ */
+
 export interface IMetadataParser<TData> {
   /**
    * Parse a single metadata file

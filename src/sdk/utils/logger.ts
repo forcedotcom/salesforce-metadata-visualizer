@@ -3,6 +3,11 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
+
+/**
+ * Logger utility for plugins
+ */
+
 export class Logger {
   constructor(private prefix: string) {}
 

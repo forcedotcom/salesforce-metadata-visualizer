@@ -4,6 +4,16 @@
  * Licensed under the MIT License.
  **/
 
+/**
+ * Visualizer Initializer
+ *
+ * Provides high-level initialization API for the metadata visualizer framework.
+ * This encapsulates the plugin loading and registration logic,
+ * allowing consumers (standalone extension, Einstein GPT, etc.) to initialize
+ * the framework with a single function call.
+ *
+ */
+
 import * as vscode from 'vscode';
 import { PluginManager } from './PluginManager';
 import { PreviewManager } from './PreviewManager';

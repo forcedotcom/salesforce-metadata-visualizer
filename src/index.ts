@@ -4,6 +4,13 @@
  * Licensed under the MIT License.
  **/
 
+/**
+ * Salesforce Metadata Visualizer - Public API
+ *
+ * This module exports the core functionality of the Salesforce Metadata Visualizer
+ * for use as a library in other VS Code extensions.
+ */
+
 // Export core framework classes
 export { PluginManager } from './core/PluginManager';
 export { PreviewManager } from './core/PreviewManager';

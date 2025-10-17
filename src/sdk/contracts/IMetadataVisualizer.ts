@@ -88,6 +88,13 @@ export interface PluginMetadata {
   
   /** Tags for categorization */
   tags?: string[];
+  
+  /** 
+   * Priority for plugin selection when multiple plugins can handle the same file
+   * Higher values = higher priority
+   * Default: 0
+   */
+  priority?: number;
 }
 
 /**

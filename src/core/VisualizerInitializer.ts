@@ -13,6 +13,7 @@ import { PluginManager } from './PluginManager';
 import { PreviewManager } from './PreviewManager';
 import { Logger } from '../sdk/utils/logger';
 import { IMetadataVisualizer } from '../sdk/contracts/IMetadataVisualizer';
+import { getAllPlugins } from 'salesforce-metadata-visualizer-plugins';
 
 /**
  * Result of visualizer initialization
@@ -32,38 +33,38 @@ export interface VisualizerContext {
  * Initialize the metadata visualizer framework
  * 
  * This function handles the complete initialization flow:
- * 1. Creates PluginManager
- * 2. Registers all provided visualizers (statically imported)
- * 3. Creates PreviewManager
- * 4. Returns initialized context
+ * 1. Loads bundled plugins
+ * 2. Creates PluginManager
+ * 3. Registers all plugins
+ * 4. Creates PreviewManager
+ * 5. Returns initialized context
  * 
  * @param context - VS Code extension context
- * @param visualizers - Array of visualizer instances to register
  * @returns Initialized visualizer context with pluginManager and previewManager
  * 
  * @example
  * ```typescript
- * // In extension
- * import { getAllVisualizers } from 'salesforce-metadata-visualizer-plugins';
- * 
- * const visualizers = getAllVisualizers();
- * const visualizerContext = await initializeVisualizer(context, visualizers);
+ * const visualizerContext = await initializeVisualizer(context);
+ * console.log(`Loaded ${visualizerContext.visualizerCount} visualizers`);
  * ```
  */
 export async function initializeVisualizer(
-  context: vscode.ExtensionContext,
-  visualizers: IMetadataVisualizer[]
+  context: vscode.ExtensionContext
 ): Promise<VisualizerContext> {
   const logger = new Logger('VisualizerInitializer');
   
   logger.info('Initializing metadata visualizer framework...');
   
   try {
-    // Step 1: Create plugin manager
+    // Step 1: Load bundled plugins
+    const visualizers = getAllPlugins();
+    logger.info(`Loaded ${visualizers.length} bundled plugin(s)`);
+    
+    // Step 2: Create plugin manager
     const pluginManager = new PluginManager(context);
     
     if (visualizers.length === 0) {
-      logger.warn('⚠️  No visualizers provided.');
+      logger.warn('⚠️  No visualizers found.');
       vscode.window.showWarningMessage(
         'No metadata visualizers loaded. Check Output panel for details.'
       );
@@ -71,7 +72,7 @@ export async function initializeVisualizer(
       logger.info(`Registering ${visualizers.length} visualizer(s)...`);
     }
     
-    // Step 2: Register all visualizers
+    // Step 3: Register all visualizers
     let totalVisualizers = 0;
     for (const visualizer of visualizers) {
       await pluginManager.register(visualizer);
@@ -79,7 +80,7 @@ export async function initializeVisualizer(
       totalVisualizers++;
     }
     
-    // Step 3: Create preview manager
+    // Step 4: Create preview manager
     const previewManager = new PreviewManager(context, pluginManager);
     
     // Success!

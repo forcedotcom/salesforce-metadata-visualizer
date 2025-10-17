@@ -1,0 +1,51 @@
+# Files to exclude from npm package
+
+# Source files (only ship dist/)
+src/
+tsconfig.json
+webpack.config.js
+
+# Development files
+.vscode/
+.github/
+node_modules/
+
+# Build artifacts
+*.vsix
+*.tgz
+
+# Git files
+.git/
+.gitignore
+.gitattributes
+
+# Test files
+test/
+*.test.ts
+*.spec.ts
+**/__tests__/
+
+# Config files
+.eslintrc
+.eslintrc.*
+.prettierrc
+.prettierrc.*
+.editorconfig
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Documentation (keep README.md, exclude others)
+docs/
+*.md
+!README.md
+!CHANGELOG.md
+
+# Misc
+.DS_Store
+.env
+.env.*
+coverage/
+

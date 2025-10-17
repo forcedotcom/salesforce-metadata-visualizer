@@ -26,7 +26,7 @@ export interface IMetadataEditor<TData> {
   /**
    * Render editor UI
    */
-  renderEditor(data: TData, context: EditorContext): Promise<string>;
+  renderEditor(document: vscode.TextDocument, context: EditorContext): Promise<string>;
 
   /**
    * Validate changes before saving

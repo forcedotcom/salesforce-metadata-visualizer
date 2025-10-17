@@ -1,6 +1,8 @@
 /**
- * Logger utility for plugins
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 export class Logger {
   constructor(private prefix: string) {}
 
@@ -46,4 +48,3 @@ export class Logger {
     return new Logger(`${this.prefix}:${suffix}`);
   }
 }
-

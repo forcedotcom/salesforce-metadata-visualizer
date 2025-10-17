@@ -1,6 +1,8 @@
 /**
- * Contract for parsing metadata files
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 export interface IMetadataParser<TData> {
   /**
    * Parse a single metadata file
@@ -44,4 +46,3 @@ export interface ValidationWarning {
   message: string;
   severity: 'warning';
 }
-

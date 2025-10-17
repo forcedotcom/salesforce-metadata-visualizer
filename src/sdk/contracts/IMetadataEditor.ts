@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import { EditorContext } from '../types/VisualizationContext';
 import { IMetadataParser, ValidationResult } from './IMetadataParser';
@@ -7,7 +12,6 @@ import { IMetadataRenderer } from './IMetadataRenderer';
  * Contract for editing metadata (optional capability)
  */
 export interface IMetadataEditor<TData> extends vscode.CustomTextEditorProvider {
-
   /**
    * Parser for the metadata type
    */
@@ -50,7 +54,7 @@ export interface IMetadataEditor<TData> extends vscode.CustomTextEditorProvider 
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken
-  ): Promise<void> 
+  ): Promise<void>;
 }
 
 /**
@@ -62,4 +66,3 @@ export interface EditHistoryEntry {
   changes: string;
   filePath: string;
 }
-

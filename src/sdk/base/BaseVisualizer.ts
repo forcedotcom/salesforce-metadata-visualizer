@@ -1,5 +1,15 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
-import { IMetadataVisualizer, PluginMetadata, WebviewMessage, VisualizerAction } from '../contracts/IMetadataVisualizer';
+import {
+  IMetadataVisualizer,
+  PluginMetadata,
+  WebviewMessage,
+  VisualizerAction,
+} from '../contracts/IMetadataVisualizer';
 import { IMetadataParser } from '../contracts/IMetadataParser';
 import { IMetadataRenderer } from '../contracts/IMetadataRenderer';
 import { IMetadataEditor } from '../contracts/IMetadataEditor';
@@ -47,7 +57,7 @@ export abstract class BaseVisualizer<TData> implements IMetadataVisualizer<TData
    * Default implementation checks file patterns
    */
   canHandle(filePath: string): boolean {
-    return this.metadata.filePatterns.some(pattern => filePath.endsWith(pattern));
+    return this.metadata.filePatterns.some((pattern) => filePath.endsWith(pattern));
   }
 
   /**
@@ -78,4 +88,3 @@ export abstract class BaseVisualizer<TData> implements IMetadataVisualizer<TData
     return this.context;
   }
 }
-

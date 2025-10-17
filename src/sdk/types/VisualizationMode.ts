@@ -1,7 +1,8 @@
 /**
- * Visualization modes define how metadata visualizations are presented
- *
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 export enum VisualizationMode {
   /**
    * Pro Code: Split view with XML editor + visualization panel side-by-side
@@ -10,12 +11,12 @@ export enum VisualizationMode {
    * Layout: Side panel (ViewColumn.Beside)
    */
   PRO_CODE = 'proCode',
-  
+
   /**
    * Easy Mode: Full-screen custom editor with immersive visual editing
    * Target Audience: Low-code users, admins who prefer visual interfaces
    * Use Case: Visual editing without dealing with XML directly
    * Layout: Custom editor replacing text editor (ViewColumn.Active)
    */
-  EASY_MODE = 'easyMode'
+  EASY_MODE = 'easyMode',
 }

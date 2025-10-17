@@ -1,6 +1,8 @@
 /**
- * Mock implementation of VSCode API for unit testing
- */
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 
 export const Uri = {
   file: (path: string) => ({ fsPath: path, scheme: 'file', path }),

@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 import { HTMLBuilder } from '../utils/htmlBuilder';
@@ -18,7 +23,11 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Render the visualization
    * Implement this method in your renderer
    */
-  abstract render(data: TData, context: VisualizationContext, options?: RenderOptions): Promise<string>;
+  abstract render(
+    data: TData,
+    context: VisualizationContext,
+    options?: RenderOptions
+  ): Promise<string>;
 
   /**
    * Get available view modes
@@ -135,4 +144,3 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     `;
   }
 }
-

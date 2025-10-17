@@ -98,9 +98,7 @@ export class WebviewHost {
   /**
    * Register message handler
    */
-  public onDidReceiveMessage(
-    handler: (message: unknown) => Promise<void> | void
-  ): vscode.Disposable {
+  public onDidReceiveMessage(handler: (message: any) => Promise<void> | void): vscode.Disposable {
     const disposable = this.panel.webview.onDidReceiveMessage(
       async (message) => {
         try {
@@ -118,7 +116,7 @@ export class WebviewHost {
   /**
    * Post message to webview
    */
-  public postMessage(message: unknown): Thenable<boolean> {
+  public postMessage(message: any): Thenable<boolean> {
     return this.panel.webview.postMessage(message);
   }
 

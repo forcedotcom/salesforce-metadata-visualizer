@@ -9,6 +9,7 @@ export * from './contracts/IMetadataVisualizer';
 export * from './contracts/IMetadataParser';
 export * from './contracts/IMetadataRenderer';
 export * from './contracts/IMetadataEditor';
+export * from './contracts/IMetadataApi';
 
 // Export base classes
 export * from './base/BaseVisualizer';

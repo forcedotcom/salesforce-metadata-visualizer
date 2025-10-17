@@ -6,7 +6,7 @@ import { IMetadataRenderer } from './IMetadataRenderer';
 /**
  * Contract for editing metadata (optional capability)
  */
-export interface IMetadataEditor<TData> extends vscode.CustomTextEditorProvider {
+export interface IMetadataEditor<TData> {
 
   /**
    * Parser for the metadata type
@@ -42,15 +42,6 @@ export interface IMetadataEditor<TData> extends vscode.CustomTextEditorProvider 
    * Get edit history (optional)
    */
   getEditHistory?(filePath: string): Promise<EditHistoryEntry[]>;
-
-  /**
-   * Called when the custom editor is opened
-   */
-  resolveCustomTextEditor(
-    document: vscode.TextDocument,
-    webviewPanel: vscode.WebviewPanel,
-    _token: vscode.CancellationToken
-  ): Promise<void> 
 }
 
 /**

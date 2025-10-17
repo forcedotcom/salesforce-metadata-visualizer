@@ -6,13 +6,14 @@ import { Logger } from './sdk/utils/logger';
 import { GenericEditorProvider } from './core/GenericEditorProvider';
 import { VisualizationMode } from './sdk/types/VisualizationMode';
 import { getAllVisualizers } from 'salesforce-metadata-visualizer-plugins';
+import { IMetadataApi, IMetadataVisualizer } from './sdk';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
 let logger: Logger;
 let genericEditorDisposable: vscode.Disposable | undefined;
 
-export async function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   logger = new Logger('Extension');
   logger.info('========================================');
   logger.info('🚀 Salesforce Metadata Visualizer extension is now active (v1.0)');
@@ -25,22 +26,15 @@ export async function activate(context: vscode.ExtensionContext) {
   const visualizerContext = await initializeVisualizer(context, visualizers);
   pluginManager = visualizerContext.pluginManager;
   previewManager = visualizerContext.previewManager;
-
-  // Register custom editor only for PermissionSet (only if enabled)
-  const config = vscode.workspace.getConfiguration(undefined, null);
-  const enableCustomEditors = config.get<boolean>('salesforce-metadata-visualizer.enableCustomEditors', false);
   
-  if (enableCustomEditors && !genericEditorDisposable) {
-    const permissionSetPlugin = pluginManager.getAllPlugins().find(p => p.metadata.id === 'permissionset');
-    if (permissionSetPlugin?.editor) {
-      genericEditorDisposable = vscode.window.registerCustomEditorProvider(
-        'salesforce.permissionSetEditor',
-        permissionSetPlugin.editor as any,
-        { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }
-      );
-      context.subscriptions.push(genericEditorDisposable);
-      logger.info('✅ Registered PermissionSet custom editor');
-    }
+  if (!genericEditorDisposable) {
+    const provider = new GenericEditorProvider(pluginManager);
+    genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+      'salesforce.metadataEditor',
+      provider,
+      { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }
+    );
+    context.subscriptions.push(genericEditorDisposable);
   }
 
   // Register commands
@@ -55,6 +49,18 @@ export async function activate(context: vscode.ExtensionContext) {
   pluginManager.getAllPlugins().forEach(plugin => {
     logger.info(`  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`);
   });
+
+  // Return API for external extensions
+  return {
+    register: async (visualizer: IMetadataVisualizer) => {
+      await pluginManager.register(visualizer);
+      logger.info(`✅ External visualizer registered: ${visualizer.metadata.name}`);
+    },
+    unregister: (pluginId: string) => {
+      pluginManager.unregister(pluginId);
+      logger.info(`✅ External visualizer unregistered: ${pluginId}`);
+    }
+  } as IMetadataApi;
 }
 
 /**

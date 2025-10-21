@@ -17,6 +17,7 @@ export default tseslint.config(
       'node_modules/**',
       'webpack.config.js',
       'coverage/**',
+      '**/__mocks__/**',
     ],
   },
 
@@ -26,7 +27,7 @@ export default tseslint.config(
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        project: './tsconfig.json',
+        projectService: true,
         ecmaVersion: 2020,
         sourceType: 'module',
       },

@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import { XMLParser } from 'fast-xml-parser';
 
 /**
@@ -12,7 +17,7 @@ export class SalesforceXMLParser {
       attributeNamePrefix: '@_',
       textNodeName: '#text',
       parseAttributeValue: true,
-      trimValues: true
+      trimValues: true,
     });
   }
 
@@ -28,7 +33,9 @@ export class SalesforceXMLParser {
    * Useful for handling optional arrays in XML
    */
   static arrayify<T>(value: T | T[] | undefined): T[] {
-    if (value === undefined) return [];
+    if (value === undefined) {
+      return [];
+    }
     return Array.isArray(value) ? value : [value];
   }
 
@@ -36,8 +43,12 @@ export class SalesforceXMLParser {
    * Get text content from XML element
    */
   static getText(element: any): string {
-    if (typeof element === 'string') return element;
-    if (element && element['#text']) return element['#text'];
+    if (typeof element === 'string') {
+      return element;
+    }
+    if (element && element['#text']) {
+      return element['#text'];
+    }
     return '';
   }
 
@@ -48,4 +59,3 @@ export class SalesforceXMLParser {
     return element !== undefined && element !== null && element !== '';
   }
 }
-

@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import { Logger } from '../sdk/utils/logger';
 
@@ -44,7 +49,7 @@ export class WebviewHost {
         enableScripts: true,
         retainContextWhenHidden: panelOptions?.retainContextWhenHidden ?? true,
         localResourceRoots: [extensionUri],
-        ...panelOptions
+        ...panelOptions,
       }
     );
 
@@ -93,9 +98,7 @@ export class WebviewHost {
   /**
    * Register message handler
    */
-  public onDidReceiveMessage(
-    handler: (message: any) => Promise<void> | void
-  ): vscode.Disposable {
+  public onDidReceiveMessage(handler: (message: any) => Promise<void> | void): vscode.Disposable {
     const disposable = this.panel.webview.onDidReceiveMessage(
       async (message) => {
         try {
@@ -327,9 +330,8 @@ export class WebviewHost {
       '<': '&lt;',
       '>': '&gt;',
       '"': '&quot;',
-      "'": '&#039;'
+      "'": '&#039;',
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 }
-

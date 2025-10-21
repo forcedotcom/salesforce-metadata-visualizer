@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { VisualizationContext } from '../sdk/types/VisualizationContext';
@@ -91,7 +96,7 @@ export class PreviewManager {
         extensionContext: this.context,
         theme: VSCodeHelpers.getCurrentTheme(),
         config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer'),
-        mode
+        mode,
       };
 
       // 1. Generate visualization from plugin
@@ -102,20 +107,22 @@ export class PreviewManager {
       let completeHTML: string;
       const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
       const hasGetScripts = typeof plugin.renderer.getScripts === 'function';
-      
+
       if (hasGetStyles && hasGetScripts) {
         // Plugin supports split rendering - use mode wrapping
         this.logger.debug('Plugin supports split rendering, applying mode chrome...');
-        
+
         const pluginContent = pluginHTML; // Content from render()
         const pluginCss = plugin.renderer.getStyles!();
         const pluginScripts = plugin.renderer.getScripts!();
-        
-        this.logger.debug(`Plugin provides ${pluginCss.length} bytes of CSS and ${pluginScripts.length} bytes of JavaScript`);
-        
+
+        this.logger.debug(
+          `Plugin provides ${pluginCss.length} bytes of CSS and ${pluginScripts.length} bytes of JavaScript`
+        );
+
         // Get the mode implementation
         const modeImpl = VisualizerModeFactory.getMode(mode);
-        
+
         // Apply mode-specific chrome around plugin content
         const chromeOptions: ChromeOptions = {
           theme: vizContext.theme,
@@ -125,7 +132,7 @@ export class PreviewManager {
           extensionResourceUri: extensionUri,
           enableModeToggle: false,
           customCss: pluginCss,
-          customScripts: pluginScripts
+          customScripts: pluginScripts,
         };
         completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
       } else {
@@ -148,7 +155,7 @@ export class PreviewManager {
               host.postMessage({
                 command: 'response',
                 requestId: message.payload?.requestId,
-                data: response
+                data: response,
               });
             }
           }
@@ -157,13 +164,12 @@ export class PreviewManager {
           host.postMessage({
             command: 'error',
             requestId: message.payload?.requestId,
-            error: error instanceof Error ? error.message : String(error)
+            error: error instanceof Error ? error.message : String(error),
           });
         }
       });
 
       this.logger.success('Preview shown successfully');
-
     } catch (error) {
       this.logger.error(`Error in plugin ${plugin.metadata.id}:`, error);
       VSCodeHelpers.showError(
@@ -207,4 +213,3 @@ export class PreviewManager {
     }
   }
 }
-

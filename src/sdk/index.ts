@@ -1,6 +1,12 @@
 /**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
+
+/**
  * Salesforce Metadata Visualizer Framework SDK
- * 
+ *
  * Public API for building metadata visualizers
  */
 

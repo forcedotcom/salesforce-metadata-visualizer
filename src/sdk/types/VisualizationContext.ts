@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import { VisualizationMode } from './VisualizationMode';
 
@@ -28,10 +33,10 @@ export interface VisualizationContext {
 
   /** Workspace configuration */
   config: vscode.WorkspaceConfiguration;
-  
-  /** 
+
+  /**
    * Current rendering mode
-   * 
+   *
    * @see {@link VisualizationMode}
    */
   mode: VisualizationMode;

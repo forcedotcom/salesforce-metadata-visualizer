@@ -1,14 +1,19 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 
 /**
  * PRO_CODE mode implementation
- * 
+ *
  * Target: Pro-code developers who work with XML
  * Layout: Compact side panel with minimal chrome
  * ViewColumn: Beside (doesn't replace editor)
- * 
+ *
  * Characteristics:
  * - Minimal chrome for maximum content space
  * - Lightweight (doesn't retain state)
@@ -16,10 +21,9 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  * - Clean, distraction-free visualization
  */
 export class ProCodeVisualizerMode implements IVisualizerMode {
-  
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
     const { theme, pluginName, customCss, customScripts } = options;
-    
+
     return `
       <!DOCTYPE html>
       <html lang="en" data-mode="pro-code" data-theme="${theme}">
@@ -46,18 +50,18 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
       </html>
     `;
   }
-  
+
   getViewColumn(): vscode.ViewColumn {
-    return vscode.ViewColumn.Beside;  // Side panel
+    return vscode.ViewColumn.Beside; // Side panel
   }
-  
+
   getPanelOptions(): vscode.WebviewPanelOptions {
     return {
-      retainContextWhenHidden: false,  // Lightweight, don't keep state
-      enableFindWidget: true
+      retainContextWhenHidden: false, // Lightweight, don't keep state
+      enableFindWidget: true,
     };
   }
-  
+
   getStyles(): string {
     return `
       * {
@@ -80,7 +84,7 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
       }
     `;
   }
-  
+
   getScripts(): string {
     return `
       function switchMode(mode) {
@@ -91,4 +95,3 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
     `;
   }
 }
-

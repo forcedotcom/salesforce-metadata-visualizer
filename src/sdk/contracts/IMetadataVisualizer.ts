@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 import { IMetadataParser } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
@@ -67,29 +72,29 @@ export interface IMetadataVisualizer<TData = any> {
 export interface PluginMetadata {
   /** Unique identifier (e.g., 'salesforce.object') */
   id: string;
-  
+
   /** Display name */
   name: string;
-  
+
   /** Version (semver) */
   version: string;
-  
+
   /** Description */
   description?: string;
-  
+
   /** Team/author */
   author: string;
-  
+
   /** File patterns this plugin handles */
   filePatterns: string[];
-  
+
   /** Icon for the visualizer */
   icon?: string;
-  
+
   /** Tags for categorization */
   tags?: string[];
-  
-  /** 
+
+  /**
    * Priority for plugin selection when multiple plugins can handle the same file
    * Higher values = higher priority
    * Default: 0
@@ -115,4 +120,3 @@ export interface VisualizerAction {
   tooltip?: string;
   handler: () => Promise<void>;
 }
-

@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as vscode from 'vscode';
 
 /**
@@ -64,9 +69,11 @@ export class VSCodeHelpers {
   /**
    * Open file in editor
    */
-  static async openFile(uri: vscode.Uri, viewColumn?: vscode.ViewColumn): Promise<vscode.TextEditor> {
+  static async openFile(
+    uri: vscode.Uri,
+    viewColumn?: vscode.ViewColumn
+  ): Promise<vscode.TextEditor> {
     const document = await vscode.workspace.openTextDocument(uri);
     return await vscode.window.showTextDocument(document, viewColumn);
   }
 }
-

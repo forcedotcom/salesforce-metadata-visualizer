@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
 import * as fs from 'fs';
 import { IMetadataParser, ValidationResult } from '../contracts/IMetadataParser';
 import { SalesforceXMLParser } from '../utils/xmlParser';
@@ -61,4 +66,3 @@ export abstract class BaseParser<TData> implements IMetadataParser<TData> {
     return fs.existsSync(filePath);
   }
 }
-

@@ -1,6 +1,13 @@
 /**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
+
+/**
  * HTML builder utility for creating visualizations
  */
+
 export class HTMLBuilder {
   private html: string[] = [];
 
@@ -16,8 +23,11 @@ export class HTMLBuilder {
    * Append an HTML element
    */
   appendElement(tag: string, content: string, attributes?: Record<string, string>): this {
-    const attrs = attributes 
-      ? ' ' + Object.entries(attributes).map(([k, v]) => `${k}="${this.escapeHtml(v)}"`).join(' ')
+    const attrs = attributes
+      ? ' ' +
+        Object.entries(attributes)
+          .map(([k, v]) => `${k}="${this.escapeHtml(v)}"`)
+          .join(' ')
       : '';
     this.html.push(`<${tag}${attrs}>${content}</${tag}>`);
     return this;
@@ -68,7 +78,7 @@ export class HTMLBuilder {
       '<': '&lt;',
       '>': '&gt;',
       '"': '&quot;',
-      "'": '&#039;'
+      "'": '&#039;',
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
   }
@@ -99,4 +109,3 @@ export class HTMLBuilder {
     `;
   }
 }
-

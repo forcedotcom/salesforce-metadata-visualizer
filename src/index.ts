@@ -1,6 +1,12 @@
 /**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
+
+/**
  * Salesforce Metadata Visualizer - Public API
- * 
+ *
  * This module exports the core functionality of the Salesforce Metadata Visualizer
  * for use as a library in other VS Code extensions.
  */

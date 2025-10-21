@@ -5,7 +5,6 @@ coverage/
 *.log
 *.map
 package-lock.json
-lwr-preview-template/
 .vscode-test/
 .husky/
 

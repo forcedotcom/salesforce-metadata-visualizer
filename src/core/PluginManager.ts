@@ -78,7 +78,7 @@ export class PluginManager {
 
   /**
    * Find the best plugin that can handle the given file
-   * Returns the first matching plugin based on registration order
+   * Returns the plugin with highest priority, or first matching if priorities are equal
    */
   findPluginForFile(filePath: string): IMetadataVisualizer | undefined {
     const candidates = Array.from(this.plugins.values()).filter((plugin) => {
@@ -90,21 +90,32 @@ export class PluginManager {
       }
     });
 
-    if (candidates.length > 0) {
-      const selected = candidates[0];
-      this.logger.debug(`Selected ${selected.metadata.id} for ${filePath}`);
-
-      // Log warning if multiple plugins match (helps debugging)
-      if (candidates.length > 1) {
-        this.logger.warn(
-          `Multiple plugins can handle ${filePath}: ${candidates.map((c) => c.metadata.id).join(', ')} - using first registered`
-        );
-      }
-
-      return selected;
+    if (candidates.length === 0) {
+      return undefined;
     }
 
-    return undefined;
+    // Sort by priority (higher priority first), maintaining registration order for equal priorities
+    const sorted = candidates.sort((a, b) => {
+      const priorityA = a.metadata.priority ?? 0;
+      const priorityB = b.metadata.priority ?? 0;
+      return priorityB - priorityA; // Higher priority comes first
+    });
+
+    const selected = sorted[0];
+    this.logger.debug(
+      `Selected ${selected.metadata.id} (priority: ${selected.metadata.priority ?? 0}) for ${filePath}`
+    );
+
+    // Log info if multiple plugins match (helps debugging)
+    if (candidates.length > 1) {
+      this.logger.info(
+        `Multiple plugins can handle ${filePath}: ${candidates
+          .map((c) => `${c.metadata.id} (priority: ${c.metadata.priority ?? 0})`)
+          .join(', ')} - selected highest priority`
+      );
+    }
+
+    return selected;
   }
 
   /**

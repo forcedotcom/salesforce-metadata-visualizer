@@ -9,13 +9,14 @@ import { PreviewManager } from './core/PreviewManager';
 import { initializeVisualizer } from './core/VisualizerInitializer';
 import { Logger } from './sdk/utils/logger';
 import { GenericEditorProvider } from './core/GenericEditorProvider';
+import { IMetadataApi, IMetadataVisualizer } from './sdk';
 
 let pluginManager: PluginManager;
 let previewManager: PreviewManager;
 let logger: Logger;
 let genericEditorDisposable: vscode.Disposable | undefined;
 
-export async function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   logger = new Logger('Extension');
   logger.info('========================================');
   logger.info('🚀 Salesforce Metadata Visualizer extension is now active');
@@ -55,6 +56,18 @@ export async function activate(context: vscode.ExtensionContext) {
       `  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
     );
   });
+
+  // Return API for external extensions
+  return {
+    register: async (visualizer: IMetadataVisualizer) => {
+      await pluginManager.register(visualizer);
+      logger.info(`✅ External visualizer registered: ${visualizer.metadata.name}`);
+    },
+    unregister: (pluginId: string) => {
+      pluginManager.unregister(pluginId);
+      logger.info(`✅ External visualizer unregistered: ${pluginId}`);
+    },
+  } as IMetadataApi;
 }
 
 /**

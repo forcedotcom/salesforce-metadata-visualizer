@@ -16,7 +16,6 @@ export default tseslint.config(
       'dist/**',
       'node_modules/**',
       'webpack.config.js',
-      'lwr-preview-template/**',
       'coverage/**',
     ],
   },

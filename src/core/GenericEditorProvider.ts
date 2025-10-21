@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { PluginManager } from './PluginManager';
 import { VisualizationMode } from '../sdk/types/VisualizationMode';
+import { EditorContext } from '../sdk';
 
 export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
   private pluginManager: PluginManager;
@@ -24,13 +25,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
     // Pro Code Mode: Let file open as text, dispose this custom editor, PreviewManager will show side panel
     if (mode === VisualizationMode.PRO_CODE) {
-      webviewPanel.dispose();
-      // Open as text editor in the background
-      await vscode.window.showTextDocument(document.uri, {
-        preview: false,
-        viewColumn: vscode.ViewColumn.One,
-        preserveFocus: false,
-      });
+      await this.openAsTextEditor(document, webviewPanel);
       return;
     }
 
@@ -39,29 +34,28 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
     if (!plugin || !plugin.editor) {
       // No custom editor available, open as text + side panel
-      webviewPanel.dispose();
-      await vscode.window.showTextDocument(document.uri, {
-        preview: false,
-        viewColumn: vscode.ViewColumn.One,
-        preserveFocus: false,
-      });
+      await this.openAsTextEditor(document, webviewPanel);
       return;
     }
 
     const editor = plugin.editor;
 
-    if (editor && typeof editor.resolveCustomTextEditor === 'function') {
+    if (
+      editor &&
+      typeof editor.renderEditor === 'function' &&
+      this.getEnableCustomEditorsSetting()
+    ) {
       try {
-        return await editor.resolveCustomTextEditor(document, webviewPanel, _token);
+        const renderedHtml = await editor.renderEditor(document, {} as EditorContext);
+
+        if (renderedHtml && renderedHtml.trim()) {
+          webviewPanel.webview.html = renderedHtml;
+          return; // Success - don't fallback
+        }
       } catch (error) {
         console.error('[GenericEditorProvider] Error in custom editor:', error);
         // Fallback to text editor
-        webviewPanel.dispose();
-        await vscode.window.showTextDocument(document.uri, {
-          preview: false,
-          viewColumn: vscode.ViewColumn.One,
-          preserveFocus: false,
-        });
+        await this.openAsTextEditor(document, webviewPanel);
         vscode.window.showErrorMessage(
           `Custom editor error: ${error instanceof Error ? error.message : String(error)}`
         );
@@ -70,12 +64,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     }
 
     // Fallback to text editor if editor doesn't implement the interface
-    webviewPanel.dispose();
-    await vscode.window.showTextDocument(document.uri, {
-      preview: false,
-      viewColumn: vscode.ViewColumn.One,
-      preserveFocus: false,
-    });
+    await this.openAsTextEditor(document, webviewPanel);
   }
 
   private getMode(): VisualizationMode {
@@ -87,5 +76,33 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     return mode === VisualizationMode.EASY_MODE
       ? VisualizationMode.EASY_MODE
       : VisualizationMode.PRO_CODE;
+  }
+
+  private async openAsTextEditor(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel
+  ): Promise<void> {
+    try {
+      vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+      await vscode.window.showTextDocument(document.uri, {
+        preview: true,
+        viewColumn: vscode.ViewColumn.Active,
+      });
+      webviewPanel.dispose();
+    } catch (error) {
+      console.error('[GenericEditorProvider] Failed to fallback to text editor:', error);
+      vscode.window.showErrorMessage(
+        `Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  private getEnableCustomEditorsSetting(): boolean {
+    const config = vscode.workspace.getConfiguration(undefined, null);
+    const setting = config.get<boolean>(
+      'salesforce-metadata-visualizer.enableCustomEditors',
+      false
+    );
+    return !!setting;
   }
 }

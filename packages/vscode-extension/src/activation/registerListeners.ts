@@ -6,6 +6,25 @@
 
 import * as vscode from 'vscode';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { VisualizationMode } from '../types/VisualizationMode';
+
+/**
+ * Tracking state for listener (needs to be module-level to allow reset from commands)
+ */
+let debounceTimer: NodeJS.Timeout | undefined;
+let lastProcessedFile: string | undefined;
+
+/**
+ * Reset the last processed file tracking
+ * Called when explicitly triggering visualization (e.g., mode switch)
+ */
+export function resetFileTracking(): void {
+  lastProcessedFile = undefined;
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = undefined;
+  }
+}
 
 /**
  * Register event listeners for automatic preview updates
@@ -16,8 +35,15 @@ export function registerListeners(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
-  let debounceTimer: NodeJS.Timeout | undefined;
-  let lastProcessedFile: string | undefined;
+
+  /**
+   * Check if we're in Easy Mode
+   */
+  function isEasyMode(): boolean {
+    const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+    return mode === VisualizationMode.EASY_MODE;
+  }
 
   // Auto-show preview when switching to supported files
   const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(
@@ -38,6 +64,13 @@ export function registerListeners(
         return;
       }
 
+      // In Easy Mode, custom editor handles visualization - don't show side panel
+      if (isEasyMode() && engine.canVisualize(filePath)) {
+        lastProcessedFile = filePath;
+        return;
+      }
+
+      // Pro Code Mode: Show side panel preview
       if (engine.canVisualize(filePath)) {
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
@@ -59,6 +92,13 @@ export function registerListeners(
       if (!editor) {
         return;
       }
+      
+      // In Easy Mode, custom editor handles its own refresh - don't show side panel
+      if (isEasyMode() && engine.canVisualize(document.fileName)) {
+        return;
+      }
+      
+      // Pro Code Mode: Refresh side panel preview
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }

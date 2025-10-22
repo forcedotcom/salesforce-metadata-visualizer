@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
+import { VisualizerActionConfig } from './IMetadataVisualizer';
 
 /**
  * Contract for rendering metadata visualizations
@@ -38,6 +39,17 @@ export interface IMetadataRenderer<TData> {
    * Get JavaScript for interactivity
    */
   getScripts?(): string;
+
+
+  /**
+   * Get actions to display for this visualization
+   * Actions are mode-aware and can be placed in header or footer
+   * 
+   * @param data The parsed metadata
+   * @param context Visualization context including mode, theme, file info
+   * @returns Action configuration with header and footer actions
+   */
+  getActions?(data: TData, context: VisualizationContext): VisualizerActionConfig;
 }
 
 /**

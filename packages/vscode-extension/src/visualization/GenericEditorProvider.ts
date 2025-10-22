@@ -32,18 +32,15 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     const plugin = this.pluginManager.findPluginForFile(filePath);
 
     if (!plugin || !plugin.editor) {
-      // No custom editor available, open as text + side panel
-      await this.openAsTextEditor(document, webviewPanel);
+      // No custom editor available - fallback to Pro Code mode (text + side panel)
+      await this.openAsTextEditorWithVisualization(document, webviewPanel);
       return;
     }
 
     const editor = plugin.editor;
 
-    if (
-      editor &&
-      typeof editor.renderEditor === 'function' &&
-      this.getEnableCustomEditorsSetting()
-    ) {
+    // In Easy Mode, attempt to render custom editor if plugin supports it
+    if (editor && typeof editor.renderEditor === 'function') {
       try {
         // Convert VS Code TextDocument to platform-agnostic DocumentContent
         const documentContent = {
@@ -61,17 +58,17 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         }
       } catch (error) {
         console.error('[GenericEditorProvider] Error in custom editor:', error);
-        // Fallback to text editor
-        await this.openAsTextEditor(document, webviewPanel);
+        // Fallback to Pro Code mode (text + side panel)
+        await this.openAsTextEditorWithVisualization(document, webviewPanel);
         vscode.window.showErrorMessage(
-          `Custom editor error: ${error instanceof Error ? error.message : String(error)}`
+          `Custom editor error, falling back to Pro Code mode: ${error instanceof Error ? error.message : String(error)}`
         );
         return;
       }
     }
 
-    // Fallback to text editor if editor doesn't implement the interface
-    await this.openAsTextEditor(document, webviewPanel);
+    // Fallback to Pro Code mode if editor doesn't implement the interface
+    await this.openAsTextEditorWithVisualization(document, webviewPanel);
   }
 
   private getMode(): VisualizationMode {
@@ -109,12 +106,36 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private getEnableCustomEditorsSetting(): boolean {
-    const config = vscode.workspace.getConfiguration(undefined, null);
-    const setting = config.get<boolean>(
-      'salesforce-metadata-visualizer.enableCustomEditors',
-      false
-    );
-    return !!setting;
+  /**
+   * Open as text editor AND trigger side panel visualization (Pro Code mode fallback)
+   */
+  private async openAsTextEditorWithVisualization(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel
+  ): Promise<void> {
+    try {
+      await vscode.window.showTextDocument(document.uri, {
+        preview: false,
+        viewColumn: vscode.ViewColumn.One,
+        preserveFocus: false,
+      });
+
+      // Dispose custom editor webview
+      setTimeout(() => {
+        webviewPanel.dispose();
+      }, 100);
+
+      // Trigger side panel visualization via command
+      // This ensures Pro Code mode behavior (text + side panel) as fallback
+      setTimeout(() => {
+        vscode.commands.executeCommand('salesforce-metadata.showVisualizer');
+      }, 200);
+    } catch (error) {
+      console.error('[GenericEditorProvider] Failed to open with visualization:', error);
+      webviewPanel.dispose();
+      vscode.window.showErrorMessage(
+        `Failed to open file with visualization: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 }

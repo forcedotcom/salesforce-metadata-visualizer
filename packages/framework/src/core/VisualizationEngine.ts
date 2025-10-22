@@ -6,6 +6,21 @@
 
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
+import { IMetadataVisualizer, ValidationResult } from '../sdk';
+
+/**
+ * Result of visualization process
+ */
+export interface VisualizationResult<T = any> {
+  /** The plugin that handled the visualization */
+  plugin: IMetadataVisualizer<T>;
+  /** Parsed metadata data */
+  data: T;
+  /** Validation result (if validation was performed) */
+  validation?: ValidationResult;
+  /** File path that was visualized */
+  filePath: string;
+}
 
 /**
  * Main visualization engine
@@ -20,7 +35,8 @@ import { PluginManager } from './PluginManager';
  * const engine = new VisualizationEngine(context, pluginManager);
  *
  * // Visualize a file
- * await engine.visualize('/path/to/file.object-meta.xml');
+ * const result = await engine.visualize('/path/to/file.object-meta.xml');
+ * console.log(result.plugin.metadata.name, result.data);
  * ```
  */
 export class VisualizationEngine {
@@ -36,11 +52,13 @@ export class VisualizationEngine {
   /**
    * Visualize a metadata file
    *
-   * Finds the appropriate plugin and generates visualization
+   * Finds the appropriate plugin, parses, and validates metadata.
+   * Returns the result for platform-specific rendering.
    *
    * @param filePath - Path to the metadata file
+   * @returns Visualization result with parsed data and plugin info
    */
-  async visualize(filePath: string): Promise<void> {
+  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
@@ -60,8 +78,9 @@ export class VisualizationEngine {
       const data = await plugin.parser.parse(filePath);
 
       // Validate if validator is provided
+      let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
-        const validation = plugin.parser.validate(data);
+        validation = plugin.parser.validate(data);
         if (!validation.valid) {
           logger.warn('Validation errors found:', validation.errors);
         }
@@ -70,13 +89,15 @@ export class VisualizationEngine {
         }
       }
 
-      // Platform-specific rendering will be handled by the platform adapter
-      // For now, we just ensure the data is parsed and validated
       logger.success('Metadata parsed and validated successfully');
 
-      // TODO: Platform-specific visualization rendering
-      // This will be implemented by platform adapters (e.g., VSCodeVisualizationEngine)
-      // that extend this base class
+      // Return result for platform-specific rendering
+      return {
+        plugin: plugin as IMetadataVisualizer<T>,
+        data: data as T,
+        validation,
+        filePath,
+      };
     } catch (error) {
       logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;

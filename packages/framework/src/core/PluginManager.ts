@@ -22,6 +22,152 @@ export class PluginManager {
   }
 
   /**
+   * Load plugins from platform provider
+   *
+   * Framework is responsible for:
+   * - Getting plugins from platform provider
+   * - Validating plugin structure
+   * - Checking if plugins are enabled in config
+   * - Initializing plugins with context
+   * - Registering plugins
+   * - Error handling and logging
+   * - Lifecycle management
+   *
+   * Platform is responsible for:
+   * - Providing plugin instances (via IPluginProvider)
+   *
+   * @returns Number of successfully loaded plugins
+   */
+  async loadPlugins(): Promise<number> {
+    const logger = this.context.logger.createChild('PluginManager');
+
+    try {
+      // 1. Get plugins from platform provider (platform-specific)
+      logger.info('Loading plugins from platform provider...');
+      const plugins = this.context.pluginProvider.getPlugins();
+
+      if (!plugins || plugins.length === 0) {
+        logger.warn('No plugins provided by platform');
+        return 0;
+      }
+
+      logger.info(`Received ${plugins.length} plugin(s) from provider`);
+
+      // 2. Validate, initialize, and register plugins (framework logic)
+      let loadedCount = 0;
+      const errors: Array<{ pluginId: string; error: string }> = [];
+
+      for (const pluginCandidate of plugins) {
+        try {
+          // Validate plugin structure
+          if (!this.validatePlugin(pluginCandidate)) {
+            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
+            logger.warn(`Invalid plugin structure: ${id}`);
+            errors.push({ pluginId: id, error: 'Invalid plugin structure' });
+            continue;
+          }
+
+          // TypeScript now knows pluginCandidate is IMetadataVisualizer
+          const plugin = pluginCandidate;
+
+          // Check if enabled in config
+          if (!this.isPluginEnabled(plugin.metadata.id)) {
+            logger.info(`Plugin ${plugin.metadata.id} is disabled in settings`);
+            continue;
+          }
+
+          // Check for duplicate
+          if (this.plugins.has(plugin.metadata.id)) {
+            logger.warn(`Plugin ${plugin.metadata.id} is already registered, skipping`);
+            continue;
+          }
+
+          // Initialize with platform context
+          if (plugin.initialize) {
+            await plugin.initialize(this.context);
+          }
+
+          // Register in map
+          this.plugins.set(plugin.metadata.id, plugin);
+
+          loadedCount++;
+          logger.success(
+            `✅ Loaded: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
+          );
+        } catch (error) {
+          const pluginId = (pluginCandidate as any)?.metadata?.id || 'unknown';
+          const errorMsg = error instanceof Error ? error.message : String(error);
+          logger.error(`Failed to load plugin ${pluginId}: ${errorMsg}`);
+          errors.push({ pluginId, error: errorMsg });
+        }
+      }
+
+      // Log summary
+      if (errors.length > 0) {
+        logger.warn(
+          `Failed to load ${errors.length} plugin(s): ${errors.map((e) => e.pluginId).join(', ')}`
+        );
+      }
+
+      logger.success(`✅ Successfully loaded ${loadedCount}/${plugins.length} plugin(s)`);
+      return loadedCount;
+    } catch (error) {
+      logger.error(
+        'Fatal error loading plugins:',
+        error instanceof Error ? error : new Error(String(error))
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Validate plugin structure
+   * @param plugin Plugin to validate
+   * @returns true if plugin is valid
+   */
+  private validatePlugin(plugin: any): plugin is IMetadataVisualizer {
+    if (!plugin) {
+      return false;
+    }
+
+    // Check metadata
+    if (!plugin.metadata) {
+      return false;
+    }
+
+    if (!plugin.metadata.id || typeof plugin.metadata.id !== 'string') {
+      return false;
+    }
+
+    if (!plugin.metadata.name || typeof plugin.metadata.name !== 'string') {
+      return false;
+    }
+
+    if (
+      !plugin.metadata.filePatterns ||
+      !Array.isArray(plugin.metadata.filePatterns) ||
+      plugin.metadata.filePatterns.length === 0
+    ) {
+      return false;
+    }
+
+    // Check required properties
+    if (!plugin.parser) {
+      return false;
+    }
+
+    if (!plugin.renderer) {
+      return false;
+    }
+
+    if (typeof plugin.canHandle !== 'function') {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
    * Register a plugin
    * @param plugin The visualizer plugin to register
    */

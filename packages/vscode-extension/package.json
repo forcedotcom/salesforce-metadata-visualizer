@@ -1,8 +1,8 @@
 {
   "name": "salesforce-metadata-visualizer-vscode",
   "displayName": "Salesforce Metadata Visualizer",
-  "description": "Visualize Salesforce metadata (Objects, Flows, Pages, Permissions) with interactive diagrams",
-  "version": "2.0.0",
+  "description": "VS Code Extension to visualize Salesforce metadata (Objects, Flows, Pages, Permissions) with interactive diagrams",
+  "version": "1.0.0",
   "publisher": "Salesforce",
   "icon": "icon.png",
   "author": "Salesforce",

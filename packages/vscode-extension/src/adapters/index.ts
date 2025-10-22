@@ -10,21 +10,33 @@
  * This module provides VS Code-specific implementations of platform abstractions.
  * Use this when building VS Code extensions.
  *
- * @example
+ * @example Class-based approach (recommended)
  * ```typescript
- * import { createVSCodeContext } from 'salesforce-metadata-visualizer/adapters/vscode';
+ * import { VSCodePlatformContext } from './adapters';
  * import { PluginManager } from 'salesforce-metadata-visualizer';
  *
  * export function activate(context: vscode.ExtensionContext) {
- *   const platformContext = createVSCodeContext({ extensionContext: context });
+ *   const platformContext = new VSCodePlatformContext({
+ *     extensionContext: context,
+ *     debug: false
+ *   });
  *   const pluginManager = new PluginManager(platformContext);
  *   // ...
  * }
  * ```
+ *
+ * @note The factory function createVSCodeContext has been removed.
+ *       Use the class-based VSCodePlatformContext instead.
  */
 
+// Export platform-specific implementations
 export * from './VSCodeFileSystem';
 export * from './VSCodeLogger';
 export * from './VSCodeConfigStore';
 export * from './VSCodeUIRenderer';
-export * from './createVSCodeContext';
+export * from './VSCodePluginProvider';
+
+// Export platform context (class-based - recommended)
+export * from './VSCodePlatformContext';
+
+// No factory function export (removed)

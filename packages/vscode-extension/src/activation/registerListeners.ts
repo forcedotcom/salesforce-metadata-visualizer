@@ -5,19 +5,16 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager, VisualizationEngine } from 'salesforce-metadata-visualizer';
-import { PreviewManager } from '../core/PreviewManager';
+import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
 /**
  * Register event listeners for automatic preview updates
  *
- * Follows the design pattern from TWO_REPO_DESIGN.md
+ * Uses VSCodeVisualizationEngine which handles both parsing and rendering
  */
 export function registerListeners(
   context: vscode.ExtensionContext,
-  engine: VisualizationEngine,
-  pluginManager: PluginManager,
-  previewManager: PreviewManager
+  engine: VSCodeVisualizationEngine
 ): void {
   let debounceTimer: NodeJS.Timeout | undefined;
   let lastProcessedFile: string | undefined;
@@ -41,11 +38,11 @@ export function registerListeners(
         return;
       }
 
-      if (previewManager.isSupportedFile(filePath)) {
+      if (engine.canVisualize(filePath)) {
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
-          await previewManager.showPreview(editor.document.uri, context.extensionUri);
+          await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
         }, 150); // 150ms debounce
       } else {
         lastProcessedFile = undefined;
@@ -62,8 +59,8 @@ export function registerListeners(
       if (!editor) {
         return;
       }
-      if (previewManager.isSupportedFile(document.fileName)) {
-        await previewManager.showPreview(document.uri, context.extensionUri);
+      if (engine.canVisualize(document.fileName)) {
+        await engine.visualizeAndRender(document.uri, context.extensionUri);
       }
     }
   );

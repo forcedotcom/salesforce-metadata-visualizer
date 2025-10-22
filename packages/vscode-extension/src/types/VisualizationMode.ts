@@ -5,10 +5,11 @@
  **/
 
 /**
- * Visualization modes define how metadata visualizations are presented
+ * VS Code-specific visualization modes
  *
+ * These modes define how metadata visualizations are presented in VS Code.
+ * Other platforms (CLI, Web) may have different display modes.
  */
-
 export enum VisualizationMode {
   /**
    * Pro Code: Split view with XML editor + visualization panel side-by-side

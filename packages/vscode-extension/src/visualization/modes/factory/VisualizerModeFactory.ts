@@ -3,7 +3,8 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { VisualizationMode, Logger } from 'salesforce-metadata-visualizer';
+import { Logger } from 'salesforce-metadata-visualizer';
+import { VisualizationMode } from '../../../types/VisualizationMode';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ProCodeVisualizerMode } from '../implementations/ProCodeVisualizerMode';
 import { EasyVisualizerMode } from '../implementations/EasyVisualizerMode';

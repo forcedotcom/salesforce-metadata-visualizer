@@ -5,33 +5,31 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager, VisualizationEngine } from 'salesforce-metadata-visualizer';
-import { PreviewManager } from '../core/PreviewManager';
+import { IMetadataVisualizer } from 'salesforce-metadata-visualizer';
+import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
 /**
  * Register all VS Code commands
  *
- * Follows the design pattern from TWO_REPO_DESIGN.md
+ * Uses VSCodeVisualizationEngine which handles both parsing and rendering
  */
 export function registerCommands(
   context: vscode.ExtensionContext,
-  engine: VisualizationEngine,
-  pluginManager: PluginManager,
-  previewManager: PreviewManager
+  engine: VSCodeVisualizationEngine
 ): void {
   // Show visualizer
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
       const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
+      if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
         await vscode.window.showTextDocument(activeEditor.document, {
           viewColumn: vscode.ViewColumn.One,
           preserveFocus: false,
           preview: false,
         });
-        await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
+        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri);
       } else {
-        const patterns = previewManager.getSupportedFilePatterns();
+        const patterns = engine.getSupportedFilePatterns();
         vscode.window.showInformationMessage(
           `Please open a supported Salesforce metadata file. Supported types: ${patterns.join(', ')}`
         );
@@ -42,7 +40,7 @@ export function registerCommands(
   // List plugins
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.listPlugins', () => {
-      const plugins = pluginManager.getAllPlugins();
+      const plugins = engine['pluginManager'].getAllPlugins();
 
       if (plugins.length === 0) {
         vscode.window.showInformationMessage('No visualizer plugins loaded.');
@@ -51,7 +49,7 @@ export function registerCommands(
 
       const pluginInfo = plugins
         .map(
-          (p) =>
+          (p: IMetadataVisualizer) =>
             `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
         )
         .join('\n\n');
@@ -65,14 +63,14 @@ export function registerCommands(
   // Refresh preview
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.refreshPreview', async () => {
-      await previewManager.refreshPreview(context.extensionUri);
+      await engine.refreshPreview(context.extensionUri);
     })
   );
 
   // Close preview
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.closePreview', () => {
-      previewManager.closePreview();
+      engine.closePreview();
     })
   );
 
@@ -80,7 +78,7 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.reloadPlugins', async () => {
       try {
-        await pluginManager.reloadAll();
+        await engine['pluginManager'].reloadAll();
         vscode.window.showInformationMessage('✅ Plugins reloaded!');
       } catch (error) {
         vscode.window.showErrorMessage(`Failed to reload plugins: ${error}`);

@@ -4,7 +4,8 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import { PluginManager, VisualizationMode } from 'salesforce-metadata-visualizer';
+import { PluginManager } from 'salesforce-metadata-visualizer';
+import { VisualizationMode } from '../types/VisualizationMode';
 
 export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
   private pluginManager: PluginManager;
@@ -44,7 +45,15 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
       this.getEnableCustomEditorsSetting()
     ) {
       try {
-        const renderedHtml = await editor.renderEditor(document, {} as any);
+        // Convert VS Code TextDocument to platform-agnostic DocumentContent
+        const documentContent = {
+          filePath: document.uri.fsPath,
+          content: document.getText(),
+          languageId: document.languageId,
+          isDirty: document.isDirty,
+        };
+
+        const renderedHtml = await editor.renderEditor(documentContent, {} as any);
 
         if (renderedHtml && renderedHtml.trim()) {
           webviewPanel.webview.html = renderedHtml;

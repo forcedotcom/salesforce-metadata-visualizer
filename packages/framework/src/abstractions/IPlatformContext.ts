@@ -8,6 +8,7 @@ import { IFileSystem } from './IFileSystem';
 import { ILogger } from './ILogger';
 import { IConfigStore } from './IConfigStore';
 import { IUIRenderer } from './IUIRenderer';
+import { IPluginProvider } from './IPluginProvider';
 import { PlatformType } from './types/Platform';
 
 /**
@@ -53,6 +54,12 @@ export interface IPlatformContext {
    * UI rendering (may be null for headless platforms)
    */
   readonly ui: IUIRenderer | null;
+
+  /**
+   * Plugin provider
+   * Provides plugin instances from platform-specific sources
+   */
+  readonly pluginProvider: IPluginProvider;
 
   /**
    * Platform-specific storage path

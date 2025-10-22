@@ -80,7 +80,7 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
       }
       
       .plugin-content {
-        padding: 16px;
+        padding: 0;
       }
     `;
   }

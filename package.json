@@ -1,8 +1,8 @@
 {
   "name": "salesforce-metadata-visualizer-workspace",
   "private": true,
-  "version": "2.0.0",
-  "description": "Monorepo for Salesforce Metadata Visualizer framework and VS Code extension",
+  "version": "1.0.0",
+  "description": "Monorepo for Salesforce Metadata Visualizer framework",
   "author": "Salesforce",
   "license": "MIT",
   "repository": {

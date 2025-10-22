@@ -24,10 +24,8 @@ export * from './base/BaseRenderer';
 
 // Export types
 export * from './types/VisualizationContext';
-export * from './types/VisualizationMode';
 
 // Export utilities
 export * from './utils/logger';
-export * from './utils/vscodeHelpers';
 export * from './utils/xmlParser';
 export * from './utils/htmlBuilder';

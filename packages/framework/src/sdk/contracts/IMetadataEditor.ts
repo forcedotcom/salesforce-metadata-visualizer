@@ -3,13 +3,29 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import * as vscode from 'vscode';
 import { EditorContext } from '../types/VisualizationContext';
 import { IMetadataParser, ValidationResult } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
 
 /**
+ * Document content (platform-agnostic)
+ */
+export interface DocumentContent {
+  /** File path */
+  filePath: string;
+  /** Document content as string */
+  content: string;
+  /** Language ID (e.g., 'xml', 'json') */
+  languageId?: string;
+  /** Is document modified? */
+  isDirty?: boolean;
+}
+
+/**
  * Contract for editing metadata (optional capability)
+ *
+ * Platform-agnostic interface for metadata editors.
+ * Platforms should convert their document types to DocumentContent.
  */
 export interface IMetadataEditor<TData> {
   /**
@@ -29,8 +45,11 @@ export interface IMetadataEditor<TData> {
 
   /**
    * Render editor UI
+   *
+   * @param document - Platform-agnostic document content
+   * @param context - Editor context
    */
-  renderEditor(document: vscode.TextDocument, context: EditorContext): Promise<string>;
+  renderEditor(document: DocumentContent, context: EditorContext): Promise<string>;
 
   /**
    * Validate changes before saving

@@ -5,29 +5,29 @@
  **/
 
 import * as vscode from 'vscode';
-import { IMetadataApi, IMetadataVisualizer } from 'salesforce-metadata-visualizer';
+import { IMetadataApi, IMetadataVisualizer, PluginManager } from 'salesforce-metadata-visualizer';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
-import { GenericEditorProvider } from './core/GenericEditorProvider';
-import { PreviewManager } from './core/PreviewManager';
+import { GenericEditorProvider } from './visualization/GenericEditorProvider';
+import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
 
-let previewManager: PreviewManager;
+let visualizationEngine: VSCodeVisualizationEngine;
+let pluginManager: PluginManager;
 let genericEditorDisposable: vscode.Disposable | undefined;
 
 /**
  * Extension activation entry point
- *
- * Follows the architecture from TWO_REPO_DESIGN.md
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   console.log('🚀 Salesforce Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
 
   try {
-    // Initialize the framework with VS Code adapter
-    const { pluginManager, engine, pluginCount } = await initializeFramework(context);
+    // Initialize the framework with VS Code visualization engine
+    const { engine, pluginCount } = await initializeFramework(context);
 
-    // Create preview manager (VS Code-specific)
-    previewManager = new PreviewManager(context, pluginManager);
+    // Store references for use throughout extension
+    visualizationEngine = engine;
+    pluginManager = engine['pluginManager']; // Access via property (PluginManager is private in VisualizationEngine)
 
     // Always register custom editor to control preview mode behavior
     // In Pro Code mode, it opens files as text with preview:false for permanent tabs
@@ -45,11 +45,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       context.subscriptions.push(genericEditorDisposable);
     }
 
-    // Register commands (passing engine as per design)
-    registerCommands(context, engine, pluginManager, previewManager);
+    // Register commands (using VSCodeVisualizationEngine)
+    registerCommands(context, visualizationEngine);
 
-    // Register event handlers (passing engine as per design)
-    registerListeners(context, engine, pluginManager, previewManager);
+    // Register event handlers (using VSCodeVisualizationEngine)
+    registerListeners(context, visualizationEngine);
 
     console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
 

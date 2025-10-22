@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
+import { VisualizerActionConfig } from '../../../sdk/contracts/IMetadataVisualizer';
 
 /**
  * Options for applying chrome around plugin content
@@ -35,4 +36,10 @@ export interface ChromeOptions {
 
   /** Optional custom JavaScript to inject */
   customScripts?: string;
+
+  /**
+   * Optional actions configuration from the plugin
+   * Used to render dynamic headers and footers
+   */
+  actions?: VisualizerActionConfig;
 }

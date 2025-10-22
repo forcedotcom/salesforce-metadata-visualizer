@@ -25,7 +25,13 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class EasyVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts } = options;
+    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts, actions } = options;
+
+    // Render header actions if provided
+    const headerActionsHTML = this.renderHeaderActions(actions?.headerActions || [], enableModeToggle);
+    
+    // Render footer actions if provided
+    const footerActionsHTML = this.renderFooterActions(actions?.footerActions || []);
 
     return `
       <!DOCTYPE html>
@@ -38,46 +44,122 @@ export class EasyVisualizerMode implements IVisualizerMode {
           ${customCss ? `<style>${customCss}</style>` : ''}
         </head>
         <body>
-          <!-- Rich header -->
-          <div class="easy-header">
-            <div class="header-content">
-              <h1>${pluginName}</h1>
-              <span class="file-path">${filePath}</span>
-            </div>
-            ${enableModeToggle ? '<button class="mode-toggle-btn" onclick="switchMode(\'proCode\')">Switch to Pro Code</button>' : ''}
-          </div>
-          
-          <!-- Full toolbar -->
-          <div class="easy-toolbar">
-            <button onclick="showXML()">📄 View XML</button>
-            <button onclick="saveChanges()">💾 Save</button>
-            <button onclick="validate()">✓ Validate</button>
-            <span class="divider"></span>
-            <button onclick="exportVisualization()">📤 Export</button>
-            <span class="divider"></span>
-            <button onclick="close()">✕ Close</button>
-          </div>
+          ${headerActionsHTML}
           
           <!-- Plugin content container -->
           <div class="plugin-content-container">
             ${pluginHTML}
           </div>
           
-          <!-- Footer -->
-          <div class="easy-footer">
-            <button onclick="resetChanges()">Reset</button>
-            <button onclick="close()">Cancel</button>
-          </div>
+          ${footerActionsHTML}
           
           <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
           <script>
-            const vscode = acquireVsCodeApi();
+            // Acquire VS Code API once and make it globally available
+            const vscode = (function() {
+              if (typeof acquireVsCodeApi === 'function') {
+                return acquireVsCodeApi();
+              }
+              return null;
+            })();
+            
             ${this.getScripts()}
-            ${customScripts || ''}
+            ${this.getActionScripts(actions?.headerActions, actions?.footerActions)}
           </script>
+          ${customScripts ? `<script>${customScripts}</script>` : ''}
         </body>
       </html>
     `;
+  }
+
+  /**
+   * Render header with optional actions
+   */
+  private renderHeaderActions(headerActions: any[], enableModeToggle: boolean): string {
+    if (!headerActions || headerActions.length === 0) {
+      return ''; // No header if no actions
+    }
+
+    const actionsHTML = headerActions.map(action => {
+      const variant = action.variant || 'secondary';
+      const variantClass = `action-btn-${variant}`;
+      const icon = action.icon ? `<span class="action-icon">${action.icon}</span>` : '';
+      const tooltip = action.tooltip ? `title="${action.tooltip}"` : '';
+      
+      return `
+        <button class="action-btn ${variantClass}" onclick="handleAction_${action.id}()" ${tooltip}>
+          ${icon}
+          <span class="action-label">${action.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    const modeToggleBtn = enableModeToggle 
+      ? '<button class="mode-toggle-btn" onclick="switchMode(\'proCode\')">Switch to Pro Code</button>' 
+      : '';
+
+    return `
+      <div class="easy-header">
+        <div class="header-actions">
+          ${actionsHTML}
+        </div>
+        ${modeToggleBtn}
+      </div>
+    `;
+  }
+
+  /**
+   * Render footer with optional actions
+   */
+  private renderFooterActions(footerActions: any[]): string {
+    if (!footerActions || footerActions.length === 0) {
+      return ''; // No footer if no actions
+    }
+
+    const actionsHTML = footerActions.map(action => {
+      const variant = action.variant || 'secondary';
+      const variantClass = `action-btn-${variant}`;
+      const icon = action.icon ? `<span class="action-icon">${action.icon}</span>` : '';
+      const tooltip = action.tooltip ? `title="${action.tooltip}"` : '';
+      
+      return `
+        <button class="action-btn ${variantClass}" onclick="handleAction_${action.id}()" ${tooltip}>
+          ${icon}
+          <span class="action-label">${action.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="easy-footer">
+        ${actionsHTML}
+      </div>
+    `;
+  }
+
+  /**
+   * Generate JavaScript for action handlers
+   */
+  private getActionScripts(headerActions: any[] = [], footerActions: any[] = []): string {
+    const allActions = [...headerActions, ...footerActions];
+    
+    if (allActions.length === 0) {
+      return '';
+    }
+
+    const actionHandlers = allActions.map(action => `
+      function handleAction_${action.id}() {
+        vscode.postMessage({ 
+          command: 'visualizerAction', 
+          payload: { 
+            actionId: '${action.id}',
+            actionLabel: '${action.label}'
+          } 
+        });
+      }
+    `).join('\n');
+
+    return actionHandlers;
   }
 
   getViewColumn(): vscode.ViewColumn {
@@ -110,6 +192,7 @@ export class EasyVisualizerMode implements IVisualizerMode {
         height: 100vh;
       }
       
+      /* Header */
       .easy-header {
         display: flex;
         align-items: center;
@@ -121,62 +204,13 @@ export class EasyVisualizerMode implements IVisualizerMode {
         flex-shrink: 0;
       }
       
-      .easy-header .header-content {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      
-      .easy-header h1 {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-      }
-      
-      .easy-header .file-path {
-        font-size: 12px;
-        opacity: 0.7;
-      }
-      
-      .easy-toolbar {
+      .header-actions {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 10px 20px;
-        background: var(--vscode-editorGroupHeader-tabsBackground);
-        border-bottom: 1px solid var(--vscode-panel-border);
-        flex-shrink: 0;
       }
       
-      .easy-toolbar button,
-      .easy-header button {
-        padding: 6px 14px;
-        background: var(--vscode-button-background);
-        color: var(--vscode-button-foreground);
-        border: none;
-        border-radius: 2px;
-        cursor: pointer;
-        font-size: 13px;
-      }
-      
-      .easy-toolbar button:hover,
-      .easy-header button:hover {
-        background: var(--vscode-button-hoverBackground);
-      }
-      
-      .easy-toolbar .divider {
-        width: 1px;
-        height: 20px;
-        background: var(--vscode-panel-border);
-      }
-      
-      .plugin-content-container {
-        flex: 1;
-        overflow: auto;
-        padding: 20px;
-        background: var(--vscode-editor-background);
-      }
-      
+      /* Footer */
       .easy-footer {
         display: flex;
         justify-content: flex-end;
@@ -187,18 +221,77 @@ export class EasyVisualizerMode implements IVisualizerMode {
         flex-shrink: 0;
       }
       
-      .easy-footer button {
+      /* Action Buttons */
+      .action-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         padding: 6px 14px;
+        border: none;
+        border-radius: 2px;
+        cursor: pointer;
+        font-size: 13px;
+        transition: all 0.2s ease;
+      }
+      
+      .action-btn-primary {
         background: var(--vscode-button-background);
         color: var(--vscode-button-foreground);
+      }
+      
+      .action-btn-primary:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+      
+      .action-btn-secondary {
+        background: var(--vscode-button-secondaryBackground);
+        color: var(--vscode-button-secondaryForeground);
+      }
+      
+      .action-btn-secondary:hover {
+        background: var(--vscode-button-secondaryHoverBackground);
+      }
+      
+      .action-btn-danger {
+        background: rgba(244, 67, 54, 0.1);
+        color: #f44336;
+        border: 1px solid rgba(244, 67, 54, 0.3);
+      }
+      
+      .action-btn-danger:hover {
+        background: rgba(244, 67, 54, 0.2);
+        border-color: rgba(244, 67, 54, 0.5);
+      }
+      
+      .action-icon {
+        font-size: 14px;
+      }
+      
+      .action-label {
+        font-weight: 500;
+      }
+      
+      /* Mode Toggle Button */
+      .mode-toggle-btn {
+        padding: 6px 14px;
+        background: var(--vscode-button-secondaryBackground);
+        color: var(--vscode-button-secondaryForeground);
         border: none;
         border-radius: 2px;
         cursor: pointer;
         font-size: 13px;
       }
       
-      .easy-footer button:hover {
-        background: var(--vscode-button-hoverBackground);
+      .mode-toggle-btn:hover {
+        background: var(--vscode-button-secondaryHoverBackground);
+      }
+      
+      /* Content Container */
+      .plugin-content-container {
+        flex: 1;
+        overflow: auto;
+        padding: 20px;
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
       }
     `;
   }
@@ -207,32 +300,6 @@ export class EasyVisualizerMode implements IVisualizerMode {
     return `
       function switchMode(mode) {
         vscode.postMessage({ command: 'switchMode', payload: { mode } });
-      }
-      
-      function showXML() {
-        vscode.postMessage({ command: 'showXML', payload: {} });
-      }
-      
-      function saveChanges() {
-        vscode.postMessage({ command: 'saveChanges', payload: {} });
-      }
-      
-      function validate() {
-        vscode.postMessage({ command: 'validate', payload: {} });
-      }
-      
-      function exportVisualization() {
-        vscode.postMessage({ command: 'export', payload: {} });
-      }
-      
-      function resetChanges() {
-        if (confirm('Are you sure you want to reset all changes?')) {
-          vscode.postMessage({ command: 'reset', payload: {} });
-        }
-      }
-      
-      function close() {
-        vscode.postMessage({ command: 'close', payload: {} });
       }
       
       console.log('[EASY_MODE] Ready');

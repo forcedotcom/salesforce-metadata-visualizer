@@ -112,6 +112,14 @@ export class PreviewManager {
       this.logger.debug('Generating plugin visualization...');
       const pluginHTML = await plugin.renderer.render(data, vizContext);
 
+      // 2. Query actions from renderer (if supported)
+      let actions = undefined;
+      if (typeof plugin.renderer.getActions === 'function') {
+        this.logger.debug('Querying actions from renderer...');
+        actions = plugin.renderer.getActions(data, vizContext);
+        this.logger.debug(`Actions configured: ${actions.headerActions.length} header, ${actions.footerActions.length} footer`);
+      }
+
       // 2. Check if plugin provides getStyles() and getScripts() methods
       let completeHTML: string;
       const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
@@ -142,6 +150,7 @@ export class PreviewManager {
           enableModeToggle: false,
           customCss: pluginCss,
           customScripts: pluginScripts,
+          actions, // Pass actions to mode
         };
         completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
       } else {
@@ -158,6 +167,13 @@ export class PreviewManager {
       host.onDidReceiveMessage(async (message) => {
         this.logger.debug('Received message from webview:', message.command);
         try {
+          // Handle visualizer action commands
+          if (message.command === 'visualizerAction') {
+            await this.handleVisualizerAction(message.payload, plugin, data, vizContext);
+            return;
+          }
+
+          // Delegate to plugin's custom message handler
           if (plugin.handleMessage) {
             const response = await plugin.handleMessage(message);
             if (response) {
@@ -219,6 +235,43 @@ export class PreviewManager {
     const host = WebviewHost.currentPanel;
     if (host) {
       host.dispose();
+    }
+  }
+
+  /**
+   * Handle visualizer action invoked from webview
+   */
+  private async handleVisualizerAction(
+    payload: any,
+    plugin: any,
+    data: any,
+    context: VisualizationContext
+  ): Promise<void> {
+    const { actionId } = payload;
+    this.logger.debug(`Handling visualizer action: ${actionId}`);
+
+    try {
+      // Get actions from renderer
+      if (typeof plugin.renderer.getActions === 'function') {
+        const actions = plugin.renderer.getActions(data, context);
+        const allActions = [...actions.headerActions, ...actions.footerActions];
+
+        // Find the action by ID
+        const action = allActions.find((a: any) => a.id === actionId);
+
+        if (action && typeof action.handler === 'function') {
+          this.logger.debug(`Executing action handler for: ${actionId}`);
+          await action.handler(context);
+          this.logger.success(`Action ${actionId} executed successfully`);
+        } else {
+          this.logger.warn(`Action handler not found for: ${actionId}`);
+        }
+      }
+    } catch (error) {
+      this.logger.error(`Error executing action ${actionId}:`, error);
+      VSCodeHelpers.showError(
+        `Failed to execute action: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 }

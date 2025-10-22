@@ -5,6 +5,7 @@
  **/
 import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
+import { VisualizerActionConfig } from '../contracts/IMetadataVisualizer';
 import { HTMLBuilder } from '../utils/htmlBuilder';
 import { Logger } from '../utils/logger';
 
@@ -64,6 +65,18 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    */
   getScripts(): string {
     return '';
+  }
+
+  /**
+   * Get actions configuration
+   * Override this method to provide custom actions
+   * @returns Empty action configuration by default
+   */
+  getActions(data: TData, context: VisualizationContext): VisualizerActionConfig {
+    return {
+      headerActions: [],
+      footerActions: [],
+    };
   }
 
   /**

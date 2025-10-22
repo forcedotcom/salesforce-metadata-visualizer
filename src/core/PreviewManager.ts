@@ -32,14 +32,23 @@ export class PreviewManager {
    * Show preview for a file with optional mode
    * @param documentUri URI of the document to visualize
    * @param extensionUri URI of the extension
-   * @param mode Visualization mode (defaults to PRO_CODE)
+   * @param mode Visualization mode (if not provided, reads from configuration)
    */
   async showPreview(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    mode: VisualizationMode = VisualizationMode.PRO_CODE
+    mode?: VisualizationMode
   ): Promise<void> {
     const filePath = documentUri.fsPath;
+    
+    // If mode not explicitly provided, read from configuration
+    if (mode === undefined) {
+      const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+      const configMode = config.get<string>('mode', 'proCode');
+      mode = configMode === 'easyMode' ? VisualizationMode.EASY_MODE : VisualizationMode.PRO_CODE;
+      this.logger.debug(`Mode read from configuration: ${configMode} → ${mode}`);
+    }
+    
     this.logger.info(`Showing preview for: ${filePath} (mode: ${mode})`);
 
     // Find appropriate plugin

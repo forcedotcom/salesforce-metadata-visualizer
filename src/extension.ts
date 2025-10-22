@@ -239,6 +239,66 @@ function registerCommands(context: vscode.ExtensionContext) {
     }
   );
 
+  // Command: Switch to Easy Mode
+  const switchToEasyModeCommand = vscode.commands.registerCommand(
+    'salesforce-metadata.switchToEasyMode',
+    async () => {
+      try {
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        await config.update('mode', 'easyMode', vscode.ConfigurationTarget.Workspace);
+        
+        logger.info('Switched to Easy Mode (full-screen editors)');
+        
+        // Show success message with option to refresh
+        const action = await vscode.window.showInformationMessage(
+          '✅ Switched to Easy Mode - Full-screen custom editors for supported metadata files',
+          'Refresh Active File'
+        );
+        
+        // If user clicks refresh and there's an active editor with supported file
+        if (action === 'Refresh Active File') {
+          const activeEditor = vscode.window.activeTextEditor;
+          if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
+            await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
+          }
+        }
+      } catch (error) {
+        logger.error('Failed to switch to Easy Mode:', error);
+        vscode.window.showErrorMessage(`Failed to switch to Easy Mode: ${error}`);
+      }
+    }
+  );
+
+  // Command: Switch to Pro Mode
+  const switchToProModeCommand = vscode.commands.registerCommand(
+    'salesforce-metadata.switchToProMode',
+    async () => {
+      try {
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        await config.update('mode', 'proCode', vscode.ConfigurationTarget.Workspace);
+        
+        logger.info('Switched to Pro Mode (side-by-side editors)');
+        
+        // Show success message with option to refresh
+        const action = await vscode.window.showInformationMessage(
+          '✅ Switched to Pro Mode - Text editor + side panel preview',
+          'Refresh Active File'
+        );
+        
+        // If user clicks refresh and there's an active editor with supported file
+        if (action === 'Refresh Active File') {
+          const activeEditor = vscode.window.activeTextEditor;
+          if (activeEditor && previewManager.isSupportedFile(activeEditor.document.fileName)) {
+            await previewManager.showPreview(activeEditor.document.uri, context.extensionUri);
+          }
+        }
+      } catch (error) {
+        logger.error('Failed to switch to Pro Mode:', error);
+        vscode.window.showErrorMessage(`Failed to switch to Pro Mode: ${error}`);
+      }
+    }
+  );
+
   context.subscriptions.push(
     showVisualizerCommand,
     listPluginsCommand,
@@ -248,7 +308,9 @@ function registerCommands(context: vscode.ExtensionContext) {
     revealStorageCommand,
     enableEditors,
     disableEditors,
-    openAsText
+    openAsText,
+    switchToEasyModeCommand,
+    switchToProModeCommand
   );
 }
 

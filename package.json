@@ -18,6 +18,7 @@
     "build:extension": "npm run build --workspace=packages/vscode-extension",
     "watch": "npm run watch --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:unit": "npm run test --workspaces --if-present",
     "test:framework": "npm run test --workspace=packages/framework",
     "test:extension": "npm run test --workspace=packages/vscode-extension",
     "lint": "npm run lint --workspaces --if-present",

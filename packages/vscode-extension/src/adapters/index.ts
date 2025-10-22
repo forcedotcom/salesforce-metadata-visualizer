@@ -1,0 +1,42 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
+
+/**
+ * VS Code Platform Adapter
+ *
+ * This module provides VS Code-specific implementations of platform abstractions.
+ * Use this when building VS Code extensions.
+ *
+ * @example Class-based approach (recommended)
+ * ```typescript
+ * import { VSCodePlatformContext } from './adapters';
+ * import { PluginManager } from 'salesforce-metadata-visualizer';
+ *
+ * export function activate(context: vscode.ExtensionContext) {
+ *   const platformContext = new VSCodePlatformContext({
+ *     extensionContext: context,
+ *     debug: false
+ *   });
+ *   const pluginManager = new PluginManager(platformContext);
+ *   // ...
+ * }
+ * ```
+ *
+ * @note The factory function createVSCodeContext has been removed.
+ *       Use the class-based VSCodePlatformContext instead.
+ */
+
+// Export platform-specific implementations
+export * from './VSCodeFileSystem';
+export * from './VSCodeLogger';
+export * from './VSCodeConfigStore';
+export * from './VSCodeUIRenderer';
+export * from './VSCodePluginProvider';
+
+// Export platform context (class-based - recommended)
+export * from './VSCodePlatformContext';
+
+// No factory function export (removed)

@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
+import type { VisualizerAction } from 'salesforce-metadata-visualizer';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 
@@ -25,7 +26,18 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class EasyVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts } = options;
+    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts, actions } =
+      options;
+
+    // Filter actions for easyMode
+    const headerActions =
+      actions?.headerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
+      ) || [];
+    const footerActions =
+      actions?.footerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
+      ) || [];
 
     return `
       <!DOCTYPE html>
@@ -38,46 +50,100 @@ export class EasyVisualizerMode implements IVisualizerMode {
           ${customCss ? `<style>${customCss}</style>` : ''}
         </head>
         <body>
-          <!-- Rich header -->
+          ${
+            headerActions.length > 0
+              ? `
+          <!-- Rich header with dynamic actions -->
           <div class="easy-header">
             <div class="header-content">
               <h1>${pluginName}</h1>
               <span class="file-path">${filePath}</span>
             </div>
-            ${enableModeToggle ? '<button class="mode-toggle-btn" onclick="switchMode(\'proCode\')">Switch to Pro Code</button>' : ''}
+            <div class="header-actions">
+              ${this.renderActions(headerActions)}
+              ${enableModeToggle ? '<button class="mode-toggle-btn" onclick="switchMode(\'proCode\')">Switch to Pro Code</button>' : ''}
+            </div>
           </div>
-          
-          <!-- Full toolbar -->
-          <div class="easy-toolbar">
-            <button onclick="showXML()">📄 View XML</button>
-            <button onclick="saveChanges()">💾 Save</button>
-            <button onclick="validate()">✓ Validate</button>
-            <span class="divider"></span>
-            <button onclick="exportVisualization()">📤 Export</button>
-            <span class="divider"></span>
-            <button onclick="close()">✕ Close</button>
-          </div>
+          `
+              : ''
+          }
           
           <!-- Plugin content container -->
           <div class="plugin-content-container">
             ${pluginHTML}
           </div>
           
-          <!-- Footer -->
+          ${
+            footerActions.length > 0
+              ? `
+          <!-- Footer with dynamic actions -->
           <div class="easy-footer">
-            <button onclick="resetChanges()">Reset</button>
-            <button onclick="close()">Cancel</button>
+            ${this.renderActions(footerActions)}
           </div>
+          `
+              : ''
+          }
           
           <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
           <script>
-            const vscode = acquireVsCodeApi();
+            // Acquire VS Code API once and make it globally accessible
+            const vscode = (function() {
+              return typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+            })();
+          </script>
+          <script>
+            // Mode scripts
             ${this.getScripts()}
+          </script>
+          <script>
+            // Action handlers (can use global vscode)
+            ${this.getActionHandlers(headerActions.concat(footerActions))}
+          </script>
+          <script>
+            // Plugin scripts (can use global vscode)
             ${customScripts || ''}
           </script>
         </body>
       </html>
     `;
+  }
+
+  /**
+   * Render action buttons as HTML
+   */
+  private renderActions(actions: VisualizerAction[]): string {
+    return actions
+      .map((action) => {
+        const variant = action.variant || 'secondary';
+        const variantClass = `action-btn-${variant}`;
+        return `
+        <button 
+          class="action-btn ${variantClass}" 
+          onclick="handleAction_${action.id}()"
+          title="${action.tooltip || action.label}">
+          ${action.icon ? action.icon + ' ' : ''}${action.label}
+        </button>
+      `;
+      })
+      .join('');
+  }
+
+  /**
+   * Generate JavaScript handlers for actions
+   */
+  private getActionHandlers(actions: VisualizerAction[]): string {
+    return actions
+      .map(
+        (action) => `
+      function handleAction_${action.id}() {
+        vscode.postMessage({ 
+          command: 'visualizerAction', 
+          payload: { actionId: '${action.id}' } 
+        });
+      }
+    `
+      )
+      .join('');
   }
 
   getViewColumn(): vscode.ViewColumn {
@@ -137,6 +203,12 @@ export class EasyVisualizerMode implements IVisualizerMode {
         font-size: 12px;
         opacity: 0.7;
       }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
       
       .easy-toolbar {
         display: flex;
@@ -148,6 +220,7 @@ export class EasyVisualizerMode implements IVisualizerMode {
         flex-shrink: 0;
       }
       
+      .action-btn,
       .easy-toolbar button,
       .easy-header button {
         padding: 6px 14px;
@@ -159,9 +232,38 @@ export class EasyVisualizerMode implements IVisualizerMode {
         font-size: 13px;
       }
       
+      .action-btn:hover,
       .easy-toolbar button:hover,
       .easy-header button:hover {
         background: var(--vscode-button-hoverBackground);
+      }
+
+      /* Action button variants */
+      .action-btn-primary {
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+      }
+
+      .action-btn-primary:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+
+      .action-btn-secondary {
+        background: var(--vscode-button-secondaryBackground);
+        color: var(--vscode-button-secondaryForeground);
+      }
+
+      .action-btn-secondary:hover {
+        background: var(--vscode-button-secondaryHoverBackground);
+      }
+
+      .action-btn-danger {
+        background: #f14c4c;
+        color: white;
+      }
+
+      .action-btn-danger:hover {
+        background: #d93a3a;
       }
       
       .easy-toolbar .divider {
@@ -174,7 +276,7 @@ export class EasyVisualizerMode implements IVisualizerMode {
         flex: 1;
         overflow: auto;
         padding: 20px;
-        background: var(--vscode-editor-background);
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
       }
       
       .easy-footer {
@@ -208,34 +310,6 @@ export class EasyVisualizerMode implements IVisualizerMode {
       function switchMode(mode) {
         vscode.postMessage({ command: 'switchMode', payload: { mode } });
       }
-      
-      function showXML() {
-        vscode.postMessage({ command: 'showXML', payload: {} });
-      }
-      
-      function saveChanges() {
-        vscode.postMessage({ command: 'saveChanges', payload: {} });
-      }
-      
-      function validate() {
-        vscode.postMessage({ command: 'validate', payload: {} });
-      }
-      
-      function exportVisualization() {
-        vscode.postMessage({ command: 'export', payload: {} });
-      }
-      
-      function resetChanges() {
-        if (confirm('Are you sure you want to reset all changes?')) {
-          vscode.postMessage({ command: 'reset', payload: {} });
-        }
-      }
-      
-      function close() {
-        vscode.postMessage({ command: 'close', payload: {} });
-      }
-      
-      console.log('[EASY_MODE] Ready');
     `;
   }
 }

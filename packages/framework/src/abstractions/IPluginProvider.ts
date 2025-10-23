@@ -26,12 +26,7 @@ export interface IPluginProvider {
   /**
    * Get all available plugin instances
    *
-   * Platform responsibilities:
-   * - Know WHERE plugins come from (bundled, file system, CDN, registry, etc.)
-   * - Instantiate plugin objects
-   * - Return array of plugin instances
-   *
-   * Framework responsibilities (NOT platform):
+   * Framework responsibilities:
    * - Validate plugin structure
    * - Check if plugins are enabled in config
    * - Initialize plugins with platform context

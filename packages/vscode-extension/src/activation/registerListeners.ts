@@ -15,18 +15,6 @@ let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
 /**
- * Reset the last processed file tracking
- * Called when explicitly triggering visualization (e.g., mode switch)
- */
-export function resetFileTracking(): void {
-  lastProcessedFile = undefined;
-  if (debounceTimer) {
-    clearTimeout(debounceTimer);
-    debounceTimer = undefined;
-  }
-}
-
-/**
  * Register event listeners for automatic preview updates
  *
  * Uses VSCodeVisualizationEngine which handles both parsing and rendering
@@ -76,7 +64,7 @@ export function registerListeners(
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
           await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
-        }, 150); // 150ms debounce
+        }, 50); // 150ms debounce
       } else {
         lastProcessedFile = undefined;
       }

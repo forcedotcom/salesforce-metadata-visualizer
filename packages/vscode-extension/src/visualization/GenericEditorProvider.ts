@@ -13,7 +13,11 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
   private engine: VSCodeVisualizationEngine;
   private extensionUri: vscode.Uri;
 
-  constructor(pluginManager: PluginManager, engine: VSCodeVisualizationEngine, extensionUri: vscode.Uri) {
+  constructor(
+    pluginManager: PluginManager,
+    engine: VSCodeVisualizationEngine,
+    extensionUri: vscode.Uri
+  ) {
     this.pluginManager = pluginManager;
     this.engine = engine;
     this.extensionUri = extensionUri;
@@ -24,7 +28,6 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken
   ): Promise<void> {
-    const filePath = document.uri.fsPath;
     const mode = this.getMode();
 
     // Pro Code Mode: Let file open as text, dispose this custom editor, PreviewManager will show side panel
@@ -34,11 +37,14 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
     }
 
     // Easy Mode: Render directly into the provided webview panel
-    
     try {
       // Render using the engine, providing the existing webview panel
-      await this.engine.renderToCustomEditor(document.uri, this.extensionUri, webviewPanel, VisualizationMode.EASY_MODE);
-      
+      await this.engine.visualizeAndRender(
+        document.uri,
+        this.extensionUri,
+        VisualizationMode.EASY_MODE,
+        webviewPanel // Pass existing panel to reuse it
+      );
     } catch (error) {
       console.error('[GenericEditorProvider] Error rendering in Easy Mode:', error);
       // Fallback to Pro Code mode

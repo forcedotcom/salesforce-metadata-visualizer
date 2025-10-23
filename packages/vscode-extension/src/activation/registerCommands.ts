@@ -8,7 +8,6 @@ import * as vscode from 'vscode';
 import { IMetadataVisualizer } from 'salesforce-metadata-visualizer';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
-import { resetFileTracking } from './registerListeners';
 
 /**
  * Register all VS Code commands
@@ -203,9 +202,6 @@ export function registerCommands(
     if (mode === VisualizationMode.PRO_CODE) {
       // Wait for text editor to fully initialize
       await new Promise((resolve) => setTimeout(resolve, 200));
-      
-      // Reset file tracking to ensure listener doesn't skip this file
-      resetFileTracking();
       
       // Show the visualizer side panel (column 2)
       await engine.visualizeAndRender(uri, context.extensionUri, VisualizationMode.PRO_CODE);

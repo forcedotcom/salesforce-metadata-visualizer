@@ -53,23 +53,33 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param documentUri URI of the document to visualize
    * @param extensionUri URI of the extension
    * @param mode Visualization mode (defaults to PRO_CODE)
+   * @param existingPanel Optional existing webview panel (for custom editors in Easy Mode)
+   *                      If provided, wraps the existing panel instead of creating a new one
    */
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    mode: VisualizationMode = VisualizationMode.PRO_CODE
+    mode: VisualizationMode = VisualizationMode.PRO_CODE,
+    existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
     const filePath = documentUri.fsPath;
-    this.logger.info(`Visualizing and rendering: ${filePath} (mode: ${mode})`);
+    this.logger.info(
+      `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
+    );
 
-    // Get mode implementation to determine ViewColumn and panel options
-    const modeImpl = VisualizerModeFactory.getMode(mode);
-    const viewColumn = modeImpl.getViewColumn();
-    const panelOptions = modeImpl.getPanelOptions();
-
-    // Create or show webview host with mode-specific settings
-    const host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
-    host.showLoading();
+    // Create or wrap WebviewHost based on whether we have an existing panel
+    let host: WebviewHost;
+    if (existingPanel) {
+      // Wrap the existing panel (typically for custom editors in Easy Mode)
+      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
+    } else {
+      // Create or show new webview host with mode-specific settings
+      const modeImpl = VisualizerModeFactory.getMode(mode);
+      const viewColumn = modeImpl.getViewColumn();
+      const panelOptions = modeImpl.getPanelOptions();
+      host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
+      host.showLoading();
+    }
 
     try {
       // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
@@ -82,42 +92,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.success('Visualization rendered successfully');
     } catch (error) {
       this.handleRenderError(error, host);
-    }
-  }
-
-  /**
-   * Render to an existing custom editor webview panel (Easy Mode)
-   * This uses the provided webviewPanel instead of creating a new one.
-   * 
-   * @param documentUri URI of the document to visualize
-   * @param extensionUri Extension's URI for loading resources
-   * @param webviewPanel The existing webview panel from CustomTextEditorProvider
-   * @param mode Visualization mode (should be EASY_MODE)
-   */
-  async renderToCustomEditor(
-    documentUri: vscode.Uri,
-    extensionUri: vscode.Uri,
-    webviewPanel: vscode.WebviewPanel,
-    mode: VisualizationMode
-  ): Promise<void> {
-    const filePath = documentUri.fsPath;
-    this.logger.info(`Rendering to custom editor: ${filePath} (mode: ${mode})`);
-
-    // Wrap the existing panel in a WebviewHost
-    const host = WebviewHost.fromExisting(webviewPanel, extensionUri, filePath);
-
-    try {
-      // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
-      this.logger.debug('Parsing and validating metadata...');
-      const result = await super.visualize(filePath);
-
-      // 2. Render to VS Code webview (platform-specific)
-      await this.renderToWebview(result, extensionUri, mode, host);
-
-      this.logger.success('Visualization rendered to custom editor successfully');
-    } catch (error) {
-      this.handleRenderError(error, host);
-      throw error;
+      // Re-throw if using existing panel (caller expects to handle it)
+      if (existingPanel) {
+        throw error;
+      }
     }
   }
 

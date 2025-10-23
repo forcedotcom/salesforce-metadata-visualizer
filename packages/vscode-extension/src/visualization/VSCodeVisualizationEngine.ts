@@ -13,6 +13,7 @@ import {
   PluginManager,
   IPlatformContext,
   Logger,
+  VisualizerActionConfig,
 } from 'salesforce-metadata-visualizer';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
@@ -85,6 +86,42 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Render to an existing custom editor webview panel (Easy Mode)
+   * This uses the provided webviewPanel instead of creating a new one.
+   * 
+   * @param documentUri URI of the document to visualize
+   * @param extensionUri Extension's URI for loading resources
+   * @param webviewPanel The existing webview panel from CustomTextEditorProvider
+   * @param mode Visualization mode (should be EASY_MODE)
+   */
+  async renderToCustomEditor(
+    documentUri: vscode.Uri,
+    extensionUri: vscode.Uri,
+    webviewPanel: vscode.WebviewPanel,
+    mode: VisualizationMode
+  ): Promise<void> {
+    const filePath = documentUri.fsPath;
+    this.logger.info(`Rendering to custom editor: ${filePath} (mode: ${mode})`);
+
+    // Wrap the existing panel in a WebviewHost
+    const host = WebviewHost.fromExisting(webviewPanel, extensionUri, filePath);
+
+    try {
+      // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
+      this.logger.debug('Parsing and validating metadata...');
+      const result = await super.visualize(filePath);
+
+      // 2. Render to VS Code webview (platform-specific)
+      await this.renderToWebview(result, extensionUri, mode, host);
+
+      this.logger.success('Visualization rendered to custom editor successfully');
+    } catch (error) {
+      this.handleRenderError(error, host);
+      throw error;
+    }
+  }
+
+  /**
    * Render visualization result to VS Code webview
    * @private
    */
@@ -143,6 +180,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Check if plugin provides getStyles() and getScripts() methods
     let completeHTML: string;
+    let actions: VisualizerActionConfig | undefined; // Declare at function level for message handler access
     const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
     const hasGetScripts = typeof plugin.renderer.getScripts === 'function';
 
@@ -161,6 +199,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Get the mode implementation
       const modeImpl = VisualizerModeFactory.getMode(mode);
 
+      // Get actions from renderer if available
+      if (typeof plugin.renderer.getActions === 'function') {
+        actions = plugin.renderer.getActions(data, vizContext);
+      }
+
       // Apply mode-specific chrome around plugin content
       const chromeOptions: ChromeOptions = {
         theme: vizContext.theme,
@@ -171,6 +214,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         enableModeToggle: false,
         customCss: pluginCss,
         customScripts: pluginScripts,
+        actions,
       };
       completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
     } else {
@@ -187,6 +231,25 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     host.onDidReceiveMessage(async (message) => {
       this.logger.debug('Received message from webview:', message.command);
       try {
+        // Handle visualizer action messages
+        if (message.command === 'visualizerAction') {
+          const actionId = message.payload?.actionId;
+          
+          // Get actions from renderer
+          if (actions && typeof plugin.renderer.getActions === 'function') {
+            const allActions = [...actions.headerActions, ...actions.footerActions];
+            const action = allActions.find(a => a.id === actionId);
+            
+            if (action && typeof action.handler === 'function') {
+              await action.handler(vizContext);
+            } else {
+              this.logger.warn(`No handler found for action: ${actionId}`);
+            }
+          }
+          return;
+        }
+
+        // Delegate other messages to plugin
         if (plugin.handleMessage) {
           const response = await plugin.handleMessage(message);
           if (response) {

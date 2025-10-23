@@ -6,12 +6,17 @@
 import * as vscode from 'vscode';
 import { PluginManager } from 'salesforce-metadata-visualizer';
 import { VisualizationMode } from '../types/VisualizationMode';
+import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 
 export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
   private pluginManager: PluginManager;
+  private engine: VSCodeVisualizationEngine;
+  private extensionUri: vscode.Uri;
 
-  constructor(pluginManager: PluginManager) {
+  constructor(pluginManager: PluginManager, engine: VSCodeVisualizationEngine, extensionUri: vscode.Uri) {
     this.pluginManager = pluginManager;
+    this.engine = engine;
+    this.extensionUri = extensionUri;
   }
 
   async resolveCustomTextEditor(
@@ -28,47 +33,20 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
       return;
     }
 
-    // Easy Mode: Check if plugin has custom editor support
-    const plugin = this.pluginManager.findPluginForFile(filePath);
-
-    if (!plugin || !plugin.editor) {
-      // No custom editor available - fallback to Pro Code mode (text + side panel)
+    // Easy Mode: Render directly into the provided webview panel
+    
+    try {
+      // Render using the engine, providing the existing webview panel
+      await this.engine.renderToCustomEditor(document.uri, this.extensionUri, webviewPanel, VisualizationMode.EASY_MODE);
+      
+    } catch (error) {
+      console.error('[GenericEditorProvider] Error rendering in Easy Mode:', error);
+      // Fallback to Pro Code mode
       await this.openAsTextEditorWithVisualization(document, webviewPanel);
-      return;
+      vscode.window.showErrorMessage(
+        `Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
-
-    const editor = plugin.editor;
-
-    // In Easy Mode, attempt to render custom editor if plugin supports it
-    if (editor && typeof editor.renderEditor === 'function') {
-      try {
-        // Convert VS Code TextDocument to platform-agnostic DocumentContent
-        const documentContent = {
-          filePath: document.uri.fsPath,
-          content: document.getText(),
-          languageId: document.languageId,
-          isDirty: document.isDirty,
-        };
-
-        const renderedHtml = await editor.renderEditor(documentContent, {} as any);
-
-        if (renderedHtml && renderedHtml.trim()) {
-          webviewPanel.webview.html = renderedHtml;
-          return; // Success - don't fallback
-        }
-      } catch (error) {
-        console.error('[GenericEditorProvider] Error in custom editor:', error);
-        // Fallback to Pro Code mode (text + side panel)
-        await this.openAsTextEditorWithVisualization(document, webviewPanel);
-        vscode.window.showErrorMessage(
-          `Custom editor error, falling back to Pro Code mode: ${error instanceof Error ? error.message : String(error)}`
-        );
-        return;
-      }
-    }
-
-    // Fallback to Pro Code mode if editor doesn't implement the interface
-    await this.openAsTextEditorWithVisualization(document, webviewPanel);
   }
 
   private getMode(): VisualizationMode {

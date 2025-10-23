@@ -24,12 +24,19 @@ export function registerCommands(
     vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
       const activeEditor = vscode.window.activeTextEditor;
       if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
+        // Read mode from configuration
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+        const mode = configMode === VisualizationMode.EASY_MODE 
+          ? VisualizationMode.EASY_MODE 
+          : VisualizationMode.PRO_CODE;
+        
         await vscode.window.showTextDocument(activeEditor.document, {
           viewColumn: vscode.ViewColumn.One,
           preserveFocus: false,
           preview: false,
         });
-        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri);
+        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
       } else {
         const patterns = engine.getSupportedFilePatterns();
         vscode.window.showInformationMessage(

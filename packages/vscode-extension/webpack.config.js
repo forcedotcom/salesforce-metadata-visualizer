@@ -11,18 +11,20 @@ module.exports = {
   },
   externals: {
     vscode: 'commonjs vscode',
-    'salesforce-metadata-visualizer': 'commonjs salesforce-metadata-visualizer',
-    'salesforce-metadata-visualizer-plugins': 'commonjs salesforce-metadata-visualizer-plugins',
   },
   resolve: {
-    extensions: ['.ts', '.js'],
-    conditionNames: ['require', 'node', 'default', 'types'],
+    extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
+    conditionNames: ['require', 'node', 'default'],
+    mainFields: ['main', 'module'],
   },
   module: {
     rules: [
       {
         test: /\.ts$/,
-        exclude: /node_modules/,
+        exclude: [
+          /node_modules/,
+          /\.d\.ts$/, // Exclude TypeScript declaration files
+        ],
         use: [
           {
             loader: 'ts-loader',

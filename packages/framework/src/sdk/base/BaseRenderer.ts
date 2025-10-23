@@ -31,7 +31,7 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
   ): Promise<string> {
     const fileName = path.basename(context.filePath);
 
-    const bodyContent = await this.getBodyContent(data, context);
+    const bodyContent = await this.buildBodyHtml(data, context);
 
     if (bodyContent.trim() === '') {
       throw new Error('Empty body content');
@@ -55,9 +55,9 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     // Format scripts
     const scriptTags = deps.scripts.map((src) => `<script src="${src}"></script>`).join('\n    ');
 
-    const styles = this.getStyles();
+    const styles = this.buildStyles();
 
-    const script = this.getScripts();
+    const script = this.buildScripts();
 
     return Promise.resolve(
       `<!DOCTYPE html>
@@ -104,7 +104,7 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     return this.render(data, context, options);
   }
 
-  getBodyContent(data: TData, context: VisualizationContext): Promise<string> {
+  buildBodyHtml(data: TData, context: VisualizationContext): Promise<string> {
     return Promise.resolve('');
   }
 
@@ -112,7 +112,7 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Get CSS styles
    * Override this method to provide custom styles
    */
-  getStyles(): string {
+  buildStyles(): string {
     return '';
   }
 
@@ -120,7 +120,7 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Get JavaScript
    * Override this method to provide custom scripts
    */
-  getScripts(): string {
+  buildScripts(): string {
     return '';
   }
 
@@ -143,14 +143,14 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
           ${this.getDefaultStyles()}
-          ${styles || this.getStyles()}
+          ${styles || this.buildStyles()}
         </style>
       </head>
       <body>
         ${content}
         <script>
           const vscode = acquireVsCodeApi();
-          ${scripts || this.getScripts()}
+          ${scripts || this.buildScripts()}
         </script>
       </body>
       </html>

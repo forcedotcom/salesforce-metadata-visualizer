@@ -129,23 +129,6 @@ export function registerCommands(
     })
   );
 
-  // Deprecated commands
-  context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.enableEditors', async () => {
-      const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update('enableCustomEditors', true, vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('Salesforce custom editors enabled.');
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.disableEditors', async () => {
-      const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update('enableCustomEditors', false, vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('Salesforce custom editors disabled.');
-    })
-  );
-
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.openAsText', async () => {
       const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;

@@ -128,16 +128,6 @@
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.enableEditors",
-        "title": "[Deprecated] Enable Salesforce Custom Editors",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.disableEditors",
-        "title": "[Deprecated] Disable Salesforce Custom Editors",
-        "category": "Salesforce"
-      },
-      {
         "command": "salesforce-metadata.openAsText",
         "title": "Open as Text Editor",
         "category": "Salesforce",
@@ -177,12 +167,6 @@
           "default": "proCode",
           "scope": "resource",
           "description": "Visualization mode: 'easyMode' for full-screen custom editors, 'proCode' for text editor + side panel preview."
-        },
-        "salesforce-metadata-visualizer.enableCustomEditors": {
-          "type": "boolean",
-          "default": false,
-          "scope": "resource",
-          "description": "[Deprecated] Use 'mode' setting instead. Enable custom metadata editors and route supported files to them."
         },
         "salesforceMetadataVisualizer.enabledPlugins": {
           "type": "array",

@@ -39,11 +39,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
 
     const editor = plugin.editor;
 
-    if (
-      editor &&
-      typeof editor.renderEditor === 'function' &&
-      this.getEnableCustomEditorsSetting()
-    ) {
+    if (editor && typeof editor.renderEditor === 'function') {
       try {
         // Convert VS Code TextDocument to platform-agnostic DocumentContent
         const documentContent = {
@@ -107,14 +103,5 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         `Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`
       );
     }
-  }
-
-  private getEnableCustomEditorsSetting(): boolean {
-    const config = vscode.workspace.getConfiguration(undefined, null);
-    const setting = config.get<boolean>(
-      'salesforce-metadata-visualizer.enableCustomEditors',
-      false
-    );
-    return !!setting;
   }
 }

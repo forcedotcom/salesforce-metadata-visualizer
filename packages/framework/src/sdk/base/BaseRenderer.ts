@@ -3,10 +3,11 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
+import { ExternalDependencies, IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 import { HTMLBuilder } from '../utils/htmlBuilder';
 import { Logger } from '../utils/logger';
+import * as path from 'path';
 
 /**
  * Base class for metadata renderers
@@ -23,11 +24,60 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Render the visualization
    * Implement this method in your renderer
    */
-  abstract render(
+  async render(
     data: TData,
     context: VisualizationContext,
     options?: RenderOptions
-  ): Promise<string>;
+  ): Promise<string> {
+    const fileName = path.basename(context.filePath);
+
+    // Get external dependencies
+    const deps = this.getExternalDependencies();
+
+    // Format preconnects
+    const preconnectLinks = deps.preconnects
+      .map(
+        (pc) => `<link rel="preconnect" href="${pc.href}"${pc.crossorigin ? ' crossorigin' : ''}>`
+      )
+      .join('\n    ');
+
+    // Format stylesheets
+    const stylesheetLinks = deps.stylesheets
+      .map((href) => `<link href="${href}" rel="stylesheet">`)
+      .join('\n    ');
+
+    // Format scripts
+    const scriptTags = deps.scripts.map((src) => `<script src="${src}"></script>`).join('\n    ');
+
+    const bodyContent = await this.getBodyContent(data, context);
+
+    const styles = this.getStyles();
+
+    const script = this.getScripts();
+
+    return Promise.resolve(
+      `<!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${escapeHtml(fileName)}</title>
+            ${preconnectLinks}
+            ${stylesheetLinks}
+            ${scriptTags}
+            <style>
+              ${styles}
+            </style>
+        </head>
+        <body>
+          ${bodyContent}
+          <script>
+            ${script}
+          </script>
+        </body>
+        </html>`
+    );
+  }
 
   /**
    * Get available view modes
@@ -48,6 +98,10 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     options?: RenderOptions
   ): Promise<string> {
     return this.render(data, context, options);
+  }
+
+  getBodyContent(data: TData, context: VisualizationContext): Promise<string> {
+    return Promise.resolve('');
   }
 
   /**
@@ -99,6 +153,14 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     `;
   }
 
+  getExternalDependencies(): ExternalDependencies {
+    return {
+      preconnects: [],
+      scripts: [],
+      stylesheets: [],
+    } as ExternalDependencies;
+  }
+
   /**
    * Get default styles
    */
@@ -143,4 +205,13 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
       }
     `;
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }

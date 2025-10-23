@@ -46,6 +46,7 @@ docs/
 # Misc
 .DS_Store
 .env
+.npmrc
 .env.*
 coverage/
-
+.cursorrules

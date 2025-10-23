@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import { IMetadataVisualizer } from 'salesforce-metadata-visualizer';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { VisualizationMode } from '../types/VisualizationMode';
 
 /**
  * Register all VS Code commands
@@ -22,12 +23,19 @@ export function registerCommands(
     vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
       const activeEditor = vscode.window.activeTextEditor;
       if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
+        // Read mode from configuration
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+        const mode = configMode === VisualizationMode.EASY_MODE 
+          ? VisualizationMode.EASY_MODE 
+          : VisualizationMode.PRO_CODE;
+        
         await vscode.window.showTextDocument(activeEditor.document, {
           viewColumn: vscode.ViewColumn.One,
           preserveFocus: false,
           preview: false,
         });
-        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri);
+        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
       } else {
         const patterns = engine.getSupportedFilePatterns();
         vscode.window.showInformationMessage(
@@ -116,18 +124,89 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.switchToEasyMode', async () => {
       const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update('mode', 'easyMode', vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('Switched to Easy Mode');
+      await config.update('mode', VisualizationMode.EASY_MODE, vscode.ConfigurationTarget.Workspace);
+
+      // Automatically reload the active file to apply the new mode
+      // This will close both webview panel and text editor, then reopen
+      await reloadActiveFile();
+
+      // Show success notification
+      vscode.window.showInformationMessage('✅ Switched to Easy Mode (Full-screen editors)');
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.switchToProMode', async () => {
       const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update('mode', 'proCode', vscode.ConfigurationTarget.Workspace);
-      vscode.window.showInformationMessage('Switched to Pro Code Mode');
+      await config.update('mode', VisualizationMode.PRO_CODE, vscode.ConfigurationTarget.Workspace);
+
+      // Automatically reload the active file to apply the new mode
+      // This will close both webview panel and text editor, then reopen
+      await reloadActiveFile();
+
+      // Show success notification
+      vscode.window.showInformationMessage('✅ Switched to Pro Code Mode (Text + side panel)');
     })
   );
+
+  /**
+   * Helper function to properly reload the active file
+   * Handles both text editors (Pro Code) and custom editors (Easy Mode)
+   * 
+   * Process:
+   * 1. Get URI from active editor or tab
+   * 2. Close all open editors/webviews
+   * 3. Reopen with mode-specific editor type and layout
+   * 4. For Pro Code: Explicitly trigger side panel visualization
+   */
+  async function reloadActiveFile(): Promise<void> {
+    // Get URI from either text editor (Pro Code) or custom editor tab (Easy Mode)
+    let uri: vscode.Uri | undefined;
+
+    const activeEditor = vscode.window.activeTextEditor;
+    if (activeEditor) {
+      uri = activeEditor.document.uri;
+    } else {
+      // Check active tab for custom editor
+      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      if (activeTab && activeTab.input && (activeTab.input as any).uri) {
+        uri = (activeTab.input as any).uri as vscode.Uri;
+      }
+    }
+
+    if (!uri) {
+      return;
+    }
+
+    // Get current mode setting
+    const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+
+    // Determine editor type and layout based on mode
+    const viewType = mode === VisualizationMode.EASY_MODE ? 'salesforce.metadataEditor' : 'default';
+    const viewColumn = mode === VisualizationMode.EASY_MODE 
+      ? vscode.ViewColumn.Active    // Easy Mode: Full-screen custom editor
+      : vscode.ViewColumn.One;       // Pro Code: Text editor in column 1
+
+    // Close any existing webview panels and editors
+    engine.closePreview();
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+
+    // Wait for cleanup to complete
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    // Reopen the file with mode-specific editor
+    await vscode.commands.executeCommand('vscode.openWith', uri, viewType, viewColumn);
+
+    // Pro Code mode: Explicitly trigger side panel visualization
+    if (mode === VisualizationMode.PRO_CODE) {
+      // Wait for text editor to fully initialize
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      
+      // Show the visualizer side panel (column 2)
+      await engine.visualizeAndRender(uri, context.extensionUri, VisualizationMode.PRO_CODE);
+    }
+  }
 
   // Deprecated commands
   context.subscriptions.push(

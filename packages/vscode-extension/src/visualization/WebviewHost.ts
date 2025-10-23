@@ -60,6 +60,26 @@ export class WebviewHost {
   }
 
   /**
+   * Create WebviewHost from an existing webview panel (for CustomTextEditor)
+   * This doesn't use the singleton pattern since the panel is externally managed
+   */
+  public static fromExisting(
+    panel: vscode.WebviewPanel,
+    extensionUri: vscode.Uri,
+    _filePath: string
+  ): WebviewHost {
+    // Configure webview options
+    panel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [extensionUri],
+    };
+
+    // Create a new instance WITHOUT setting it as currentInstance
+    // This allows the custom editor to manage its own panel lifecycle
+    return new WebviewHost(panel);
+  }
+
+  /**
    * Get current instance (if exists)
    */
   public static get currentPanel(): WebviewHost | undefined {

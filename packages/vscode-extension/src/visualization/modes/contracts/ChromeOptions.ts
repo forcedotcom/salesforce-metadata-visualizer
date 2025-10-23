@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
+import type { VisualizerActionConfig } from 'salesforce-metadata-visualizer';
 
 /**
  * Options for applying chrome around plugin content
@@ -35,4 +36,7 @@ export interface ChromeOptions {
 
   /** Optional custom JavaScript to inject */
   customScripts?: string;
+
+  /** Optional actions configuration for header/footer rendering */
+  actions?: VisualizerActionConfig;
 }

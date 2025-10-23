@@ -13,6 +13,7 @@ import {
   PluginManager,
   IPlatformContext,
   Logger,
+  VisualizerActionConfig,
 } from 'salesforce-metadata-visualizer';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
@@ -52,23 +53,33 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param documentUri URI of the document to visualize
    * @param extensionUri URI of the extension
    * @param mode Visualization mode (defaults to PRO_CODE)
+   * @param existingPanel Optional existing webview panel (for custom editors in Easy Mode)
+   *                      If provided, wraps the existing panel instead of creating a new one
    */
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    mode: VisualizationMode = VisualizationMode.PRO_CODE
+    mode: VisualizationMode = VisualizationMode.PRO_CODE,
+    existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
     const filePath = documentUri.fsPath;
-    this.logger.info(`Visualizing and rendering: ${filePath} (mode: ${mode})`);
+    this.logger.info(
+      `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
+    );
 
-    // Get mode implementation to determine ViewColumn and panel options
-    const modeImpl = VisualizerModeFactory.getMode(mode);
-    const viewColumn = modeImpl.getViewColumn();
-    const panelOptions = modeImpl.getPanelOptions();
-
-    // Create or show webview host with mode-specific settings
-    const host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
-    host.showLoading();
+    // Create or wrap WebviewHost based on whether we have an existing panel
+    let host: WebviewHost;
+    if (existingPanel) {
+      // Wrap the existing panel (typically for custom editors in Easy Mode)
+      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
+    } else {
+      // Create or show new webview host with mode-specific settings
+      const modeImpl = VisualizerModeFactory.getMode(mode);
+      const viewColumn = modeImpl.getViewColumn();
+      const panelOptions = modeImpl.getPanelOptions();
+      host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
+      host.showLoading();
+    }
 
     try {
       // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
@@ -81,6 +92,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.success('Visualization rendered successfully');
     } catch (error) {
       this.handleRenderError(error, host);
+      // Re-throw if using existing panel (caller expects to handle it)
+      if (existingPanel) {
+        throw error;
+      }
     }
   }
 
@@ -143,6 +158,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Check if plugin provides getStyles() and getScripts() methods
     let completeHTML: string;
+    let actions: VisualizerActionConfig | undefined; // Declare at function level for message handler access
     const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
     const hasGetScripts = typeof plugin.renderer.getScripts === 'function';
 
@@ -161,6 +177,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Get the mode implementation
       const modeImpl = VisualizerModeFactory.getMode(mode);
 
+      // Get actions from renderer if available
+      if (typeof plugin.renderer.getActions === 'function') {
+        actions = plugin.renderer.getActions(data, vizContext);
+      }
+
       // Apply mode-specific chrome around plugin content
       const chromeOptions: ChromeOptions = {
         theme: vizContext.theme,
@@ -171,6 +192,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         enableModeToggle: false,
         customCss: pluginCss,
         customScripts: pluginScripts,
+        actions,
       };
       completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
     } else {
@@ -187,6 +209,25 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     host.onDidReceiveMessage(async (message) => {
       this.logger.debug('Received message from webview:', message.command);
       try {
+        // Handle visualizer action messages
+        if (message.command === 'visualizerAction') {
+          const actionId = message.payload?.actionId;
+          
+          // Get actions from renderer
+          if (actions && typeof plugin.renderer.getActions === 'function') {
+            const allActions = [...actions.headerActions, ...actions.footerActions];
+            const action = allActions.find(a => a.id === actionId);
+            
+            if (action && typeof action.handler === 'function') {
+              await action.handler(vizContext);
+            } else {
+              this.logger.warn(`No handler found for action: ${actionId}`);
+            }
+          }
+          return;
+        }
+
+        // Delegate other messages to plugin
         if (plugin.handleMessage) {
           const response = await plugin.handleMessage(message);
           if (response) {

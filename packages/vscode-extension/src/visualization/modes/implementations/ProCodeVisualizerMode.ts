@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
+import type { VisualizerAction } from 'salesforce-metadata-visualizer';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 
@@ -22,7 +23,15 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class ProCodeVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, customCss, customScripts } = options;
+    const { theme, pluginName, customCss, customScripts, actions } = options;
+
+    // Filter actions for proCode mode
+    const headerActions = actions?.headerActions?.filter(
+      action => !action.visibleInModes || action.visibleInModes.includes('proCode')
+    ) || [];
+    const footerActions = actions?.footerActions?.filter(
+      action => !action.visibleInModes || action.visibleInModes.includes('proCode')
+    ) || [];
 
     return `
       <!DOCTYPE html>
@@ -35,20 +44,81 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
           ${customCss ? `<style>${customCss}</style>` : ''}
         </head>
         <body>
+          ${headerActions.length > 0 ? `
+          <!-- Compact header with dynamic actions -->
+          <div class="pro-header">
+            <div class="header-actions">
+              ${this.renderActions(headerActions)}
+            </div>
+          </div>
+          ` : ''}
+          
           <!-- Plugin content -->
           <div class="plugin-content">
             ${pluginHTML}
           </div>
+
+          ${footerActions.length > 0 ? `
+          <!-- Footer with dynamic actions -->
+          <div class="pro-footer">
+            ${this.renderActions(footerActions)}
+          </div>
+          ` : ''}
           
           <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
           <script>
-            const vscode = acquireVsCodeApi();
+            // Acquire VS Code API once and make it globally accessible
+            const vscode = (function() {
+              return typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+            })();
+          </script>
+          <script>
+            // Mode scripts
             ${this.getScripts()}
+          </script>
+          <script>
+            // Action handlers (can use global vscode)
+            ${this.getActionHandlers(headerActions.concat(footerActions))}
+          </script>
+          <script>
+            // Plugin scripts (can use global vscode)
             ${customScripts || ''}
           </script>
         </body>
       </html>
     `;
+  }
+
+  /**
+   * Render action buttons as HTML
+   */
+  private renderActions(actions: VisualizerAction[]): string {
+    return actions.map(action => {
+      const variant = action.variant || 'secondary';
+      const variantClass = `action-btn-${variant}`;
+      return `
+        <button 
+          class="action-btn ${variantClass}" 
+          onclick="handleAction_${action.id}()"
+          title="${action.tooltip || action.label}">
+          ${action.icon ? action.icon + ' ' : ''}${action.label}
+        </button>
+      `;
+    }).join('');
+  }
+
+  /**
+   * Generate JavaScript handlers for actions
+   */
+  private getActionHandlers(actions: VisualizerAction[]): string {
+    return actions.map(action => `
+      function handleAction_${action.id}() {
+        vscode.postMessage({ 
+          command: 'visualizerAction', 
+          payload: { actionId: '${action.id}' } 
+        });
+      }
+    `).join('');
   }
 
   getViewColumn(): vscode.ViewColumn {
@@ -79,6 +149,72 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
         height: 100vh;
       }
       
+      .pro-header {
+        padding: 8px 12px;
+        background: var(--vscode-editorGroupHeader-tabsBackground);
+        border-bottom: 1px solid var(--vscode-panel-border);
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .pro-footer {
+        padding: 8px 12px;
+        background: var(--vscode-editorGroupHeader-tabsBackground);
+        border-top: 1px solid var(--vscode-panel-border);
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .action-btn {
+        padding: 4px 10px;
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+        border: none;
+        border-radius: 2px;
+        cursor: pointer;
+        font-size: 12px;
+        font-family: var(--vscode-font-family);
+      }
+
+      .action-btn:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+
+      /* Action button variants */
+      .action-btn-primary {
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+      }
+
+      .action-btn-primary:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+
+      .action-btn-secondary {
+        background: var(--vscode-button-secondaryBackground);
+        color: var(--vscode-button-secondaryForeground);
+      }
+
+      .action-btn-secondary:hover {
+        background: var(--vscode-button-secondaryHoverBackground);
+      }
+
+      .action-btn-danger {
+        background: #f14c4c;
+        color: white;
+      }
+
+      .action-btn-danger:hover {
+        background: #d93a3a;
+      }
+      
       .plugin-content {
         padding: 0;
       }
@@ -90,8 +226,6 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
       function switchMode(mode) {
         vscode.postMessage({ command: 'switchMode', payload: { mode } });
       }
-      
-      console.log('[PRO_CODE Mode] Ready');
     `;
   }
 }

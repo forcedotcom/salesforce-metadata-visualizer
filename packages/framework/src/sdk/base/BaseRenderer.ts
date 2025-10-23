@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
+import { VisualizerActionConfig } from '../contracts/IMetadataVisualizer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 import { HTMLBuilder } from '../utils/htmlBuilder';
 import { Logger } from '../utils/logger';
@@ -142,5 +143,17 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
         color: var(--vscode-foreground);
       }
     `;
+  }
+
+  /**
+   * Get actions configuration
+   * Override this method to provide custom actions
+   * @returns Empty action configuration by default
+   */
+  getActions(data: TData, context: VisualizationContext): VisualizerActionConfig {
+    return {
+      headerActions: [],
+      footerActions: [],
+    };
   }
 }

@@ -31,6 +31,12 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
   ): Promise<string> {
     const fileName = path.basename(context.filePath);
 
+    const bodyContent = await this.getBodyContent(data, context);
+
+    if (bodyContent.trim() === '') {
+      throw new Error('Empty body content');
+    }
+
     // Get external dependencies
     const deps = this.getExternalDependencies();
 
@@ -48,8 +54,6 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
 
     // Format scripts
     const scriptTags = deps.scripts.map((src) => `<script src="${src}"></script>`).join('\n    ');
-
-    const bodyContent = await this.getBodyContent(data, context);
 
     const styles = this.getStyles();
 

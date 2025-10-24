@@ -82,8 +82,8 @@
     "webpack-cli": "^5.0.0"
   },
   "dependencies": {
-    "salesforce-metadata-visualizer": "file:../framework",
-    "salesforce-metadata-visualizer-plugins": "file:../../../salesforce-metadata-visualizer-plugins"
+    "salesforce-metadata-visualizer-core": "file:../framework",
+    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-visualizer-plugins/visualizer-config"
   },
   "contributes": {
     "commands": [

@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import { Logger } from 'salesforce-metadata-visualizer';
+import { Logger } from 'salesforce-metadata-visualizer-core';
 
 /**
  * Generic webview container for plugin visualizations

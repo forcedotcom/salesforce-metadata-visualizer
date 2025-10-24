@@ -4,8 +4,8 @@
  * Licensed under the MIT License.
  **/
 
-import { IPluginProvider, IMetadataVisualizer } from 'salesforce-metadata-visualizer';
-import { getAllPlugins } from 'salesforce-metadata-visualizer-plugins';
+import { IPluginProvider, IMetadataVisualizer } from 'salesforce-metadata-visualizer-core';
+import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
 
 /**
  * VS Code plugin provider
@@ -28,11 +28,11 @@ export class VSCodePluginProvider implements IPluginProvider {
    * Get all plugins bundled with the extension
    *
    * For VS Code, plugins are bundled with the extension at build time
-   * via the salesforce-metadata-visualizer-plugins package.
+   * via the salesforce-metadata-plugins-visualizer package.
    */
   getPlugins(): IMetadataVisualizer<any>[] {
     // VS Code specific: plugins are bundled with extension
-    return getAllPlugins();
+    return getAllVisualizers() as IMetadataVisualizer<any>[];
   }
 
   /**
@@ -44,7 +44,7 @@ export class VSCodePluginProvider implements IPluginProvider {
    * @param ids Array of plugin IDs to load
    */
   getPluginsById(ids: string[]): IMetadataVisualizer<any>[] {
-    const allPlugins = getAllPlugins();
+    const allPlugins = getAllVisualizers() as IMetadataVisualizer<any>[];
     return allPlugins.filter((plugin) => ids.includes(plugin.metadata.id));
   }
 
@@ -55,7 +55,7 @@ export class VSCodePluginProvider implements IPluginProvider {
    * Useful for showing plugin list in settings UI.
    */
   async discoverPlugins(): Promise<Array<{ id: string; name: string; version: string }>> {
-    const plugins = getAllPlugins();
+    const plugins = getAllVisualizers() as IMetadataVisualizer<any>[];
     return plugins.map((plugin) => ({
       id: plugin.metadata.id,
       name: plugin.metadata.name,

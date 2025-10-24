@@ -5,7 +5,11 @@
  **/
 
 import * as vscode from 'vscode';
-import { IMetadataApi, IMetadataVisualizer, PluginManager } from 'salesforce-metadata-visualizer';
+import {
+  IMetadataApi,
+  IMetadataVisualizer,
+  PluginManager,
+} from 'salesforce-metadata-visualizer-core';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { GenericEditorProvider } from './visualization/GenericEditorProvider';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';

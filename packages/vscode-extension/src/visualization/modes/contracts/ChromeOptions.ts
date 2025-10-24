@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import type { VisualizerActionConfig } from 'salesforce-metadata-visualizer';
+import type { VisualizerActionConfig } from 'salesforce-metadata-visualizer-core';
 
 /**
  * Options for applying chrome around plugin content

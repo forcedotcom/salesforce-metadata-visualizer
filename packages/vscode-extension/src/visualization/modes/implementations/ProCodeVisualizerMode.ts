@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import type { VisualizerAction } from 'salesforce-metadata-visualizer';
+import type { VisualizerAction } from 'salesforce-metadata-visualizer-core';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 

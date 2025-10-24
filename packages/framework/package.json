@@ -1,5 +1,5 @@
 {
-  "name": "salesforce-metadata-visualizer",
+  "name": "salesforce-metadata-visualizer-core",
   "version": "1.0.0",
   "description": "Platform agnostic framework for visualizing Salesforce metadata with extensible plugin system",
   "main": "./dist/index.js",
@@ -49,8 +49,7 @@
   },
   "files": [
     "dist/**/*",
-    "README.md",
-    "LICENSE"
+    "README.md"
   ],
   "scripts": {
     "build": "npm run clean && tsc",

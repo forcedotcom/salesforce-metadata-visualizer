@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer';
+import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer-core';
 import { VSCodeFileSystem } from './VSCodeFileSystem';
 import { VSCodeLogger } from './VSCodeLogger';
 import { VSCodeConfigStore } from './VSCodeConfigStore';

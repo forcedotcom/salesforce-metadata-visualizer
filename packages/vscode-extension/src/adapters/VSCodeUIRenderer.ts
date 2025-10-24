@@ -11,7 +11,7 @@ import {
   PanelOptions,
   PanelPosition,
   NotificationSeverity,
-} from 'salesforce-metadata-visualizer';
+} from 'salesforce-metadata-visualizer-core';
 
 /**
  * VS Code Panel implementation

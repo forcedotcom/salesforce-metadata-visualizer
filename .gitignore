@@ -69,6 +69,14 @@ _test-data-backup
 
 # TypeScript
 *.tsbuildinfo
+# Prevent generated files in src folders
+**/src/**/*.js
+**/src/**/*.d.ts
+**/src/**/*.js.map
+**/src/**/*.d.ts.map
+# But allow test files
+!**/src/**/*.test.js
+!**/src/**/*.spec.js
 
 # Webpack
 .webpack

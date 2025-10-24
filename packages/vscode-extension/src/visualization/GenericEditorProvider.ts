@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer';
+import { PluginManager } from 'salesforce-metadata-visualizer-core';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 

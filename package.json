@@ -25,9 +25,9 @@
     "lint:fix": "npm run lint:fix --workspaces --if-present",
     "clean": "npm run clean --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "package:extension": "npm run package --workspace=packages/vscode-extension",
+    "package:extension": "cd packages/vscode-extension && vsce package --no-dependencies",
     "publish:framework": "npm run publish --workspace=packages/framework",
-    "publish:extension": "cd packages/vscode-extension && vsce publish",
+    "publish:extension": "cd packages/vscode-extension && vsce publish --no-dependencies",
     "dev": "npm run watch",
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
   },

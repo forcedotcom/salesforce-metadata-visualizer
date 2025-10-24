@@ -23,7 +23,6 @@ export function registerListeners(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
-
   /**
    * Check if we're in Easy Mode
    */
@@ -80,12 +79,12 @@ export function registerListeners(
       if (!editor) {
         return;
       }
-      
+
       // In Easy Mode, custom editor handles its own refresh - don't show side panel
       if (isEasyMode() && engine.canVisualize(document.fileName)) {
         return;
       }
-      
+
       // Pro Code Mode: Refresh side panel preview
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);

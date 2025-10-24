@@ -54,7 +54,7 @@ salesforce-metadata-visualizer/       # This monorepo
 
 ### 🔌 Related Repository (Separate)
 
-- **[Plugins](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer-plugins)** - Plugin implementations (separate repository)
+- **[Plugins](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins-visualizer)** - Plugin implementations (separate repository)
   - Bundled into the extension during build
 
 ## 🚀 Quick Start
@@ -113,7 +113,7 @@ The extension requires the plugins repository as a sibling directory:
 
 ```bash
 cd ..
-git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer-plugins
+git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins-visualizer
 cd salesforce-metadata-visualizer
 ```
 
@@ -198,7 +198,7 @@ npm run package:extension
 
 The plugin architecture makes it easy to add support for new metadata types:
 
-1. **Create a new plugin** in `salesforce-metadata-visualizer-plugins/src/visualizers/`
+1. **Create a new plugin** in `salesforce-metadata-plugins-visualizer/src/visualizers/`
 2. **Implement the interfaces**:
    - `IMetadataParser` - Parse XML metadata
    - `IMetadataRenderer` - Generate HTML visualization

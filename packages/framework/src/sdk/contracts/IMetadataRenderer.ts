@@ -40,11 +40,10 @@ export interface IMetadataRenderer<TData> {
    */
   getScripts?(): string;
 
-
   /**
    * Get actions to display for this visualization
    * Actions are mode-aware and can be placed in header or footer
-   * 
+   *
    * @param data The parsed metadata
    * @param context Visualization context including mode, theme, file info
    * @returns Action configuration with header and footer actions

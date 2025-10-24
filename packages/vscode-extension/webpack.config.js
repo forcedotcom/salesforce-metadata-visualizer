@@ -10,9 +10,7 @@ module.exports = {
     libraryTarget: 'commonjs2',
   },
   externals: {
-    vscode: 'commonjs vscode',
-    'salesforce-metadata-visualizer': 'commonjs salesforce-metadata-visualizer',
-    'salesforce-metadata-visualizer-plugins': 'commonjs salesforce-metadata-visualizer-plugins',
+    vscode: 'commonjs vscode'
   },
   resolve: {
     extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
@@ -38,6 +36,15 @@ module.exports = {
             },
           },
         ],
+      },
+      {
+        test: /\.(hbs|css)$/,
+        type: 'asset/source',
+      },
+      {
+        test: /\.js$/,
+        resourceQuery: /raw/,
+        type: 'asset/source',
       },
     ],
   },

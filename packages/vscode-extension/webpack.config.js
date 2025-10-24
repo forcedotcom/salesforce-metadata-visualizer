@@ -11,7 +11,6 @@ module.exports = {
   },
   externals: {
     vscode: 'commonjs vscode',
-    // Keep framework and plugins as runtime deps so their __dirname points to their own dist
     'salesforce-metadata-visualizer': 'commonjs salesforce-metadata-visualizer',
     'salesforce-metadata-visualizer-plugins': 'commonjs salesforce-metadata-visualizer-plugins',
   },

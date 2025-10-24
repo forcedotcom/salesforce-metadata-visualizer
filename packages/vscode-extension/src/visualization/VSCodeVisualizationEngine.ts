@@ -14,7 +14,7 @@ import {
   IPlatformContext,
   Logger,
   VisualizerActionConfig,
-} from 'salesforce-metadata-visualizer';
+} from 'salesforce-metadata-visualizer-core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './WebviewHost';
@@ -212,12 +212,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         // Handle visualizer action messages
         if (message.command === 'visualizerAction') {
           const actionId = message.payload?.actionId;
-          
+
           // Get actions from renderer
           if (actions && typeof plugin.renderer.getActions === 'function') {
             const allActions = [...actions.headerActions, ...actions.footerActions];
-            const action = allActions.find(a => a.id === actionId);
-            
+            const action = allActions.find((a) => a.id === actionId);
+
             if (action && typeof action.handler === 'function') {
               await action.handler(vizContext);
             } else {

@@ -16,6 +16,11 @@ module.exports = {
     extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
     conditionNames: ['require', 'node', 'default'],
     mainFields: ['main', 'module'],
+    symlinks: true, // Enable symlink resolution for npm linked packages
+    modules: [
+      path.resolve(__dirname, 'node_modules'),
+      path.resolve(__dirname, '../../node_modules'), // Root node_modules for workspace hoisting
+    ],
   },
   module: {
     rules: [

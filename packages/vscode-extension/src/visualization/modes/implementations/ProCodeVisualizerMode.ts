@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import type { VisualizerAction } from 'salesforce-metadata-visualizer';
+import type { VisualizerAction } from 'salesforce-metadata-visualizer-core';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 
@@ -26,12 +26,14 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
     const { theme, pluginName, customCss, customScripts, actions } = options;
 
     // Filter actions for proCode mode
-    const headerActions = actions?.headerActions?.filter(
-      action => !action.visibleInModes || action.visibleInModes.includes('proCode')
-    ) || [];
-    const footerActions = actions?.footerActions?.filter(
-      action => !action.visibleInModes || action.visibleInModes.includes('proCode')
-    ) || [];
+    const headerActions =
+      actions?.headerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('proCode')
+      ) || [];
+    const footerActions =
+      actions?.footerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('proCode')
+      ) || [];
 
     return `
       <!DOCTYPE html>
@@ -44,26 +46,34 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
           ${customCss ? `<style>${customCss}</style>` : ''}
         </head>
         <body>
-          ${headerActions.length > 0 ? `
+          ${
+            headerActions.length > 0
+              ? `
           <!-- Compact header with dynamic actions -->
           <div class="pro-header">
             <div class="header-actions">
               ${this.renderActions(headerActions)}
             </div>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
           
           <!-- Plugin content -->
           <div class="plugin-content">
             ${pluginHTML}
           </div>
 
-          ${footerActions.length > 0 ? `
+          ${
+            footerActions.length > 0
+              ? `
           <!-- Footer with dynamic actions -->
           <div class="pro-footer">
             ${this.renderActions(footerActions)}
           </div>
-          ` : ''}
+          `
+              : ''
+          }
           
           <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
           <script>
@@ -93,10 +103,11 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
    * Render action buttons as HTML
    */
   private renderActions(actions: VisualizerAction[]): string {
-    return actions.map(action => {
-      const variant = action.variant || 'secondary';
-      const variantClass = `action-btn-${variant}`;
-      return `
+    return actions
+      .map((action) => {
+        const variant = action.variant || 'secondary';
+        const variantClass = `action-btn-${variant}`;
+        return `
         <button 
           class="action-btn ${variantClass}" 
           onclick="handleAction_${action.id}()"
@@ -104,21 +115,26 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
           ${action.icon ? action.icon + ' ' : ''}${action.label}
         </button>
       `;
-    }).join('');
+      })
+      .join('');
   }
 
   /**
    * Generate JavaScript handlers for actions
    */
   private getActionHandlers(actions: VisualizerAction[]): string {
-    return actions.map(action => `
+    return actions
+      .map(
+        (action) => `
       function handleAction_${action.id}() {
         vscode.postMessage({ 
           command: 'visualizerAction', 
           payload: { actionId: '${action.id}' } 
         });
       }
-    `).join('');
+    `
+      )
+      .join('');
   }
 
   getViewColumn(): vscode.ViewColumn {

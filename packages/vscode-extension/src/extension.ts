@@ -5,7 +5,11 @@
  **/
 
 import * as vscode from 'vscode';
-import { IMetadataApi, IMetadataVisualizer, PluginManager } from 'salesforce-metadata-visualizer';
+import {
+  IMetadataApi,
+  IMetadataVisualizer,
+  PluginManager,
+} from 'salesforce-metadata-visualizer-core';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { GenericEditorProvider } from './visualization/GenericEditorProvider';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
@@ -33,7 +37,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // In Pro Code mode, it opens files as text with preview:false for permanent tabs
     // In Easy Mode, it can show custom editor UI
     if (!genericEditorDisposable) {
-      const provider = new GenericEditorProvider(pluginManager, visualizationEngine, context.extensionUri);
+      const provider = new GenericEditorProvider(
+        pluginManager,
+        visualizationEngine,
+        context.extensionUri
+      );
       genericEditorDisposable = vscode.window.registerCustomEditorProvider(
         'salesforce.metadataEditor',
         provider,

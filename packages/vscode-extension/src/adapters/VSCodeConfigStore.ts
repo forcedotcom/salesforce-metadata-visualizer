@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IConfigStore, ConfigScope, ConfigValue } from 'salesforce-metadata-visualizer';
+import { IConfigStore, ConfigScope, ConfigValue } from 'salesforce-metadata-visualizer-core';
 
 /**
  * VS Code implementation of IConfigStore

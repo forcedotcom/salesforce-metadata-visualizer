@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer';
+import { PluginManager } from 'salesforce-metadata-visualizer-core';
 import { VSCodePlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
@@ -20,14 +20,6 @@ export interface FrameworkContext {
 /**
  * Initialize the visualizer framework with VS Code adapter
  *
- * Architecture pattern:
- * 1. Platform provides plugin instances (via VSCodePluginProvider)
- * 2. Framework loads plugins (via PluginManager.loadPlugins())
- * 3. Framework validates, initializes, and registers plugins
- *
- * This follows the platform-agnostic design where:
- * - Extension: Knows WHERE plugins come from (bundled package)
- * - Framework: Controls HOW plugins are loaded (validation, initialization, registration)
  */
 export async function initializeFramework(
   context: vscode.ExtensionContext

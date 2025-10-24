@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import type { VisualizerAction } from 'salesforce-metadata-visualizer';
+import type { VisualizerAction } from 'salesforce-metadata-visualizer-core';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
 import { ChromeOptions } from '../contracts/ChromeOptions';
 
@@ -26,15 +26,18 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class EasyVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts, actions } = options;
+    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts, actions } =
+      options;
 
     // Filter actions for easyMode
-    const headerActions = actions?.headerActions?.filter(
-      action => !action.visibleInModes || action.visibleInModes.includes('easyMode')
-    ) || [];
-    const footerActions = actions?.footerActions?.filter(
-      action => !action.visibleInModes || action.visibleInModes.includes('easyMode')
-    ) || [];
+    const headerActions =
+      actions?.headerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
+      ) || [];
+    const footerActions =
+      actions?.footerActions?.filter(
+        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
+      ) || [];
 
     return `
       <!DOCTYPE html>
@@ -47,7 +50,9 @@ export class EasyVisualizerMode implements IVisualizerMode {
           ${customCss ? `<style>${customCss}</style>` : ''}
         </head>
         <body>
-          ${headerActions.length > 0 ? `
+          ${
+            headerActions.length > 0
+              ? `
           <!-- Rich header with dynamic actions -->
           <div class="easy-header">
             <div class="header-content">
@@ -59,19 +64,25 @@ export class EasyVisualizerMode implements IVisualizerMode {
               ${enableModeToggle ? '<button class="mode-toggle-btn" onclick="switchMode(\'proCode\')">Switch to Pro Code</button>' : ''}
             </div>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
           
           <!-- Plugin content container -->
           <div class="plugin-content-container">
             ${pluginHTML}
           </div>
           
-          ${footerActions.length > 0 ? `
+          ${
+            footerActions.length > 0
+              ? `
           <!-- Footer with dynamic actions -->
           <div class="easy-footer">
             ${this.renderActions(footerActions)}
           </div>
-          ` : ''}
+          `
+              : ''
+          }
           
           <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
           <script>
@@ -101,10 +112,11 @@ export class EasyVisualizerMode implements IVisualizerMode {
    * Render action buttons as HTML
    */
   private renderActions(actions: VisualizerAction[]): string {
-    return actions.map(action => {
-      const variant = action.variant || 'secondary';
-      const variantClass = `action-btn-${variant}`;
-      return `
+    return actions
+      .map((action) => {
+        const variant = action.variant || 'secondary';
+        const variantClass = `action-btn-${variant}`;
+        return `
         <button 
           class="action-btn ${variantClass}" 
           onclick="handleAction_${action.id}()"
@@ -112,21 +124,26 @@ export class EasyVisualizerMode implements IVisualizerMode {
           ${action.icon ? action.icon + ' ' : ''}${action.label}
         </button>
       `;
-    }).join('');
+      })
+      .join('');
   }
 
   /**
    * Generate JavaScript handlers for actions
    */
   private getActionHandlers(actions: VisualizerAction[]): string {
-    return actions.map(action => `
+    return actions
+      .map(
+        (action) => `
       function handleAction_${action.id}() {
         vscode.postMessage({ 
           command: 'visualizerAction', 
           payload: { actionId: '${action.id}' } 
         });
       }
-    `).join('');
+    `
+      )
+      .join('');
   }
 
   getViewColumn(): vscode.ViewColumn {

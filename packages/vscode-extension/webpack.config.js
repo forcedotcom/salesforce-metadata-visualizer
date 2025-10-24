@@ -11,6 +11,9 @@ module.exports = {
   },
   externals: {
     vscode: 'commonjs vscode',
+    // Keep framework and plugins as runtime deps so their __dirname points to their own dist
+    'salesforce-metadata-visualizer': 'commonjs salesforce-metadata-visualizer',
+    'salesforce-metadata-visualizer-plugins': 'commonjs salesforce-metadata-visualizer-plugins',
   },
   resolve: {
     extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
@@ -39,7 +42,8 @@ module.exports = {
       },
     ],
   },
-  devtool: 'nosources-source-map',
+  // Use full source maps in development for accurate breakpoint mapping
+  devtool: process.env.NODE_ENV === 'production' ? 'hidden-source-map' : 'source-map',
   infrastructureLogging: {
     level: 'log',
   },

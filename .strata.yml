@@ -83,6 +83,8 @@ stages:
           # Verify build artifacts
           - ls -la packages/framework/dist/
           - ls -la packages/vscode-extension/dist/
+          - cd packages/vscode-extension
+          - npx vsce package --no-dependencies
 
   # ===========================================================================
   # PACKAGE STAGE - Create VSIX for Extension

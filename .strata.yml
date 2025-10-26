@@ -92,10 +92,7 @@ stages:
         name: package-vsix
         image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
         commands:
-          # Install vsce tool globally
-          - npm install -g @vscode/vsce
-
-          # Package the extension into VSIX
+          # Package extension
           - npm run package:extension
 
           # Move VSIX to root and verify

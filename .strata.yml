@@ -98,9 +98,10 @@ stages:
           # Package the extension into VSIX
           - npm run package:extension
 
-          # Verify VSIX was created
+          # Move VSIX to root and verify
+          - mv packages/vscode-extension/*.vsix .
           - ls -la salesforce-metadata-visualizer-*.vsix
-
+          
           # Store VSIX in artifacts directory
           - mkdir -p artifacts
           - cp salesforce-metadata-visualizer-*.vsix artifacts/

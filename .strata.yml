@@ -45,19 +45,31 @@ stages:
           - yum install -y git && git --version
           - cp -f .npmrc /root/.npmrc
 
-          # Clone plugins repository (extension depends on it)
+          # Store workspace directory
           - WORKSPACE_DIR=$(pwd)
+
+          # Install all workspace dependencies first (framework + extension)
+          - npm ci --prefer-offline --no-audit
+
+          # Build framework FIRST (plugins depend on it)
+          - npm run build:framework
+          - echo "Framework built successfully"
+
+          # Clone plugins repository and link framework to it
           - cd ..
           - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
           - cd salesforce-metadata-plugins
-          - npm install && npm run build
+          
+          # Link the framework to plugins so it can find it
+          - npm install
+          - npm link $WORKSPACE_DIR/packages/framework
+          
+          # Now build plugins (can find framework via npm link)
+          - npm run build
+          - echo "Plugins built successfully"
+          
+          # Return to workspace
           - cd $WORKSPACE_DIR
-
-          # Install all workspace dependencies (framework + extension)
-          - npm ci --prefer-offline --no-audit
-
-          # Build framework first (extension depends on it)
-          - npm run build:framework
 
           # Run quality checks on all workspaces
           - npm run lint && npm run typecheck

@@ -1,0 +1,126 @@
+# =============================================================================
+# SFCI Managed Pipeline Configuration
+# =============================================================================
+# Repository: salesforce-metadata-visualizer
+# Type: Monorepo with NPM Workspaces (Framework + VSCode Extension)
+# Team: AI Software Construction - India
+# Documentation: https://confluence.internal.salesforce.com/display/ZEN/Build+a+Node+Package+Manager+%28NPM%29+Pipeline
+# =============================================================================
+
+global:
+  log-level: info
+  email-reply-to: aisci@salesforce.com
+  email-only-last-committer-on-dev-branch: true
+  production-branches:
+    - release
+  number-of-builds-to-keep: 30
+  num-artifacts-to-keep: 5
+  timeout: 90
+  enable-concurrent-builds: true
+
+# =============================================================================
+# PIPELINE STAGES
+# =============================================================================
+# Note: Precheck stage (credential scanning, GUS validation, etc.) runs automatically
+# Note: SonarQube analysis also runs automatically after build
+stages:
+  precheck:
+    - work-item-and-reviewer:
+        required: true
+
+  # ===========================================================================
+  # BUILD STAGE - Build Framework & Extension, Run Tests
+  # ===========================================================================
+  build:
+    # Configure NPM registry with Nexus credentials
+    - npm-setup:
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+
+    # Build all workspace packages and run tests
+    - step:
+        name: build-and-test-monorepo
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+        commands:
+          # Install git for cloning plugins dependency
+          - yum install -y git && git --version
+          - cp -f .npmrc /root/.npmrc
+
+          # Clone plugins repository (extension depends on it)
+          - WORKSPACE_DIR=$(pwd)
+          - cd ..
+          - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
+          - cd salesforce-metadata-plugins
+          - npm install && npm run build
+          - cd $WORKSPACE_DIR
+
+          # Install all workspace dependencies (framework + extension)
+          - npm ci --prefer-offline --no-audit
+
+          # Build framework first (extension depends on it)
+          - npm run build:framework
+
+          # Run quality checks on all workspaces
+          - npm run lint && npm run typecheck
+
+          # Run tests for all workspaces with coverage
+          - npm run test -- --ci --maxWorkers=2 --coverage
+
+          # Build extension (webpack bundles everything)
+          - npm run build:extension
+
+          # Verify build artifacts
+          - ls -la packages/framework/dist/
+          - ls -la packages/vscode-extension/dist/
+
+  # ===========================================================================
+  # PACKAGE STAGE - Create VSIX for Extension
+  # ===========================================================================
+  package:
+    - step:
+        name: package-vsix
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+        commands:
+          # Install vsce tool globally
+          - npm install -g @vscode/vsce
+
+          # Package the extension into VSIX
+          - npm run package:extension
+
+          # Verify VSIX was created
+          - ls -la salesforce-metadata-visualizer-*.vsix
+
+          # Store VSIX in artifacts directory
+          - mkdir -p artifacts
+          - cp salesforce-metadata-visualizer-*.vsix artifacts/
+          - echo "VSIX packaged successfully"
+
+  # ===========================================================================
+  # PUBLISH STAGE - Publish Framework to Nexus (Production Only)
+  # ===========================================================================
+  # NOTE: Publish stage is currently DISABLED for initial pipeline testing
+  # To enable: Uncomment the 'publish:' section below after successful build/package validation
+  
+  # publish:
+  #   # Publish framework package to Nexus
+  #   - step:
+  #       name: publish-framework
+  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+  #       commands:
+  #         # Navigate to framework package
+  #         - cd packages/framework
+  #
+  #         # Publish to Nexus NPM registry
+  #         - npm publish --registry=https://nexus-proxy-prd.soma.salesforce.com/nexus/content/repositories/npmjs-internal/
+  #
+  #         - echo "Framework published to Nexus successfully"
+  #
+  #   # Store VSIX as artifact for distribution
+  #   - step:
+  #       name: store-vsix-artifact
+  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+  #       commands:
+  #         # VSIX is already in artifacts/ from package stage
+  #         - ls -la artifacts/
+  #         - echo "VSIX available for download from Jenkins artifacts"
+  #         # Future: Upload to Nexus as generic artifact or publish to marketplace
+

@@ -83,7 +83,7 @@
   },
   "dependencies": {
     "salesforce-metadata-visualizer-core": "file:../framework",
-    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-visualizer-plugins/visualizer-config"
+    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/visualizer-config"
   },
   "contributes": {
     "commands": [

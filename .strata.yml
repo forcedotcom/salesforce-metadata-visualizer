@@ -83,6 +83,7 @@ stages:
           # Verify build artifacts
           - ls -la packages/framework/dist/
           - ls -la packages/vscode-extension/dist/
+          - npm run package --no-dependencies --workspace=packages/vscode-extension
           - cd packages/vscode-extension
           - npx vsce package --no-dependencies
 

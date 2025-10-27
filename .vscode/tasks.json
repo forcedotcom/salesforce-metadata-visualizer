@@ -21,6 +21,7 @@
       "command": "npm run watch",
       "problemMatcher": "$tsc-watch",
       "isBackground": true,
+      "options": { "env": { "NODE_ENV": "development" } },
       "presentation": {
         "reveal": "always",
         "panel": "shared"

@@ -8,8 +8,18 @@
       "args": [
         "--extensionDevelopmentPath=${workspaceFolder}/packages/vscode-extension"
       ],
-      "outFiles": ["${workspaceFolder}/packages/vscode-extension/dist/**/*.js"],
-      "preLaunchTask": "npm: build"
+      "outFiles": [
+        "${workspaceFolder}/packages/vscode-extension/dist/**/*.js",
+        "${workspaceFolder}/packages/framework/dist/**/*.js"
+      ],
+      "preLaunchTask": "npm: build",
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "webpack:///./*": "${workspaceFolder}/packages/vscode-extension/*",
+        "webpack:///packages/vscode-extension/*": "${workspaceFolder}/packages/vscode-extension/*",
+        "webpack:///../framework/*": "${workspaceFolder}/packages/framework/*",
+        "webpack:///./~/*": "${workspaceFolder}/packages/vscode-extension/node_modules/*"
+      }
     },
     {
       "name": "Run Extension (Watch Mode)",
@@ -18,8 +28,18 @@
       "args": [
         "--extensionDevelopmentPath=${workspaceFolder}/packages/vscode-extension"
       ],
-      "outFiles": ["${workspaceFolder}/packages/vscode-extension/dist/**/*.js"],
-      "preLaunchTask": "watch"
+      "outFiles": [
+        "${workspaceFolder}/packages/vscode-extension/dist/**/*.js",
+        "${workspaceFolder}/packages/framework/dist/**/*.js"
+      ],
+      "preLaunchTask": "watch",
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "webpack:///./*": "${workspaceFolder}/packages/vscode-extension/*",
+        "webpack:///packages/vscode-extension/*": "${workspaceFolder}/packages/vscode-extension/*",
+        "webpack:///../framework/*": "${workspaceFolder}/packages/framework/*",
+        "webpack:///./~/*": "${workspaceFolder}/packages/vscode-extension/node_modules/*"
+      }
     }
   ]
 }

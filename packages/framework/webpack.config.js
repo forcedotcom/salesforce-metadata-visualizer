@@ -42,7 +42,8 @@ module.exports = {
       },
     ],
   },
-  devtool: "nosources-source-map",
+  // Use full source maps in development for accurate breakpoint mapping
+  devtool: process.env.NODE_ENV === "production" ? "hidden-source-map" : "source-map",
   infrastructureLogging: {
     level: "log",
   },

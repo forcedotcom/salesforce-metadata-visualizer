@@ -16,6 +16,11 @@ export interface IMetadataRenderer<TData> {
   render(data: TData, context: VisualizationContext, options?: RenderOptions): Promise<string>;
 
   /**
+   * Get the body html
+   */
+  buildBodyHtml(data: TData, context: VisualizationContext): Promise<string>;
+
+  /**
    * Get available view modes (e.g., 'diagram', 'list', 'tree')
    */
   getViewModes?(): ViewMode[];
@@ -33,12 +38,18 @@ export interface IMetadataRenderer<TData> {
   /**
    * Get CSS styles for the visualization
    */
-  getStyles?(): string;
+  buildStyles?(): string;
 
   /**
    * Get JavaScript for interactivity
    */
-  getScripts?(): string;
+  buildScripts?(): string;
+
+  /**
+   * Get external dependencies (third-party scripts, stylesheets, and preconnects)
+   * Returns an object with URLs for each dependency type
+   */
+  getExternalDependencies(): ExternalDependencies;
 
   /**
    * Get actions to display for this visualization
@@ -59,4 +70,10 @@ export interface ViewMode {
   label: string;
   icon?: string;
   description?: string;
+}
+
+export interface ExternalDependencies {
+  preconnects: Array<{ href: string; crossorigin?: boolean }>;
+  stylesheets: string[];
+  scripts: string[];
 }

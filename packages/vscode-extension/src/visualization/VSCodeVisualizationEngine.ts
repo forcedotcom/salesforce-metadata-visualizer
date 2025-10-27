@@ -159,16 +159,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Check if plugin provides getStyles() and getScripts() methods
     let completeHTML: string;
     let actions: VisualizerActionConfig | undefined; // Declare at function level for message handler access
-    const hasGetStyles = typeof plugin.renderer.getStyles === 'function';
-    const hasGetScripts = typeof plugin.renderer.getScripts === 'function';
+    const hasGetStyles = typeof plugin.renderer.buildStyles === 'function';
+    const hasGetScripts = typeof plugin.renderer.buildScripts === 'function';
 
     if (hasGetStyles && hasGetScripts) {
       // Plugin supports split rendering - use mode wrapping
       this.logger.debug('Plugin supports split rendering, applying mode chrome...');
 
       const pluginContent = pluginHTML; // Content from render()
-      const pluginCss = plugin.renderer.getStyles!();
-      const pluginScripts = plugin.renderer.getScripts!();
+      const pluginCss = plugin.renderer.buildStyles!();
+      const pluginScripts = plugin.renderer.buildScripts!();
 
       this.logger.debug(
         `Plugin provides ${pluginCss.length} bytes of CSS and ${pluginScripts.length} bytes of JavaScript`

@@ -3,11 +3,12 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
+import { ExternalDependencies, IMetadataRenderer, ViewMode } from '../contracts/IMetadataRenderer';
 import { VisualizerActionConfig } from '../contracts/IMetadataVisualizer';
 import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
 import { HTMLBuilder } from '../utils/htmlBuilder';
 import { Logger } from '../utils/logger';
+import * as path from 'path';
 
 /**
  * Base class for metadata renderers
@@ -24,11 +25,64 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Render the visualization
    * Implement this method in your renderer
    */
-  abstract render(
+  async render(
     data: TData,
     context: VisualizationContext,
     options?: RenderOptions
-  ): Promise<string>;
+  ): Promise<string> {
+    const fileName = path.basename(context.filePath);
+
+    const bodyContent = await this.buildBodyHtml(data, context);
+
+    if (bodyContent.trim() === '') {
+      throw new Error('Empty body content');
+    }
+
+    // Get external dependencies
+    const deps = this.getExternalDependencies();
+
+    // Format preconnects
+    const preconnectLinks = deps.preconnects
+      .map(
+        (pc) => `<link rel="preconnect" href="${pc.href}"${pc.crossorigin ? ' crossorigin' : ''}>`
+      )
+      .join('\n    ');
+
+    // Format stylesheets
+    const stylesheetLinks = deps.stylesheets
+      .map((href) => `<link href="${href}" rel="stylesheet">`)
+      .join('\n    ');
+
+    // Format scripts
+    const scriptTags = deps.scripts.map((src) => `<script src="${src}"></script>`).join('\n    ');
+
+    const styles = this.buildStyles();
+
+    const script = this.buildScripts();
+
+    return Promise.resolve(
+      `<!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${escapeHtml(fileName)}</title>
+            ${preconnectLinks}
+            ${stylesheetLinks}
+            ${scriptTags}
+            <style>
+              ${styles}
+            </style>
+        </head>
+        <body>
+          ${bodyContent}
+          <script>
+            ${script}
+          </script>
+        </body>
+        </html>`
+    );
+  }
 
   /**
    * Get available view modes
@@ -51,11 +105,15 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
     return this.render(data, context, options);
   }
 
+  buildBodyHtml(data: TData, context: VisualizationContext): Promise<string> {
+    return Promise.resolve('');
+  }
+
   /**
    * Get CSS styles
    * Override this method to provide custom styles
    */
-  getStyles(): string {
+  buildStyles(): string {
     return '';
   }
 
@@ -63,7 +121,7 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
    * Get JavaScript
    * Override this method to provide custom scripts
    */
-  getScripts(): string {
+  buildScripts(): string {
     return '';
   }
 
@@ -86,18 +144,26 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
           ${this.getDefaultStyles()}
-          ${styles || this.getStyles()}
+          ${styles || this.buildStyles()}
         </style>
       </head>
       <body>
         ${content}
         <script>
           const vscode = acquireVsCodeApi();
-          ${scripts || this.getScripts()}
+          ${scripts || this.buildScripts()}
         </script>
       </body>
       </html>
     `;
+  }
+
+  getExternalDependencies(): ExternalDependencies {
+    return {
+      preconnects: [],
+      scripts: [],
+      stylesheets: [],
+    } as ExternalDependencies;
   }
 
   /**
@@ -156,4 +222,13 @@ export abstract class BaseRenderer<TData> implements IMetadataRenderer<TData> {
       footerActions: [],
     };
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }

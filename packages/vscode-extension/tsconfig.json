@@ -4,7 +4,8 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "types": ["node", "vscode", "jest", "mocha"],
-    "composite": false
+    "composite": false,
+    "sourceMap": true
   },
   "references": [{ "path": "../framework" }],
   "include": ["src/**/*"],

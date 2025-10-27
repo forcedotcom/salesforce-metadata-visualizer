@@ -10,7 +10,7 @@ module.exports = {
     libraryTarget: 'commonjs2',
   },
   externals: {
-    vscode: 'commonjs vscode',
+    vscode: 'commonjs vscode'
   },
   resolve: {
     extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
@@ -42,9 +42,19 @@ module.exports = {
           },
         ],
       },
+      {
+        test: /\.(hbs|css)$/,
+        type: 'asset/source',
+      },
+      {
+        test: /\.js$/,
+        resourceQuery: /raw/,
+        type: 'asset/source',
+      },
     ],
   },
-  devtool: 'nosources-source-map',
+  // Use full source maps in development for accurate breakpoint mapping
+  devtool: process.env.NODE_ENV === 'production' ? 'hidden-source-map' : 'source-map',
   infrastructureLogging: {
     level: 'log',
   },

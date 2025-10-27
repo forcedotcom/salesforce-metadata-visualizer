@@ -34,12 +34,12 @@ stages:
   build:
     # Configure NPM registry with Nexus credentials
     - npm-setup:
-        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
 
     # Build all workspace packages and run tests
     - step:
         name: build-and-test-monorepo
-        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
         commands:
           # Install git for cloning plugins dependency
           - yum install -y git && git --version
@@ -93,7 +93,7 @@ stages:
   package:
     - step:
         name: package-vsix
-        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
         commands:
           # Package extension
           - npm run package:extension
@@ -117,7 +117,7 @@ stages:
   #   # Publish framework package to Nexus
   #   - step:
   #       name: publish-framework
-  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
   #       commands:
   #         # Navigate to framework package
   #         - cd packages/framework
@@ -130,7 +130,7 @@ stages:
   #   # Store VSIX as artifact for distribution
   #   - step:
   #       name: store-vsix-artifact
-  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
+  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
   #       commands:
   #         # VSIX is already in artifacts/ from package stage
   #         - ls -la artifacts/

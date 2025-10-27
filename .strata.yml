@@ -38,8 +38,8 @@ stages:
 
     # Build all workspace packages and run tests
     - step:
-        name: build-and-test-monorepo
-        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
+        name: build-and-test
+        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
         commands:
           # Install git for cloning plugins dependency
           - yum install -y git && git --version
@@ -50,33 +50,20 @@ stages:
 
           # Install all workspace dependencies first (framework + extension)
           - npm ci --prefer-offline --no-audit
-
           # Build framework FIRST (plugins depend on it)
           - npm run build:framework
           - echo "Framework built successfully"
 
-          # =================================================================
-          # PLUGIN BUILD: Use npm pack approach (Node 20 compatible)
-          # Why not npm link? npm link fails with Node 20's module resolution
-          # =================================================================
-          
-          # Step 1: Clone the plugins repository
+          # Clone plugins repository and link framework to it
           - cd ..
           - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
+          - cd salesforce-metadata-plugins
           
-          # Step 2: Package framework as tarball (like a .zip of the built code)
-          - cd $WORKSPACE_DIR/packages/framework
-          - npm pack
-          - FRAMEWORK_TGZ=$(ls salesforce-metadata-visualizer-core-*.tgz)
-          - echo "Created framework package - $FRAMEWORK_TGZ"
-          
-          # Step 3: Install plugins dependencies using the framework tarball
-          - cd /cix/salesforce-metadata-plugins
-          - npm pkg set devDependencies.salesforce-metadata-visualizer-core="file:$WORKSPACE_DIR/packages/framework/$FRAMEWORK_TGZ"
+          # Link the framework to plugins so it can find it
           - npm install
-          - echo "Plugins dependencies installed"
+          - npm link $WORKSPACE_DIR/packages/framework
           
-          # Step 4: Build plugins with framework available
+          # Now build plugins (can find framework via npm link)
           - npm run build
           - echo "Plugins built successfully"
           
@@ -91,61 +78,8 @@ stages:
 
           # Build extension (webpack bundles everything)
           - npm run build:extension
-
+          
           # Verify build artifacts
           - ls -la packages/framework/dist/
           - ls -la packages/vscode-extension/dist/
-          - npm run package --no-dependencies --workspace=packages/vscode-extension
-          - cd packages/vscode-extension
-          - npx vsce package --no-dependencies
-
-  # ===========================================================================
-  # PACKAGE STAGE - Create VSIX for Extension
-  # ===========================================================================
-  package:
-    - step:
-        name: package-vsix
-        image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
-        commands:
-          # Package extension
-          - npm run package:extension
-
-          # Move VSIX to root and verify
-          - mv packages/vscode-extension/*.vsix .
-          - ls -la salesforce-metadata-visualizer-*.vsix
-          
-          # Store VSIX in artifacts directory
-          - mkdir -p artifacts
-          - cp salesforce-metadata-visualizer-*.vsix artifacts/
-          - echo "VSIX packaged successfully"
-
-  # ===========================================================================
-  # PUBLISH STAGE - Publish Framework to Nexus (Production Only)
-  # ===========================================================================
-  # NOTE: Publish stage is currently DISABLED for initial pipeline testing
-  # To enable: Uncomment the 'publish:' section below after successful build/package validation
-  
-  # publish:
-  #   # Publish framework package to Nexus
-  #   - step:
-  #       name: publish-framework
-  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
-  #       commands:
-  #         # Navigate to framework package
-  #         - cd packages/framework
-  #
-  #         # Publish to Nexus NPM registry
-  #         - npm publish --registry=https://nexus-proxy-prd.soma.salesforce.com/nexus/content/repositories/npmjs-internal/
-  #
-  #         - echo "Framework published to Nexus successfully"
-  #
-  #   # Store VSIX as artifact for distribution
-  #   - step:
-  #       name: store-vsix-artifact
-  #       image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs20
-  #       commands:
-  #         # VSIX is already in artifacts/ from package stage
-  #         - ls -la artifacts/
-  #         - echo "VSIX available for download from Jenkins artifacts"
-  #         # Future: Upload to Nexus as generic artifact or publish to marketplace
-
+ 

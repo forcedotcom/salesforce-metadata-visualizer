@@ -55,24 +55,28 @@ stages:
           - npm run build:framework
           - echo "Framework built successfully"
 
-          # Clone plugins repository and link framework to it
+          # =================================================================
+          # PLUGIN BUILD: Use npm pack approach (Node 20 compatible)
+          # Why not npm link? npm link fails with Node 20's module resolution
+          # =================================================================
+          
+          # Step 1: Clone the plugins repository
           - cd ..
           - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
-          - cd salesforce-metadata-plugins
           
-          # Remove the file dependency to prevent npm install from failing
-          - npm pkg delete devDependencies.salesforce-metadata-visualizer-core
-          
-          # Install dependencies (without the broken file dependency)
-          - npm install
-          
-          # Link the framework globally first, then link it into plugins
+          # Step 2: Package framework as tarball (like a .zip of the built code)
           - cd $WORKSPACE_DIR/packages/framework
-          - npm link
-          - cd /cix/salesforce-metadata-plugins
-          - npm link salesforce-metadata-visualizer-core
+          - npm pack
+          - FRAMEWORK_TGZ=$(ls salesforce-metadata-visualizer-core-*.tgz)
+          - echo "Created framework package - $FRAMEWORK_TGZ"
           
-          # Now build plugins (can find framework via npm link)
+          # Step 3: Install plugins dependencies using the framework tarball
+          - cd /cix/salesforce-metadata-plugins
+          - npm pkg set devDependencies.salesforce-metadata-visualizer-core="file:$WORKSPACE_DIR/packages/framework/$FRAMEWORK_TGZ"
+          - npm install
+          - echo "Plugins dependencies installed"
+          
+          # Step 4: Build plugins with framework available
           - npm run build
           - echo "Plugins built successfully"
           

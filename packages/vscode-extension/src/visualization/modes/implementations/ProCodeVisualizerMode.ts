@@ -24,7 +24,7 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class ProCodeVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, customCss, customScripts, actions } = options;
+    const { theme, pluginName, customCss, customScripts, actions, externalDependencies } = options;
 
     // Filter actions for proCode mode
     const headerActions =
@@ -46,6 +46,11 @@ export class ProCodeVisualizerMode implements IVisualizerMode {
       headerActions,
       footerActions,
       customScripts: customScripts || '',
+      externalDependencies: externalDependencies || {
+        preconnects: [],
+        stylesheets: [],
+        scripts: [],
+      },
     });
 
     return html;

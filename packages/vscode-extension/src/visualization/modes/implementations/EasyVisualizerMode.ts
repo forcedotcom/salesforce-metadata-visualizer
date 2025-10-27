@@ -27,8 +27,16 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  */
 export class EasyVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const { theme, pluginName, filePath, enableModeToggle, customCss, customScripts, actions } =
-      options;
+    const {
+      theme,
+      pluginName,
+      filePath,
+      enableModeToggle,
+      customCss,
+      customScripts,
+      actions,
+      externalDependencies,
+    } = options;
 
     // Filter actions for easyMode
     const headerActions =
@@ -51,6 +59,11 @@ export class EasyVisualizerMode implements IVisualizerMode {
       pluginHTML,
       headerActions,
       footerActions,
+      externalDependencies: externalDependencies || {
+        preconnects: [],
+        stylesheets: [],
+        scripts: [],
+      },
     });
   }
 

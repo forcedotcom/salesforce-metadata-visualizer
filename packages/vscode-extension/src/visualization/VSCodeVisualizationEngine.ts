@@ -182,6 +182,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         actions = plugin.renderer.getActions(data, vizContext);
       }
 
+      // Get external dependencies
+      const externalDependencies = plugin.renderer.getExternalDependencies();
+
       // Apply mode-specific chrome around plugin content
       const chromeOptions: ChromeOptions = {
         theme: vizContext.theme,
@@ -193,6 +196,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         customCss: pluginCss,
         customScripts: pluginScripts,
         actions,
+        externalDependencies,
       };
       completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
     } else {

@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  **/
 import { EditorContext } from '../types/VisualizationContext';
+import { Logger } from '../utils/logger';
 import { IMetadataParser, ValidationResult } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
 
@@ -28,6 +29,7 @@ export interface DocumentContent {
  * Platforms should convert their document types to DocumentContent.
  */
 export interface IMetadataEditor<TData> {
+  readonly logger: Logger;
   /**
    * Parser for the metadata type
    */

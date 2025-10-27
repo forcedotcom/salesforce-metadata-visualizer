@@ -154,7 +154,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Generate visualization from plugin
     this.logger.debug('Generating plugin visualization...');
-    const pluginHTML = await plugin.renderer.render(data, vizContext);
+    const pluginHTML = await plugin.renderer.buildBodyHtml(data, vizContext);
 
     // Check if plugin provides getStyles() and getScripts() methods
     let completeHTML: string;

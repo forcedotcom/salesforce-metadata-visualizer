@@ -58,4 +58,7 @@ module.exports = {
   infrastructureLogging: {
     level: 'log',
   },
+  ignoreWarnings: [
+    /require\.extensions/,
+  ],
 };

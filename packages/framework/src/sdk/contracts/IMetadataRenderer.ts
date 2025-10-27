@@ -3,37 +3,20 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { VisualizationContext, RenderOptions } from '../types/VisualizationContext';
+import { VisualizationContext } from '../types/VisualizationContext';
+import { Logger } from '../utils/logger';
 import { VisualizerActionConfig } from './IMetadataVisualizer';
 
 /**
  * Contract for rendering metadata visualizations
  */
 export interface IMetadataRenderer<TData> {
-  /**
-   * Render the visualization as HTML
-   */
-  render(data: TData, context: VisualizationContext, options?: RenderOptions): Promise<string>;
+  readonly logger: Logger;
 
   /**
    * Get the body html
    */
   buildBodyHtml(data: TData, context: VisualizationContext): Promise<string>;
-
-  /**
-   * Get available view modes (e.g., 'diagram', 'list', 'tree')
-   */
-  getViewModes?(): ViewMode[];
-
-  /**
-   * Render a specific view mode
-   */
-  renderViewMode?(
-    mode: string,
-    data: TData,
-    context: VisualizationContext,
-    options?: RenderOptions
-  ): Promise<string>;
 
   /**
    * Get CSS styles for the visualization

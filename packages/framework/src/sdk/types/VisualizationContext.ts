@@ -76,15 +76,3 @@ export interface EditorContext extends VisualizationContext {
   /** Validation on type */
   liveValidation: boolean;
 }
-
-/**
- * Options for rendering
- */
-export interface RenderOptions {
-  theme?: 'light' | 'dark';
-  width?: number;
-  height?: number;
-  interactive?: boolean;
-  readOnly?: boolean;
-  [key: string]: any;
-}

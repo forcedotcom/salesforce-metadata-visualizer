@@ -4,20 +4,19 @@
  * Licensed under the MIT License.
  **/
 
+import { Logger } from '../utils/logger';
+
 /**
  * Contract for parsing metadata files
  */
 
 export interface IMetadataParser<TData> {
+  readonly logger: Logger;
+
   /**
    * Parse a single metadata file
    */
   parse(filePath: string): Promise<TData>;
-
-  /**
-   * Parse multiple files (for workspace-wide context)
-   */
-  parseMultiple?(filePaths: string[]): Promise<TData[]>;
 
   /**
    * Validate the parsed data

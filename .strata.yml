@@ -60,9 +60,17 @@ stages:
           - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
           - cd salesforce-metadata-plugins
           
-          # Link the framework to plugins so it can find it
+          # Link the framework globally first, then link it into plugins
+          # npm link will override the file dependency from package.json
+          - cd $WORKSPACE_DIR/packages/framework
+          - npm link
+          - cd /cix/salesforce-metadata-plugins
+          
+          # Install dependencies first
           - npm install
-          - npm link $WORKSPACE_DIR/packages/framework
+          
+          # Link the framework (this will override the file dependency)
+          - npm link salesforce-metadata-visualizer-core
           
           # Now build plugins (can find framework via npm link)
           - npm run build

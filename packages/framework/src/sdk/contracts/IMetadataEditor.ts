@@ -62,11 +62,6 @@ export interface IMetadataEditor<TData> {
    * Apply changes to the file
    */
   applyChanges(filePath: string, changes: any): Promise<void>;
-
-  /**
-   * Get edit history (optional)
-   */
-  getEditHistory?(filePath: string): Promise<EditHistoryEntry[]>;
 }
 
 /**

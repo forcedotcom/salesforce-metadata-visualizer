@@ -19,7 +19,6 @@ export * from './contracts/IMetadataApi';
 
 // Export base classes
 export * from './base/BaseVisualizer';
-export * from './base/BaseRenderer';
 
 // Export types
 export * from './types/VisualizationContext';

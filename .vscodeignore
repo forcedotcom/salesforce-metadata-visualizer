@@ -40,3 +40,7 @@ publish-both.sh
 .DS_Store
 *.log
 *.vsix
+
+# Miscellaneous 
+.claude/**
+.cursorrules

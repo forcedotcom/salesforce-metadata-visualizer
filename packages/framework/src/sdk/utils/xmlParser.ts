@@ -6,26 +6,44 @@
 import { XMLParser } from 'fast-xml-parser';
 
 /**
- * Utility for parsing Salesforce XML files
+ * Generic utility for parsing Salesforce XML files
+ * Provides basic XML parsing capabilities - plugins handle their own metadata-specific logic
  */
 export class SalesforceXMLParser {
   private parser: XMLParser;
 
-  constructor() {
+  constructor(config?: any) {
+    // Default configuration for most Salesforce metadata
     this.parser = new XMLParser({
       ignoreAttributes: false,
       attributeNamePrefix: '@_',
       textNodeName: '#text',
       parseAttributeValue: true,
       trimValues: true,
+      ...config, // Allow custom configuration override
     });
   }
 
   /**
-   * Parse XML content
+   * Parse XML content with default configuration
    */
   parse<T = any>(xmlContent: string): T {
     return this.parser.parse(xmlContent);
+  }
+
+  /**
+   * Create a new parser with custom configuration
+   * Useful for plugins that need specific XML parsing behavior
+   */
+  static createCustomParser(config: any): XMLParser {
+    return new XMLParser({
+      ignoreAttributes: false,
+      attributeNamePrefix: '@_',
+      textNodeName: '#text',
+      parseAttributeValue: true,
+      trimValues: true,
+      ...config,
+    });
   }
 
   /**

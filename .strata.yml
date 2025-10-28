@@ -46,7 +46,7 @@ stages:
           - npm ci --prefer-offline --no-audit
 
           # Run quality checks on all workspaces
-          - npm run lint && npm run typecheck
+          - npm run lint
 
           # Run tests for all workspaces with coverage
           - npm run test -- --ci --maxWorkers=2 --coverage

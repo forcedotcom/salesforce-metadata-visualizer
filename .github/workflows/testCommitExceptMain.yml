@@ -1,0 +1,13 @@
+name: Commit Workflow
+
+on:
+  push:
+    branches-ignore: 
+      - main
+      - release
+
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/buildAndTest.yml
+    secrets: inherit
+

@@ -1,0 +1,99 @@
+name: Build VS Code Extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch-name:
+        description: Branch name to run this workflow on
+        required: false
+        default: ${{ github.ref_name }}
+        type: string
+      label:
+        description: Label for the generated vsix artifact
+        required: false
+        default: MetadataVisualizerExtension-${{ github.sha }}
+        type: string
+  workflow_call:
+    inputs:
+      branch-name:
+        description: Branch name to run this workflow on
+        required: false
+        default: ${{ github.ref_name }}
+        type: string
+      label:
+        description: Label for the generated vsix artifact
+        required: false
+        default: MetadataVisualizerExtension-${{ github.sha }}
+        type: string
+
+jobs:
+  build-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch-name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      
+      - name: Configure Git for private repo access
+        run: |
+          git config --global --add url."https://${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
+          git config --global --add url."https://${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "git@github.com:"
+          git config --global --add url."https://${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
+      
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+      
+      - name: Build framework
+        run: npm run build:framework
+      
+      - name: Clone and setup plugins repository
+        run: |
+          cd ..
+          git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
+          cd salesforce-metadata-plugins
+          npm install
+          npm link $GITHUB_WORKSPACE/packages/framework
+          npm run build
+          echo "Plugins built successfully"
+          cd $GITHUB_WORKSPACE
+      
+      - name: Run linting
+        run: npm run lint
+      
+      - name: Run type checking
+        run: npm run typecheck
+      
+      - name: Build extension
+        run: npm run build:extension
+      
+      - name: Verify build artifacts
+        run: |
+          ls -la packages/framework/dist/
+          ls -la packages/vscode-extension/dist/
+      
+      - name: Package extension
+        run: |
+          cd packages/vscode-extension
+          npx vsce package --no-dependencies
+      
+      - name: Stage Artifacts
+        run: |
+          mkdir -p extensions
+          find packages/vscode-extension -name "*.vsix" -type f -exec cp {} ./extensions \;
+      
+      - run: echo "Label is ${{ inputs.label }}"
+      
+      - name: Upload Extensions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.label }}
+          path: ./extensions/
+          retention-days: 30
+

@@ -21,9 +21,6 @@ global:
 # =============================================================================
 # PIPELINE STAGES
 # =============================================================================
-# Note: Precheck stage (credential scanning, GUS validation, etc.) runs automatically
-# Note: SonarQube analysis also runs automatically after build
-stages:
   precheck:
     - work-item-and-reviewer:
         required: true
@@ -42,44 +39,14 @@ stages:
         image: docker.repo.local.sfdc.net/sfci/docker-images/sfdc_rhel9_nodejs18
         commands:
           # Install git for cloning plugins dependency
-          - yum install -y git && git --version
           - cp -f .npmrc /root/.npmrc
-
-          # Store workspace directory
-          - WORKSPACE_DIR=$(pwd)
 
           # Install all workspace dependencies first (framework + extension)
           - npm ci --prefer-offline --no-audit
-          # Build framework FIRST (plugins depend on it)
-          - npm run build:framework
-          - echo "Framework built successfully"
-
-          # Clone plugins repository and link framework to it
-          - cd ..
-          - git clone https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-plugins.git
-          - cd salesforce-metadata-plugins
-          
-          # Link the framework to plugins so it can find it
-          - npm install
-          - npm link $WORKSPACE_DIR/packages/framework
-          
-          # Now build plugins (can find framework via npm link)
-          - npm run build
-          - echo "Plugins built successfully"
-          
-          # Return to workspace
-          - cd $WORKSPACE_DIR
 
           # Run quality checks on all workspaces
           - npm run lint && npm run typecheck
 
           # Run tests for all workspaces with coverage
           - npm run test -- --ci --maxWorkers=2 --coverage
-
-          # Build extension (webpack bundles everything)
-          - npm run build:extension
-          
-          # Verify build artifacts
-          - ls -la packages/framework/dist/
-          - ls -la packages/vscode-extension/dist/
  

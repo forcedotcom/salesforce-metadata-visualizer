@@ -4,7 +4,10 @@
  * Licensed under the MIT License.
  **/
 import * as vscode from 'vscode';
-import type { VisualizerActionConfig } from 'salesforce-metadata-visualizer-core';
+import type {
+  ExternalDependencies,
+  VisualizerActionConfig,
+} from 'salesforce-metadata-visualizer-core';
 
 /**
  * Options for applying chrome around plugin content
@@ -39,4 +42,7 @@ export interface ChromeOptions {
 
   /** Optional actions configuration for header/footer rendering */
   actions?: VisualizerActionConfig;
+
+  /** Optional external dependencies required for plugin content */
+  externalDependencies?: ExternalDependencies;
 }

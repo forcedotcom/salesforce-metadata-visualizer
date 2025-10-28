@@ -74,9 +74,10 @@ _test-data-backup
 **/src/**/*.d.ts
 **/src/**/*.js.map
 **/src/**/*.d.ts.map
-# But allow test files
+# But allow test files and type declarations in types folders
 !**/src/**/*.test.js
 !**/src/**/*.spec.js
+!**/src/types/**/*.d.ts
 
 # Webpack
 .webpack

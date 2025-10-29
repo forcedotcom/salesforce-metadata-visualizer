@@ -65,7 +65,7 @@
     "@types/node": "^18.x",
     "@types/vscode": "^1.86.0",
     "@vscode/test-electron": "^2.3.0",
-    "@vscode/vsce": "^2.21.0",
+    "@vscode/vsce": "^3.2.1",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-jest": "^28.14.0",
@@ -84,7 +84,9 @@
   "dependencies": {
     "handlebars": "^4.7.8",
     "salesforce-metadata-visualizer-core": "file:../framework",
-    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/visualizer-config",
+    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/visualizer-config"
+  },
+  "optionalDependencies": {
     "lwr": "^0.18.3",
     "@lwrjs/router": "^0.18.3",
     "lightning-base-components": "^1.27.2-alpha"

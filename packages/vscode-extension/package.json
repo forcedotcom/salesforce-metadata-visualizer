@@ -35,7 +35,11 @@
   ],
   "activationEvents": [
     "onLanguage:xml",
-    "onLanguage:html"
+    "onLanguage:html",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
   ],
   "main": "./dist/extension.js",
   "scripts": {
@@ -158,6 +162,20 @@
           "command": "salesforce-metadata.openAsText",
           "when": "activeCustomEditorId == salesforce.metadataEditor",
           "group": "navigation@100"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "salesforce-metadata.showVisualizer",
+          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
+          "group": "salesforce@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "salesforce-metadata.showVisualizer",
+          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
+          "group": "salesforce@1"
         }
       ]
     },

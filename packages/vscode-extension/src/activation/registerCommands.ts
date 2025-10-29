@@ -37,11 +37,6 @@ export function registerCommands(
           preview: false,
         });
         await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
-      } else {
-        const patterns = engine.getSupportedFilePatterns();
-        vscode.window.showInformationMessage(
-          `Please open a supported Salesforce metadata file. Supported types: ${patterns.join(', ')}`
-        );
       }
     })
   );

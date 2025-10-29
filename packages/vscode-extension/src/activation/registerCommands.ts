@@ -129,9 +129,6 @@ export function registerCommands(
       // Automatically reload the active file to apply the new mode
       // This will close both webview panel and text editor, then reopen
       await reloadActiveFile();
-
-      // Show success notification
-      vscode.window.showInformationMessage('✅ Switched to Easy Mode (Full-screen editors)');
     })
   );
 
@@ -143,9 +140,6 @@ export function registerCommands(
       // Automatically reload the active file to apply the new mode
       // This will close both webview panel and text editor, then reopen
       await reloadActiveFile();
-
-      // Show success notification
-      vscode.window.showInformationMessage('✅ Switched to Pro Code Mode (Text + side panel)');
     })
   );
 

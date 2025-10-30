@@ -46,12 +46,10 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         webviewPanel // Pass existing panel to reuse it
       );
     } catch (error) {
-      console.error('[GenericEditorProvider] Error rendering in Easy Mode:', error);
+      const errorMsg = `[GenericEditorProvider] Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`;
+      console.error(errorMsg);
       // Fallback to Pro Code mode
       await this.openAsTextEditorWithVisualization(document, webviewPanel);
-      vscode.window.showErrorMessage(
-        `Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`
-      );
     }
   }
 

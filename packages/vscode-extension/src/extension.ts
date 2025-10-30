@@ -13,6 +13,7 @@ import {
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { GenericEditorProvider } from './visualization/GenericEditorProvider';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
+import { ChunkArchiveExtractor } from './utils/ChunkArchiveExtractor';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
@@ -23,6 +24,12 @@ let genericEditorDisposable: vscode.Disposable | undefined;
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   try {
+    // Initialize chunk archive extractor
+    ChunkArchiveExtractor.init(context.extensionPath);
+
+    // Extract chunks from archive on first activation
+    await ChunkArchiveExtractor.extractChunksOnInstall();
+
     // Initialize the framework with VS Code visualization engine
     const { engine } = await initializeFramework(context);
 
@@ -76,5 +83,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  * Extension deactivation
  */
 export function deactivate() {
-  // Extension cleanup
+  // Chunks remain extracted for faster next startup
 }

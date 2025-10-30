@@ -1,4 +1,5 @@
 const path = require('path');
+const ChunkArchivePlugin = require('./webpack-plugins/ChunkArchivePlugin');
 
 module.exports = {
   target: 'node',
@@ -95,5 +96,9 @@ module.exports = {
   },
   ignoreWarnings: [
     /require\.extensions/,
+  ],
+  plugins: [
+    // Archive chunks only in production mode
+    ...(process.env.NODE_ENV === 'production' ? [new ChunkArchivePlugin()] : [])
   ],
 };

@@ -24,6 +24,7 @@ tsconfig.tsbuildinfo
 .vscode/**
 .vscode-test/**
 webpack.config.js
+webpack-plugins/**
 jest.config.js
 eslint.config.mjs
 tsconfig.json

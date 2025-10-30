@@ -51,19 +51,22 @@ export function registerListeners(
         return;
       }
 
+      // Check if file can be visualized using lazy loading
+      const canVisualize = await engine.canVisualize(filePath);
+
       // In Easy Mode, custom editor handles visualization - don't show side panel
-      if (isEasyMode() && engine.canVisualize(filePath)) {
+      if (isEasyMode() && canVisualize) {
         lastProcessedFile = filePath;
         return;
       }
 
       // Pro Code Mode: Show side panel preview
-      if (engine.canVisualize(filePath)) {
+      if (canVisualize) {
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
           await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
-        }, 50); // 150ms debounce
+        }, 50); // 50ms debounce
       } else {
         lastProcessedFile = undefined;
       }
@@ -80,13 +83,16 @@ export function registerListeners(
         return;
       }
 
+      // Check if file can be visualized using lazy loading
+      const canVisualize = await engine.canVisualize(document.fileName);
+
       // In Easy Mode, custom editor handles its own refresh - don't show side panel
-      if (isEasyMode() && engine.canVisualize(document.fileName)) {
+      if (isEasyMode() && canVisualize) {
         return;
       }
 
       // Pro Code Mode: Refresh side panel preview
-      if (engine.canVisualize(document.fileName)) {
+      if (canVisualize) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }
     }

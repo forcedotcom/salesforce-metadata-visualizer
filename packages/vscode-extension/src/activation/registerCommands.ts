@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IMetadataVisualizer } from 'salesforce-metadata-visualizer-core';
+import { PluginMetadataInfo } from 'salesforce-metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
 
@@ -22,7 +22,7 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
       const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
+      if (activeEditor && (await engine.canVisualize(activeEditor.document.fileName))) {
         // Read mode from configuration
         const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
         const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
@@ -38,7 +38,7 @@ export function registerCommands(
         });
         await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
       } else {
-        const patterns = engine.getSupportedFilePatterns();
+        const patterns = await engine.getSupportedFilePatterns();
         vscode.window.showInformationMessage(
           `Please open a supported Salesforce metadata file. Supported types: ${patterns.join(', ')}`
         );
@@ -48,24 +48,33 @@ export function registerCommands(
 
   // List plugins
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.listPlugins', () => {
-      const plugins = engine['pluginManager'].getAllPlugins();
+    vscode.commands.registerCommand('salesforce-metadata.listPlugins', async () => {
+      try {
+        // Use metadata-based discovery instead of loading all plugins
+        const pluginProvider = engine['pluginManager']['context']['pluginProvider'];
+        const pluginMetadata = await pluginProvider.discoverPlugins();
 
-      if (plugins.length === 0) {
-        vscode.window.showInformationMessage('No visualizer plugins loaded.');
-        return;
+        if (pluginMetadata.length === 0) {
+          vscode.window.showInformationMessage('No visualizer plugins available.');
+          return;
+        }
+
+        const pluginInfo = pluginMetadata
+          .map(
+            (meta: PluginMetadataInfo) =>
+              `• ${meta.name} v${meta.version}\n  ID: ${meta.id}\n  Author: ${meta.author}\n  Supports: ${meta.filePatterns.join(', ')}`
+          )
+          .join('\n\n');
+
+        vscode.window.showInformationMessage(
+          `Available Plugins (${pluginMetadata.length}):\n\n${pluginInfo}`,
+          {
+            modal: true,
+          }
+        );
+      } catch (error) {
+        vscode.window.showErrorMessage(`Failed to list plugins: ${error}`);
       }
-
-      const pluginInfo = plugins
-        .map(
-          (p: IMetadataVisualizer) =>
-            `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
-        )
-        .join('\n\n');
-
-      vscode.window.showInformationMessage(`Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`, {
-        modal: true,
-      });
     })
   );
 

@@ -9,55 +9,86 @@ import { IMetadataVisualizer } from '../sdk/contracts/IMetadataVisualizer';
 /**
  * Platform-specific plugin provider interface
  *
- * Each platform implements this interface to provide plugin instances to the framework.
+ * Each platform implements this interface to provide plugin discovery and lazy loading capabilities.
  * The framework is responsible for validation, initialization, registration, and lifecycle management.
- * The platform is only responsible for knowing WHERE plugins come from.
+ * The platform is only responsible for knowing WHERE plugins come from and HOW to load them.
  *
- * @example VS Code
+ * @example VS Code with Lazy Loading
  * ```typescript
  * class VSCodePluginProvider implements IPluginProvider {
- *   getPlugins() {
- *     return getAllPlugins(); // Bundled with extension
+ *   async discoverPlugins() {
+ *     return getAllPluginEntries(); // Fast metadata only
+ *   }
+ *
+ *   async loadPlugin(id: string) {
+ *     return await dynamicImport(id); // Load on demand
  *   }
  * }
  * ```
  */
+/**
+ * Plugin metadata for discovery without loading
+ */
+export interface PluginMetadataInfo {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  author?: string;
+  filePatterns: string[];
+  icon?: string;
+  tags?: string[];
+  priority?: number;
+}
+
 export interface IPluginProvider {
   /**
-   * Get all available plugin instances
+   * Discover available plugins without instantiating them
    *
-   * Framework responsibilities:
-   * - Validate plugin structure
-   * - Check if plugins are enabled in config
-   * - Initialize plugins with platform context
-   * - Register plugins in PluginManager
-   * - Handle errors during loading
-   * - Manage plugin lifecycle
-   *
-   * @returns Array of plugin instances
-   */
-  getPlugins(): IMetadataVisualizer<any>[];
-
-  /**
-   * Get specific plugins by ID (optional optimization)
-   *
-   * Allows platforms to optimize loading when only specific plugins are needed.
-   * If not implemented, framework will call getPlugins() and filter.
-   *
-   * @param ids - Array of plugin IDs to load
-   * @returns Array of plugin instances matching the IDs
-   */
-  getPluginsById?(ids: string[]): IMetadataVisualizer<any>[];
-
-  /**
-   * Discover available plugins without instantiating them (optional)
+   * Returns lightweight metadata about available plugins without loading them.
+   * Use loadPlugin() to load specific plugins when needed.
    *
    * Useful for:
+   * - Fast extension startup (no plugin loading)
    * - Showing available plugins in UI
    * - Checking plugin versions before loading
    * - Implementing lazy loading strategies
+   * - File pattern matching without loading
    *
-   * @returns Array of plugin metadata
+   * @returns Promise resolving to array of plugin metadata
    */
-  discoverPlugins?(): Promise<Array<{ id: string; name: string; version: string }>>;
+  discoverPlugins(): Promise<PluginMetadataInfo[]>;
+
+  /**
+   * Load a specific plugin by ID (lazy loading)
+   *
+   * Loads and returns a plugin instance on demand.
+   * This enables lazy loading where plugins are only loaded when needed.
+   *
+   * @param id - Plugin ID to load
+   * @returns Promise resolving to plugin instance, or undefined if not found
+   */
+  loadPlugin(id: string): Promise<IMetadataVisualizer<any> | undefined>;
+
+  /**
+   * Load multiple plugins by ID (lazy loading)
+   *
+   * Loads and returns multiple plugin instances on demand.
+   * More efficient than calling loadPlugin() multiple times.
+   *
+   * @param ids - Array of plugin IDs to load
+   * @returns Promise resolving to array of plugin instances (may be fewer than requested if some fail)
+   */
+  loadPlugins(ids: string[]): Promise<IMetadataVisualizer<any>[]>;
+
+  /**
+   * Check if a plugin can handle a file without loading it
+   *
+   * Uses plugin metadata to determine file support without instantiating plugins.
+   * This is much faster than loading plugins and calling canHandle().
+   *
+   * @param filePath - File path to check
+   * @returns Promise resolving to array of plugin IDs that can handle the file
+   */
+  findPluginsForFile(filePath: string): Promise<string[]>;
 }

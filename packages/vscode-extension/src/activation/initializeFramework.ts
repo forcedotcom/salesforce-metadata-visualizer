@@ -34,10 +34,10 @@ export async function initializeFramework(
   const pluginManager = new PluginManager(platformContext);
   const engine = new VSCodeVisualizationEngine(platformContext, pluginManager, context);
 
-  // 3. Framework loads plugins via platform provider
-  //    Platform provides: plugin instances (VSCodePluginProvider.getPlugins())
-  //    Framework handles: validation, initialization, registration, error handling
-  const pluginCount = await pluginManager.loadPlugins();
+  // 3. Fast plugin discovery (no loading, improved startup time)
+  //    Platform provides: plugin metadata only (fast)
+  //    Framework handles: discovery, validation, lazy loading on demand
+  const pluginCount = await pluginManager.discoverPlugins();
 
   platformContext.logger.success(`✅ Framework initialized with ${pluginCount} plugin(s)`);
 

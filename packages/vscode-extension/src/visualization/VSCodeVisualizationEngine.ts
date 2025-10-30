@@ -279,9 +279,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   async refreshPreview(extensionUri: vscode.Uri): Promise<void> {
     const activeEditor = VSCodeHelpers.getActiveEditor();
-    if (activeEditor && this.canVisualize(activeEditor.document.fileName)) {
+    if (activeEditor && (await this.canVisualize(activeEditor.document.fileName))) {
       await this.visualizeAndRender(activeEditor.document.uri, extensionUri);
     }
+  }
+
+  /**
+   * Check if a file can be visualized
+   */
+  async canVisualize(filePath: string): Promise<boolean> {
+    return super.canVisualize(filePath);
+  }
+
+  /**
+   * Get supported file patterns
+   */
+  async getSupportedFilePatterns(): Promise<string[]> {
+    return super.getSupportedFilePatterns();
   }
 
   /**

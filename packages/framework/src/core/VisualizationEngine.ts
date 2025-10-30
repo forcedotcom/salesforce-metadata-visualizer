@@ -60,10 +60,11 @@ export class VisualizationEngine {
    */
   async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
     const logger = this.context.logger.createChild('VisualizationEngine');
+
     logger.info(`Visualizing: ${filePath}`);
 
-    // Find plugin that can handle this file
-    const plugin = this.pluginManager.findPluginForFile(filePath);
+    // Find and load plugin that can handle this file (lazy loading)
+    const plugin = await this.pluginManager.loadPluginForFile(filePath);
 
     if (!plugin) {
       logger.warn(`No plugin found to handle: ${filePath}`);
@@ -76,17 +77,24 @@ export class VisualizationEngine {
       // Parse the metadata file
       logger.debug('Parsing metadata...');
       const data = await plugin.parser.parse(filePath);
+      logger.debug('Metadata parsed successfully');
 
       // Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
         validation = plugin.parser.validate(data);
+
         if (!validation.valid) {
           logger.warn('Validation errors found:', validation.errors);
+        } else {
+          logger.debug('Validation passed');
         }
+
         if (validation.warnings && validation.warnings.length > 0) {
           logger.debug('Validation warnings:', validation.warnings);
         }
+      } else {
+        logger.debug('No validator provided, skipping validation');
       }
 
       logger.success('Metadata parsed and validated successfully');
@@ -107,14 +115,14 @@ export class VisualizationEngine {
   /**
    * Check if a file can be visualized
    */
-  canVisualize(filePath: string): boolean {
+  async canVisualize(filePath: string): Promise<boolean> {
     return this.pluginManager.isSupportedFile(filePath);
   }
 
   /**
    * Get supported file patterns
    */
-  getSupportedFilePatterns(): string[] {
+  async getSupportedFilePatterns(): Promise<string[]> {
     return this.pluginManager.getSupportedFilePatterns();
   }
 

@@ -22,12 +22,9 @@ let genericEditorDisposable: vscode.Disposable | undefined;
  * Extension activation entry point
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
-  console.log('🚀 Salesforce Metadata Visualizer extension is now active');
-  console.log(`📅 Activation time: ${new Date().toISOString()}`);
-
   try {
     // Initialize the framework with VS Code visualization engine
-    const { engine, pluginCount } = await initializeFramework(context);
+    const { engine } = await initializeFramework(context);
 
     // Store references for use throughout extension
     visualizationEngine = engine;
@@ -59,24 +56,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // Register event handlers (using VSCodeVisualizationEngine)
     registerListeners(context, visualizationEngine);
 
-    console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
-
-    // Log plugin details
-    pluginManager.getAllPlugins().forEach((plugin) => {
-      console.log(
-        `  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
-      );
-    });
-
     // Return API for external extensions (like Einstein GPT)
     return {
       register: async (visualizer: IMetadataVisualizer) => {
         await pluginManager.register(visualizer);
-        console.log(`✅ External visualizer registered: ${visualizer.metadata.name}`);
       },
       unregister: (pluginId: string) => {
         pluginManager.unregister(pluginId);
-        console.log(`✅ External visualizer unregistered: ${pluginId}`);
       },
     } as IMetadataApi;
   } catch (error) {
@@ -90,5 +76,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  * Extension deactivation
  */
 export function deactivate() {
-  console.log('Salesforce Metadata Visualizer extension is now deactivated');
+  // Extension cleanup
 }

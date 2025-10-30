@@ -3,17 +3,18 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { IPlatformContext } from '../abstractions';
+import { IPlatformContext, PluginMetadataInfo } from '../abstractions';
 import { IMetadataVisualizer } from '../sdk/contracts/IMetadataVisualizer';
 
 /**
  * Manages plugin lifecycle and registry
  * Responsible for loading, initializing, and managing visualizer plugins
  *
- * Now platform-agnostic - works with any platform context (VS Code, Node, Browser)
+ * Uses lazy loading to improve extension startup time by loading plugins only when needed.
  */
 export class PluginManager {
   private plugins: Map<string, IMetadataVisualizer> = new Map();
+  private pluginMetadata: Map<string, PluginMetadataInfo> = new Map();
   private context: IPlatformContext;
 
   constructor(context: IPlatformContext) {
@@ -22,98 +23,42 @@ export class PluginManager {
   }
 
   /**
-   * Load plugins from platform provider
+   * Initialize plugin discovery
    *
-   * Framework is responsible for:
-   * - Getting plugins from platform provider
-   * - Validating plugin structure
-   * - Checking if plugins are enabled in config
-   * - Initializing plugins with context
-   * - Registering plugins
-   * - Error handling and logging
-   * - Lifecycle management
+   * Discovers available plugins without loading them, improving startup performance.
+   * Use this for fast extension initialization, then load plugins on demand.
    *
-   * Platform is responsible for:
-   * - Providing plugin instances (via IPluginProvider)
-   *
-   * @returns Number of successfully loaded plugins
+   * @returns Number of discovered plugins
    */
-  async loadPlugins(): Promise<number> {
+  async discoverPlugins(): Promise<number> {
     const logger = this.context.logger.createChild('PluginManager');
 
     try {
-      // 1. Get plugins from platform provider (platform-specific)
-      logger.info('Loading plugins from platform provider...');
-      const plugins = this.context.pluginProvider.getPlugins();
+      logger.info('Discovering available plugins...');
 
-      if (!plugins || plugins.length === 0) {
-        logger.warn('No plugins provided by platform');
-        return 0;
+      if (!this.context.pluginProvider.discoverPlugins) {
+        throw new Error('Plugin provider does not support plugin discovery');
       }
 
-      logger.info(`Received ${plugins.length} plugin(s) from provider`);
+      const metadata = await this.context.pluginProvider.discoverPlugins();
 
-      // 2. Validate, initialize, and register plugins (framework logic)
-      let loadedCount = 0;
-      const errors: Array<{ pluginId: string; error: string }> = [];
+      // Store metadata for fast lookups
+      this.pluginMetadata.clear();
+      let enabledCount = 0;
 
-      for (const pluginCandidate of plugins) {
-        try {
-          // Validate plugin structure
-          if (!this.validatePlugin(pluginCandidate)) {
-            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
-            logger.warn(`Invalid plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure' });
-            continue;
-          }
-
-          // TypeScript now knows pluginCandidate is IMetadataVisualizer
-          const plugin = pluginCandidate;
-
-          // Check if enabled in config
-          if (!this.isPluginEnabled(plugin.metadata.id)) {
-            logger.info(`Plugin ${plugin.metadata.id} is disabled in settings`);
-            continue;
-          }
-
-          // Check for duplicate
-          if (this.plugins.has(plugin.metadata.id)) {
-            logger.warn(`Plugin ${plugin.metadata.id} is already registered, skipping`);
-            continue;
-          }
-
-          // Initialize with platform context
-          if (plugin.initialize) {
-            await plugin.initialize(this.context);
-          }
-
-          // Register in map
-          this.plugins.set(plugin.metadata.id, plugin);
-
-          loadedCount++;
-          logger.success(
-            `✅ Loaded: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
-          );
-        } catch (error) {
-          const pluginId = (pluginCandidate as any)?.metadata?.id || 'unknown';
-          const errorMsg = error instanceof Error ? error.message : String(error);
-          logger.error(`Failed to load plugin ${pluginId}: ${errorMsg}`);
-          errors.push({ pluginId, error: errorMsg });
+      for (const meta of metadata) {
+        // Check if enabled in config (fast check, no loading)
+        if (this.isPluginEnabled(meta.id)) {
+          this.pluginMetadata.set(meta.id, meta);
+          enabledCount++;
         }
       }
 
-      // Log summary
-      if (errors.length > 0) {
-        logger.warn(
-          `Failed to load ${errors.length} plugin(s): ${errors.map((e) => e.pluginId).join(', ')}`
-        );
-      }
-
-      logger.success(`✅ Successfully loaded ${loadedCount}/${plugins.length} plugin(s)`);
-      return loadedCount;
+      logger.success(`✅ Discovered ${enabledCount}/${metadata.length} enabled plugin(s)`);
+      return enabledCount;
     } catch (error) {
       logger.error(
-        'Fatal error loading plugins:',
+        'Failed to discover plugins:',
         error instanceof Error ? error : new Error(String(error))
       );
       throw error;
@@ -223,7 +168,120 @@ export class PluginManager {
   }
 
   /**
-   * Find the best plugin that can handle the given file
+   * Find and load the best plugin that can handle the given file
+   *
+   * This discovers which plugins can handle the file without loading them,
+   * then loads only the best matching plugin.
+   *
+   * @param filePath - File path to find plugin for
+   * @returns Promise resolving to plugin instance, or undefined if none found
+   */
+  async loadPluginForFile(filePath: string): Promise<IMetadataVisualizer | undefined> {
+    const logger = this.context.logger.createChild('PluginManager');
+
+    try {
+      logger.debug(`Loading plugin for file: ${filePath}`);
+
+      // Fast path: check if plugin already loaded
+      const existingPlugin = this.findPluginForFile(filePath);
+      if (existingPlugin) {
+        logger.debug(`Found cached plugin: ${existingPlugin.metadata.id}`);
+        return existingPlugin;
+      }
+
+      // Discover and load plugin
+      if (!this.context.pluginProvider.findPluginsForFile) {
+        throw new Error('Plugin provider does not support plugin discovery');
+      }
+
+      logger.debug(`Finding plugins for ${filePath}...`);
+
+      // Find candidate plugins (fast metadata check)
+      const candidateIds = await this.context.pluginProvider.findPluginsForFile(filePath);
+
+      if (candidateIds.length === 0) {
+        logger.debug(`No plugins can handle ${filePath}`);
+        return undefined;
+      }
+
+      // Load the first (highest priority) plugin
+      const selectedId = candidateIds[0];
+      logger.debug(`Loading plugin ${selectedId} for ${filePath}...`);
+
+      const plugin = await this.loadPlugin(selectedId);
+
+      if (plugin && plugin.canHandle(filePath)) {
+        logger.debug(`Successfully loaded plugin: ${selectedId}`);
+        if (candidateIds.length > 1) {
+          logger.info(
+            `Multiple plugins can handle ${filePath}: ${candidateIds.join(', ')} - selected ${selectedId}`
+          );
+        }
+        return plugin;
+      } else {
+        logger.warn(`Loaded plugin ${selectedId} but it cannot handle file: ${filePath}`);
+        return undefined;
+      }
+    } catch (error) {
+      logger.error(`Failed to load plugin for ${filePath}:`, error);
+      return undefined;
+    }
+  }
+
+  /**
+   * Load a specific plugin by ID
+   *
+   * Loads and registers a plugin on demand with caching.
+   */
+  async loadPlugin(id: string): Promise<IMetadataVisualizer | undefined> {
+    const logger = this.context.logger.createChild('PluginManager');
+
+    try {
+      logger.debug(`Loading plugin: ${id}`);
+
+      // Check if already loaded
+      if (this.plugins.has(id)) {
+        const cached = this.plugins.get(id);
+        logger.debug(`Plugin ${id} already loaded from cache`);
+        return cached;
+      }
+
+      // Check if plugin is enabled
+      if (!this.isPluginEnabled(id)) {
+        logger.info(`Plugin ${id} is disabled in settings`);
+        return undefined;
+      }
+
+      // Load via platform provider
+      if (!this.context.pluginProvider.loadPlugin) {
+        throw new Error('Plugin provider does not support plugin loading');
+      }
+
+      logger.debug(`Loading plugin ${id}...`);
+
+      const plugin = await this.context.pluginProvider.loadPlugin(id);
+
+      if (!plugin) {
+        logger.warn(`Plugin ${id} not found`);
+        return undefined;
+      }
+
+      // Validate and register
+      await this.register(plugin);
+
+      logger.debug(`Plugin ${id} successfully loaded and registered`);
+      return plugin;
+    } catch (error) {
+      logger.error(`Failed to load plugin ${id}:`, error);
+      return undefined;
+    }
+  }
+
+  /**
+   * Find the best plugin that can handle the given file (LEGACY - synchronous)
+   *
+   * @deprecated Use loadPluginForFile() for lazy loading
+   *
    * Returns the plugin with highest priority, or first matching if priorities are equal
    */
   findPluginForFile(filePath: string): IMetadataVisualizer | undefined {
@@ -292,19 +350,48 @@ export class PluginManager {
 
   /**
    * Check if any plugin can handle the file
+   *
+   * Uses fast metadata checks without loading plugins.
    */
-  isSupportedFile(filePath: string): boolean {
-    return this.findPluginForFile(filePath) !== undefined;
+  async isSupportedFile(filePath: string): Promise<boolean> {
+    if (!this.context.pluginProvider.findPluginsForFile) {
+      throw new Error('Plugin provider does not support plugin discovery');
+    }
+
+    try {
+      const candidateIds = await this.context.pluginProvider.findPluginsForFile(filePath);
+      return candidateIds.length > 0;
+    } catch (error) {
+      this.context.logger.error(`Error checking file support via metadata: ${error}`);
+      return false;
+    }
   }
 
   /**
    * Get list of all supported file patterns
+   *
+   * Uses plugin metadata without loading plugins.
    */
-  getSupportedFilePatterns(): string[] {
+  async getSupportedFilePatterns(): Promise<string[]> {
     const patterns = new Set<string>();
-    this.plugins.forEach((plugin) => {
-      plugin.metadata.filePatterns.forEach((pattern) => patterns.add(pattern));
-    });
+
+    // Use metadata for lazy loading
+    if (this.pluginMetadata.size > 0) {
+      this.pluginMetadata.forEach((meta) => {
+        meta.filePatterns.forEach((pattern) => patterns.add(pattern));
+      });
+    } else {
+      // If no metadata cached, discover plugins first
+      try {
+        await this.discoverPlugins();
+        this.pluginMetadata.forEach((meta) => {
+          meta.filePatterns.forEach((pattern) => patterns.add(pattern));
+        });
+      } catch (error) {
+        this.context.logger.error('Failed to discover plugins for patterns:', error);
+      }
+    }
+
     return Array.from(patterns);
   }
 
@@ -326,11 +413,12 @@ export class PluginManager {
   /**
    * Get plugin statistics
    */
-  getStatistics() {
+  async getStatistics() {
+    const patterns = await this.getSupportedFilePatterns();
     const stats = {
       totalPlugins: this.plugins.size,
       pluginsByAuthor: new Map<string, number>(),
-      supportedPatterns: this.getSupportedFilePatterns().length,
+      supportedPatterns: patterns.length,
     };
 
     this.plugins.forEach((plugin) => {

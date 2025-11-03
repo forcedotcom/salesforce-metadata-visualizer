@@ -15,6 +15,9 @@ module.exports = {
     '!src/test/**',
     '!src/extension.ts',
     '!src/index.ts',
+    '!src/**/I*.ts', // Exclude interface files
+    '!src/**/index.ts', // Exclude index/barrel files
+    '!src/**/types/**', // Exclude type definition folders
   ],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html', 'json'],
@@ -31,16 +34,19 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   verbose: true,
   testTimeout: 10000,
+  coverageProvider: 'v8', // Use V8 coverage instead of Babel to avoid test-exclude issues
   moduleNameMapper: {
     '^vscode$': '<rootDir>/src/__mocks__/vscode.ts',
   },
   transform: {
-    '^.+\\.ts$': ['ts-jest', {
-      tsconfig: {
-        esModuleInterop: true,
-        allowSyntheticDefaultImports: true,
+    '^.+\\.ts$': [
+      'ts-jest',
+      {
+        tsconfig: {
+          esModuleInterop: true,
+          allowSyntheticDefaultImports: true,
+        },
       },
-    }],
+    ],
   },
 };
-

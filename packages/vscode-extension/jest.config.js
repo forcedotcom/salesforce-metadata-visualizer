@@ -23,6 +23,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'js', 'json'],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
+  coverageProvider: 'v8', // Use V8 coverage instead of Babel to avoid test-exclude issues
   testPathIgnorePatterns: ['/node_modules/', '/dist/', '/src/test/'],
   moduleNameMapper: {
     '^vscode$': '<rootDir>/../../test-utils/vscode-mock.ts',

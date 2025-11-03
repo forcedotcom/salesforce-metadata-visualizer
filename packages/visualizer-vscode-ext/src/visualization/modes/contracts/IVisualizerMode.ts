@@ -10,35 +10,18 @@ import { ChromeOptions } from './ChromeOptions';
  * Interface that all mode implementations must implement
  *
  * Modes are responsible for:
- * - Wrapping plugin content with mode-specific chrome (toolbars, headers, footers)
+ * - Wrapping plugin content with mode specific chrome (toolbars, headers, footers)
  * - Defining ViewColumn (side panel vs full-screen)
  * - Providing mode-specific styles and scripts
  * - Defining webview panel options
- *
- * @example
- * ```typescript
- * export class CustomMode implements IVisualizerMode {
- *   applyChrome(pluginHTML: string, options: ChromeOptions): string {
- *     return `<html>...${pluginHTML}...</html>`;
- *   }
- *
- *   getViewColumn(): vscode.ViewColumn {
- *     return vscode.ViewColumn.Beside;
- *   }
- *
- *   getPanelOptions(): vscode.WebviewPanelOptions {
- *     return { enableScripts: true };
- *   }
- * }
- * ```
  */
 export interface IVisualizerMode {
   /**
-   * Apply mode-specific chrome (UI elements) around plugin content
+   * Apply mode specific chrome (UI elements) around plugin content
    *
    * @param pluginHTML Pure visualization content from the plugin
    * @param options Configuration for chrome application
-   * @returns Complete HTML document with mode-specific chrome
+   * @returns Complete HTML document with mode specific chrome
    */
   applyChrome(pluginHTML: string, options: ChromeOptions): string;
 

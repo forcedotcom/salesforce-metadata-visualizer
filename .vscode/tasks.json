@@ -37,11 +37,11 @@
       "problemMatcher": []
     },
     {
-      "label": "build:extension",
+      "label": "build:visualizer",
       "type": "shell",
       "command": "npm run build",
       "options": {
-        "cwd": "${workspaceFolder}/packages/vscode-extension"
+        "cwd": "${workspaceFolder}/packages/visualizer-vscode-ext"
       },
       "problemMatcher": [],
       "dependsOn": ["build:framework"]

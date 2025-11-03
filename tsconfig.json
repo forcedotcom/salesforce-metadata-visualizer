@@ -18,7 +18,7 @@
   "files": [],
   "references": [
     { "path": "./packages/framework" },
-    { "path": "./packages/vscode-extension" }
+    { "path": "./packages/visualizer-vscode-ext" }
   ],
   "exclude": ["node_modules", "dist", "out", "coverage"]
 }

@@ -15,24 +15,13 @@ import { EasyVisualizerMode } from '../implementations/EasyVisualizerMode';
  * Provides centralized registry of mode implementations and lookup functionality.
  * Supports custom mode registration for extensibility.
  *
- * @example
- * ```typescript
- * // Get a mode implementation
- * const mode = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
- *
- * // Register a custom mode
- * VisualizerModeFactory.registerMode(
- *   VisualizationMode.CUSTOM,
- *   new CustomVisualizerMode()
- * );
- * ```
  */
 export class VisualizerModeFactory {
   private static modes = new Map<VisualizationMode, IVisualizerMode>();
   private static logger = new Logger('VisualizerModeFactory');
 
   static {
-    // Register built-in modes
+    // Register built in modes
     VisualizerModeFactory.registerMode(VisualizationMode.PRO_CODE, new ProCodeVisualizerMode());
     VisualizerModeFactory.registerMode(VisualizationMode.EASY_MODE, new EasyVisualizerMode());
     VisualizerModeFactory.logger.info('Registered built-in visualization modes');

@@ -23,7 +23,7 @@ import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
  * - Registration (framework does this)
  * - Error handling (framework does this)
  */
-export class VSCodePluginProvider implements IPluginProvider {
+export class VisualizerPluginProvider implements IPluginProvider {
   /**
    * Get all plugins bundled with the extension
    *

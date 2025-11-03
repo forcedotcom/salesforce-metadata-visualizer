@@ -188,7 +188,7 @@ npm run package
 ### Project Structure
 
 ```
-vscode-extension/
+visualizer-vscode-ext/
 ├── src/
 │   ├── extension.ts              # Extension entry point
 │   ├── activation/               # Initialization logic

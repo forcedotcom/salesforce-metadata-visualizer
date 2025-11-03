@@ -12,8 +12,8 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
 /**
  * EASY_MODE implementation
  *
- * Target: Low-code users, admins who prefer visual interfaces
- * Layout: Full-screen with rich chrome for immersive editing
+ * Target: Low code users, admins who prefer visual interfaces
+ * Layout: Full screen with rich chrome for immersive editing
  * ViewColumn: Active (replaces editor)
  *
  * Characteristics:
@@ -23,7 +23,6 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  * - Retains state for editing workflow
  * - Spacious layout with centered content
  *
- * Status: Architectural scaffolding (full implementation is TODO)
  */
 export class EasyVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {

@@ -10,7 +10,7 @@ import { ILogger, LogLevel } from 'salesforce-metadata-visualizer-core';
 /**
  * VS Code implementation of ILogger using OutputChannel
  */
-export class VSCodeLogger implements ILogger {
+export class VisualizerLogger implements ILogger {
   private outputChannel: vscode.OutputChannel;
   private currentLevel: LogLevel = LogLevel.Info;
   private prefix: string = '';
@@ -77,7 +77,7 @@ export class VSCodeLogger implements ILogger {
   }
 
   createChild(prefix: string): ILogger {
-    const child = new VSCodeLogger(this.currentLevel === LogLevel.Debug);
+    const child = new VisualizerLogger(this.currentLevel === LogLevel.Debug);
     child.outputChannel = this.outputChannel;
     child.currentLevel = this.currentLevel;
     child.prefix = this.prefix ? `${this.prefix}:${prefix}` : prefix;

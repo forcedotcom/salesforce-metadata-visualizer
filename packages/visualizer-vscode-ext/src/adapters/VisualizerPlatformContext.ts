@@ -6,24 +6,24 @@
 
 import * as vscode from 'vscode';
 import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer-core';
-import { VSCodeFileSystem } from './VSCodeFileSystem';
-import { VSCodeLogger } from './VSCodeLogger';
-import { VSCodeConfigStore } from './VSCodeConfigStore';
-import { VSCodeUIRenderer } from './VSCodeUIRenderer';
-import { VSCodePluginProvider } from './VSCodePluginProvider';
+import { VisualizerFileSystem } from './VisualizerFileSystem';
+import { VisualizerLogger } from './VisualizerLogger';
+import { VisualizerConfigStore } from './VisualizerConfigStore';
+import { VisualizerUIRenderer } from './VisualizerUIRenderer';
+import { VisualizerPluginProvider } from './VisualizerPluginProvider';
 
 /**
  * Options for creating VS Code platform context
  */
-export interface VSCodePlatformContextOptions {
+export interface VisualizerPlatformContextOptions {
   extensionContext: vscode.ExtensionContext;
   debug?: boolean;
 }
 
 /**
- * VS Code-specific platform data
+ * VS Code specific platform data
  */
-export interface VSCodePlatformData {
+export interface VisualizerPlatformData {
   extensionContext: vscode.ExtensionContext;
   extensionUri: vscode.Uri;
   extensionPath: string;
@@ -35,32 +35,17 @@ export interface VSCodePlatformData {
 /**
  * VS Code implementation of IPlatformContext
  *
- * This class provides VS Code-specific implementations of all platform abstractions,
+ * This class provides VS Code specific implementations of all platform abstractions,
  * allowing the framework to run in VS Code without any direct dependencies on VS Code APIs.
  *
- * @example
- * ```typescript
- * export async function activate(context: vscode.ExtensionContext) {
- *   // Create platform context
- *   const platformContext = new VSCodePlatformContext({
- *     extensionContext: context,
- *     debug: false
- *   });
- *
- *   // Use with framework
- *   const pluginManager = new PluginManager(platformContext);
- *   const engine = new VisualizationEngine(platformContext, pluginManager);
- *   // ...
- * }
- * ```
  */
-export class VSCodePlatformContext implements IPlatformContext {
+export class VisualizerPlatformContext implements IPlatformContext {
   public readonly platformType: PlatformType = PlatformType.VSCode;
-  public readonly fileSystem: VSCodeFileSystem;
-  public readonly logger: VSCodeLogger;
-  public readonly config: VSCodeConfigStore;
-  public readonly ui: VSCodeUIRenderer;
-  public readonly pluginProvider: VSCodePluginProvider;
+  public readonly fileSystem: VisualizerFileSystem;
+  public readonly logger: VisualizerLogger;
+  public readonly config: VisualizerConfigStore;
+  public readonly ui: VisualizerUIRenderer;
+  public readonly pluginProvider: VisualizerPluginProvider;
   public readonly storagePath: string;
   public readonly globalStoragePath: string;
   public readonly version: string;
@@ -69,17 +54,17 @@ export class VSCodePlatformContext implements IPlatformContext {
   private extensionContext: vscode.ExtensionContext;
   private disposed: boolean = false;
 
-  constructor(options: VSCodePlatformContextOptions) {
+  constructor(options: VisualizerPlatformContextOptions) {
     const { extensionContext, debug = false } = options;
 
     this.extensionContext = extensionContext;
 
     // Initialize platform-specific implementations
-    this.fileSystem = new VSCodeFileSystem();
-    this.logger = new VSCodeLogger(debug);
-    this.config = new VSCodeConfigStore();
-    this.ui = new VSCodeUIRenderer();
-    this.pluginProvider = new VSCodePluginProvider();
+    this.fileSystem = new VisualizerFileSystem();
+    this.logger = new VisualizerLogger(debug);
+    this.config = new VisualizerConfigStore();
+    this.ui = new VisualizerUIRenderer();
+    this.pluginProvider = new VisualizerPluginProvider();
 
     // Set up storage paths
     this.storagePath =
@@ -91,7 +76,7 @@ export class VSCodePlatformContext implements IPlatformContext {
     this.version = packageJson?.version || '0.0.0';
 
     // Store VS Code-specific platform data
-    const vscodeData: VSCodePlatformData = {
+    const vscodeData: VisualizerPlatformData = {
       extensionContext,
       extensionUri: extensionContext.extensionUri,
       extensionPath: extensionContext.extensionPath,
@@ -115,8 +100,8 @@ export class VSCodePlatformContext implements IPlatformContext {
   /**
    * Get typed VS Code platform data
    */
-  public getVSCodeData(): VSCodePlatformData {
-    return this.platformData.vscode as VSCodePlatformData;
+  public getVSCodeData(): VisualizerPlatformData {
+    return this.platformData.vscode as VisualizerPlatformData;
   }
 
   /**
@@ -127,13 +112,13 @@ export class VSCodePlatformContext implements IPlatformContext {
       return;
     }
 
-    this.logger.info('Disposing VSCodePlatformContext...');
+    this.logger.info('Disposing VisualizerPlatformContext...');
 
     // Clean up resources if needed
     // (Current implementations don't require cleanup, but this is here for future use)
 
     this.disposed = true;
-    this.logger.info('VSCodePlatformContext disposed');
+    this.logger.info('VisualizerPlatformContext disposed');
   }
 
   /**

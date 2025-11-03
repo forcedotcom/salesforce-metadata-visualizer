@@ -16,7 +16,7 @@ import {
 /**
  * VS Code Panel implementation
  */
-class VSCodePanel implements IPanel {
+class VisualizerPanel implements IPanel {
   private panel: vscode.WebviewPanel;
   private disposeCallbacks: Array<() => void> = [];
 
@@ -70,7 +70,7 @@ class VSCodePanel implements IPanel {
 /**
  * VS Code implementation of IUIRenderer
  */
-export class VSCodeUIRenderer implements IUIRenderer {
+export class VisualizerUIRenderer implements IUIRenderer {
   async createPanel(options: PanelOptions): Promise<IPanel> {
     const viewColumn = this.mapPanelPosition(options.position);
 
@@ -84,7 +84,7 @@ export class VSCodeUIRenderer implements IUIRenderer {
       }
     );
 
-    return new VSCodePanel(panel);
+    return new VisualizerPanel(panel);
   }
 
   async showNotification(

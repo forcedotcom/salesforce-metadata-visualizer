@@ -12,15 +12,9 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
 /**
  * PRO_CODE mode implementation
  *
- * Target: Pro-code developers who work with XML
- * Layout: Compact side panel with minimal chrome
- * ViewColumn: Beside (doesn't replace editor)
- *
- * Characteristics:
  * - Minimal chrome for maximum content space
  * - Lightweight (doesn't retain state)
  * - Side-by-side with XML editor
- * - Clean, distraction-free visualization
  */
 export class ProCodeVisualizerMode implements IVisualizerMode {
   applyChrome(pluginHTML: string, options: ChromeOptions): string {

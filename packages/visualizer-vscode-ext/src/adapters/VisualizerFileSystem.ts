@@ -11,7 +11,7 @@ import { IFileSystem, Result, FileMetadata } from 'salesforce-metadata-visualize
 /**
  * VS Code implementation of IFileSystem
  */
-export class VSCodeFileSystem implements IFileSystem {
+export class VisualizerFileSystem implements IFileSystem {
   async readFile(filePath: string): Promise<Result<string>> {
     try {
       const uri = vscode.Uri.file(filePath);

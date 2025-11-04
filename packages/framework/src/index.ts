@@ -23,3 +23,7 @@ export { VisualizationEngine, VisualizationResult } from './core/VisualizationEn
 
 // Export SDK types and utilities
 export * from './sdk';
+
+// Export framework utilities (moved outside SDK)
+export * from './utils/htmlBuilder';
+export * from './utils/pluginGuards';

@@ -9,7 +9,7 @@ import { ILogger } from './ILogger';
 import { IConfigStore } from './IConfigStore';
 import { IUIRenderer } from './IUIRenderer';
 import { IPluginProvider } from './IPluginProvider';
-import { PlatformType } from './types/Platform';
+import { PlatformType } from './types/PlatformType';
 
 /**
  * Platform context provides all platform-specific services

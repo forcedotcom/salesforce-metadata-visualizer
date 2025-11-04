@@ -9,7 +9,7 @@ import * as path from 'path';
 import {
   VisualizationEngine,
   VisualizationResult,
-  VisualizationContext,
+  PluginContext,
   PluginManager,
   IPlatformContext,
   Logger,
@@ -136,7 +136,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       workspacePath = path.dirname(filePath);
     }
 
-    const vizContext: VisualizationContext = {
+    const vizContext: PluginContext = {
       filePath,
       fileName: path.basename(filePath),
       extensionUri: extensionUri.toString(),

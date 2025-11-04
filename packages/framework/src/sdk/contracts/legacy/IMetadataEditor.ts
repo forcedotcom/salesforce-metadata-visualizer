@@ -3,10 +3,11 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { EditorContext } from '../types/VisualizationContext';
-import { Logger } from '../utils/logger';
-import { IMetadataParser, ValidationResult } from './IMetadataParser';
-import { IMetadataRenderer } from './IMetadataRenderer';
+import { EditorContext } from '../../PluginContext';
+import { Logger } from '../../utils/logger';
+import { IMetadataParser } from '../components/IMetadataParser';
+import { IMetadataRenderer } from '../components/IMetadataRenderer';
+import { ValidationResult } from '../types/parser';
 
 /**
  * Document content (platform-agnostic)

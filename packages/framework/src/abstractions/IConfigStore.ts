@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 
-import { ConfigValue } from './types/Platform';
+import { ConfigValue } from './types/ConfigValue';
 
 /**
  * Configuration scope

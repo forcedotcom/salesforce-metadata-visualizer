@@ -5,15 +5,10 @@
  **/
 
 /**
- * Platform-agnostic context provided to visualizers during rendering
+ * Platform-agnostic context provided to plugins during operations
  *
- * This interface is 100% platform-agnostic. For platform-specific contexts,
- * extend this interface in your platform adapter (e.g., VSCodeVisualizationContext).
- *
- * Platform-specific properties (like display modes, UI panels, etc.) should be
- * placed in the `platformData` field.
  */
-export interface VisualizationContext {
+export interface PluginContext {
   /** Current file path (absolute) */
   filePath: string;
 
@@ -66,7 +61,7 @@ export interface VisualizationContext {
 /**
  * Context for editing metadata
  */
-export interface EditorContext extends VisualizationContext {
+export interface EditorContext extends PluginContext {
   /** Whether editing is allowed */
   readOnly: boolean;
 

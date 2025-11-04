@@ -3,7 +3,7 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { IMetadataVisualizer } from './IMetadataVisualizer';
+import { IMetadataVisualizer } from '../legacy/IMetadataVisualizer';
 
 /**
  * Public API for external extensions to register their visualizers

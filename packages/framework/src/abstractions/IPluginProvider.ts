@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 
-import { IMetadataVisualizer } from '../sdk/contracts/IMetadataVisualizer';
+import { IMetadataVisualizer } from '../sdk/contracts/legacy/IMetadataVisualizer';
 
 /**
  * Platform-specific plugin provider interface

@@ -3,9 +3,9 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { VisualizationContext } from '../types/VisualizationContext';
-import { Logger } from '../utils/logger';
-import { VisualizerActionConfig } from './IMetadataVisualizer';
+import { PluginContext } from '../../PluginContext';
+import { Logger } from '../../utils/logger';
+import { VisualizerActionConfig, ExternalDependencies } from '../types/renderer';
 
 /**
  * Contract for rendering metadata visualizations
@@ -16,7 +16,7 @@ export interface IMetadataRenderer<TData> {
   /**
    * Get the body html
    */
-  buildBodyHtml(data: TData, context: VisualizationContext): Promise<string>;
+  buildBodyHtml(data: TData, context: PluginContext): Promise<string>;
 
   /**
    * Get CSS styles for the visualization
@@ -39,24 +39,8 @@ export interface IMetadataRenderer<TData> {
    * Actions are mode-aware and can be placed in header or footer
    *
    * @param data The parsed metadata
-   * @param context Visualization context including mode, theme, file info
+   * @param context Plugin context including mode, theme, file info
    * @returns Action configuration with header and footer actions
    */
-  getActions?(data: TData, context: VisualizationContext): VisualizerActionConfig;
-}
-
-/**
- * View mode definition
- */
-export interface ViewMode {
-  id: string;
-  label: string;
-  icon?: string;
-  description?: string;
-}
-
-export interface ExternalDependencies {
-  preconnects: Array<{ href: string; crossorigin?: boolean }>;
-  stylesheets: string[];
-  scripts: string[];
+  getActions?(data: TData, context: PluginContext): VisualizerActionConfig;
 }

@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  **/
 import { IPlatformContext } from '../abstractions';
-import { IMetadataVisualizer } from '../sdk/contracts/IMetadataVisualizer';
+import { IMetadataVisualizer } from '../sdk/contracts/legacy/IMetadataVisualizer';
 
 /**
  * Manages plugin lifecycle and registry

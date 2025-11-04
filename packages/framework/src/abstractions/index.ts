@@ -21,4 +21,4 @@ export * from './IUIRenderer';
 export * from './IPluginProvider';
 
 // Types
-export * from './types/Platform';
+export * from './types';

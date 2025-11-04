@@ -4,15 +4,12 @@
  * Licensed under the MIT License.
  **/
 import { IPlatformContext, ILogger } from '../../abstractions';
-import {
-  IMetadataVisualizer,
-  PluginMetadata,
-  WebviewMessage,
-  VisualizerAction,
-} from '../contracts/IMetadataVisualizer';
-import { IMetadataParser } from '../contracts/IMetadataParser';
-import { IMetadataRenderer } from '../contracts/IMetadataRenderer';
-import { IMetadataEditor } from '../contracts/IMetadataEditor';
+import { IMetadataVisualizer } from '../contracts/legacy/IMetadataVisualizer';
+import { PluginMetadata, WebviewMessage } from '../contracts/types/core';
+import { VisualizerAction } from '../contracts/types/renderer';
+import { IMetadataParser } from '../contracts/components/IMetadataParser';
+import { IMetadataRenderer } from '../contracts/components/IMetadataRenderer';
+import { IMetadataEditor } from '../contracts/legacy/IMetadataEditor';
 
 /**
  * Base class for visualizers

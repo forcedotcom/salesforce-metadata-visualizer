@@ -7,6 +7,7 @@
 import { BaseMetadataPlugin } from './BaseMetadataPlugin';
 import { IPreviewPlugin } from '../contracts/core/IPreviewPlugin';
 import { IComponentRuntime } from '../contracts/components/IComponentRuntime';
+import { IMetadataRenderer } from '../contracts/components/IMetadataRenderer';
 
 /**
  * Base class for preview plugins
@@ -41,6 +42,12 @@ export abstract class BasePreviewPlugin<TData>
    */
   abstract readonly runtime: IComponentRuntime<TData>;
 
-  // Note: renderer is NOT allowed here - TypeScript will error if added
-  // This enforces that preview plugins cannot have rendering capabilities
+  /**
+   * Optional renderer for generating preview HTML container
+   *
+   * Preview plugins may optionally provide a renderer to generate
+   * custom HTML for the preview container (e.g., iframe wrapper).
+   * If not provided, the framework will generate a default iframe container.
+   */
+  readonly renderer?: IMetadataRenderer<TData>;
 }

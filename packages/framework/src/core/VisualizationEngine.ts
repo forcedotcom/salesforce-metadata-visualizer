@@ -62,11 +62,11 @@ export class VisualizationEngine {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
-    // Find plugin that can handle this file
-    const plugin = this.pluginManager.findPluginForFile(filePath);
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
 
     if (!plugin) {
-      logger.warn(`No plugin found to handle: ${filePath}`);
+      logger.warn(`No visualizer plugin found to handle: ${filePath}`);
       throw new Error(`No visualizer plugin available for file: ${filePath}`);
     }
 
@@ -92,8 +92,9 @@ export class VisualizationEngine {
       logger.success('Metadata parsed and validated successfully');
 
       // Return result for platform-specific rendering
+      // Cast to IMetadataVisualizer for backward compatibility
       return {
-        plugin: plugin as IMetadataVisualizer<T>,
+        plugin: plugin as unknown as IMetadataVisualizer<T>,
         data: data as T,
         validation,
         filePath,
@@ -108,7 +109,7 @@ export class VisualizationEngine {
    * Check if a file can be visualized
    */
   canVisualize(filePath: string): boolean {
-    return this.pluginManager.isSupportedFile(filePath);
+    return this.pluginManager.isSupportedFileForVisualization(filePath);
   }
 
   /**

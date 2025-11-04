@@ -15,7 +15,6 @@
 
 // Export platform abstractions (interfaces only - NO implementations)
 export * from './abstractions';
-export type { IPlatformContext } from './abstractions/IPlatformContext';
 
 // Export core framework classes (platform-agnostic only)
 export { PluginManager } from './core/PluginManager';

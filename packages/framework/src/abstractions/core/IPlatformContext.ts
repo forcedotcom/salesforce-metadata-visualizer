@@ -4,12 +4,13 @@
  * Licensed under the MIT License.
  **/
 
-import { IFileSystem } from './IFileSystem';
-import { ILogger } from './ILogger';
-import { IConfigStore } from './IConfigStore';
-import { IUIRenderer } from './IUIRenderer';
-import { IPluginProvider } from './IPluginProvider';
-import { PlatformType } from './types/PlatformType';
+import { IFileSystem } from '../services/IFileSystem';
+import { ILogger } from '../services/ILogger';
+import { IConfigStore } from '../services/IConfigStore';
+import { IUIRenderer } from '../services/IUIRenderer';
+import { IVisualizerPluginProvider } from '../providers/IVisualizerPluginProvider';
+import { IPreviewerPluginProvider } from '../providers/IPreviewerPluginProvider';
+import { PlatformType } from '../types/PlatformType';
 
 /**
  * Platform context provides all platform-specific services
@@ -56,10 +57,22 @@ export interface IPlatformContext {
   readonly ui: IUIRenderer | null;
 
   /**
-   * Plugin provider
-   * Provides plugin instances from platform-specific sources
+   * Visualizer plugin provider (optional)
+   * Provides visualizer plugin instances from platform-specific sources
+   *
+   * Visualizer extension provides this.
+   * Previewer extension does not provide this.
    */
-  readonly pluginProvider: IPluginProvider;
+  readonly visualizerPluginProvider?: IVisualizerPluginProvider;
+
+  /**
+   * Previewer plugin provider (optional)
+   * Provides previewer plugin instances from platform-specific sources
+   *
+   * Previewer extension provides this.
+   * Visualizer extension does not provide this.
+   */
+  readonly previewerPluginProvider?: IPreviewerPluginProvider;
 
   /**
    * Platform-specific storage path

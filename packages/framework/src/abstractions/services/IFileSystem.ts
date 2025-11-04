@@ -4,8 +4,8 @@
  * Licensed under the MIT License.
  **/
 
-import { Result } from './types/Result';
-import { FileMetadata } from './types/FileMetadata';
+import { Result } from '../types/Result';
+import { FileMetadata } from '../types/FileMetadata';
 
 /**
  * Platform-agnostic file system interface

@@ -5,7 +5,11 @@
  **/
 
 import * as vscode from 'vscode';
-import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer-core';
+import {
+  IPlatformContext,
+  PlatformType,
+  IVisualizerPluginProvider,
+} from 'salesforce-metadata-visualizer-core';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
 import { VisualizerConfigStore } from './VisualizerConfigStore';
@@ -45,7 +49,7 @@ export class VisualizerPlatformContext implements IPlatformContext {
   public readonly logger: VisualizerLogger;
   public readonly config: VisualizerConfigStore;
   public readonly ui: VisualizerUIRenderer;
-  public readonly pluginProvider: VisualizerPluginProvider;
+  public readonly visualizerPluginProvider: IVisualizerPluginProvider;
   public readonly storagePath: string;
   public readonly globalStoragePath: string;
   public readonly version: string;
@@ -64,7 +68,7 @@ export class VisualizerPlatformContext implements IPlatformContext {
     this.logger = new VisualizerLogger(debug);
     this.config = new VisualizerConfigStore();
     this.ui = new VisualizerUIRenderer();
-    this.pluginProvider = new VisualizerPluginProvider();
+    this.visualizerPluginProvider = new VisualizerPluginProvider();
 
     // Set up storage paths
     this.storagePath =

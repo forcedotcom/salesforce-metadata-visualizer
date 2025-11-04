@@ -6,6 +6,7 @@
 
 import { IMetadataPluginBase } from './IMetadataPluginBase';
 import { IComponentRuntime } from '../components/IComponentRuntime';
+import { IMetadataRenderer } from '../components/IMetadataRenderer';
 
 /**
  * Preview plugin contract
@@ -16,8 +17,13 @@ import { IComponentRuntime } from '../components/IComponentRuntime';
  *
  * **Key Characteristics**:
  * - Must have a `runtime` property (required, not optional)
- * - Cannot have a `renderer` property (TypeScript will error if added)
+ * - May optionally have a `renderer` property for generating preview HTML
  * - Used for live preview of components (LWC, React, etc.)
+ *
+ * **Note**: While preview plugins focus on runtime management, they may
+ * also provide renderers to generate the HTML container for the preview
+ * (e.g., iframe wrapper). The framework will use the renderer if provided,
+ * otherwise it will generate a default iframe container.
  *
  * **Examples**: LWC component preview, React component preview
  */
@@ -29,4 +35,13 @@ export interface IPreviewPlugin<TData = any> extends IMetadataPluginBase<TData> 
    * to manage development servers and generate preview URLs.
    */
   readonly runtime: IComponentRuntime<TData>;
+
+  /**
+   * Optional renderer for generating preview HTML container
+   *
+   * If provided, the framework will use this renderer to generate
+   * the HTML that contains the preview (e.g., iframe wrapper).
+   * If not provided, the framework will generate a default iframe container.
+   */
+  readonly renderer?: IMetadataRenderer<TData>;
 }

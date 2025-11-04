@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer-core';
+import { IPlatformContext, PlatformType } from '@salesforce-metadata-viz/core';
 import { VSCodeFileSystem } from './VSCodeFileSystem';
 import { VSCodeLogger } from './VSCodeLogger';
 import { VSCodeConfigStore } from './VSCodeConfigStore';
@@ -79,7 +79,7 @@ export class VSCodePlatformContext implements IPlatformContext {
     this.logger = new VSCodeLogger(debug);
     this.config = new VSCodeConfigStore();
     this.ui = new VSCodeUIRenderer();
-    this.pluginProvider = new VSCodePluginProvider();
+    this.pluginProvider = new VSCodePluginProvider(extensionContext);
 
     // Set up storage paths
     this.storagePath =

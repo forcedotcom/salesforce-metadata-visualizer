@@ -14,7 +14,7 @@ import {
   IPlatformContext,
   Logger,
   VisualizerActionConfig,
-} from 'salesforce-metadata-visualizer-core';
+} from '@salesforce-metadata-viz/core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './WebviewHost';

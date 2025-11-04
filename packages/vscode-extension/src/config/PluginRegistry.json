@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "registry": "verdaccio-private-registry",
+  "plugins": [
+    {
+      "id": "salesforce.object",
+      "name": "Salesforce Object Visualizer",
+      "package": "@salesforce-metadata-viz/plugin-object",
+      "version": "1.0.0",
+      "description": "Visualize Salesforce Objects with ERD and Class diagrams",
+      "filePatterns": [".object-meta.xml"],
+      "author": "Salesforce",
+      "icon": "symbol-class",
+      "tags": ["object", "erd", "datamodel", "fields", "relationships"],
+      "priority": 10,
+      "exportName": "ObjectVisualizer"
+    },
+    {
+      "id": "salesforce.flow",
+      "name": "Salesforce Flow Visualizer",
+      "package": "@salesforce-metadata-viz/plugin-flow",
+      "version": "1.0.1",
+      "description": "Visualize Salesforce flows with interactive flowcharts",
+      "filePatterns": [".flow-meta.xml"],
+      "author": "Salesforce",
+      "icon": "git-branch",
+      "tags": ["flow", "automation", "process"],
+      "priority": 10,
+      "exportName": "FlowVisualizer"
+    },
+    {
+      "id": "salesforce.flexipage",
+      "name": "Salesforce Flexipage Visualizer",
+      "package": "@salesforce-metadata-viz/plugin-flexipage",
+      "version": "1.0.1",
+      "description": "Visualize Lightning pages with drag-and-drop components",
+      "filePatterns": [".flexipage-meta.xml"],
+      "author": "Salesforce",
+      "icon": "layout",
+      "tags": ["flexipage", "lightning", "components", "ui"],
+      "priority": 10,
+      "exportName": "FlexipageVisualizer"
+    },
+    {
+      "id": "salesforce.permissionset",
+      "name": "Salesforce Permission Set Visualizer",
+      "package": "@salesforce-metadata-viz/plugin-permissionset",
+      "version": "1.0.1",
+      "description": "Visualize Permission Sets with security matrix views",
+      "filePatterns": [".permissionset-meta.xml"],
+      "author": "Salesforce",
+      "icon": "shield",
+      "tags": ["permissionset", "security", "permissions"],
+      "priority": 10,
+      "exportName": "PermissionSetVisualizer"
+    },
+    {
+      "id": "salesforce.lwc",
+      "name": "Lightning Web Component Preview",
+      "package": "@salesforce-metadata-viz/plugin-lwc",
+      "version": "1.0.0",
+      "description": "Live preview of Lightning Web Components using LWR",
+      "filePatterns": ["**/lwc/**/*.js", "**/lwc/**/*.html", "**/lwc/**/*.css"],
+      "author": "Salesforce",
+      "icon": "lightning",
+      "tags": ["lwc", "component", "preview", "lightning"],
+      "priority": 100,
+      "exportName": "LwcComponentVisualizer"
+    }
+  ]
+}

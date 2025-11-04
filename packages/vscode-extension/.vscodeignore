@@ -42,6 +42,24 @@ azure-pipelines.yml
 # Dependencies (bundled in dist/)
 node_modules/**
 
+# Framework dependencies (exclude framework's node_modules)
+../framework/node_modules/**
+../framework/**/*.d.ts.map
+../framework/**/*.js.map
+../framework/coverage/**
+../framework/.nyc_output/**
+../framework/tsconfig.tsbuildinfo
+
+# Exclude parent directory files
+../../**
+../.claude/**
+../.git/**
+../node_modules/**
+
+# Exclude all TypeScript files from framework
+../framework/**/*.ts
+!../framework/dist/**/*.d.ts
+
 # Editor files
 .DS_Store
 *.swp

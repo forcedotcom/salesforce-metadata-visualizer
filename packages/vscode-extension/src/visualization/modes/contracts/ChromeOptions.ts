@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import type {
   ExternalDependencies,
   VisualizerActionConfig,
-} from 'salesforce-metadata-visualizer-core';
+} from '@salesforce-metadata-viz/core';
 
 /**
  * Options for applying chrome around plugin content

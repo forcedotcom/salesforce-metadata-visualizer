@@ -1,5 +1,4 @@
 const path = require('path');
-const ChunkArchivePlugin = require('./webpack-plugins/ChunkArchivePlugin');
 
 module.exports = {
   target: 'node',
@@ -8,42 +7,8 @@ module.exports = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: 'extension.js',
-    chunkFilename: (pathData) => {
-      // If chunk has a name from cacheGroups, use it
-      if (pathData.chunk.name && pathData.chunk.name !== 'main') {
-        return `${pathData.chunk.name}.chunk.js`;
-      }
-      // Otherwise use numeric ID
-      return '[id].chunk.js';
-    },
     libraryTarget: 'commonjs2',
     clean: true,
-  },
-  optimization: {
-    splitChunks: {
-      chunks: 'async',
-      cacheGroups: {
-        // Automatically split each plugin into separate chunks based on dynamic import paths
-        // This automatically detects any plugin in /plugins/{pluginName}/ and creates a chunk named after it
-        plugins: {
-          test: /[\\/]plugins[\\/][^\\/]+[\\/]/,
-          name: (module) => {
-            const resource = module.resource || module.identifier();
-            const matches = resource.match(/[\\/]plugins[\\/]([^\\/]+)[\\/]/);
-            return matches ? matches[1] : 'plugin';
-          },
-          chunks: 'async',
-          priority: 10,
-        },
-        // Default chunk for other async imports
-        default: {
-          chunks: 'async',
-          minChunks: 2,
-          priority: 5,
-          reuseExistingChunk: true,
-        },
-      },
-    },
   },
   externals: {
     vscode: 'commonjs vscode'
@@ -96,9 +61,5 @@ module.exports = {
   },
   ignoreWarnings: [
     /require\.extensions/,
-  ],
-  plugins: [
-    // Archive chunks only in production mode
-    ...(process.env.NODE_ENV === 'production' ? [new ChunkArchivePlugin()] : [])
   ],
 };

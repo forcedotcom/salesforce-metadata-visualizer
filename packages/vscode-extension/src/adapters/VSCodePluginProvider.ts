@@ -4,57 +4,62 @@
  * Licensed under the MIT License.
  **/
 
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
 import {
   IPluginProvider,
   IMetadataVisualizer,
   PluginMetadataInfo,
-} from 'salesforce-metadata-visualizer-core';
-import {
-  getAllPluginEntries,
-  loadPlugin as loadPluginFromRegistry,
-} from 'salesforce-metadata-plugins-visualizer';
+} from '@salesforce-metadata-viz/core';
+import { PluginInstaller, PluginPackageInfo } from '../utils/PluginInstaller';
+import { InstallationManager } from '../utils/InstallationManager';
+import pluginRegistryData from '../config/PluginRegistry.json';
 
 /**
- * VS Code plugin provider
+ * VS Code plugin provider with dynamic plugin installation
  *
- * Uses lazy loading to improve extension startup time by loading plugins only when needed.
- *
- * Responsibilities:
- * - Discover plugins without loading them (fast startup)
- * - Load plugins on demand when files are opened
- *
- * Not responsible for:
- * - Validation (framework does this)
- * - Initialization (framework does this)
- * - Registration (framework does this)
- * - Error handling (framework does this)
+ * New approach:
+ * - Loads plugin metadata from static registry
+ * - Installs plugins as npm packages to extension storage
+ * - Lazy loads plugins from node_modules using require()
+ * - Keeps extension size minimal while supporting unlimited plugin growth
  */
 export class VSCodePluginProvider implements IPluginProvider {
   private pluginCache = new Map<string, IMetadataVisualizer<any>>();
   private discoveryCache: PluginMetadataInfo[] | null = null;
+  private pluginInstaller: PluginInstaller;
+  private pluginRegistry: PluginPackageInfo[];
+  private installationManager: InstallationManager;
+
+  constructor(private context: vscode.ExtensionContext) {
+    this.pluginInstaller = PluginInstaller.getInstance(context);
+    this.pluginRegistry = pluginRegistryData.plugins as PluginPackageInfo[];
+    this.installationManager = InstallationManager.getInstance();
+  }
 
   /**
-   * Discover available plugins without instantiating them
+   * Dynamic require helper that avoids webpack static analysis
+   */
+  private dynamicRequire(packageName: string): any {
+    // Use eval to prevent webpack from analyzing the require call
+    const requireFunc = eval('require');
+    return requireFunc(packageName);
+  }
+
+  /**
+   * Discover available plugins from static registry
    *
    * Returns lightweight metadata about available plugins without loading them.
    * This improves extension startup time.
-   *
-   * Results are cached after first call for performance.
    */
   async discoverPlugins(): Promise<PluginMetadataInfo[]> {
-    console.log('🔍 VSCodePluginProvider.discoverPlugins() called');
-
     if (this.discoveryCache) {
-      console.log(`✅ Returning cached plugins: ${this.discoveryCache.length} plugins`);
       return this.discoveryCache;
     }
 
     try {
-      console.log('📥 Loading plugin entries...');
-      const entries = getAllPluginEntries();
-      console.log(`📦 Raw plugin entries loaded: ${entries.length} entries`);
-
-      this.discoveryCache = entries.map((entry: any) => ({
+      this.discoveryCache = this.pluginRegistry.map((entry) => ({
         id: entry.id,
         name: entry.name,
         version: entry.version,
@@ -66,18 +71,10 @@ export class VSCodePluginProvider implements IPluginProvider {
         priority: entry.priority,
       }));
 
-      console.log(
-        `✅ Plugin discovery successful: ${this.discoveryCache.length} plugins discovered`
-      );
-      this.discoveryCache.forEach((plugin) => {
-        console.log(
-          `  - ${plugin.id}: ${plugin.name} (patterns: ${plugin.filePatterns.join(', ')})`
-        );
-      });
-
+      console.log(`✅ Discovered ${this.discoveryCache.length} plugins`);
       return this.discoveryCache;
     } catch (error) {
-      console.error('❌ Error in discoverPlugins():', error);
+      console.error('❌ Plugin discovery failed:', error);
       throw error;
     }
   }
@@ -85,8 +82,7 @@ export class VSCodePluginProvider implements IPluginProvider {
   /**
    * Load a specific plugin by ID
    *
-   * Loads and returns a plugin instance on demand with caching.
-   * Plugins are only loaded when needed.
+   * Ensures plugin is installed, then loads it from node_modules using require()
    */
   async loadPlugin(id: string): Promise<IMetadataVisualizer<any> | undefined> {
     // Check cache first
@@ -95,22 +91,43 @@ export class VSCodePluginProvider implements IPluginProvider {
     }
 
     try {
-      const plugin = await loadPluginFromRegistry(id);
+      // Find plugin in registry
+      const pluginInfo = this.pluginRegistry.find(p => p.id === id);
+      if (!pluginInfo) {
+        console.error(`❌ Plugin ${id} not found in registry`);
+        return undefined;
+      }
+
+      // Wait for any ongoing installation to complete
+      if (this.installationManager.isInstalling(pluginInfo.package)) {
+        console.log(`⏳ Waiting for ${pluginInfo.package} installation to complete...`);
+        const success = await this.installationManager.waitForInstallation(pluginInfo.package);
+        if (!success) {
+          console.error(`❌ Installation of ${pluginInfo.package} failed`);
+          return undefined;
+        }
+      }
+
+      // Ensure plugin is installed (will use InstallationManager internally)
+      await this.ensurePluginInstalled(pluginInfo);
+
+      // Load plugin from node_modules
+      const plugin = await this.requirePlugin(pluginInfo);
+
       if (plugin) {
         this.pluginCache.set(id, plugin);
+        console.log(`✅ Plugin ${id} loaded successfully`);
       }
+
       return plugin;
     } catch (error) {
-      console.error(`Failed to load plugin ${id}:`, error);
+      console.error(`❌ Failed to load plugin ${id}:`, error);
       return undefined;
     }
   }
 
   /**
    * Load multiple plugins by ID
-   *
-   * Loads multiple plugin instances on demand with caching.
-   * More efficient than calling loadPlugin() multiple times.
    */
   async loadPlugins(ids: string[]): Promise<IMetadataVisualizer<any>[]> {
     const plugins: IMetadataVisualizer<any>[] = [];
@@ -133,53 +150,114 @@ export class VSCodePluginProvider implements IPluginProvider {
   }
 
   /**
-   * Check if a plugin can handle a file without loading it
+   * Find plugins that can handle a file
    *
    * Uses plugin metadata to determine file support without instantiating plugins.
-   * This is much faster than loading plugins and calling canHandle().
    */
   async findPluginsForFile(filePath: string): Promise<string[]> {
-    console.log(`🔍 VSCodePluginProvider.findPluginsForFile() called for: ${filePath}`);
-
     const metadata = await this.discoverPlugins();
-    console.log(`📋 Checking ${metadata.length} plugins for file compatibility...`);
 
     const matches = metadata.filter((plugin) => {
-      const pluginMatches = plugin.filePatterns.some((pattern) => {
+      return plugin.filePatterns.some((pattern) => {
         // Handle simple file extensions (like .flexipage-meta.xml)
         if (pattern.startsWith('.') && !pattern.includes('/') && !pattern.includes('*')) {
-          const matches = filePath.endsWith(pattern);
-          console.log(`  📄 ${plugin.id}: ${pattern} -> ${matches ? '✅' : '❌'}`);
-          return matches;
+          return filePath.endsWith(pattern);
         }
 
         // Handle glob patterns (like **/lwc/**/*.html)
         if (pattern.includes('*')) {
-          const matches = this.matchesGlobPattern(filePath, pattern);
-          console.log(`  🌐 ${plugin.id}: ${pattern} -> ${matches ? '✅' : '❌'}`);
-          return matches;
+          return this.matchesGlobPattern(filePath, pattern);
         }
 
         // Fallback to exact match or endsWith for other patterns
-        const matches = filePath === pattern || filePath.endsWith(pattern);
-        console.log(`  🔄 ${plugin.id}: ${pattern} -> ${matches ? '✅' : '❌'}`);
-        return matches;
+        return filePath === pattern || filePath.endsWith(pattern);
       });
-
-      return pluginMatches;
     });
 
     const sorted = matches.sort((a, b) => (b.priority || 0) - (a.priority || 0));
     const result = sorted.map((plugin) => plugin.id);
 
-    console.log(`🎯 Found ${result.length} matching plugins: [${result.join(', ')}]`);
+    if (result.length > 0) {
+      console.log(`🎯 Found ${result.length} matching plugins for ${filePath.split('/').pop()}: ${result.join(', ')}`);
+    }
 
     return result;
   }
 
   /**
+   * Ensure a plugin is installed
+   */
+  private async ensurePluginInstalled(pluginInfo: PluginPackageInfo): Promise<void> {
+    const { package: packageName, version } = pluginInfo;
+
+    if (!this.pluginInstaller.isPluginInstalled(packageName, version)) {
+      const result = await this.pluginInstaller.installPlugin(pluginInfo);
+      if (!result.success) {
+        throw new Error(`Failed to install plugin ${packageName}: ${result.error}`);
+      }
+    }
+  }
+
+
+  /**
+   * Load plugin using require() from node_modules
+   */
+  private async requirePlugin(pluginInfo: PluginPackageInfo): Promise<IMetadataVisualizer<any> | undefined> {
+    try {
+      // Verify plugin is installed
+      const pluginPath = this.pluginInstaller.getPluginPath(pluginInfo.package);
+      if (!pluginPath) {
+        throw new Error(`Plugin path not found for ${pluginInfo.package}`);
+      }
+
+      // Dynamic require using npm package name (avoid webpack static analysis)
+      const pluginModule = this.dynamicRequire(pluginInfo.package);
+
+      // Use the exportName from plugin registry
+      let PluginClass;
+      if (pluginModule[pluginInfo.exportName]) {
+        PluginClass = pluginModule[pluginInfo.exportName];
+      } else if (pluginModule.default) {
+        PluginClass = pluginModule.default;
+      } else if (pluginModule[Object.keys(pluginModule)[0]]) {
+        // Fallback to first export
+        PluginClass = pluginModule[Object.keys(pluginModule)[0]];
+      } else {
+        const availableExports = Object.keys(pluginModule).join(', ');
+        throw new Error(`No valid export found in plugin ${pluginInfo.package}. Expected: ${pluginInfo.exportName}, Available: ${availableExports}`);
+      }
+
+      // Validate plugin class before instantiation
+      if (typeof PluginClass !== 'function') {
+        throw new Error(`Plugin class for ${pluginInfo.package} is not a constructor function. Type: ${typeof PluginClass}`);
+      }
+
+      // Instantiate the plugin
+      const plugin = new PluginClass();
+
+      // Validate plugin implements required interface
+      if (!plugin.metadata || !plugin.metadata.id || !plugin.metadata.name) {
+        throw new Error(`Plugin ${pluginInfo.package} does not implement required IMetadataVisualizer interface (missing metadata)`);
+      }
+
+      if (!plugin.parser || !plugin.renderer) {
+        throw new Error(`Plugin ${pluginInfo.package} does not implement required IMetadataVisualizer interface (missing parser/renderer)`);
+      }
+
+      if (typeof plugin.canHandle !== 'function') {
+        throw new Error(`Plugin ${pluginInfo.package} does not implement required IMetadataVisualizer interface (missing canHandle method)`);
+      }
+
+      return plugin;
+
+    } catch (error) {
+      console.error(`❌ Failed to load plugin ${pluginInfo.id}:`, error);
+      throw error; // Let caller handle the error
+    }
+  }
+
+  /**
    * Simple glob pattern matching for common cases
-   * Supports patterns like lwc files
    */
   private matchesGlobPattern(filePath: string, pattern: string): boolean {
     // For LWC patterns, use a simpler approach
@@ -196,5 +274,56 @@ export class VSCodePluginProvider implements IPluginProvider {
 
     const regex = new RegExp(`^${regexPattern}$`);
     return regex.test(filePath);
+  }
+
+  /**
+   * Get plugin installation statistics
+   */
+  getInstallationStats(): { total: number; pluginsPath: string } {
+    return this.pluginInstaller.getStats();
+  }
+
+  /**
+   * Install all available plugins
+   */
+  async installAllPlugins(): Promise<void> {
+    console.log(`📦 Installing ${this.pluginRegistry.length} plugins...`);
+
+    // Install plugins in parallel using InstallationManager coordination
+    const installPromises = this.pluginRegistry.map(async (pluginInfo) => {
+      try {
+        const result = await this.pluginInstaller.installPlugin(pluginInfo);
+        return { pluginInfo, result };
+      } catch (error) {
+        console.error(`❌ Failed to install ${pluginInfo.package}:`, error);
+        return { pluginInfo, result: { success: false, error: String(error) } };
+      }
+    });
+
+    const results = await Promise.all(installPromises);
+    const successful = results.filter(r => r.result.success).length;
+    const total = results.length;
+
+    if (successful === total) {
+      console.log(`✅ All plugins installed successfully (${successful}/${total})`);
+    } else {
+      console.warn(`⚠️ Some plugins failed to install (${successful}/${total} successful)`);
+
+      // Log failed installations
+      for (const result of results) {
+        if (!result.result.success) {
+          console.error(`❌ Failed to install ${result.pluginInfo.id}: ${result.result.error}`);
+        }
+      }
+    }
+  }
+
+  /**
+   * Cleanup all installed plugins
+   */
+  async cleanup(): Promise<void> {
+    await this.pluginInstaller.cleanup();
+    this.pluginCache.clear();
+    this.discoveryCache = null;
   }
 }

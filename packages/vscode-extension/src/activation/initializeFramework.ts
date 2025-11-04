@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer-core';
+import { PluginManager } from '@salesforce-metadata-viz/core';
 import { VSCodePlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 

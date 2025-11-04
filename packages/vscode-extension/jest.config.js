@@ -24,9 +24,6 @@ module.exports = {
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
   testPathIgnorePatterns: ['/node_modules/', '/dist/', '/src/test/'],
-  moduleNameMapper: {
-    '^vscode$': '<rootDir>/../../test-utils/vscode-mock.ts',
-  },
   globals: {
     'ts-jest': {
       tsconfig: {

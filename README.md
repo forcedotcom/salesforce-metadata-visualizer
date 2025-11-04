@@ -252,16 +252,6 @@ npm run test:watch
 
 ---
 
-## 📄 License
-
-This project is licensed under the **BSD 3-Clause License**.
-
-See the [LICENSE](./LICENSE) file for full license text.
-
-Copyright (c) 2025, Salesforce, Inc. All rights reserved.
-
----
-
 **Made with ❤️ by the AI Software Construction - India Team**
 
 **Enjoy visualizing & previewing your Salesforce metadata! 🚀**

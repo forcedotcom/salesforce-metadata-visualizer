@@ -93,14 +93,12 @@ export class WebviewHost {
   }
 
   /**
-   * Show HTML content
+   * Show HTML content from a plugin
    */
-  public showContent(html: string, title?: string): void {
-    this.logger.debug('Showing preview content');
+  public showContent(pluginId: string, html: string): void {
+    this.logger.debug(`Showing content for plugin: ${pluginId}`);
     this.panel.webview.html = html;
-    if (title) {
-      this.panel.title = `⚡ ${title}`;
-    }
+    this.panel.title = `⚡ ${pluginId}`;
   }
 
   /**

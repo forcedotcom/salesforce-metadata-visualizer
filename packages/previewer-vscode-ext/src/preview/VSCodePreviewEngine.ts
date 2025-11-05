@@ -132,14 +132,14 @@ export class VSCodePreviewEngine extends PreviewEngine {
           const html = modeImpl.applyChrome(previewUrl, {
             theme: this.getCurrentTheme(),
             componentName: this.getComponentName(filePath),
-            pluginId: 'preview',
+            pluginId: plugin.metadata.id,
             filePath,
             extensionResourceUri: this.extensionContext.extensionUri,
             previewUrl,
             enableModeToggle: false,
           });
 
-          host.showContent(html);
+          host.showContent(plugin.metadata.id, html);
           this.context.logger.info('[VSCodePreviewEngine] Preview content rendered');
 
           // Set up hot reload UI
@@ -208,7 +208,7 @@ export class VSCodePreviewEngine extends PreviewEngine {
     try {
       // Use base PreviewEngine to regenerate preview URL
       const result = await super.preview(filePath);
-      const { previewUrl } = result;
+      const { plugin, previewUrl } = result;
 
       // Determine mode and render updated content
       const mode = this.getDefaultMode();
@@ -217,14 +217,14 @@ export class VSCodePreviewEngine extends PreviewEngine {
       const html = modeImpl.applyChrome(previewUrl, {
         theme: this.getCurrentTheme(),
         componentName: this.getComponentName(filePath),
-        pluginId: 'preview',
+        pluginId: plugin.metadata.id,
         filePath,
         extensionResourceUri: this.extensionContext.extensionUri,
         previewUrl,
         enableModeToggle: false,
       });
 
-      host.showContent(html);
+      host.showContent(plugin.metadata.id, html);
     } catch (error) {
       this.context.logger.error(`Failed to refresh preview for ${filePath}:`, error);
       // Remove host from active previews if it's disposed

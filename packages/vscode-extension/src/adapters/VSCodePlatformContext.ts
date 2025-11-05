@@ -1,8 +1,9 @@
 /**
  * Copyright (c) 2025, Salesforce, Inc.
  * All rights reserved.
- * Licensed under the MIT License.
- **/
+ * SPDX-License-Identifier: BSD-3-Clause
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ */
 
 import * as vscode from 'vscode';
 import { IPlatformContext, PlatformType } from 'salesforce-metadata-visualizer-core';

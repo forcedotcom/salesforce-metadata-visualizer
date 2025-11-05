@@ -1,8 +1,9 @@
 /**
  * Copyright (c) 2025, Salesforce, Inc.
  * All rights reserved.
- * Licensed under the MIT License.
- **/
+ * SPDX-License-Identifier: BSD-3-Clause
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ */
 
 describe('PluginManager', (): void => {
   it('should have placeholder test for plugin registration', (): void => {

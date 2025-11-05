@@ -4,7 +4,6 @@
  * Licensed under the MIT License.
  **/
 import { IPlatformContext } from '../abstractions';
-import { IMetadataVisualizer } from '../sdk/contracts/legacy/IMetadataVisualizer';
 import { IVisualizationPlugin } from '../sdk/contracts/core/IVisualizationPlugin';
 import { IPreviewPlugin } from '../sdk/contracts/core/IPreviewPlugin';
 
@@ -18,9 +17,6 @@ export class PluginManager {
   // Separate registries for visualizer and previewer plugins
   private visualizerPlugins: Map<string, IVisualizationPlugin> = new Map();
   private previewerPlugins: Map<string, IPreviewPlugin> = new Map();
-
-  // Legacy registry for backward compatibility (will be removed in Phase 2)
-  private plugins: Map<string, IMetadataVisualizer> = new Map();
 
   private context: IPlatformContext;
 
@@ -52,6 +48,13 @@ export class PluginManager {
     try {
       logger.info('Loading plugins from platform provider...');
 
+      // Log provider availability
+      const hasVisualizerProvider = !!this.context.visualizerPluginProvider;
+      const hasPreviewerProvider = !!this.context.previewerPluginProvider;
+      logger.info(`[PluginManager] Provider check:`);
+      logger.info(`  - visualizerPluginProvider: ${hasVisualizerProvider ? 'YES' : 'NO'}`);
+      logger.info(`  - previewerPluginProvider: ${hasPreviewerProvider ? 'YES' : 'NO'}`);
+
       let visualizerPlugins: IVisualizationPlugin[] = [];
       let previewerPlugins: IPreviewPlugin[] = [];
 
@@ -59,12 +62,16 @@ export class PluginManager {
       if (this.context.visualizerPluginProvider) {
         visualizerPlugins = this.context.visualizerPluginProvider.getVisualizerPlugins();
         logger.info(`Received ${visualizerPlugins.length} visualizer plugin(s) from provider`);
+      } else {
+        logger.debug('No visualizerPluginProvider - skipping visualizer plugins');
       }
 
       // Get previewer plugins if provider is available
       if (this.context.previewerPluginProvider) {
         previewerPlugins = this.context.previewerPluginProvider.getPreviewerPlugins();
         logger.info(`Received ${previewerPlugins.length} previewer plugin(s) from provider`);
+      } else {
+        logger.debug('No previewerPluginProvider - skipping previewer plugins');
       }
 
       const totalPlugins = visualizerPlugins.length + previewerPlugins.length;
@@ -167,6 +174,18 @@ export class PluginManager {
       logger.success(
         `✅ Successfully loaded ${loadedVisualizers} visualizer(s) and ${loadedPreviewers} previewer(s) (${loadedVisualizers + loadedPreviewers}/${totalPlugins} total)`
       );
+
+      if (loadedVisualizers > 0 && !this.context.visualizerPluginProvider) {
+        logger.error(
+          `⚠️ ERROR: Loaded ${loadedVisualizers} visualizer plugin(s) but visualizerPluginProvider was NOT set! This should not happen.`
+        );
+      }
+
+      if (loadedPreviewers > 0 && !this.context.previewerPluginProvider) {
+        logger.error(
+          `⚠️ ERROR: Loaded ${loadedPreviewers} previewer plugin(s) but previewerPluginProvider was NOT set! This should not happen.`
+        );
+      }
       return loadedVisualizers + loadedPreviewers;
     } catch (error) {
       this.context.logger.error(
@@ -272,52 +291,6 @@ export class PluginManager {
   }
 
   /**
-   * Validate plugin structure (legacy method for backward compatibility)
-   * @deprecated Use validateVisualizerPlugin or validatePreviewerPlugin instead
-   */
-  private validatePlugin(plugin: any): plugin is IMetadataVisualizer {
-    if (!plugin) {
-      return false;
-    }
-
-    // Check metadata
-    if (!plugin.metadata) {
-      return false;
-    }
-
-    if (!plugin.metadata.id || typeof plugin.metadata.id !== 'string') {
-      return false;
-    }
-
-    if (!plugin.metadata.name || typeof plugin.metadata.name !== 'string') {
-      return false;
-    }
-
-    if (
-      !plugin.metadata.filePatterns ||
-      !Array.isArray(plugin.metadata.filePatterns) ||
-      plugin.metadata.filePatterns.length === 0
-    ) {
-      return false;
-    }
-
-    // Check required properties
-    if (!plugin.parser) {
-      return false;
-    }
-
-    if (!plugin.renderer) {
-      return false;
-    }
-
-    if (typeof plugin.canHandle !== 'function') {
-      return false;
-    }
-
-    return true;
-  }
-
-  /**
    * Register a visualizer plugin
    * @param plugin The visualizer plugin to register
    */
@@ -406,45 +379,6 @@ export class PluginManager {
   }
 
   /**
-   * Register a plugin (legacy method for backward compatibility)
-   * @deprecated Use registerVisualizer or registerPreviewer instead
-   */
-  async register(plugin: IMetadataVisualizer): Promise<void> {
-    try {
-      // Check if plugin is enabled in settings
-      if (!this.isPluginEnabled(plugin.metadata.id)) {
-        this.context.logger.info(`Plugin ${plugin.metadata.id} is disabled in settings, skipping`);
-        return;
-      }
-
-      // Check if plugin with same ID already exists
-      if (this.plugins.has(plugin.metadata.id)) {
-        this.context.logger.warn(
-          `Plugin with id '${plugin.metadata.id}' is already registered. Overwriting.`
-        );
-        // Dispose old plugin
-        const oldPlugin = this.plugins.get(plugin.metadata.id);
-        oldPlugin?.dispose?.();
-      }
-
-      // Initialize plugin with platform context
-      if (plugin.initialize) {
-        await plugin.initialize(this.context);
-      }
-
-      // Store in registry
-      this.plugins.set(plugin.metadata.id, plugin);
-
-      this.context.logger.success(
-        `Registered plugin: ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
-      );
-    } catch (error) {
-      this.context.logger.error(`Failed to register plugin ${plugin.metadata.id}:`, error);
-      throw error;
-    }
-  }
-
-  /**
    * Unregister a visualizer plugin
    */
   unregisterVisualizer(pluginId: string): void {
@@ -472,23 +406,6 @@ export class PluginManager {
         this.context.logger.info(`Unregistered previewer plugin: ${pluginId}`);
       } catch (error) {
         this.context.logger.error(`Failed to unregister previewer plugin ${pluginId}:`, error);
-      }
-    }
-  }
-
-  /**
-   * Unregister a plugin (legacy method for backward compatibility)
-   * @deprecated Use unregisterVisualizer or unregisterPreviewer instead
-   */
-  unregister(pluginId: string): void {
-    const plugin = this.plugins.get(pluginId);
-    if (plugin) {
-      try {
-        plugin.dispose?.();
-        this.plugins.delete(pluginId);
-        this.context.logger.info(`Unregistered plugin: ${pluginId}`);
-      } catch (error) {
-        this.context.logger.error(`Failed to unregister plugin ${pluginId}:`, error);
       }
     }
   }
@@ -584,51 +501,6 @@ export class PluginManager {
   }
 
   /**
-   * Find the best plugin that can handle the given file (legacy method for backward compatibility)
-   * @deprecated Use findVisualizerPluginForFile or findPreviewerPluginForFile instead
-   */
-  findPluginForFile(filePath: string): IMetadataVisualizer | undefined {
-    const candidates = Array.from(this.plugins.values()).filter((plugin) => {
-      try {
-        return plugin.canHandle(filePath);
-      } catch (error) {
-        this.context.logger.error(
-          `Error checking if plugin ${plugin.metadata.id} can handle file:`,
-          error
-        );
-        return false;
-      }
-    });
-
-    if (candidates.length === 0) {
-      return undefined;
-    }
-
-    // Sort by priority (higher priority first), maintaining registration order for equal priorities
-    const sorted = candidates.sort((a, b) => {
-      const priorityA = a.metadata.priority ?? 0;
-      const priorityB = b.metadata.priority ?? 0;
-      return priorityB - priorityA; // Higher priority comes first
-    });
-
-    const selected = sorted[0];
-    this.context.logger.debug(
-      `Selected ${selected.metadata.id} (priority: ${selected.metadata.priority ?? 0}) for ${filePath}`
-    );
-
-    // Log info if multiple plugins match (helps debugging)
-    if (candidates.length > 1) {
-      this.context.logger.info(
-        `Multiple plugins can handle ${filePath}: ${candidates
-          .map((c) => `${c.metadata.id} (priority: ${c.metadata.priority ?? 0})`)
-          .join(', ')} - selected highest priority`
-      );
-    }
-
-    return selected;
-  }
-
-  /**
    * Get visualizer plugin by ID
    */
   getVisualizerPlugin(pluginId: string): IVisualizationPlugin | undefined {
@@ -643,14 +515,6 @@ export class PluginManager {
   }
 
   /**
-   * Get plugin by ID (legacy method for backward compatibility)
-   * @deprecated Use getVisualizerPlugin or getPreviewerPlugin instead
-   */
-  getPlugin(pluginId: string): IMetadataVisualizer | undefined {
-    return this.plugins.get(pluginId);
-  }
-
-  /**
    * Get all registered visualizer plugins
    */
   getAllVisualizerPlugins(): IVisualizationPlugin[] {
@@ -662,14 +526,6 @@ export class PluginManager {
    */
   getAllPreviewerPlugins(): IPreviewPlugin[] {
     return Array.from(this.previewerPlugins.values());
-  }
-
-  /**
-   * Get all registered plugins (legacy method for backward compatibility)
-   * @deprecated Use getAllVisualizerPlugins and getAllPreviewerPlugins instead
-   */
-  getAllPlugins(): IMetadataVisualizer[] {
-    return Array.from(this.plugins.values());
   }
 
   /**
@@ -691,16 +547,6 @@ export class PluginManager {
   }
 
   /**
-   * Get plugins by tag (legacy method for backward compatibility)
-   * @deprecated Use getVisualizerPluginsByTag or getPreviewerPluginsByTag instead
-   */
-  getPluginsByTag(tag: string): IMetadataVisualizer[] {
-    return Array.from(this.plugins.values()).filter((plugin) =>
-      plugin.metadata.tags?.includes(tag)
-    );
-  }
-
-  /**
    * Check if any visualizer plugin can handle the file
    */
   isSupportedFileForVisualization(filePath: string): boolean {
@@ -712,14 +558,6 @@ export class PluginManager {
    */
   isSupportedFileForPreview(filePath: string): boolean {
     return this.findPreviewerPluginForFile(filePath) !== undefined;
-  }
-
-  /**
-   * Check if any plugin can handle the file (legacy method for backward compatibility)
-   * @deprecated Use isSupportedFileForVisualization or isSupportedFileForPreview instead
-   */
-  isSupportedFile(filePath: string): boolean {
-    return this.findPluginForFile(filePath) !== undefined;
   }
 
   /**
@@ -853,16 +691,6 @@ export class PluginManager {
       }
     });
     this.previewerPlugins.clear();
-
-    // Dispose legacy plugins
-    this.plugins.forEach((plugin, id) => {
-      try {
-        plugin.dispose?.();
-      } catch (error) {
-        this.context.logger.error(`Error disposing plugin ${id}:`, error);
-      }
-    });
-    this.plugins.clear();
 
     this.context.logger.info('All plugins disposed');
   }

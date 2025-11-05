@@ -19,6 +19,7 @@ export * from './abstractions';
 // Export core framework classes (platform-agnostic only)
 export { PluginManager } from './core/PluginManager';
 export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
+export { PreviewEngine, PreviewResult } from './core/PreviewEngine';
 
 // Export SDK types and utilities
 export * from './sdk';

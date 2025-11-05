@@ -3,7 +3,7 @@
  * All rights reserved.
  * Licensed under the MIT License.
  **/
-import { IMetadataVisualizer } from '../legacy/IMetadataVisualizer';
+import { IVisualizationPlugin } from '../core/IVisualizationPlugin';
 
 /**
  * Public API for external extensions to register their visualizers
@@ -14,7 +14,7 @@ export interface IMetadataApi {
    * Register a visualizer plugin from an external extension
    * @param visualizer The visualizer plugin to register
    */
-  register(visualizer: IMetadataVisualizer): Promise<void>;
+  register(visualizer: IVisualizationPlugin): Promise<void>;
 
   /**
    * Unregister a visualizer plugin by its ID

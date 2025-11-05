@@ -2,44 +2,41 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Extension",
+      "name": "Run Visualizer Extension",
       "type": "extensionHost",
       "request": "launch",
       "args": [
         "--extensionDevelopmentPath=${workspaceFolder}/packages/visualizer-vscode-ext"
       ],
       "outFiles": [
-        "${workspaceFolder}/packages/visualizer-vscode-ext/dist/**/*.js",
-        "${workspaceFolder}/packages/framework/dist/**/*.js"
+        "${workspaceFolder}/packages/visualizer-vscode-ext/dist/**/*.js"
       ],
-      "preLaunchTask": "npm: build",
-      "sourceMaps": true,
-      "sourceMapPathOverrides": {
-        "webpack:///./*": "${workspaceFolder}/packages/visualizer-vscode-ext/*",
-        "webpack:///packages/visualizer-vscode-ext/*": "${workspaceFolder}/packages/visualizer-vscode-ext/*",
-        "webpack:///../framework/*": "${workspaceFolder}/packages/framework/*",
-        "webpack:///./~/*": "${workspaceFolder}/packages/visualizer-vscode-ext/node_modules/*"
-      }
+      "preLaunchTask": "npm: watch:visualizer-vscode-ext"
     },
     {
-      "name": "Run Extension (Watch Mode)",
+      "name": "Run Previewer Extension",
       "type": "extensionHost",
       "request": "launch",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}/packages/visualizer-vscode-ext"
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/previewer-vscode-ext"
+      ],
+      "outFiles": [
+        "${workspaceFolder}/packages/previewer-vscode-ext/dist/**/*.js"
+      ],
+      "preLaunchTask": "npm: watch:previewer-vscode-ext"
+    },
+    {
+      "name": "Run Both Extensions",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/visualizer-vscode-ext",
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/previewer-vscode-ext"
       ],
       "outFiles": [
         "${workspaceFolder}/packages/visualizer-vscode-ext/dist/**/*.js",
-        "${workspaceFolder}/packages/framework/dist/**/*.js"
-      ],
-      "preLaunchTask": "watch",
-      "sourceMaps": true,
-      "sourceMapPathOverrides": {
-        "webpack:///./*": "${workspaceFolder}/packages/visualizer-vscode-ext/*",
-        "webpack:///packages/visualizer-vscode-ext/*": "${workspaceFolder}/packages/visualizer-vscode-ext/*",
-        "webpack:///../framework/*": "${workspaceFolder}/packages/framework/*",
-        "webpack:///./~/*": "${workspaceFolder}/packages/visualizer-vscode-ext/node_modules/*"
-      }
+        "${workspaceFolder}/packages/previewer-vscode-ext/dist/**/*.js"
+      ]
     }
   ]
 }

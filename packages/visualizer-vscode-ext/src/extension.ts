@@ -7,11 +7,11 @@
 import * as vscode from 'vscode';
 import {
   IMetadataApi,
-  IMetadataVisualizer,
+  IVisualizationPlugin,
   PluginManager,
 } from 'salesforce-metadata-visualizer-core';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
-import { GenericEditorProvider } from './visualization/GenericEditorProvider';
+import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
 
 let visualizationEngine: VSCodeVisualizationEngine;
@@ -37,7 +37,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // In Pro Code mode, it opens files as text with preview:false for permanent tabs
     // In Easy Mode, it can show custom editor UI
     if (!genericEditorDisposable) {
-      const provider = new GenericEditorProvider(
+      const provider = new VisualizationModeResolver(
         pluginManager,
         visualizationEngine,
         context.extensionUri
@@ -62,7 +62,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
 
     // Log plugin details
-    pluginManager.getAllPlugins().forEach((plugin) => {
+    pluginManager.getAllVisualizerPlugins().forEach((plugin) => {
       console.log(
         `  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
       );
@@ -70,12 +70,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
     // Return API for external extensions (like Einstein GPT)
     return {
-      register: async (visualizer: IMetadataVisualizer) => {
-        await pluginManager.register(visualizer);
+      register: async (visualizer: IVisualizationPlugin) => {
+        await pluginManager.registerVisualizer(visualizer);
         console.log(`✅ External visualizer registered: ${visualizer.metadata.name}`);
       },
       unregister: (pluginId: string) => {
-        pluginManager.unregister(pluginId);
+        pluginManager.unregisterVisualizer(pluginId);
         console.log(`✅ External visualizer unregistered: ${pluginId}`);
       },
     } as IMetadataApi;

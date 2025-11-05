@@ -22,14 +22,10 @@ export * from './contracts/components';
 // Export API contracts
 export * from './contracts/api';
 
-// Export legacy contracts (will be removed in Phase 2)
-export * from './contracts/legacy';
-
 // Export base classes
 export * from './base/BaseMetadataPlugin'; // Base class for all plugins
 export * from './base/BaseVisualizationPlugin'; // Base class for visualization plugins
 export * from './base/BasePreviewPlugin'; // Base class for preview plugins
-export * from './base/BaseVisualizer'; // Legacy - will be removed in Phase 2
 
 // Export types
 export * from './PluginContext';

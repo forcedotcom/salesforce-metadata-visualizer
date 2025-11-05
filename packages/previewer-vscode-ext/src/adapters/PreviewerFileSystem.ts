@@ -1,0 +1,98 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the MIT License.
+ **/
+
+import * as vscode from 'vscode';
+import * as path from 'path';
+import { IFileSystem, Result, FileMetadata } from 'salesforce-metadata-visualizer-core';
+
+/**
+ * VS Code implementation of IFileSystem for previewer
+ */
+export class PreviewerFileSystem implements IFileSystem {
+  async readFile(filePath: string): Promise<Result<string>> {
+    try {
+      const uri = vscode.Uri.file(filePath);
+      const content = await vscode.workspace.fs.readFile(uri);
+      return {
+        success: true,
+        data: Buffer.from(content).toString('utf-8'),
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  async writeFile(filePath: string, content: string): Promise<Result<void>> {
+    try {
+      const uri = vscode.Uri.file(filePath);
+      const buffer = Buffer.from(content, 'utf-8');
+      await vscode.workspace.fs.writeFile(uri, buffer);
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  async exists(filePath: string): Promise<boolean> {
+    try {
+      const uri = vscode.Uri.file(filePath);
+      await vscode.workspace.fs.stat(uri);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getMetadata(filePath: string): Promise<Result<FileMetadata>> {
+    try {
+      const uri = vscode.Uri.file(filePath);
+      const stat = await vscode.workspace.fs.stat(uri);
+
+      return {
+        success: true,
+        data: {
+          path: filePath,
+          fileName: path.basename(filePath),
+          extension: path.extname(filePath),
+          size: stat.size,
+          lastModified: new Date(stat.mtime),
+        },
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  async findFiles(pattern: string, maxResults?: number): Promise<Result<string[]>> {
+    try {
+      const uris = await vscode.workspace.findFiles(pattern, '**/node_modules/**', maxResults);
+      const paths = uris.map((uri) => uri.fsPath);
+      return { success: true, data: paths };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  getWorkspaceRoot(): string | undefined {
+    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  }
+
+  normalizePath(filePath: string): string {
+    return path.normalize(filePath);
+  }
+}

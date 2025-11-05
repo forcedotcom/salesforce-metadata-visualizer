@@ -46,7 +46,7 @@ export abstract class BaseMetadataPlugin<TData> implements IMetadataPluginBase<T
 
   constructor() {
     // Create a default logger - will be replaced with platform logger in initialize()
-    // This matches the pattern from BaseVisualizer
+    // This matches the pattern from legacy BaseVisualizer (now removed)
     this.logger = {
       debug: console.debug.bind(console),
       info: console.info.bind(console),

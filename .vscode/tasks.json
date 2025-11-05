@@ -2,49 +2,28 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "npm: build",
-      "type": "shell",
-      "command": "npm run build",
-      "problemMatcher": [],
+      "type": "npm",
+      "script": "compile",
+      "path": "packages/visualizer-vscode-ext",
       "group": {
         "kind": "build",
-        "isDefault": true
+        "isDefault": false
       },
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
+      "problemMatcher": "$tsc",
+      "label": "npm: watch:visualizer-vscode-ext",
+      "detail": "webpack (one-time build)"
     },
     {
-      "label": "watch",
-      "type": "shell",
-      "command": "npm run watch",
-      "problemMatcher": "$tsc-watch",
-      "isBackground": true,
-      "options": { "env": { "NODE_ENV": "development" } },
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
-    },
-    {
-      "label": "build:framework",
-      "type": "shell",
-      "command": "npm run build",
-      "options": {
-        "cwd": "${workspaceFolder}/packages/framework"
+      "type": "npm",
+      "script": "compile",
+      "path": "packages/previewer-vscode-ext",
+      "group": {
+        "kind": "build",
+        "isDefault": false
       },
-      "problemMatcher": []
-    },
-    {
-      "label": "build:visualizer",
-      "type": "shell",
-      "command": "npm run build",
-      "options": {
-        "cwd": "${workspaceFolder}/packages/visualizer-vscode-ext"
-      },
-      "problemMatcher": [],
-      "dependsOn": ["build:framework"]
+      "problemMatcher": "$tsc",
+      "label": "npm: watch:previewer-vscode-ext",
+      "detail": "webpack (one-time build)"
     }
   ]
 }

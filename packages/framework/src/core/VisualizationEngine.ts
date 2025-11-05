@@ -6,14 +6,14 @@
 
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
-import { IMetadataVisualizer, ValidationResult } from '../sdk';
+import { IVisualizationPlugin, ValidationResult } from '../sdk';
 
 /**
  * Result of visualization process
  */
 export interface VisualizationResult<T = any> {
   /** The plugin that handled the visualization */
-  plugin: IMetadataVisualizer<T>;
+  plugin: IVisualizationPlugin<T>;
   /** Parsed metadata data */
   data: T;
   /** Validation result (if validation was performed) */
@@ -92,9 +92,8 @@ export class VisualizationEngine {
       logger.success('Metadata parsed and validated successfully');
 
       // Return result for platform-specific rendering
-      // Cast to IMetadataVisualizer for backward compatibility
       return {
-        plugin: plugin as unknown as IMetadataVisualizer<T>,
+        plugin,
         data: data as T,
         validation,
         filePath,

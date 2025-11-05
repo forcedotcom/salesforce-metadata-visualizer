@@ -5,7 +5,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IMetadataVisualizer } from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin } from 'salesforce-metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
 
@@ -44,7 +44,7 @@ export function registerCommands(
   // List plugins
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.listPlugins', () => {
-      const plugins = engine['pluginManager'].getAllPlugins();
+      const plugins = engine['pluginManager'].getAllVisualizerPlugins();
 
       if (plugins.length === 0) {
         vscode.window.showInformationMessage('No visualizer plugins loaded.');
@@ -53,7 +53,7 @@ export function registerCommands(
 
       const pluginInfo = plugins
         .map(
-          (p: IMetadataVisualizer) =>
+          (p: IVisualizationPlugin) =>
             `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
         )
         .join('\n\n');

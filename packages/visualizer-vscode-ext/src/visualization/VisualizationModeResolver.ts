@@ -8,7 +8,12 @@ import { PluginManager } from 'salesforce-metadata-visualizer-core';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 
-export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
+/**
+ * Resolves visualization mode and routes file opening behavior accordingly
+ * - Easy Mode: Renders visualization directly into custom editor panel
+ * - Pro Code: Opens as text editor with side panel visualization
+ */
+export class VisualizationModeResolver implements vscode.CustomTextEditorProvider {
   private pluginManager: PluginManager;
   private engine: VSCodeVisualizationEngine;
   private extensionUri: vscode.Uri;
@@ -46,7 +51,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         webviewPanel // Pass existing panel to reuse it
       );
     } catch (error) {
-      const errorMsg = `[GenericEditorProvider] Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`;
+      const errorMsg = `[VisualizationModeResolver] Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`;
       console.error(errorMsg);
       // Fallback to Pro Code mode
       await this.openAsTextEditorWithVisualization(document, webviewPanel);
@@ -80,7 +85,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         webviewPanel.dispose();
       }, 100);
     } catch (error) {
-      console.error('[GenericEditorProvider] Failed to open as text editor:', error);
+      console.error('[VisualizationModeResolver] Failed to open as text editor:', error);
       webviewPanel.dispose(); // Dispose on error
       vscode.window.showErrorMessage(
         `Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`
@@ -113,7 +118,7 @@ export class GenericEditorProvider implements vscode.CustomTextEditorProvider {
         vscode.commands.executeCommand('salesforce-metadata.showVisualizer');
       }, 200);
     } catch (error) {
-      console.error('[GenericEditorProvider] Failed to open with visualization:', error);
+      console.error('[VisualizationModeResolver] Failed to open with visualization:', error);
       webviewPanel.dispose();
       vscode.window.showErrorMessage(
         `Failed to open file with visualization: ${error instanceof Error ? error.message : String(error)}`

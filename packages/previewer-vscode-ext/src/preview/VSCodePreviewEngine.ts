@@ -10,7 +10,7 @@ import {
   PluginManager,
   PreviewEngine,
 } from 'salesforce-metadata-visualizer-core';
-import { WebviewHost } from './WebviewHost';
+import { WebviewHost } from './webview/WebviewHost';
 import { PreviewMode } from '../types/PreviewMode';
 import { PreviewModeFactory } from './modes';
 

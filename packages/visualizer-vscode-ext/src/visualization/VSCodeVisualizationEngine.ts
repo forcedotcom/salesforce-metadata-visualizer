@@ -17,7 +17,7 @@ import {
 } from 'salesforce-metadata-visualizer-core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
-import { WebviewHost } from './WebviewHost';
+import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory, ChromeOptions } from './modes';
 
 /**

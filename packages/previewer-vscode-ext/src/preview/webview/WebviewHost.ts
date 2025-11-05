@@ -5,10 +5,17 @@
  **/
 import * as vscode from 'vscode';
 import { Logger } from 'salesforce-metadata-visualizer-core';
+import { LoadingTemplate } from './templates/LoadingTemplate';
+import { ErrorTemplate } from './templates/ErrorTemplate';
 
 /**
  * Generic webview container for component previews
  * Uses singleton pattern - one panel for all previews
+ *
+ * Responsibilities:
+ * - Panel lifecycle management (create, reveal, dispose)
+ * - Singleton pattern enforcement
+ * - Content rendering (delegates to templates)
  */
 export class WebviewHost {
   private static currentInstance: WebviewHost | undefined;
@@ -97,10 +104,10 @@ export class WebviewHost {
   }
 
   /**
-   * Show loading state
+   * Show loading state with spinner
    */
   public showLoading(message: string = 'Starting server...'): void {
-    this.panel.webview.html = this.getLoadingHTML(message);
+    this.panel.webview.html = LoadingTemplate.generate(message);
   }
 
   /**
@@ -108,7 +115,7 @@ export class WebviewHost {
    */
   public showError(error: string): void {
     this.logger.error('Showing error:', error);
-    this.panel.webview.html = this.getErrorHTML(error);
+    this.panel.webview.html = ErrorTemplate.generate(error);
   }
 
   /**
@@ -135,128 +142,5 @@ export class WebviewHost {
     }
 
     this.logger.info('WebviewHost disposed');
-  }
-
-  /**
-   * Generate loading HTML
-   */
-  private getLoadingHTML(message: string): string {
-    return `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Loading...</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            background: var(--vscode-editor-background);
-            color: var(--vscode-editor-foreground);
-            font-family: var(--vscode-font-family);
-          }
-          .loading-container {
-            text-align: center;
-          }
-          .spinner {
-            width: 50px;
-            height: 50px;
-            border: 4px solid var(--vscode-button-background);
-            border-top-color: transparent;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-          }
-          @keyframes spin {
-            to { transform: rotate(360deg); }
-          }
-          .message {
-            font-size: 14px;
-            opacity: 0.8;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="loading-container">
-          <div class="spinner"></div>
-          <div class="message">${message}</div>
-        </div>
-      </body>
-      </html>
-    `;
-  }
-
-  /**
-   * Generate error HTML
-   */
-  private getErrorHTML(error: string): string {
-    return `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Error</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            background: var(--vscode-editor-background);
-            color: var(--vscode-editor-foreground);
-            font-family: var(--vscode-font-family);
-            padding: 20px;
-          }
-          .error-container {
-            max-width: 600px;
-            text-align: center;
-          }
-          .error-icon {
-            font-size: 48px;
-            margin-bottom: 20px;
-          }
-          .error-title {
-            font-size: 18px;
-            font-weight: 600;
-            margin-bottom: 10px;
-            color: var(--vscode-errorForeground);
-          }
-          .error-message {
-            font-size: 14px;
-            line-height: 1.5;
-            opacity: 0.9;
-            word-wrap: break-word;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="error-container">
-          <div class="error-icon">❌</div>
-          <div class="error-title">Preview Error</div>
-          <div class="error-message">${this.escapeHtml(error)}</div>
-        </div>
-      </body>
-      </html>
-    `;
-  }
-
-  /**
-   * Escape HTML special characters
-   */
-  private escapeHtml(text: string): string {
-    const map: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    };
-    return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 }

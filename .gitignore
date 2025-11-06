@@ -78,6 +78,9 @@ _test-data-backup
 !**/src/**/*.test.js
 !**/src/**/*.spec.js
 !**/src/types/**/*.d.ts
+# Allow webview assets (these are source files, not generated)
+!**/src/**/webview/**/*.js
+!**/src/**/webview/**/*.css
 
 # Webpack
 .webpack

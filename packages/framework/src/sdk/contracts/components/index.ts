@@ -7,4 +7,5 @@
 
 export * from './IMetadataParser';
 export * from './IMetadataRenderer';
+export * from './IMetadataEditor';
 export * from './IComponentRuntime';

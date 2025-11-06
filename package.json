@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Monorepo for Salesforce Metadata Visualizer framework",
   "author": "Salesforce",
-  "license": "MIT",
+  "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"

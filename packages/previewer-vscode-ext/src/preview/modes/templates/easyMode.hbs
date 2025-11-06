@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="easy-mode" data-theme="{{theme}}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http: https: http://localhost:* https://localhost:*; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src https: data:;">
+    <title>Preview: {{componentName}} - Easy Mode</title>
+    {{#if externalDependencies.preconnects}}
+      {{#each externalDependencies.preconnects}}
+        <link rel="preconnect" href="{{href}}"{{#if crossorigin}} crossorigin{{/if}}>
+      {{/each}}
+    {{/if}}
+    {{#if externalDependencies.stylesheets}}
+      {{#each externalDependencies.stylesheets}}
+        <link href="{{this}}" rel="stylesheet">
+      {{/each}}
+    {{/if}}
+    {{#if externalDependencies.scripts}}
+      {{#each externalDependencies.scripts}}
+        <script src="{{this}}"></script>
+      {{/each}}
+    {{/if}}
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--vscode-font-family);
+        font-size: var(--vscode-font-size);
+        color: var(--vscode-editor-foreground);
+        background: var(--vscode-editor-background);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      
+      .action-btn {
+        padding: 6px 14px;
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+        border: none;
+        border-radius: 2px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      
+      .action-btn:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+
+      /* Action button variants */
+      .action-btn-primary {
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+      }
+
+      .action-btn-primary:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+
+      .action-btn-secondary {
+        background: var(--vscode-button-secondaryBackground);
+        color: var(--vscode-button-secondaryForeground);
+      }
+
+      .action-btn-secondary:hover {
+        background: var(--vscode-button-secondaryHoverBackground);
+      }
+
+      .action-btn-danger {
+        background: #f14c4c;
+        color: white;
+      }
+
+      .action-btn-danger:hover {
+        background: #d93a3a;
+      }
+      
+      .preview-content {
+        flex: 1;
+        overflow: hidden;
+        position: relative;
+        background: var(--vscode-editor-background);
+      }
+      
+      #preview-frame {
+        width: 100%;
+        height: 100%;
+        border: none;
+      }
+      
+      .error-container {
+        display: none;
+        padding: 40px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--vscode-editor-background);
+        color: var(--vscode-errorForeground);
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+      }
+      
+      .error-container.show {
+        display: flex;
+      }
+      
+      .error-title {
+        font-size: 24px;
+        font-weight: bold;
+        margin-bottom: 12px;
+      }
+      
+      .error-message {
+        color: var(--vscode-descriptionForeground);
+        font-size: 14px;
+      }
+
+      .easy-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 10px 20px;
+        background: var(--vscode-editorGroupHeader-tabsBackground);
+        border-top: 1px solid var(--vscode-panel-border);
+        flex-shrink: 0;
+      }
+      
+      .easy-footer button {
+        padding: 6px 14px;
+        background: var(--vscode-button-background);
+        color: var(--vscode-button-foreground);
+        border: none;
+        border-radius: 2px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      
+      .easy-footer button:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
+    </style>
+    {{#if customCss}}
+      <style>{{{customCss}}}</style>
+    {{/if}}
+  </head>
+  <body>
+    <!-- Preview content container -->
+    <div class="preview-content">
+      <iframe id="preview-frame" src="{{previewUrl}}" sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"></iframe>
+      <div id="error-container" class="error-container">
+        <div class="error-title">Preview Error</div>
+        <div class="error-message" id="error-message"></div>
+      </div>
+    </div>
+    
+    {{#if footerActions.length}}
+      <!-- Footer with dynamic actions -->
+      <div class="easy-footer">
+        {{#each footerActions}}
+          <button
+            class="action-btn {{#if variant}}action-btn-{{variant}}{{else}}action-btn-secondary{{/if}}"
+            onclick="handleAction_{{id}}()"
+            title="{{#if tooltip}}{{tooltip}}{{else}}{{label}}{{/if}}">
+            {{#if icon}}{{icon}} {{/if}}{{label}}
+          </button>
+        {{/each}}
+      </div>
+    {{/if}}
+    
+    <script>
+      const vscode = (function() {
+        return typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+      })();
+    </script>
+    <script>
+      const frame = document.getElementById('preview-frame');
+      const errorContainer = document.getElementById('error-container');
+      const errorMessage = document.getElementById('error-message');
+      
+      frame.onload = () => {
+        errorContainer.classList.remove('show');
+      };
+      
+      frame.onerror = (error) => {
+        errorContainer.classList.add('show');
+        errorMessage.textContent = 'Failed to load preview. Please check the server status.';
+      };
+      
+      // Handle messages from extension
+      window.addEventListener('message', (event) => {
+        const message = event.data;
+        switch (message.command) {
+          case 'reload':
+            frame.src = frame.src;
+            break;
+          case 'updateUrl':
+            frame.src = message.url;
+            break;
+        }
+      });
+    </script>
+    <script>
+      function switchMode(mode) {
+        vscode.postMessage({ command: 'switchMode', payload: { mode } });
+      }
+    </script>
+    <script>
+      {{#each headerActions}}
+      function handleAction_{{id}}() {
+        vscode.postMessage({ 
+          command: 'previewAction', 
+          payload: { actionId: '{{id}}' } 
+        });
+      }
+      {{/each}}
+      {{#each footerActions}}
+      function handleAction_{{id}}() {
+        vscode.postMessage({ 
+          command: 'previewAction', 
+          payload: { actionId: '{{id}}' } 
+        });
+      }
+      {{/each}}
+    </script>
+    <script>
+      {{{customScripts}}}
+    </script>
+  </body>
+</html>
+
+

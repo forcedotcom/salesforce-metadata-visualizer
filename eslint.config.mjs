@@ -27,7 +27,9 @@ export default tseslint.config(
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: true,
+        projectService: {
+          tsconfigRootDir: import.meta.dirname,
+        },
         ecmaVersion: 2020,
         sourceType: 'module',
       },

@@ -6,14 +6,14 @@
 
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
-import { IMetadataVisualizer, ValidationResult } from '../sdk';
+import { IVisualizationPlugin, ValidationResult } from '../sdk';
 
 /**
  * Result of visualization process
  */
 export interface VisualizationResult<T = any> {
   /** The plugin that handled the visualization */
-  plugin: IMetadataVisualizer<T>;
+  plugin: IVisualizationPlugin<T>;
   /** Parsed metadata data */
   data: T;
   /** Validation result (if validation was performed) */
@@ -62,11 +62,11 @@ export class VisualizationEngine {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
-    // Find plugin that can handle this file
-    const plugin = this.pluginManager.findPluginForFile(filePath);
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
 
     if (!plugin) {
-      logger.warn(`No plugin found to handle: ${filePath}`);
+      logger.warn(`No visualizer plugin found to handle: ${filePath}`);
       throw new Error(`No visualizer plugin available for file: ${filePath}`);
     }
 
@@ -93,7 +93,7 @@ export class VisualizationEngine {
 
       // Return result for platform-specific rendering
       return {
-        plugin: plugin as IMetadataVisualizer<T>,
+        plugin,
         data: data as T,
         validation,
         filePath,
@@ -108,7 +108,7 @@ export class VisualizationEngine {
    * Check if a file can be visualized
    */
   canVisualize(filePath: string): boolean {
-    return this.pluginManager.isSupportedFile(filePath);
+    return this.pluginManager.isSupportedFileForVisualization(filePath);
   }
 
   /**

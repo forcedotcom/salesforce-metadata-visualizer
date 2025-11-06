@@ -7,23 +7,29 @@
 /**
  * Salesforce Metadata Visualizer Framework SDK
  *
- * Public API for building metadata visualizers
+ * Public API for building metadata visualizers and previewers
  */
 
-// Export all contracts/interfaces
-export * from './contracts/IMetadataVisualizer';
-export * from './contracts/IMetadataParser';
-export * from './contracts/IMetadataRenderer';
-export * from './contracts/IMetadataEditor';
-export * from './contracts/IMetadataApi';
+// Export types (from root index for convenience)
+export * from './contracts/types';
+
+// Export core contracts
+export * from './contracts/core';
+
+// Export component contracts
+export * from './contracts/components';
+
+// Export API contracts
+export * from './contracts/api';
 
 // Export base classes
-export * from './base/BaseVisualizer';
+export * from './base/BaseMetadataPlugin'; // Base class for all plugins
+export * from './base/BaseVisualizationPlugin'; // Base class for visualization plugins
+export * from './base/BasePreviewPlugin'; // Base class for preview plugins
 
 // Export types
-export * from './types/VisualizationContext';
+export * from './PluginContext';
 
-// Export utilities
+// Export utilities (Logger and xmlParser stay in SDK - required by contracts)
 export * from './utils/logger';
 export * from './utils/xmlParser';
-export * from './utils/htmlBuilder';

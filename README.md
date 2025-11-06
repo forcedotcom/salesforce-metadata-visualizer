@@ -40,7 +40,7 @@ salesforce-metadata-visualizer/       # This monorepo
 │   │   ├── src/                      # TypeScript source
 │   │   ├── dist/                     # Compiled output
 │   │   └── package.json
-│   └── vscode-extension/             # VS Code extension
+│   └── visualizer-vscode-ext/        # VS Code extension
 │       ├── src/                      # Extension source
 │       ├── dist/                     # Webpack bundle
 │       └── package.json
@@ -50,7 +50,7 @@ salesforce-metadata-visualizer/       # This monorepo
 ### 📦 Packages in This Monorepo
 
 - **[Framework](packages/framework/)** - Core visualization engine with plugin system
-- **[VS Code Extension](packages/vscode-extension/)** - VS Code Extension that will be exposed in Marketplace
+- **[VS Code Extension](packages/visualizer-vscode-ext/)** - VS Code Extension that will be exposed in Marketplace
 
 ### 🔌 Related Repository (Separate)
 

@@ -1,10 +1,27 @@
+# Dependencies
 node_modules/
-out/
 dist/
+out/
 coverage/
-*.log
-*.map
-package-lock.json
-.vscode-test/
-.husky/
+*.tsbuildinfo
 
+# Build outputs
+*.js
+*.js.map
+*.d.ts
+*.d.ts.map
+
+# Lock files
+package-lock.json
+yarn.lock
+
+# Generated files
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

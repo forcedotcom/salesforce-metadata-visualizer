@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "npm",
+      "script": "watch",
+      "path": "packages/previewer-vscode-ext",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$tsc-watch",
+      "label": "npm: watch:previewer-vscode-ext",
+      "detail": "webpack --watch"
+    },
+    {
+      "type": "npm",
+      "script": "compile",
+      "path": "packages/previewer-vscode-ext",
+      "group": "build",
+      "problemMatcher": "$tsc",
+      "label": "npm: compile:previewer-vscode-ext",
+      "detail": "webpack"
+    }
+  ]
+}
+
+

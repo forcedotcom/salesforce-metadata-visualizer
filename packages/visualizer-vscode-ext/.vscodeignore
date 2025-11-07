@@ -27,6 +27,8 @@ webpack.config.js
 jest.config.js
 eslint.config.mjs
 tsconfig.json
+plugin-dev.config.json
+**/plugin-dev.config.json
 
 # Git
 .git/**

@@ -21,6 +21,7 @@ export * from './abstractions';
 export { PluginManager } from './core/PluginManager';
 export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
 export { PreviewEngine, PreviewResult } from './core/PreviewEngine';
+export { DynamicPluginLoader } from './core/DynamicPluginLoader';
 
 // Export SDK types and utilities
 export * from './sdk';

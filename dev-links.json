@@ -1,0 +1,14 @@
+{
+  "description": "Development links configuration for local package dependencies",
+  "packages": {
+    "salesforce-metadata-visualizer-core": "/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-visualizer/packages/framework",
+    "salesforce-metadata-plugins-previewer": "/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-visualizer/packages/previewer-vscode-ext",
+    "salesforce-metadata-plugins-visualizer": "/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-plugins/packages/visualizer"
+  },
+  "notes": [
+    "This file maps package names to local file paths for development",
+    "Use 'npm run dev:link' to switch to local dependencies",
+    "Use 'npm run dev:unlink' to restore npm versions",
+    "Absolute paths ensure consistency across all workspace packages"
+  ]
+}

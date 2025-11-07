@@ -7,6 +7,7 @@
 import { IPlatformContext } from '../abstractions';
 import { IVisualizationPlugin } from '../sdk/contracts/core/IVisualizationPlugin';
 import { IPreviewPlugin } from '../sdk/contracts/core/IPreviewPlugin';
+import { DynamicPluginLoader } from './DynamicPluginLoader';
 
 /**
  * Manages plugin lifecycle and registry
@@ -20,10 +21,12 @@ export class PluginManager {
   private previewerPlugins: Map<string, IPreviewPlugin> = new Map();
 
   private context: IPlatformContext;
+  private dynamicLoader: DynamicPluginLoader;
 
   constructor(context: IPlatformContext) {
     this.context = context;
-    this.context.logger.info('PluginManager initialized');
+    this.dynamicLoader = new DynamicPluginLoader(context);
+    this.context.logger.info('PluginManager initialized with dynamic plugin support');
   }
 
   /**
@@ -47,6 +50,9 @@ export class PluginManager {
     const logger = this.context.logger.createChild('PluginManager');
 
     try {
+      // Initialize dynamic plugin loader
+      await this.dynamicLoader.initialize();
+
       logger.info('Loading plugins from platform provider...');
 
       // Log provider availability
@@ -414,8 +420,13 @@ export class PluginManager {
   /**
    * Find the best visualizer plugin that can handle the given file
    * Returns the plugin with highest priority, or first matching if priorities are equal
+   * Now supports dynamic plugin loading for better scalability
    */
-  findVisualizerPluginForFile(filePath: string): IVisualizationPlugin | undefined {
+  async findVisualizerPluginForFile(filePath: string): Promise<IVisualizationPlugin | undefined> {
+    console.log(`🚀 PLUGIN MANAGER: Finding visualizer plugin for: ${filePath}`);
+    this.context.logger.info(`🔍 Finding visualizer plugin for: ${filePath}`);
+
+    // First, check static plugins (already loaded)
     const candidates = Array.from(this.visualizerPlugins.values()).filter((plugin) => {
       try {
         return plugin.canHandle(filePath);
@@ -427,6 +438,28 @@ export class PluginManager {
         return false;
       }
     });
+
+    if (candidates.length > 0) {
+      this.context.logger.info(`📋 Found ${candidates.length} STATIC plugin(s): ${candidates.map(p => p.metadata.id).join(', ')}`);
+    } else {
+      this.context.logger.info(`📋 No STATIC plugins found for ${filePath}`);
+    }
+
+    // Check if we have a dynamic plugin for this file pattern
+    if (candidates.length === 0 && this.dynamicLoader.hasDynamicPlugin(filePath)) {
+      this.context.logger.info(`🔍 No static plugins found, checking DYNAMIC plugins for: ${filePath}`);
+
+      try {
+        const dynamicPlugin = await this.dynamicLoader.loadPlugin(filePath);
+        if (dynamicPlugin && dynamicPlugin.canHandle(filePath)) {
+          this.context.logger.success(`✅ Successfully loaded DYNAMIC plugin for: ${filePath}`);
+          return dynamicPlugin;
+        }
+      } catch (error) {
+        this.context.logger.error(`❌ Failed to load dynamic plugin for ${filePath}:`, error);
+        // Fall through to return undefined
+      }
+    }
 
     if (candidates.length === 0) {
       return undefined;
@@ -454,6 +487,36 @@ export class PluginManager {
     }
 
     return selected;
+  }
+
+  /**
+   * Synchronous version for backward compatibility
+   * Only checks static plugins, does not load dynamic plugins
+   */
+  findVisualizerPluginForFileSync(filePath: string): IVisualizationPlugin | undefined {
+    const candidates = Array.from(this.visualizerPlugins.values()).filter((plugin) => {
+      try {
+        return plugin.canHandle(filePath);
+      } catch (error) {
+        this.context.logger.error(
+          `Error checking if visualizer plugin ${plugin.metadata.id} can handle file:`,
+          error
+        );
+        return false;
+      }
+    });
+
+    if (candidates.length === 0) {
+      return undefined;
+    }
+
+    const sorted = candidates.sort((a, b) => {
+      const priorityA = a.metadata.priority ?? 0;
+      const priorityB = b.metadata.priority ?? 0;
+      return priorityB - priorityA;
+    });
+
+    return sorted[0];
   }
 
   /**
@@ -693,6 +756,23 @@ export class PluginManager {
     });
     this.previewerPlugins.clear();
 
+    // Dispose dynamic plugin loader
+    this.dynamicLoader.dispose();
+
     this.context.logger.info('All plugins disposed');
+  }
+
+  /**
+   * Get available dynamic plugins
+   */
+  getAvailableDynamicPlugins() {
+    return this.dynamicLoader.getAvailablePlugins();
+  }
+
+  /**
+   * Clear dynamic plugin cache
+   */
+  async clearDynamicPluginCache(): Promise<void> {
+    await this.dynamicLoader.clearCache();
   }
 }

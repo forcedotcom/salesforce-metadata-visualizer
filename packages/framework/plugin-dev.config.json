@@ -1,0 +1,14 @@
+{
+  "development": true,
+  "description": "Development configuration for local plugin paths. Allows loading plugins from local filesystem instead of npm registry.",
+  "localPlugins": {
+    "salesforce-metadata-visualizer-plugin-object": "/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-plugins/packages/object-plugin"
+  },
+  "notes": [
+    "This file is committed to git for shared development configuration",
+    "It's excluded from VS Code extension packaging via .vscodeignore",
+    "Only loaded when NODE_ENV != 'production' (defaults to development)",
+    "Supports both absolute and relative paths for plugin locations",
+    "Add new plugins here instead of modifying DynamicPluginLoader code"
+  ]
+}

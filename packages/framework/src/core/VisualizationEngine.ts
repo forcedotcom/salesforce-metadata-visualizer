@@ -63,8 +63,8 @@ export class VisualizationEngine {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
-    // Find visualizer plugin that can handle this file
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+    // Find visualizer plugin that can handle this file (supports dynamic loading)
+    const plugin = await this.pluginManager.findVisualizerPluginForFile(filePath);
 
     if (!plugin) {
       logger.warn(`No visualizer plugin found to handle: ${filePath}`);
@@ -107,9 +107,19 @@ export class VisualizationEngine {
 
   /**
    * Check if a file can be visualized
+   * This checks both static plugins and available dynamic plugins
    */
   canVisualize(filePath: string): boolean {
-    return this.pluginManager.isSupportedFileForVisualization(filePath);
+    // Check static plugins first
+    const hasStaticPlugin = this.pluginManager.isSupportedFileForVisualization(filePath);
+    if (hasStaticPlugin) {
+      return true;
+    }
+
+    // Check if dynamic plugin is available
+    return this.pluginManager.getAvailableDynamicPlugins().some(plugin =>
+      filePath.endsWith(plugin.pattern)
+    );
   }
 
   /**

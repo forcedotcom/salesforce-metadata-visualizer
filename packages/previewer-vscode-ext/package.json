@@ -87,8 +87,8 @@
   },
   "dependencies": {
     "handlebars": "^4.7.8",
-    "salesforce-metadata-plugins-previewer": "file:../../../salesforce-metadata-plugins/packages/previewer",
-    "salesforce-metadata-visualizer-core": "file:../framework"
+    "salesforce-metadata-plugins-previewer": "file:/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-visualizer/packages/previewer-vscode-ext",
+    "salesforce-metadata-visualizer-core": "file:/Users/sboorgula/off-core/metadata-viz/salesforce-metadata-visualizer/packages/framework"
   },
   "contributes": {
     "commands": [

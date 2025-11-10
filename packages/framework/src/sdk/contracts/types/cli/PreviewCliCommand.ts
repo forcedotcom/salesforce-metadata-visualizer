@@ -24,4 +24,3 @@ export interface PreviewCliCommand {
    */
   cwd?: string;
 }
-

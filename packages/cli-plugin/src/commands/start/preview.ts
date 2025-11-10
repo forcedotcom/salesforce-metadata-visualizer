@@ -10,10 +10,7 @@ import { Messages } from '@salesforce/core';
 import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import {
-  IComponentRuntime,
-  PreviewCliCommand,
-} from 'salesforce-metadata-visualizer-core';
+import { IComponentRuntime, PreviewCliCommand } from 'salesforce-metadata-visualizer-core';
 // Import from CLI-safe export to avoid webview template loading
 import { getAllRuntimesWithCli } from 'salesforce-metadata-plugins-previewer/cli';
 
@@ -150,7 +147,7 @@ export default class StartPreview extends SfCommand<PreviewResult> {
     // Validate and find runtime
     this.validateFile(filePath);
     const runtime = this.findAndValidateRuntime(type);
-    
+
     // Build command
     const workspaceRoot = this.findWorkspaceRoot(filePath);
     const command = runtime.cliAdapter!.getCliCommand({
@@ -184,8 +181,8 @@ export default class StartPreview extends SfCommand<PreviewResult> {
       serverUrl,
       port,
       pid: processPid,
-      message: execute 
-        ? `Preview server started for ${type}` 
+      message: execute
+        ? `Preview server started for ${type}`
         : `Preview server configuration ready for ${type}`,
     };
   }
@@ -204,7 +201,7 @@ export default class StartPreview extends SfCommand<PreviewResult> {
    */
   private findAndValidateRuntime(type: string): IComponentRuntime {
     const supportedTypes = RuntimeDiscovery.getSupportedTypes();
-    
+
     if (!supportedTypes.includes(type.toLowerCase())) {
       throw new Error(messages.getMessage('error.no-provider', [type, supportedTypes.join(', ')]));
     }
@@ -232,7 +229,7 @@ export default class StartPreview extends SfCommand<PreviewResult> {
 
   /**
    * Execute the preview command and manage the server process
-   * 
+   *
    * @returns The PID of the spawned server process
    */
   private async executePreviewCommand(
@@ -312,7 +309,7 @@ export default class StartPreview extends SfCommand<PreviewResult> {
     const cleanup = () => {
       this.log('');
       this.log('🛑 Stopping preview server...');
-      
+
       if (childProcess?.pid) {
         try {
           process.kill(-childProcess.pid, 'SIGTERM');
@@ -324,7 +321,7 @@ export default class StartPreview extends SfCommand<PreviewResult> {
           }
         }
       }
-      
+
       this.log('✅ Preview server stopped');
       process.exit(0);
     };
@@ -342,7 +339,10 @@ export default class StartPreview extends SfCommand<PreviewResult> {
 
     while (currentDir !== root) {
       // Check for package.json or sfdx-project.json
-      if (fs.existsSync(path.join(currentDir, 'package.json')) || fs.existsSync(path.join(currentDir, 'sfdx-project.json'))) {
+      if (
+        fs.existsSync(path.join(currentDir, 'package.json')) ||
+        fs.existsSync(path.join(currentDir, 'sfdx-project.json'))
+      ) {
         return currentDir;
       }
       currentDir = path.dirname(currentDir);

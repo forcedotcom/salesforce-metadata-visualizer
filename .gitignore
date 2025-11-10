@@ -100,3 +100,4 @@ docs/api
 .eslintcache
 .npmrc
 .cursorrules
+packages/cli-plugin/lib

@@ -23,6 +23,9 @@ export * from './contracts/components';
 // Export API contracts
 export * from './contracts/api';
 
+// Export CLI contracts
+export * from './contracts/cli';
+
 // Export base classes
 export * from './base/BaseMetadataPlugin'; // Base class for all plugins
 export * from './base/BaseVisualizationPlugin'; // Base class for visualization plugins

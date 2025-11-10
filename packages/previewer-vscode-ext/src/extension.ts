@@ -52,6 +52,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     console.log(`✅ Loaded ${pluginCount} previewer plugin(s)`);
 
+    // Set up process signal handlers for cleanup on force close
+    // This ensures dev servers are stopped even if deactivate() isn't called
+    const cleanup = () => {
+      console.log('⚠️ Process termination signal received, cleaning up...');
+      if (previewEngine) {
+        previewEngine.dispose();
+      }
+    };
+
+    process.on('SIGTERM', cleanup);
+    process.on('SIGINT', cleanup);
+    process.on('SIGHUP', cleanup);
+
     // Log plugin details
     const previewerPlugins = pluginManager.getAllPreviewerPlugins();
 

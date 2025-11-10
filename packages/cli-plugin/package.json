@@ -1,0 +1,63 @@
+{
+  "name": "@salesforce/plugin-metadata-preview",
+  "version": "1.0.0",
+  "description": "Salesforce CLI plugin for unified metadata preview",
+  "author": "Salesforce",
+  "license": "BSD-3-Clause",
+  "main": "lib/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "/lib",
+    "/messages",
+    "/oclif.manifest.json"
+  ],
+  "keywords": [
+    "salesforce",
+    "sf",
+    "sf-plugin",
+    "metadata",
+    "preview",
+    "visualizer"
+  ],
+  "oclif": {
+    "commands": "./lib/commands",
+    "bin": "sf",
+    "topicSeparator": " ",
+    "topics": {
+      "start": {
+        "description": "Start various services",
+        "subtopics": {
+          "preview": {
+            "description": "Start preview for Salesforce metadata components"
+          }
+        }
+      }
+    },
+    "flexibleTaxonomy": true
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "clean": "rm -rf lib && rm -f tsconfig.tsbuildinfo",
+    "compile": "tsc -p .",
+    "lint": "eslint src --ext .ts",
+    "prepack": "npm run build",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "dependencies": {
+    "@oclif/core": "^4.5.6",
+    "@salesforce/core": "^8.23.3",
+    "@salesforce/sf-plugins-core": "^11.2.4",
+    "salesforce-metadata-visualizer-core": "file:../framework",
+    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/packages/visualizer",
+    "salesforce-metadata-plugins-previewer": "file:../../../salesforce-metadata-plugins/packages/previewer"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.129",
+    "eslint": "^9.0.0",
+    "typescript": "^5.0.0"
+  }
+}
+

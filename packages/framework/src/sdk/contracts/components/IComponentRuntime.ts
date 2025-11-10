@@ -7,6 +7,7 @@
 
 import { IPlatformContext } from '../../../abstractions';
 import { RuntimeConfig, ServerInfo, PreviewOptions, FileWatcher } from '../types/runtime';
+import { IPreviewCliAdapter } from '../cli';
 
 /**
  * Generic interface for component runtime environments
@@ -21,6 +22,7 @@ import { RuntimeConfig, ServerInfo, PreviewOptions, FileWatcher } from '../types
  * - Monitor server health
  * - Handle file synchronization
  * - Manage server lifecycle
+ * - Optional: Provide CLI adapter for SF CLI integration
  */
 export interface IComponentRuntime<TData = any> {
   /**
@@ -32,6 +34,42 @@ export interface IComponentRuntime<TData = any> {
    * Display name for this runtime (e.g., 'Lightning Web Runtime', 'React Dev Server')
    */
   readonly name: string;
+
+  /**
+   * Default port for the development server
+   *
+   * This is the port that the dev server will attempt to use by default.
+   * The actual port used may differ if this port is already in use.
+   *
+   * @example
+   * - React (Vite): 3000
+   * - LWC (LWR): 3333
+   */
+  readonly defaultPort: number;
+
+  /**
+   * Optional CLI adapter for SF CLI integration
+   *
+   * If present, enables the runtime to be used with the `sf start preview` command.
+   * The CLI adapter provides the shell commands needed to start the dev server
+   * from a terminal context.
+   *
+   * This is optional because:
+   * - Some runtimes may only support programmatic use (e.g., embedded servers)
+   * - Allows graceful feature detection
+   *
+   * @example
+   * ```typescript
+   * class ReactRuntime implements IComponentRuntime<ReactComponent> {
+   *   readonly id = 'react';
+   *   readonly name = 'React Dev Server';
+   *   readonly defaultPort = 3000;
+   *   readonly cliAdapter = new ReactCliAdapter();
+   *   // ... other methods
+   * }
+   * ```
+   */
+  readonly cliAdapter?: IPreviewCliAdapter;
 
   /**
    * Check if this runtime can preview the given file path

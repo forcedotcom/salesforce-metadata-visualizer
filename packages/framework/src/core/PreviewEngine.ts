@@ -256,6 +256,8 @@ export class PreviewEngine {
       });
     }
     this.runtimeServers.clear();
+    // Dispose all plugins and runtimes (generic cleanup)
+    this.pluginManager.dispose();
     this.context.logger.info('PreviewEngine disposed');
   }
 }

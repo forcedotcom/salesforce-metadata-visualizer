@@ -15,3 +15,4 @@ export * from './parser';
 export * from './renderer';
 export * from './runtime';
 export * from './editor';
+export * from './cli';

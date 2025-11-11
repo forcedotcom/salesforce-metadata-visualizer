@@ -51,7 +51,7 @@ export class PreviewerPluginProvider implements IPreviewerPluginProvider {
    */
   getPluginsById(ids: string[]): IPreviewPlugin[] {
     const allPlugins = getAllPreviewers();
-    return allPlugins.filter((plugin) => ids.includes(plugin.metadata.id));
+    return allPlugins.filter((plugin: any) => ids.includes(plugin.metadata.id));
   }
 
   /**
@@ -62,7 +62,7 @@ export class PreviewerPluginProvider implements IPreviewerPluginProvider {
    */
   async discoverPlugins(): Promise<Array<{ id: string; name: string; version: string }>> {
     const plugins = getAllPreviewers();
-    return plugins.map((plugin) => ({
+    return plugins.map((plugin: any) => ({
       id: plugin.metadata.id,
       name: plugin.metadata.name,
       version: plugin.metadata.version,

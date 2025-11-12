@@ -54,7 +54,7 @@ export class VisualizerPluginProvider implements IVisualizerPluginProvider {
    */
   getPluginsById(ids: string[]): IVisualizationPlugin[] {
     const allPlugins = getAllVisualizers();
-    return allPlugins.filter((plugin) => ids.includes(plugin.metadata.id));
+    return allPlugins.filter((plugin: any) => ids.includes(plugin.metadata.id));
   }
 
   /**
@@ -65,7 +65,7 @@ export class VisualizerPluginProvider implements IVisualizerPluginProvider {
    */
   async discoverPlugins(): Promise<Array<{ id: string; name: string; version: string }>> {
     const plugins = getAllVisualizers();
-    return plugins.map((plugin) => ({
+    return plugins.map((plugin: any) => ({
       id: plugin.metadata.id,
       name: plugin.metadata.name,
       version: plugin.metadata.version,

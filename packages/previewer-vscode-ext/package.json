@@ -87,7 +87,7 @@
   },
   "dependencies": {
     "handlebars": "^4.7.8",
-    "salesforce-metadata-plugins-previewer": "file:../../../salesforce-metadata-plugins/packages/previewer",
+    "salesforce-metadata-plugins-previewer": "file:../../../salesforce-metadata-visualizer-plugins/packages/previewer",
     "salesforce-metadata-visualizer-core": "file:../framework"
   },
   "contributes": {

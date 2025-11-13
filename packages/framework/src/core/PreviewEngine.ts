@@ -15,6 +15,7 @@ import {
   ServerInfo,
   PreviewOptions,
 } from '../sdk';
+import * as fs from 'fs';
 
 /**
  * Result of preview process
@@ -93,7 +94,8 @@ export class PreviewEngine {
     try {
       // Parse the component file
       logger.debug('Parsing component...');
-      const data = await plugin.parser.parse(filePath);
+      const content = fs.readFileSync(filePath, 'utf-8');
+      const data = await plugin.parser.parse(filePath, content);
 
       // Validate if validator is provided
       let validation: ValidationResult | undefined;

@@ -48,6 +48,7 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
       await this.engine.visualizeAndRender(
         document.uri,
         this.extensionUri,
+        '',
         VisualizationMode.EASY_MODE,
         webviewPanel // Pass existing panel to reuse it
       );

@@ -8,6 +8,7 @@
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
 import { IVisualizationPlugin, ValidationResult } from '../sdk';
+import * as fs from 'fs';
 
 /**
  * Result of visualization process
@@ -15,6 +16,8 @@ import { IVisualizationPlugin, ValidationResult } from '../sdk';
 export interface VisualizationResult<T = any> {
   /** The plugin that handled the visualization */
   plugin: IVisualizationPlugin<T>;
+  /** Previous content of the file */
+  oldData: T | null;
   /** Parsed metadata data */
   data: T;
   /** Validation result (if validation was performed) */
@@ -59,7 +62,7 @@ export class VisualizationEngine {
    * @param filePath - Path to the metadata file
    * @returns Visualization result with parsed data and plugin info
    */
-  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
+  async visualize<T = any>(filePath: string, oldContent: string): Promise<VisualizationResult<T>> {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
@@ -76,7 +79,8 @@ export class VisualizationEngine {
     try {
       // Parse the metadata file
       logger.debug('Parsing metadata...');
-      const data = await plugin.parser.parse(filePath);
+      const content = fs.readFileSync(filePath, 'utf-8');
+      const data = await plugin.parser.parse(filePath, content);
 
       // Validate if validator is provided
       let validation: ValidationResult | undefined;
@@ -92,9 +96,19 @@ export class VisualizationEngine {
 
       logger.success('Metadata parsed and validated successfully');
 
+      console.log(oldContent);
+
+      let oldData;
+      try {
+        oldData = !oldContent.trim() ? await plugin.parser.parse(filePath, oldContent) : null;
+      } catch (_) {
+        // ignore parse errors of previous data
+      }
+
       // Return result for platform-specific rendering
       return {
         plugin,
+        oldData,
         data: data as T,
         validation,
         filePath,

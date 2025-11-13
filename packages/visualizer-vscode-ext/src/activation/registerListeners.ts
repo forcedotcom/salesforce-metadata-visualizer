@@ -15,6 +15,8 @@ import { VisualizationMode } from '../types/VisualizationMode';
 let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
+const preSaveText = new Map<string, string>();
+
 /**
  * Register event listeners for automatic preview updates
  *
@@ -71,9 +73,18 @@ export function registerListeners(
     }
   );
 
+  const onWillSaveTextDocument = vscode.workspace.onWillSaveTextDocument(async (e) => {
+    const key = e.document.uri.toString();
+    preSaveText.set(key, (await vscode.workspace.fs.readFile(e.document.uri)).toString()); // "old" content
+  });
+
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      const uri = document.uri.toString();
+      const oldContent = preSaveText.get(uri) ?? '';
+      preSaveText.delete(uri);
+
       const editor = vscode.window.visibleTextEditors.find(
         (editor) => editor.document === document
       );
@@ -88,10 +99,14 @@ export function registerListeners(
 
       // Pro Code Mode: Refresh side panel preview
       if (engine.canVisualize(document.fileName)) {
-        await engine.visualizeAndRender(document.uri, context.extensionUri);
+        await engine.visualizeAndRender(document.uri, context.extensionUri, oldContent);
       }
     }
   );
 
-  context.subscriptions.push(onDidChangeActiveTextEditor, onDidSaveTextDocument);
+  context.subscriptions.push(
+    onDidChangeActiveTextEditor,
+    onWillSaveTextDocument,
+    onDidSaveTextDocument
+  );
 }

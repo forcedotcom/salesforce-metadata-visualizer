@@ -18,7 +18,7 @@ export interface IMetadataParser<TData> {
   /**
    * Parse a single metadata file
    */
-  parse(filePath: string): Promise<TData>;
+  parse(filePath: string, content: string): Promise<TData>;
 
   /**
    * Validate the parsed data

@@ -60,6 +60,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
+    oldContent: string = '',
     mode: VisualizationMode = VisualizationMode.PRO_CODE,
     existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
@@ -85,7 +86,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     try {
       // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
       this.logger.debug('Parsing and validating metadata...');
-      const result = await super.visualize(filePath);
+      const result = await super.visualize(filePath, oldContent);
 
       // 2. Render to VS Code webview (platform-specific)
       await this.renderToWebview(result, extensionUri, mode, host);
@@ -110,7 +111,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     mode: VisualizationMode,
     host: WebviewHost
   ): Promise<void> {
-    const { plugin, data, validation, filePath } = result;
+    const { plugin, oldData, data, validation, filePath } = result;
 
     this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
@@ -155,7 +156,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Generate visualization from plugin
     this.logger.debug('Generating plugin visualization...');
-    const pluginHTML = await plugin.renderer.buildBodyHtml(data, vizContext);
+    const pluginHTML = await plugin.renderer.buildBodyHtml(data, oldData, vizContext);
 
     // Check if plugin provides getStyles() and getScripts() methods
     let completeHTML: string;

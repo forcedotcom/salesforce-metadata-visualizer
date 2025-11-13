@@ -17,7 +17,7 @@ export interface IMetadataRenderer<TData> {
   /**
    * Get the body html
    */
-  buildBodyHtml(data: TData, context: PluginContext): Promise<string>;
+  buildBodyHtml(data: TData, oldData: TData | null, context: PluginContext): Promise<string>;
 
   /**
    * Get CSS styles for the visualization

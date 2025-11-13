@@ -60,7 +60,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    oldContent: string = '',
+    oldContent: any = null,
     mode: VisualizationMode = VisualizationMode.PRO_CODE,
     existingPanel?: vscode.WebviewPanel
   ): Promise<void> {

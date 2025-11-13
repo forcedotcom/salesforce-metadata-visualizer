@@ -62,7 +62,7 @@ export class VisualizationEngine {
    * @param filePath - Path to the metadata file
    * @returns Visualization result with parsed data and plugin info
    */
-  async visualize<T = any>(filePath: string, oldContent: string): Promise<VisualizationResult<T>> {
+  async visualize<T = any>(filePath: string, oldData: T): Promise<VisualizationResult<T>> {
     const logger = this.context.logger.createChild('VisualizationEngine');
     logger.info(`Visualizing: ${filePath}`);
 
@@ -96,15 +96,6 @@ export class VisualizationEngine {
 
       logger.success('Metadata parsed and validated successfully');
 
-      console.log(oldContent);
-
-      let oldData;
-      try {
-        oldData = !oldContent.trim() ? await plugin.parser.parse(filePath, oldContent) : null;
-      } catch (_) {
-        // ignore parse errors of previous data
-      }
-
       // Return result for platform-specific rendering
       return {
         plugin,
@@ -116,6 +107,31 @@ export class VisualizationEngine {
     } catch (error) {
       logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;
+    }
+  }
+
+  async parse<T = any>(filePath: string): Promise<T | null> {
+    const logger = this.context.logger.createChild('VisualizationEngine');
+    logger.info(`Visualizing: ${filePath}`);
+
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+
+    if (!plugin) {
+      logger.warn(`No visualizer plugin found to handle: ${filePath}`);
+      throw new Error(`No visualizer plugin available for file: ${filePath}`);
+    }
+
+    logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+
+    try {
+      // Parse the metadata file
+      logger.debug('Parsing metadata...');
+      const content = fs.readFileSync(filePath, 'utf-8');
+      return await plugin.parser.parse(filePath, content);
+    } catch (error) {
+      logger.error(`Failed to visualize ${filePath}:`, error);
+      return null;
     }
   }
 

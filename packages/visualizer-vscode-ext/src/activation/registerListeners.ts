@@ -15,7 +15,7 @@ import { VisualizationMode } from '../types/VisualizationMode';
 let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
-const preSaveText = new Map<string, string>();
+const preSaveText = new Map<string, any>();
 
 /**
  * Register event listeners for automatic preview updates
@@ -74,14 +74,19 @@ export function registerListeners(
   );
 
   const onWillSaveTextDocument = vscode.workspace.onWillSaveTextDocument(async (e) => {
-    const key = e.document.uri.toString();
-    preSaveText.set(key, (await vscode.workspace.fs.readFile(e.document.uri)).toString()); // "old" content
+    const filePath = e.document.uri.fsPath.toString();
+    if (engine.canVisualize(filePath)) {
+      const data = await engine.parse(filePath);
+      if (data !== null) {
+        preSaveText.set(filePath, data); // "old" content
+      }
+    }
   });
 
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
-      const uri = document.uri.toString();
+      const uri = document.uri.fsPath.toString();
       const oldContent = preSaveText.get(uri) ?? '';
       preSaveText.delete(uri);
 

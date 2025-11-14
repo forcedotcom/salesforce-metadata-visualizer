@@ -91,6 +91,16 @@
     "salesforce-metadata-visualizer-core": "file:../framework"
   },
   "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "salesforcePreviewerExplorer",
+          "name": "Preview",
+          "icon": "$(preview)",
+          "contextualTitle": "Salesforce Preview"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "salesforce-previewer.showPreview",
@@ -136,6 +146,18 @@
         "command": "salesforce-previewer.switchToProMode",
         "title": "Switch to Pro Code Mode (Text + Side Panel)",
         "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-previewer.openPreviewFromExplorer",
+        "title": "Open Preview",
+        "category": "Salesforce",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "salesforce-previewer.refreshExplorer",
+        "title": "Refresh Previewer Explorer",
+        "category": "Salesforce",
+        "icon": "$(refresh)"
       }
     ],
     "customEditors": [
@@ -160,6 +182,20 @@
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "salesforce-previewer.refreshExplorer",
+          "when": "view == salesforcePreviewerExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "salesforce-previewer.openPreviewFromExplorer",
+          "when": "view == salesforcePreviewerExplorer",
+          "group": "inline"
+        }
+      ],
       "editor/title": [
         {
           "command": "salesforce-previewer.showPreview",

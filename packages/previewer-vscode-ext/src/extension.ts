@@ -10,10 +10,12 @@ import { PluginManager } from 'salesforce-metadata-visualizer-core';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { PreviewModeResolver } from './preview/PreviewModeResolver';
 import { VSCodePreviewEngine } from './preview/VSCodePreviewEngine';
+import { PreviewerTreeProvider } from './explorer';
 
 let previewEngine: VSCodePreviewEngine;
 let pluginManager: PluginManager;
 let genericPreviewDisposable: vscode.Disposable | undefined;
+let treeProvider: PreviewerTreeProvider;
 
 /**
  * Extension activation entry point
@@ -43,6 +45,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       );
       context.subscriptions.push(genericPreviewDisposable);
     }
+
+    // Register custom explorer tree view
+    treeProvider = new PreviewerTreeProvider(pluginManager);
+    const treeView = vscode.window.createTreeView('salesforcePreviewerExplorer', {
+      treeDataProvider: treeProvider,
+      showCollapseAll: false,
+    });
+    context.subscriptions.push(treeView);
+    context.subscriptions.push(treeProvider);
+
+    // Register explorer-specific commands
+    const openPreviewFromExplorerCmd = vscode.commands.registerCommand(
+      'salesforce-previewer.openPreviewFromExplorer',
+      async (uri: vscode.Uri) => {
+        try {
+          await previewEngine.createPreview(uri);
+        } catch (error) {
+          const errorMsg = error instanceof Error ? error.message : String(error);
+          vscode.window.showErrorMessage(`Failed to open preview: ${errorMsg}`);
+        }
+      }
+    );
+    context.subscriptions.push(openPreviewFromExplorerCmd);
+
+    const refreshExplorerCmd = vscode.commands.registerCommand(
+      'salesforce-previewer.refreshExplorer',
+      () => {
+        treeProvider.refresh();
+        vscode.window.showInformationMessage('Previewer Explorer refreshed');
+      }
+    );
+    context.subscriptions.push(refreshExplorerCmd);
 
     // Register commands
     registerCommands(context, previewEngine);
@@ -75,5 +109,8 @@ export function deactivate() {
   console.log('Salesforce Metadata Previewer extension is now deactivated');
   if (previewEngine) {
     previewEngine.dispose();
+  }
+  if (treeProvider) {
+    treeProvider.dispose();
   }
 }

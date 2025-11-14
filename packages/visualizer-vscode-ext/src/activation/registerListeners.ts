@@ -93,7 +93,7 @@ export function registerListeners(
       const editor = vscode.window.visibleTextEditors.find(
         (editor) => editor.document === document
       );
-      if (!editor) {
+      if (!editor && oldContent === '') {
         return;
       }
 

@@ -13,7 +13,7 @@ import { PreviewerTreeItem } from './PreviewerTreeItem';
 /**
  * Tree data provider for Previewer Explorer
  * Shows only files that have preview support
- * 
+ *
  * Performance optimizations:
  * - Caching: Results cached until files change
  * - Debouncing: File watcher events debounced
@@ -28,14 +28,14 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
 
   private pluginManager: PluginManager;
   private fileWatcher: vscode.FileSystemWatcher | undefined;
-  
+
   // Performance: Cache results (100% hit rate until files change)
   // Cache is invalidated only when files are created/deleted (via file watcher)
   private cachedFiles: PreviewerTreeItem[] | null = null;
-  
+
   // Performance: Prevent concurrent cache builds (race condition protection)
   private cacheBuildPromise: Promise<PreviewerTreeItem[]> | null = null;
-  
+
   // Performance: Debounce file watcher
   private refreshTimeout: NodeJS.Timeout | undefined;
   private readonly DEBOUNCE_MS = 300; // 300ms debounce
@@ -52,12 +52,12 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     // Clear cache to force refresh
     this.cachedFiles = null;
     this.cacheBuildPromise = null; // Also clear any in-progress builds
-    
+
     // Debounce: Clear existing timeout
     if (this.refreshTimeout) {
       clearTimeout(this.refreshTimeout);
     }
-    
+
     // Set new timeout
     this.refreshTimeout = setTimeout(() => {
       this._onDidChangeTreeData.fire();
@@ -73,7 +73,7 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
 
   /**
    * Get children (files that support preview)
-   * 
+   *
    * Performance optimizations:
    * 1. Uses cache if available and fresh
    * 2. Combines all patterns into single search
@@ -107,7 +107,7 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     // Performance: Collect all unique patterns first
     const allPatterns = new Set<string>();
     const previewerPlugins = this.pluginManager.getAllPreviewerPlugins();
-    
+
     for (const plugin of previewerPlugins) {
       const patterns = plugin.metadata.filePatterns || [];
       for (const pattern of patterns) {
@@ -125,13 +125,14 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     }
 
     // Performance: Build cache asynchronously and store promise to prevent concurrent builds
-    this.cacheBuildPromise = this.buildCache(workspaceFolders, previewerPlugins, allPatterns)
-      .catch((error) => {
+    this.cacheBuildPromise = this.buildCache(workspaceFolders, previewerPlugins, allPatterns).catch(
+      (error) => {
         // On error, clear the promise so we can retry
         this.cacheBuildPromise = null;
         console.error('Error building cache:', error);
         return []; // Return empty array on error
-      });
+      }
+    );
     return this.cacheBuildPromise;
   }
 
@@ -149,9 +150,7 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     for (const plugin of previewerPlugins) {
       for (const pattern of plugin.metadata.filePatterns || []) {
         // Extract extension from pattern: '.tsx' or '**/*.tsx' -> 'tsx'
-        const ext = pattern.startsWith('.') 
-          ? pattern.slice(1) 
-          : pattern.split('.').pop() || '';
+        const ext = pattern.startsWith('.') ? pattern.slice(1) : pattern.split('.').pop() || '';
         if (ext) {
           const normalizedExt = `.${ext}`;
           if (!extensionToPlugins.has(normalizedExt)) {
@@ -165,20 +164,19 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     // Performance: Combine extensions into single glob pattern
     // Extract extensions: ['**/*.tsx', '**/*.jsx'] -> ['tsx', 'jsx']
     const extensions = Array.from(allPatterns)
-      .filter(p => p.startsWith('**/*.'))
-      .map(p => p.replace('**/*.', ''))
-      .filter(ext => ext.length > 0);
-    
+      .filter((p) => p.startsWith('**/*.'))
+      .map((p) => p.replace('**/*.', ''))
+      .filter((ext) => ext.length > 0);
+
     // Create combined pattern: '**/*.{tsx,jsx,html}'
-    const combinedPattern = extensions.length > 0 
-      ? `**/*.{${extensions.join(',')}}`
-      : Array.from(allPatterns)[0]; // Fallback to first pattern
-    
+    const combinedPattern =
+      extensions.length > 0 ? `**/*.{${extensions.join(',')}}` : Array.from(allPatterns)[0]; // Fallback to first pattern
+
     const excludePattern = '**/{node_modules,dist,build,.git}/**'; // Exclude common dirs
-    
+
     // Use Map to deduplicate files across folders
     const allFiles = new Map<string, PreviewerTreeItem>();
-    
+
     // Search all folders in parallel
     const searchPromises = workspaceFolders.map(async (folder) => {
       try {
@@ -250,7 +248,7 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     // Get all file patterns from all plugins
     const allPatterns: string[] = [];
     const previewerPlugins = this.pluginManager.getAllPreviewerPlugins();
-    
+
     for (const plugin of previewerPlugins) {
       const patterns = plugin.metadata.filePatterns || [];
       for (const pattern of patterns) {
@@ -272,12 +270,12 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
     // Note: VS Code FileSystemWatcher only accepts one pattern
     // So we combine all extensions into a single glob
     const extensions = allPatterns
-      .filter(p => p.startsWith('**/*.'))
-      .map(p => p.replace('**/*.', ''))
+      .filter((p) => p.startsWith('**/*.'))
+      .map((p) => p.replace('**/*.', ''))
       .join(',');
-    
+
     const watchPattern = extensions ? `**/*.{${extensions}}` : allPatterns[0];
-    
+
     this.fileWatcher = vscode.workspace.createFileSystemWatcher(watchPattern);
 
     // Performance: Debounced refresh
@@ -285,12 +283,12 @@ export class PreviewerTreeProvider implements vscode.TreeDataProvider<PreviewerT
       this.cachedFiles = null; // Invalidate cache
       this.refresh();
     });
-    
+
     this.fileWatcher.onDidDelete(() => {
       this.cachedFiles = null; // Invalidate cache
       this.refresh();
     });
-    
+
     this.fileWatcher.onDidChange(() => {
       // Don't refresh on content changes, only on create/delete
       // Content changes don't affect file list

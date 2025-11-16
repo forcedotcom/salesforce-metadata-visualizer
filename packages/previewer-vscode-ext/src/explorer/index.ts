@@ -7,4 +7,3 @@
 
 export { PreviewerTreeProvider } from './PreviewerTreeProvider';
 export { PreviewerTreeItem } from './PreviewerTreeItem';
-

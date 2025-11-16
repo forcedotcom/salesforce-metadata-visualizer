@@ -15,14 +15,15 @@ export class PreviewerTreeItem extends vscode.TreeItem {
   constructor(
     public readonly uri: vscode.Uri,
     public readonly fileType: string,
-    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode.TreeItemCollapsibleState.None
+    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode
+      .TreeItemCollapsibleState.None
   ) {
     super(uri, collapsibleState);
 
     this.resourceUri = uri;
     this.tooltip = uri.fsPath;
     this.description = path.dirname(uri.fsPath).split(path.sep).slice(-2).join('/');
-    
+
     // Set icon based on file type
     this.iconPath = new vscode.ThemeIcon(
       this.getIconForFileType(fileType),
@@ -50,4 +51,3 @@ export class PreviewerTreeItem extends vscode.TreeItem {
     return iconMap[fileType] || iconMap.default;
   }
 }
-

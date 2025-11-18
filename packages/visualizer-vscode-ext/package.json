@@ -91,6 +91,16 @@
     "salesforce-metadata-visualizer-core": "file:../framework"
   },
   "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "salesforceVisualizerExplorer",
+          "name": "Visualizer",
+          "icon": "$(symbol-class)",
+          "contextualTitle": "Salesforce Visualizer"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "salesforce-metadata.showVisualizer",
@@ -137,6 +147,18 @@
         "title": "Open as Text Editor",
         "category": "Salesforce",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "salesforce-metadata.openVisualizationFromExplorer",
+        "title": "Open Visualization",
+        "category": "Salesforce",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "salesforce-metadata.refreshExplorer",
+        "title": "Refresh Visualizer Explorer",
+        "category": "Salesforce",
+        "icon": "$(refresh)"
       }
     ],
     "customEditors": [
@@ -152,6 +174,20 @@
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "salesforce-metadata.refreshExplorer",
+          "when": "view == salesforceVisualizerExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "salesforce-metadata.openVisualizationFromExplorer",
+          "when": "view == salesforceVisualizerExplorer && viewItem =~ /^visualizerFile:/",
+          "group": "inline"
+        }
+      ],
       "editor/title": [
         {
           "command": "salesforce-metadata.openAsText",

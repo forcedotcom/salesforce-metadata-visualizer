@@ -14,10 +14,12 @@ import {
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
+import { VisualizerTreeProvider } from './explorer';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
 let genericEditorDisposable: vscode.Disposable | undefined;
+let treeProvider: VisualizerTreeProvider;
 
 /**
  * Extension activation entry point
@@ -53,6 +55,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       );
       context.subscriptions.push(genericEditorDisposable);
     }
+
+    // Register custom explorer tree view
+    treeProvider = new VisualizerTreeProvider(pluginManager);
+    const treeView = vscode.window.createTreeView('salesforceVisualizerExplorer', {
+      treeDataProvider: treeProvider,
+      showCollapseAll: true,
+    });
+    context.subscriptions.push(treeView);
+    context.subscriptions.push(treeProvider);
+
+    // Register explorer-specific commands
+    const openVisualizationFromExplorerCmd = vscode.commands.registerCommand(
+      'salesforce-metadata.openVisualizationFromExplorer',
+      async (uri: vscode.Uri) => {
+        try {
+          await visualizationEngine.visualizeAndRender(uri, context.extensionUri);
+        } catch (error) {
+          const errorMsg = error instanceof Error ? error.message : String(error);
+          vscode.window.showErrorMessage(`Failed to open visualization: ${errorMsg}`);
+        }
+      }
+    );
+    context.subscriptions.push(openVisualizationFromExplorerCmd);
+
+    const refreshExplorerCmd = vscode.commands.registerCommand(
+      'salesforce-metadata.refreshExplorer',
+      () => {
+        treeProvider.refresh();
+        vscode.window.showInformationMessage('Visualizer Explorer refreshed');
+      }
+    );
+    context.subscriptions.push(refreshExplorerCmd);
 
     // Register commands (using VSCodeVisualizationEngine)
     registerCommands(context, visualizationEngine);
@@ -92,4 +126,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  */
 export function deactivate() {
   console.log('Salesforce Metadata Visualizer extension is now deactivated');
+  if (visualizationEngine) {
+    visualizationEngine.dispose();
+  }
+  if (treeProvider) {
+    treeProvider.dispose();
+  }
 }

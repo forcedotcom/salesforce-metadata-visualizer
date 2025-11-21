@@ -7,6 +7,9 @@
   "icon": "icon.png",
   "author": "Salesforce",
   "license": "MIT",
+  "aiKey": "ec3632a4-df47-47a4-98dc-8134cacbaf7e",
+  "o11yUploadEndpoint": "https://orgfarm-4c7c21ff8a.test1.my.pc-rnd.site.com/cLwr/webruntime/log/metrics",
+  "enableO11y": "true",
   "repository": {
     "type": "git",
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
@@ -85,7 +88,11 @@
     "webpack": "^5.97.1",
     "webpack-cli": "^6.0.1"
   },
+  "extensionDependencies": [
+    "salesforce.salesforcedx-vscode-core"
+  ],
   "dependencies": {
+    "@salesforce/vscode-service-provider": "^1.5.0",
     "handlebars": "^4.7.8",
     "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/packages/visualizer",
     "salesforce-metadata-visualizer-core": "file:../framework"

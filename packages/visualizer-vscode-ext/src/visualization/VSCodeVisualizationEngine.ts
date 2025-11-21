@@ -15,6 +15,7 @@ import {
   IPlatformContext,
   Logger,
   VisualizerActionConfig,
+  ITelemetryProvider,
 } from 'salesforce-metadata-visualizer-core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
@@ -22,11 +23,11 @@ import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory, ChromeOptions } from './modes';
 
 /**
- * VS Code-specific visualization engine
+ * VS Code-specific visualization engine with telemetry
  * Extends base VisualizationEngine with VS Code rendering capabilities
  *
  * Responsibilities:
- * - Delegates parsing/validation to base VisualizationEngine
+ * - Delegates parsing/validation to base VisualizationEngine (with telemetry)
  * - Handles VS Code-specific rendering (webviews, modes, chrome)
  * - Manages WebviewHost lifecycle
  * - Handles webview messaging
@@ -38,9 +39,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   constructor(
     context: IPlatformContext,
     pluginManager: PluginManager,
-    extensionContext: vscode.ExtensionContext
+    extensionContext: vscode.ExtensionContext,
+    telemetryProvider?: ITelemetryProvider
   ) {
-    super(context, pluginManager);
+    // Pass telemetry provider to base VisualizationEngine
+    super(context, pluginManager, telemetryProvider);
     this.extensionContext = extensionContext;
     this.logger = new Logger('VSCodeVisualizationEngine');
   }

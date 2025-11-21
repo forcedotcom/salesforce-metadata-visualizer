@@ -6,38 +6,58 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer-core';
+import { PluginManager, ITelemetryProvider } from 'salesforce-metadata-visualizer-core';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { ViewModeDecorator } from '../telemetry/decorators';
 
 /**
- * Result of framework initialization
+ * Result of framework initialization with telemetry
  */
 export interface FrameworkContext {
   engine: VSCodeVisualizationEngine;
   pluginCount: number;
+  viewModeDecorator: ViewModeDecorator;
 }
 
 /**
- * Initialize the visualizer framework with VS Code adapter
+ * Initialize the visualizer framework with VS Code adapter and telemetry
  *
+ * @param context - VS Code extension context
+ * @param telemetryProvider - Telemetry provider instance
  */
 export async function initializeFramework(
-  context: vscode.ExtensionContext
+  context: vscode.ExtensionContext,
+  telemetryProvider: ITelemetryProvider
 ): Promise<FrameworkContext> {
+  console.log('[initializeFramework] Creating platform context...');
+
   // 1. Create platform context
   const platformContext = new VisualizerPlatformContext({
     extensionContext: context,
     debug: false,
   });
 
-  // 2. Initialize framework with VS Code engine
-  const pluginManager = new PluginManager(platformContext);
-  const engine = new VSCodeVisualizationEngine(platformContext, pluginManager, context);
+  console.log('[initializeFramework] Initializing framework with telemetry...');
 
-  // 3. Framework loads plugins via platform provider
+  // 2. Initialize framework with telemetry
+  const pluginManager = new PluginManager(platformContext, telemetryProvider);
+  const engine = new VSCodeVisualizationEngine(
+    platformContext,
+    pluginManager,
+    context,
+    telemetryProvider
+  );
+
+  // 3. Create and register telemetry decorators
+  const viewModeDecorator = new ViewModeDecorator(telemetryProvider);
+  pluginManager.registerTelemetryDecorator(viewModeDecorator);
+  console.log('[initializeFramework] ViewModeDecorator registered');
+
+  // 4. Framework loads plugins via platform provider
   //    Platform provides: plugin instances (VisualizerPluginProvider.getPlugins())
-  //    Framework handles: validation, initialization, registration, error handling
+  //    Framework handles: validation, initialization, registration, error handling, telemetry
+  console.log('[initializeFramework] Loading plugins...');
   const pluginCount = await pluginManager.loadPlugins();
 
   platformContext.logger.success(`✅ Framework initialized with ${pluginCount} plugin(s)`);
@@ -45,5 +65,6 @@ export async function initializeFramework(
   return {
     engine,
     pluginCount,
+    viewModeDecorator,
   };
 }

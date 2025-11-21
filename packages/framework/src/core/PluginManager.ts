@@ -7,6 +7,15 @@
 import { IPlatformContext } from '../abstractions';
 import { IVisualizationPlugin } from '../sdk/contracts/core/IVisualizationPlugin';
 import { IPreviewPlugin } from '../sdk/contracts/core/IPreviewPlugin';
+import {
+  ITelemetryProvider,
+  NoOpTelemetryProvider,
+  ITelemetryDecorator,
+  TelemetryEvents,
+  TelemetryPropertyKeys,
+  TelemetryMeasurementKeys,
+  PerformanceTimer,
+} from '../telemetry';
 
 /**
  * Manages plugin lifecycle and registry
@@ -21,9 +30,84 @@ export class PluginManager {
 
   private context: IPlatformContext;
 
-  constructor(context: IPlatformContext) {
+  /**
+   * Telemetry provider for tracking usage and performance
+   * Optional - defaults to NoOpTelemetryProvider if not provided
+   */
+  private telemetryProvider: ITelemetryProvider;
+
+  /**
+   * Registered telemetry decorators for enriching events
+   * Decorators add contextual information to all telemetry events
+   */
+  private telemetryDecorators: ITelemetryDecorator[] = [];
+
+  constructor(context: IPlatformContext, telemetryProvider?: ITelemetryProvider) {
     this.context = context;
+    // Use provided telemetry provider or default to NoOp
+    this.telemetryProvider = telemetryProvider ?? new NoOpTelemetryProvider();
     this.context.logger.info('PluginManager initialized');
+  }
+
+  /**
+   * Register a telemetry decorator to enrich all telemetry events
+   *
+   * Decorators are applied in registration order before sending events.
+   *
+   * @param decorator - Decorator instance to register
+   */
+  public registerTelemetryDecorator(decorator: ITelemetryDecorator): void {
+    this.telemetryDecorators.push(decorator);
+    this.context.logger.debug(
+      `Registered telemetry decorator (total: ${this.telemetryDecorators.length})`
+    );
+  }
+
+  /**
+   * Send a telemetry event with decorator enrichment
+   */
+  private sendTelemetry(
+    eventName: string,
+    properties?: Record<string, string>,
+    measurements?: Record<string, number>
+  ): void {
+    if (!this.telemetryProvider.isTelemetryEnabled()) {
+      return;
+    }
+
+    const enrichedProperties = { ...properties };
+    const enrichedMeasurements = { ...measurements };
+
+    // Apply all registered decorators
+    this.telemetryDecorators.forEach((decorator) => {
+      try {
+        decorator.decorate(eventName, enrichedProperties, enrichedMeasurements);
+      } catch (error) {
+        this.context.logger.warn('Telemetry decorator error:', error);
+      }
+    });
+
+    this.telemetryProvider.sendEvent(eventName, enrichedProperties, enrichedMeasurements);
+  }
+
+  /**
+   * Send a telemetry exception event
+   */
+  private sendTelemetryException(
+    exceptionName: string,
+    exceptionMessage: string,
+    properties?: Record<string, string>
+  ): void {
+    if (!this.telemetryProvider.isTelemetryEnabled()) {
+      return;
+    }
+
+    // Sanitize error message to remove file paths (PII)
+    const sanitized = exceptionMessage
+      .replace(/\/.*\//g, '[PATH]/') // Remove Unix paths
+      .replace(/[A-Z]:\\.*\\/g, '[PATH]\\'); // Remove Windows paths
+
+    this.telemetryProvider.sendException(exceptionName, sanitized, properties);
   }
 
   /**
@@ -45,6 +129,9 @@ export class PluginManager {
    */
   async loadPlugins(): Promise<number> {
     const logger = this.context.logger.createChild('PluginManager');
+
+    // Start performance timer for overall plugin loading
+    const overallTimer = new PerformanceTimer('plugin_loading');
 
     try {
       logger.info('Loading plugins from platform provider...');
@@ -87,17 +174,27 @@ export class PluginManager {
       let loadedPreviewers = 0;
       const errors: Array<{ pluginId: string; error: string; type: string }> = [];
 
-      // Register visualizer plugins
+      // Register visualizer plugins with telemetry tracking
       for (const pluginCandidate of visualizerPlugins) {
+        const pluginTimer = new PerformanceTimer('plugin_load');
+        let pluginId = 'unknown';
+
         try {
           if (!this.validateVisualizerPlugin(pluginCandidate)) {
-            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
-            logger.warn(`Invalid visualizer plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure', type: 'visualizer' });
+            pluginId = (pluginCandidate as any)?.metadata?.id || 'unknown';
+            logger.warn(`Invalid visualizer plugin structure: ${pluginId}`);
+            errors.push({ pluginId, error: 'Invalid plugin structure', type: 'visualizer' });
+            // Send telemetry for validation failure
+            this.sendTelemetryException(TelemetryEvents.PLUGIN_ERROR, 'Invalid plugin structure', {
+              [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+              [TelemetryPropertyKeys.ERROR_TYPE]: 'validation',
+              pluginType: 'visualizer',
+            });
             continue;
           }
 
           const plugin = pluginCandidate;
+          pluginId = plugin.metadata.id;
 
           if (!this.isPluginEnabled(plugin.metadata.id)) {
             logger.info(`Visualizer plugin ${plugin.metadata.id} is disabled in settings`);
@@ -113,30 +210,70 @@ export class PluginManager {
             await plugin.initialize(this.context);
           }
 
+          // Set telemetry provider for plugin-specific metrics
+          if (this.telemetryProvider && (plugin as any).telemetryProvider !== undefined) {
+            (plugin as any).telemetryProvider = this.telemetryProvider;
+          }
+
           this.visualizerPlugins.set(plugin.metadata.id, plugin);
           loadedVisualizers++;
+
+          const loadTime = pluginTimer.stop();
           logger.success(
             `✅ Loaded visualizer: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
           );
+
+          // Send success telemetry
+          this.sendTelemetry(
+            TelemetryEvents.PLUGIN_LOADED,
+            {
+              [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+              [TelemetryPropertyKeys.PLUGIN_NAME]: plugin.metadata.name,
+              [TelemetryPropertyKeys.PLUGIN_VERSION]: plugin.metadata.version,
+              pluginType: 'visualizer',
+              author: plugin.metadata.author,
+              filePatterns: plugin.metadata.filePatterns.join(','),
+            },
+            {
+              [TelemetryMeasurementKeys.LOAD_TIME]: loadTime,
+            }
+          );
         } catch (error) {
-          const pluginId = pluginCandidate?.metadata?.id || 'unknown';
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg, type: 'visualizer' });
+
+          // Send error telemetry
+          this.sendTelemetryException(TelemetryEvents.PLUGIN_ERROR, errorMsg, {
+            [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+            [TelemetryPropertyKeys.ERROR_TYPE]: 'loading',
+            pluginType: 'visualizer',
+          });
         }
       }
 
-      // Register previewer plugins
+      // Register previewer plugins with telemetry tracking
       for (const pluginCandidate of previewerPlugins) {
+        const pluginTimer = new PerformanceTimer('plugin_load');
+        let pluginId = 'unknown';
+
         try {
           if (!this.validatePreviewerPlugin(pluginCandidate)) {
-            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
-            logger.warn(`Invalid previewer plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure', type: 'previewer' });
+            pluginId = (pluginCandidate as any)?.metadata?.id || 'unknown';
+            logger.warn(`Invalid previewer plugin structure: ${pluginId}`);
+            errors.push({ pluginId, error: 'Invalid plugin structure', type: 'previewer' });
+
+            // Send telemetry for validation failure
+            this.sendTelemetryException(TelemetryEvents.PLUGIN_ERROR, 'Invalid plugin structure', {
+              [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+              [TelemetryPropertyKeys.ERROR_TYPE]: 'validation',
+              pluginType: 'previewer',
+            });
             continue;
           }
 
           const plugin = pluginCandidate;
+          pluginId = plugin.metadata.id;
 
           if (!this.isPluginEnabled(plugin.metadata.id)) {
             logger.info(`Previewer plugin ${plugin.metadata.id} is disabled in settings`);
@@ -152,16 +289,45 @@ export class PluginManager {
             await plugin.initialize(this.context);
           }
 
+          // Set telemetry provider for plugin-specific metrics
+          if (this.telemetryProvider && (plugin as any).telemetryProvider !== undefined) {
+            (plugin as any).telemetryProvider = this.telemetryProvider;
+          }
+
           this.previewerPlugins.set(plugin.metadata.id, plugin);
           loadedPreviewers++;
+
+          const loadTime = pluginTimer.stop();
           logger.success(
             `✅ Loaded previewer: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
           );
+
+          // Send success telemetry
+          this.sendTelemetry(
+            TelemetryEvents.PLUGIN_LOADED,
+            {
+              [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+              [TelemetryPropertyKeys.PLUGIN_NAME]: plugin.metadata.name,
+              [TelemetryPropertyKeys.PLUGIN_VERSION]: plugin.metadata.version,
+              pluginType: 'previewer',
+              author: plugin.metadata.author,
+              filePatterns: plugin.metadata.filePatterns.join(','),
+            },
+            {
+              [TelemetryMeasurementKeys.LOAD_TIME]: loadTime,
+            }
+          );
         } catch (error) {
-          const pluginId = pluginCandidate?.metadata?.id || 'unknown';
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load previewer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg, type: 'previewer' });
+
+          // Send error telemetry
+          this.sendTelemetryException(TelemetryEvents.PLUGIN_ERROR, errorMsg, {
+            [TelemetryPropertyKeys.PLUGIN_ID]: pluginId,
+            [TelemetryPropertyKeys.ERROR_TYPE]: 'loading',
+            pluginType: 'previewer',
+          });
         }
       }
 
@@ -187,8 +353,37 @@ export class PluginManager {
           `⚠️ ERROR: Loaded ${loadedPreviewers} previewer plugin(s) but previewerPluginProvider was NOT set! This should not happen.`
         );
       }
-      return loadedVisualizers + loadedPreviewers;
+
+      // Stop overall timer and send summary telemetry
+      const totalLoadTime = overallTimer.stop();
+      const totalLoaded = loadedVisualizers + loadedPreviewers;
+
+      this.sendTelemetry(
+        TelemetryEvents.PLUGINS_LOADED_SUMMARY,
+        {
+          totalPlugins: totalPlugins.toString(),
+          loadedPlugins: totalLoaded.toString(),
+          failedPlugins: errors.length.toString(),
+          visualizerCount: loadedVisualizers.toString(),
+          previewerCount: loadedPreviewers.toString(),
+          hasErrors: (errors.length > 0).toString(),
+        },
+        {
+          [TelemetryMeasurementKeys.TOTAL_LOAD_TIME]: totalLoadTime,
+          pluginCount: totalLoaded,
+          errorCount: errors.length,
+        }
+      );
+
+      return totalLoaded;
     } catch (error) {
+      // Send error telemetry for fatal plugin loading failure
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      this.sendTelemetryException(TelemetryEvents.PLUGIN_MANAGER_ERROR, errorMsg, {
+        [TelemetryPropertyKeys.ERROR_TYPE]: 'fatal',
+        phase: 'loading',
+      });
+
       this.context.logger.error(
         'Fatal error loading plugins:',
         error instanceof Error ? error : new Error(String(error))
@@ -320,6 +515,11 @@ export class PluginManager {
         await plugin.initialize(this.context);
       }
 
+      // Set telemetry provider for plugin-specific metrics
+      if (this.telemetryProvider && (plugin as any).telemetryProvider !== undefined) {
+        (plugin as any).telemetryProvider = this.telemetryProvider;
+      }
+
       // Store in registry
       this.visualizerPlugins.set(plugin.metadata.id, plugin);
 
@@ -362,6 +562,11 @@ export class PluginManager {
       // Initialize plugin with platform context
       if (plugin.initialize) {
         await plugin.initialize(this.context);
+      }
+
+      // Set telemetry provider for plugin-specific metrics
+      if (this.telemetryProvider && (plugin as any).telemetryProvider !== undefined) {
+        (plugin as any).telemetryProvider = this.telemetryProvider;
       }
 
       // Store in registry

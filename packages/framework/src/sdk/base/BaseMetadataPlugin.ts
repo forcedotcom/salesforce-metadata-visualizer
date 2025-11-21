@@ -10,6 +10,7 @@ import { IMetadataPluginBase } from '../contracts/core/IMetadataPluginBase';
 import { PluginMetadata, WebviewMessage } from '../contracts/types/core';
 import { VisualizerAction } from '../contracts/types/renderer';
 import { IMetadataParser } from '../contracts/components/IMetadataParser';
+import { ITelemetryProvider } from '../../telemetry';
 
 /**
  * Base class implementing common functionality for all plugins
@@ -19,6 +20,7 @@ import { IMetadataParser } from '../contracts/components/IMetadataParser';
  * - File pattern matching (canHandle)
  * - Message handling
  * - Action management
+ * - Telemetry helper methods
  *
  * This class implements IMetadataPluginBase and can be extended by:
  * - BaseVisualizationPlugin (adds renderer requirement)
@@ -44,6 +46,12 @@ export abstract class BaseMetadataPlugin<TData> implements IMetadataPluginBase<T
    * Platform context - set during initialize()
    */
   protected context?: IPlatformContext;
+
+  /**
+   * Telemetry provider for sending plugin-specific telemetry
+   * Set during initialize() if platform context provides telemetry
+   */
+  protected telemetryProvider?: ITelemetryProvider;
 
   constructor() {
     // Create a default logger - will be replaced with platform logger in initialize()
@@ -157,5 +165,72 @@ export abstract class BaseMetadataPlugin<TData> implements IMetadataPluginBase<T
     }
     // Exact match
     return filePath === pattern || filePath.endsWith(pattern);
+  }
+
+  /**
+   * Send plugin-specific telemetry
+   *
+   * This helper method allows plugins to send custom telemetry events
+   * for plugin-specific metrics. All events are automatically enriched with:
+   * - Plugin ID
+   * - Plugin name
+   * - Plugin version
+   *
+   * @param eventName - Name of the telemetry event
+   * @param properties - Optional string properties for context
+   * @param measurements - Optional numeric measurements for metrics
+   */
+  protected sendTelemetry(
+    eventName: string,
+    properties?: Record<string, string>,
+    measurements?: Record<string, number>
+  ): void {
+    // Check if telemetry provider is available
+    if (!this.telemetryProvider) {
+      return;
+    }
+
+    // Enrich with plugin context
+    const enrichedProperties = {
+      ...properties,
+      pluginId: this.metadata.id,
+      pluginName: this.metadata.name,
+      pluginVersion: this.metadata.version,
+    };
+
+    // Send event
+    this.telemetryProvider.sendEvent(eventName, enrichedProperties, measurements);
+  }
+
+  /**
+   * Send plugin-specific exception telemetry
+   *
+   * This helper method allows plugins to send exception events for
+   * plugin-specific errors. Exceptions are automatically enriched with
+   * plugin context.
+   *
+   * @param error - Error object or error message
+   * @param properties - Optional string properties for context
+   */
+  protected sendException(error: Error | string, properties?: Record<string, string>): void {
+    // Check if telemetry provider is available
+    if (!this.telemetryProvider) {
+      return;
+    }
+
+    // Enrich with plugin context
+    const enrichedProperties = {
+      ...properties,
+      pluginId: this.metadata.id,
+      pluginName: this.metadata.name,
+      pluginVersion: this.metadata.version,
+    };
+
+    // Extract exception name and message
+    const exceptionName = error instanceof Error ? error.name : 'Error';
+    const exceptionMessage = error instanceof Error ? error.message : String(error);
+
+    // Send exception
+    this.telemetryProvider.sendException(exceptionName, exceptionMessage, enrichedProperties);
   }
 }

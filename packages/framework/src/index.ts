@@ -28,3 +28,6 @@ export * from './sdk';
 // Export framework utilities (moved outside SDK)
 export * from './utils/htmlBuilder';
 export * from './utils/pluginGuards';
+
+// Export telemetry interfaces (platform-agnostic)
+export * from './telemetry';

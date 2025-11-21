@@ -6,38 +6,65 @@
  **/
 
 import * as vscode from 'vscode';
-import { IVisualizationPlugin } from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin, ITelemetryProvider } from 'salesforce-metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
+import { ViewModeDecorator } from '../telemetry/decorators';
 
 /**
- * Register all VS Code commands
+ * Register all VS Code commands with telemetry instrumentation
  *
  * Uses VSCodeVisualizationEngine which handles both parsing and rendering
  */
 export function registerCommands(
   context: vscode.ExtensionContext,
-  engine: VSCodeVisualizationEngine
+  engine: VSCodeVisualizationEngine,
+  telemetryProvider: ITelemetryProvider,
+  viewModeDecorator: ViewModeDecorator
 ): void {
-  // Show visualizer
+  // Show visualizer with telemetry
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
-      const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
-        // Read mode from configuration
-        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-        const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
-        const mode =
-          configMode === VisualizationMode.EASY_MODE
-            ? VisualizationMode.EASY_MODE
-            : VisualizationMode.PRO_CODE;
+      const startTime = performance.now();
 
-        await vscode.window.showTextDocument(activeEditor.document, {
-          viewColumn: vscode.ViewColumn.One,
-          preserveFocus: false,
-          preview: false,
+      try {
+        const activeEditor = vscode.window.activeTextEditor;
+        if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
+          // Read mode from configuration
+          const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+          const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+          const mode =
+            configMode === VisualizationMode.EASY_MODE
+              ? VisualizationMode.EASY_MODE
+              : VisualizationMode.PRO_CODE;
+
+          await vscode.window.showTextDocument(activeEditor.document, {
+            viewColumn: vscode.ViewColumn.One,
+            preserveFocus: false,
+            preview: false,
+          });
+          await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
+
+          // Send success telemetry
+          const executionTime = performance.now() - startTime;
+          telemetryProvider.sendEvent(
+            'command.executed',
+            {
+              commandId: 'showVisualizer',
+              status: 'success',
+            },
+            {
+              executionTime: executionTime,
+            }
+          );
+        }
+      } catch (error) {
+        // Send error telemetry
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        telemetryProvider.sendException('command_error', errorMsg, {
+          commandId: 'showVisualizer',
         });
-        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
+        throw error;
       }
     })
   );
@@ -117,30 +144,86 @@ export function registerCommands(
     })
   );
 
-  // Mode toggle commands
+  // Mode toggle commands with telemetry
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.switchToEasyMode', async () => {
-      const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update(
-        'mode',
-        VisualizationMode.EASY_MODE,
-        vscode.ConfigurationTarget.Workspace
-      );
+      const startTime = performance.now();
 
-      // Automatically reload the active file to apply the new mode
-      // This will close both webview panel and text editor, then reopen
-      await reloadActiveFile();
+      try {
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        await config.update(
+          'mode',
+          VisualizationMode.EASY_MODE,
+          vscode.ConfigurationTarget.Workspace
+        );
+
+        // Update decorator to track view mode change
+        viewModeDecorator.setViewMode('fullPane'); // Easy Mode = full pane
+
+        // Automatically reload the active file to apply the new mode
+        await reloadActiveFile();
+
+        // Send success telemetry
+        const executionTime = performance.now() - startTime;
+        telemetryProvider.sendEvent(
+          'command.executed',
+          {
+            commandId: 'switchToEasyMode',
+            status: 'success',
+          },
+          {
+            executionTime: executionTime,
+          }
+        );
+      } catch (error) {
+        // Send error telemetry
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        telemetryProvider.sendException('command_error', errorMsg, {
+          commandId: 'switchToEasyMode',
+        });
+        throw error;
+      }
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.switchToProMode', async () => {
-      const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-      await config.update('mode', VisualizationMode.PRO_CODE, vscode.ConfigurationTarget.Workspace);
+      const startTime = performance.now();
 
-      // Automatically reload the active file to apply the new mode
-      // This will close both webview panel and text editor, then reopen
-      await reloadActiveFile();
+      try {
+        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+        await config.update(
+          'mode',
+          VisualizationMode.PRO_CODE,
+          vscode.ConfigurationTarget.Workspace
+        );
+
+        // Update decorator to track view mode change
+        viewModeDecorator.setViewMode('sideBySide'); // Pro Code = side by side
+
+        // Automatically reload the active file to apply the new mode
+        await reloadActiveFile();
+
+        // Send success telemetry
+        const executionTime = performance.now() - startTime;
+        telemetryProvider.sendEvent(
+          'command.executed',
+          {
+            commandId: 'switchToProMode',
+            status: 'success',
+          },
+          {
+            executionTime: executionTime,
+          }
+        );
+      } catch (error) {
+        // Send error telemetry
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        telemetryProvider.sendException('command_error', errorMsg, {
+          commandId: 'switchToProMode',
+        });
+        throw error;
+      }
     })
   );
 

@@ -76,9 +76,13 @@ export function registerListeners(
   const onWillSaveTextDocument = vscode.workspace.onWillSaveTextDocument(async (e) => {
     const filePath = e.document.uri.fsPath.toString();
     if (engine.canVisualize(filePath)) {
-      const data = await engine.parse(filePath);
-      if (data !== null) {
-        preSaveText.set(filePath, data); // "old" content
+      try {
+        const data = await engine.parse(filePath);
+        if (data !== null) {
+          preSaveText.set(filePath, data); // "old" content
+        }
+      } catch (e) {
+        // log error - failed to parse previous version
       }
     }
   });

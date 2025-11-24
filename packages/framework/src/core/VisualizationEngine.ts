@@ -112,14 +112,14 @@ export class VisualizationEngine {
 
   async parse<T = any>(filePath: string): Promise<T | null> {
     const logger = this.context.logger.createChild('VisualizationEngine');
-    logger.info(`Visualizing: ${filePath}`);
+    logger.info(`Parsing: ${filePath}`);
 
     // Find visualizer plugin that can handle this file
     const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
 
     if (!plugin) {
-      logger.warn(`No visualizer plugin found to handle: ${filePath}`);
-      throw new Error(`No visualizer plugin available for file: ${filePath}`);
+      logger.warn(`No plugin found to handle: ${filePath}`);
+      throw new Error(`No plugin available for file: ${filePath}`);
     }
 
     logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
@@ -130,7 +130,7 @@ export class VisualizationEngine {
       const content = fs.readFileSync(filePath, 'utf-8');
       return await plugin.parser.parse(filePath, content);
     } catch (error) {
-      logger.error(`Failed to visualize ${filePath}:`, error);
+      logger.error(`Failed to parse ${filePath}:`, error);
       return null;
     }
   }

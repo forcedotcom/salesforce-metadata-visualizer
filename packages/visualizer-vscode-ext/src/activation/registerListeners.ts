@@ -94,13 +94,13 @@ export function registerListeners(
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
       const uri = document.uri.fsPath.toString();
-      const oldContent = preSaveText.get(uri) ?? '';
+      const oldData = preSaveText.get(uri) ?? '';
       preSaveText.delete(uri);
 
       const editor = vscode.window.visibleTextEditors.find(
         (editor) => editor.document === document
       );
-      if (!editor && oldContent === '') {
+      if (!editor && oldData === '') {
         return;
       }
 
@@ -111,7 +111,7 @@ export function registerListeners(
 
       // Pro Code Mode: Refresh side panel preview
       if (engine.canVisualize(document.fileName)) {
-        await engine.visualizeAndRender(document.uri, context.extensionUri, oldContent);
+        await engine.visualizeAndRender(document.uri, context.extensionUri, oldData);
       }
     }
   );

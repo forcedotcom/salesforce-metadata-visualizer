@@ -60,7 +60,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    oldContent: any = null,
+    oldData: any = null,
     mode: VisualizationMode = VisualizationMode.PRO_CODE,
     existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
@@ -86,7 +86,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     try {
       // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
       this.logger.debug('Parsing and validating metadata...');
-      const result = await super.visualize(filePath, oldContent);
+      const result = await super.visualize(filePath, oldData);
 
       // 2. Render to VS Code webview (platform-specific)
       await this.renderToWebview(result, extensionUri, mode, host);

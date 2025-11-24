@@ -8,6 +8,7 @@
 import * as vscode from 'vscode';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
+import { PluginManager } from 'salesforce-metadata-visualizer-core';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -24,7 +25,8 @@ const preSaveText = new Map<string, any>();
  */
 export function registerListeners(
   context: vscode.ExtensionContext,
-  engine: VSCodeVisualizationEngine
+  engine: VSCodeVisualizationEngine,
+  pluginManager: PluginManager
 ): void {
   /**
    * Check if we're in Easy Mode
@@ -75,9 +77,10 @@ export function registerListeners(
 
   const onWillSaveTextDocument = vscode.workspace.onWillSaveTextDocument(async (e) => {
     const filePath = e.document.uri.fsPath.toString();
-    if (engine.canVisualize(filePath)) {
+    const plugin = pluginManager.findVisualizerPluginForFile(filePath);
+    if (plugin) {
       try {
-        const data = await engine.parse(filePath);
+        const data = await plugin.parser.parse(filePath);
         if (data !== null) {
           preSaveText.set(filePath, data); // "old" content
         }

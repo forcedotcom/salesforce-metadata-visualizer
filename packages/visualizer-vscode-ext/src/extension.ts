@@ -58,7 +58,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     registerCommands(context, visualizationEngine);
 
     // Register event handlers (using VSCodeVisualizationEngine)
-    registerListeners(context, visualizationEngine);
+    registerListeners(context, visualizationEngine, pluginManager);
 
     console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
 

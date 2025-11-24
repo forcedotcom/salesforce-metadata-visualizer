@@ -8,7 +8,6 @@
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
 import { IVisualizationPlugin, ValidationResult } from '../sdk';
-import * as fs from 'fs';
 
 /**
  * Result of visualization process
@@ -79,8 +78,7 @@ export class VisualizationEngine {
     try {
       // Parse the metadata file
       logger.debug('Parsing metadata...');
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const data = await plugin.parser.parse(filePath, content);
+      const data = await plugin.parser.parse(filePath);
 
       // Validate if validator is provided
       let validation: ValidationResult | undefined;
@@ -107,31 +105,6 @@ export class VisualizationEngine {
     } catch (error) {
       logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;
-    }
-  }
-
-  async parse<T = any>(filePath: string): Promise<T | null> {
-    const logger = this.context.logger.createChild('VisualizationEngine');
-    logger.info(`Parsing: ${filePath}`);
-
-    // Find visualizer plugin that can handle this file
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-
-    if (!plugin) {
-      logger.warn(`No plugin found to handle: ${filePath}`);
-      throw new Error(`No plugin available for file: ${filePath}`);
-    }
-
-    logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
-
-    try {
-      // Parse the metadata file
-      logger.debug('Parsing metadata...');
-      const content = fs.readFileSync(filePath, 'utf-8');
-      return await plugin.parser.parse(filePath, content);
-    } catch (error) {
-      logger.error(`Failed to parse ${filePath}:`, error);
-      return null;
     }
   }
 

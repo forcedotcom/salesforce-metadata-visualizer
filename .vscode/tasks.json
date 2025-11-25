@@ -12,18 +12,6 @@
       "problemMatcher": "$tsc",
       "label": "npm: watch:visualizer-vscode-ext",
       "detail": "webpack (one-time build)"
-    },
-    {
-      "type": "npm",
-      "script": "compile",
-      "path": "packages/previewer-vscode-ext",
-      "group": {
-        "kind": "build",
-        "isDefault": false
-      },
-      "problemMatcher": "$tsc",
-      "label": "npm: watch:previewer-vscode-ext",
-      "detail": "webpack (one-time build)"
     }
   ]
 }

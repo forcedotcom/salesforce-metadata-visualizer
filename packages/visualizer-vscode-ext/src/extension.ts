@@ -11,7 +11,12 @@ import {
   IVisualizationPlugin,
   PluginManager,
 } from 'salesforce-metadata-visualizer-core';
-import { initializeFramework, registerCommands, registerListeners } from './activation';
+import {
+  initializeFramework,
+  registerCommands,
+  registerListeners,
+  registerContextKeys,
+} from './activation';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
 
@@ -53,6 +58,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       );
       context.subscriptions.push(genericEditorDisposable);
     }
+
+    // Register context keys
+    registerContextKeys(context, pluginManager);
 
     // Register commands (using VSCodeVisualizationEngine)
     registerCommands(context, visualizationEngine);

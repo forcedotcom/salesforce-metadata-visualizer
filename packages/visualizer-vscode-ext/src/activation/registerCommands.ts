@@ -6,6 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { IVisualizationPlugin } from 'salesforce-metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
@@ -19,27 +20,80 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
-  // Show visualizer
+  // Visualize (Full Pane / Easy Mode)
+  // One-time action: Forces Easy Mode visualization regardless of setting
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
-      const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
-        // Read mode from configuration
-        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-        const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
-        const mode =
-          configMode === VisualizationMode.EASY_MODE
-            ? VisualizationMode.EASY_MODE
-            : VisualizationMode.PRO_CODE;
+    vscode.commands.registerCommand(
+      'salesforce-metadata.visualizeFullPane',
+      async (uri?: vscode.Uri) => {
+        // Get target URI from context or active editor
+        const targetUri = uri || vscode.window.activeTextEditor?.document.uri;
+        if (!targetUri) {
+          vscode.window.showWarningMessage('No file selected for visualization.');
+          return;
+        }
 
-        await vscode.window.showTextDocument(activeEditor.document, {
+        const filePath = targetUri.fsPath;
+
+        // Check if any plugin can handle this file
+        if (!engine.canVisualize(filePath)) {
+          vscode.window.showWarningMessage(
+            `No visualizer plugin available for: ${path.basename(filePath)}`
+          );
+          vscode.commands.executeCommand('setContext', 'salesforce-metadata.canVisualize', false);
+          return;
+        }
+
+        // Force Easy Mode (full pane) - one-time action, doesn't change setting
+        await engine.visualizeAndRender(
+          targetUri,
+          context.extensionUri,
+          VisualizationMode.EASY_MODE
+        );
+      }
+    )
+  );
+
+  // Code + Visualisation (Split View / Pro Code)
+  // One-time action: Forces Pro Code visualization regardless of setting
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'salesforce-metadata.visualizeSplitView',
+      async (uri?: vscode.Uri) => {
+        // Get target URI from context or active editor
+        const targetUri = uri || vscode.window.activeTextEditor?.document.uri;
+        if (!targetUri) {
+          vscode.window.showWarningMessage('No file selected for visualization.');
+          return;
+        }
+
+        const filePath = targetUri.fsPath;
+
+        // Check if any plugin can handle this file
+        if (!engine.canVisualize(filePath)) {
+          vscode.window.showWarningMessage(
+            `No visualizer plugin available for: ${path.basename(filePath)}`
+          );
+          vscode.commands.executeCommand('setContext', 'salesforce-metadata.canVisualize', false);
+          return;
+        }
+
+        // Open text editor in column 1
+        const document = await vscode.workspace.openTextDocument(targetUri);
+        await vscode.window.showTextDocument(document, {
           viewColumn: vscode.ViewColumn.One,
           preserveFocus: false,
           preview: false,
         });
-        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
+
+        // await engine.visualizeAndRender(
+        //   targetUri,
+        //   context.extensionUri,
+        //   VisualizationMode.PRO_CODE
+        // );
+        vscode.commands.executeCommand('setContext', 'salesforce-metadata.canVisualize', true);
       }
-    })
+    )
   );
 
   // List plugins

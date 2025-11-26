@@ -93,8 +93,13 @@
   "contributes": {
     "commands": [
       {
-        "command": "salesforce-metadata.showVisualizer",
-        "title": "Show Metadata Visualizer",
+        "command": "salesforce-metadata.visualizeFullPane",
+        "title": "Visualize",
+        "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.visualizeSplitView",
+        "title": "Code + Visualisation",
         "category": "Salesforce"
       },
       {
@@ -161,19 +166,43 @@
       ],
       "editor/context": [
         {
-          "command": "salesforce-metadata.showVisualizer",
-          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
+          "command": "salesforce-metadata.visualizeFullPane",
+          "when": "salesforce-metadata.canVisualize",
           "group": "salesforce@1"
+        },
+        {
+          "command": "salesforce-metadata.visualizeSplitView",
+          "when": "salesforce-metadata.canVisualize",
+          "group": "salesforce@2"
         }
       ],
       "explorer/context": [
         {
-          "command": "salesforce-metadata.showVisualizer",
-          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
+          "command": "salesforce-metadata.visualizeFullPane",
+          "when": "!explorerResourceIsFolder && salesforce-metadata.canVisualize",
           "group": "salesforce@1"
+        },
+        {
+          "command": "salesforce-metadata.visualizeSplitView",
+          "when": "!explorerResourceIsFolder && salesforce-metadata.canVisualize",
+          "group": "salesforce@2"
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "salesforce-metadata.visualizeFullPane",
+        "key": "ctrl+alt+p",
+        "mac": "alt+cmd+p",
+        "when": "salesforce-metadata.canVisualize"
+      },
+      {
+        "command": "salesforce-metadata.visualizeSplitView",
+        "key": "ctrl+alt+v",
+        "mac": "alt+cmd+v",
+        "when": "salesforce-metadata.canVisualize"
+      }
+    ],
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {

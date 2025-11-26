@@ -8,3 +8,4 @@
 export * from './initializeFramework';
 export * from './registerCommands';
 export * from './registerListeners';
+export * from './registerContextKeys';

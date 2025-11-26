@@ -4,7 +4,8 @@
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
-
+import * as vscode from 'vscode';
+import * as path from 'path';
 import { IPlatformContext } from '../abstractions';
 import { PluginManager } from './PluginManager';
 import { IVisualizationPlugin, ValidationResult } from '../sdk';
@@ -103,6 +104,27 @@ export class VisualizationEngine {
       logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;
     }
+  }
+
+  isDocumentDirty(filePath: string): boolean {
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+
+    if (plugin?.parser.checkDirty) {
+      return plugin?.parser.checkDirty(filePath);
+    }
+
+    const normalizedTargetPath = path.normalize(filePath);
+
+    for (const document of vscode.workspace.textDocuments) {
+      const documentPath = path.normalize(document.fileName);
+
+      if (documentPath === normalizedTargetPath && document.isDirty) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

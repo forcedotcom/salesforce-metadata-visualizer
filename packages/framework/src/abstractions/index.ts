@@ -15,8 +15,9 @@
  * Structure:
  * - core/ - Core platform context interface
  * - services/ - Platform service interfaces (FileSystem, Logger, Config, UI)
- * - providers/ - Plugin provider interfaces
  * - types/ - Shared types
+ *
+ * Note: Plugin providers are no longer needed - framework loads plugins directly.
  */
 
 // Core context
@@ -24,9 +25,6 @@ export * from './core';
 
 // Platform services
 export * from './services';
-
-// Plugin providers
-export * from './providers';
 
 // Shared types
 export * from './types';

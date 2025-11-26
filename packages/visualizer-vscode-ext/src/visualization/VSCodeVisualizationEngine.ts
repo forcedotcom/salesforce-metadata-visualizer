@@ -10,24 +10,22 @@ import * as path from 'path';
 import {
   VisualizationEngine,
   VisualizationResult,
-  PluginContext,
   PluginManager,
   IPlatformContext,
   Logger,
-  VisualizerActionConfig,
 } from 'salesforce-metadata-visualizer-core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
-import { VisualizerModeFactory, ChromeOptions } from './modes';
+import { VisualizerModeFactory } from './modes';
 
 /**
  * VS Code-specific visualization engine
- * Extends base VisualizationEngine with VS Code rendering capabilities
+ * Extends base VisualizationEngine with VS Code display capabilities
  *
  * Responsibilities:
- * - Delegates parsing/validation to base VisualizationEngine
- * - Handles VS Code-specific rendering (webviews, modes, chrome)
+ * - Delegates complete visualization lifecycle (parsing, validation, rendering) to base VisualizationEngine
+ * - Handles VS Code-specific display (webviews, panels)
  * - Manages WebviewHost lifecycle
  * - Handles webview messaging
  */
@@ -46,10 +44,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Visualize and render to VS Code webview
+   * Visualize and display in VS Code webview
    *
    * This is the main entry point for VS Code visualization.
-   * It orchestrates the entire flow from parsing to rendering.
+   * Framework handles parsing, validation, and rendering.
+   * Platform layer only handles display.
    *
    * @param documentUri URI of the document to visualize
    * @param extensionUri URI of the extension
@@ -83,14 +82,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     try {
-      // 1. Parse and validate using base VisualizationEngine (platform-agnostic)
-      this.logger.debug('Parsing and validating metadata...');
+      // Framework handles everything: parsing, validation, and rendering
+      this.logger.debug(
+        'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
+      );
       const result = await super.visualize(filePath);
 
-      // 2. Render to VS Code webview (platform-specific)
-      await this.renderToWebview(result, extensionUri, mode, host);
+      // Platform layer only handles display
+      await this.displayVisualization(result, extensionUri, mode, host);
 
-      this.logger.success('Visualization rendered successfully');
+      this.logger.success('Visualization displayed successfully');
     } catch (error) {
       this.handleRenderError(error, host);
       // Re-throw if using existing panel (caller expects to handle it)
@@ -101,25 +102,33 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Render visualization result to VS Code webview
+   * Display visualization result in VS Code webview
+   *
+   * Framework already rendered complete HTML, platform layer only handles display.
+   * The HTML from renderer.render() already includes:
+   * - <head> with stylesheets, meta tags
+   * - <body> with visualization content
+   * - <script> tags for JavaScript
+   * - All external dependencies
+   *
    * @private
    */
-  private async renderToWebview(
+  private async displayVisualization(
     result: VisualizationResult,
     extensionUri: vscode.Uri,
     mode: VisualizationMode,
     host: WebviewHost
   ): Promise<void> {
-    const { plugin, data, validation, filePath } = result;
+    const { plugin, rendered, validation, filePath } = result;
 
     this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
-    // Show validation warnings if any
+    // Show validation errors if any
     if (validation && !validation.valid) {
       this.logger.warn('Validation errors found:', validation.errors);
       if (validation.errors && validation.errors.length > 0) {
         VSCodeHelpers.showWarning(
-          `Validation errors in ${path.basename(filePath)}: ${validation.errors[0].message}`
+          `Validation errors in ${path.basename(filePath)}: ${validation.errors[0]}`
         );
       }
     }
@@ -127,112 +136,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug('Validation warnings:', validation.warnings);
     }
 
-    // Create visualization context (with mode)
-    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri;
-
-    // Try to get workspace from current file if workspace folders is empty
-    let workspacePath = workspaceUri?.fsPath;
-    if (!workspacePath) {
-      // Fallback: use the directory containing the current file
-      workspacePath = path.dirname(filePath);
+    // Framework already rendered complete HTML, platform just displays it
+    // Platform can optionally optimize dependencies if metadata provided
+    if (rendered.externalDependencies) {
+      this.logger.debug('External dependencies metadata available for optimization');
+      // Framework can deduplicate, add preconnects, optimize loading order
+      // For now, just use the HTML as-is
     }
 
-    const vizContext: PluginContext = {
-      filePath,
-      fileName: path.basename(filePath),
-      extensionUri: extensionUri.toString(),
-      workspaceUri: workspacePath,
-      theme: VSCodeHelpers.getCurrentTheme(),
-      config: VSCodeHelpers.getConfiguration('salesforceMetadataVisualizer').get('') || {},
-      platformData: {
-        mode,
-        panel: host.getPanel(),
-        extensionContext: this.extensionContext,
-        extensionUri: extensionUri, // Keep VS Code Uri for platform-specific code
-        workspaceUri: workspaceUri,
-      },
-    };
+    // Display rendered HTML (framework already handled all rendering)
+    this.logger.debug('Displaying rendered HTML in webview...');
+    host.showContent(plugin.metadata.id, rendered.html);
 
-    // Generate visualization from plugin
-    this.logger.debug('Generating plugin visualization...');
-    const pluginHTML = await plugin.renderer.buildBodyHtml(data, vizContext);
-
-    // Check if plugin provides getStyles() and getScripts() methods
-    let completeHTML: string;
-    let actions: VisualizerActionConfig | undefined; // Declare at function level for message handler access
-    const hasGetStyles = typeof plugin.renderer.buildStyles === 'function';
-    const hasGetScripts = typeof plugin.renderer.buildScripts === 'function';
-
-    if (hasGetStyles && hasGetScripts) {
-      // Plugin supports split rendering - use mode wrapping
-      this.logger.debug('Plugin supports split rendering, applying mode chrome...');
-
-      const pluginContent = pluginHTML; // Content from render()
-      const pluginCss = plugin.renderer.buildStyles!();
-      const pluginScripts = plugin.renderer.buildScripts!();
-
-      this.logger.debug(
-        `Plugin provides ${pluginCss.length} bytes of CSS and ${pluginScripts.length} bytes of JavaScript`
-      );
-
-      // Get the mode implementation
-      const modeImpl = VisualizerModeFactory.getMode(mode);
-
-      // Get actions from renderer if available
-      if (typeof plugin.renderer.getActions === 'function') {
-        actions = plugin.renderer.getActions(data, vizContext);
-      }
-
-      // Get external dependencies
-      const externalDependencies = plugin.renderer.getExternalDependencies();
-
-      // Apply mode-specific chrome around plugin content
-      const chromeOptions: ChromeOptions = {
-        theme: vizContext.theme,
-        pluginName: plugin.metadata.name,
-        pluginId: plugin.metadata.id,
-        filePath,
-        extensionResourceUri: extensionUri,
-        enableModeToggle: false,
-        customCss: pluginCss,
-        customScripts: pluginScripts,
-        actions,
-        externalDependencies,
-      };
-      completeHTML = modeImpl.applyChrome(pluginContent, chromeOptions);
-    } else {
-      // Legacy plugin - render directly without mode wrapping
-      this.logger.debug('Legacy plugin (no split rendering), rendering directly...');
-      completeHTML = pluginHTML;
-    }
-
-    // Show in host
-    this.logger.debug('Showing visualization in webview host...');
-    host.showContent(plugin.metadata.id, completeHTML);
-
-    // Setup message handler for webview messages
+    // Setup message handler for webview messages (platform-specific routing)
     host.onDidReceiveMessage(async (message) => {
       this.logger.debug('Received message from webview:', message.command);
       try {
-        // Handle visualizer action messages
-        if (message.command === 'visualizerAction') {
-          const actionId = message.payload?.actionId;
-
-          // Get actions from renderer
-          if (actions && typeof plugin.renderer.getActions === 'function') {
-            const allActions = [...actions.headerActions, ...actions.footerActions];
-            const action = allActions.find((a) => a.id === actionId);
-
-            if (action && typeof action.handler === 'function') {
-              await action.handler(vizContext);
-            } else {
-              this.logger.warn(`No handler found for action: ${actionId}`);
-            }
-          }
-          return;
-        }
-
-        // Delegate other messages to plugin
+        // Delegate messages to plugin
         if (plugin.handleMessage) {
           const response = await plugin.handleMessage(message);
           if (response) {

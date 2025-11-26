@@ -6,11 +6,15 @@
  **/
 
 import * as vscode from 'vscode';
-import {
-  IMetadataApi,
-  IVisualizationPlugin,
-  PluginManager,
-} from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin, PluginManager } from 'salesforce-metadata-visualizer-core';
+
+/**
+ * Metadata API for external extensions (like Einstein GPT)
+ */
+export interface IMetadataApi {
+  register(visualizer: IVisualizationPlugin): Promise<void>;
+  unregister(pluginId: string): void;
+}
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';

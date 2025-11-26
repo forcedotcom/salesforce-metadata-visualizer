@@ -27,7 +27,6 @@ export async function initializeFramework(
 ): Promise<FrameworkContext> {
   // 1. Create platform context
   const platformContext = new VisualizerPlatformContext({
-    extensionContext: context,
     debug: false,
   });
 

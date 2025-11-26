@@ -5,10 +5,34 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
-import type {
-  ExternalDependencies,
-  VisualizerActionConfig,
-} from 'salesforce-metadata-visualizer-core';
+import type { ExternalDependencies } from 'salesforce-metadata-visualizer-core';
+
+/**
+ * Visualizer action configuration (legacy - no longer used)
+ * @deprecated Actions are now handled by plugins directly
+ */
+export interface VisualizerActionConfig {
+  headerActions?: Array<{
+    id: string;
+    label: string;
+    icon?: string;
+    tooltip?: string;
+    variant?: string;
+    visibleInModes?: string[];
+    placement?: string;
+    handler?: (context: any) => Promise<void>;
+  }>;
+  footerActions?: Array<{
+    id: string;
+    label: string;
+    icon?: string;
+    tooltip?: string;
+    variant?: string;
+    visibleInModes?: string[];
+    placement?: string;
+    handler?: (context: any) => Promise<void>;
+  }>;
+}
 
 /**
  * Options for applying chrome around plugin content

@@ -8,10 +8,6 @@
 import { IFileSystem } from '../services/IFileSystem';
 import { ILogger } from '../services/ILogger';
 import { IConfigStore } from '../services/IConfigStore';
-import { IUIRenderer } from '../services/IUIRenderer';
-import { IVisualizerPluginProvider } from '../providers/IVisualizerPluginProvider';
-import { IPreviewerPluginProvider } from '../providers/IPreviewerPluginProvider';
-import { PlatformType } from '../types/PlatformType';
 
 /**
  * Platform context provides all platform-specific services
@@ -33,11 +29,6 @@ import { PlatformType } from '../types/PlatformType';
  */
 export interface IPlatformContext {
   /**
-   * Platform type
-   */
-  readonly platformType: PlatformType;
-
-  /**
    * File system operations
    */
   readonly fileSystem: IFileSystem;
@@ -53,51 +44,9 @@ export interface IPlatformContext {
   readonly config: IConfigStore;
 
   /**
-   * UI rendering (may be null for headless platforms)
-   */
-  readonly ui: IUIRenderer | null;
-
-  /**
-   * Visualizer plugin provider (optional)
-   * Provides visualizer plugin instances from platform-specific sources
-   *
-   * Visualizer extension provides this.
-   * Previewer extension does not provide this.
-   */
-  readonly visualizerPluginProvider?: IVisualizerPluginProvider;
-
-  /**
-   * Previewer plugin provider (optional)
-   * Provides previewer plugin instances from platform-specific sources
-   *
-   * Previewer extension provides this.
-   * Visualizer extension does not provide this.
-   */
-  readonly previewerPluginProvider?: IPreviewerPluginProvider;
-
-  /**
-   * Platform-specific storage path
-   */
-  readonly storagePath: string;
-
-  /**
-   * Platform-specific global storage path
-   */
-  readonly globalStoragePath: string;
-
-  /**
-   * Extension/app version
-   */
-  readonly version: string;
-
-  /**
    * Platform-specific context data
    * Can be used to store platform-specific objects (like vscode.ExtensionContext)
+   * Plugins access platform services (like fileSystem) through this.
    */
   readonly platformData: Record<string, unknown>;
-
-  /**
-   * Dispose platform resources
-   */
-  dispose(): void;
 }

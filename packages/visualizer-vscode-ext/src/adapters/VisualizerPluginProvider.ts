@@ -5,10 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import {
-  IVisualizerPluginProvider,
-  IVisualizationPlugin,
-} from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin } from 'salesforce-metadata-visualizer-core';
 import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
 
 /**
@@ -17,22 +14,12 @@ import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
  * Provides visualizer plugin instances bundled with the VS Code extension.
  * For VS Code, plugins are statically bundled at build time.
  *
- * This implements IVisualizerPluginProvider - only provides visualizer plugins.
- * Previewer plugins are provided by the separate previewer extension.
+ * Note: Framework now loads plugins directly, but this class is kept for backward compatibility
+ * and potential future use (e.g., dynamic plugin loading).
  *
- * Responsibilities:
- * - Return visualizer plugin instances from the bundled plugins package
- * - Optionally filter by ID if requested
- *
- * Not responsible for:
- * - Validation (framework does this)
- * - Initialization (framework does this)
- * - Registration (framework does this)
- * - Error handling (framework does this)
- *
- * @see VISUALIZER_PREVIEWER_INTEGRATION_DESIGN.md for architecture details
+ * @deprecated Framework loads plugins directly via PluginManager.loadPlugins()
  */
-export class VisualizerPluginProvider implements IVisualizerPluginProvider {
+export class VisualizerPluginProvider {
   /**
    * Get all visualizer plugins bundled with the extension
    *

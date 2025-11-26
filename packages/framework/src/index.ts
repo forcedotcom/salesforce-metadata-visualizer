@@ -20,11 +20,6 @@ export * from './abstractions';
 // Export core framework classes (platform-agnostic only)
 export { PluginManager } from './core/PluginManager';
 export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
-export { PreviewEngine, PreviewResult } from './core/PreviewEngine';
 
-// Export SDK types and utilities
-export * from './sdk';
-
-// Export framework utilities (moved outside SDK)
-export * from './utils/htmlBuilder';
-export * from './utils/pluginGuards';
+// Re-export core-sdk contracts and utilities for convenience
+export * from '@salesforce/metadata-core-sdk';

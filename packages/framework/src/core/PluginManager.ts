@@ -5,19 +5,18 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import { IPlatformContext } from '../abstractions';
-import { IVisualizationPlugin } from '../sdk/contracts/core/IVisualizationPlugin';
-import { IPreviewPlugin } from '../sdk/contracts/core/IPreviewPlugin';
+import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
 
 /**
  * Manages plugin lifecycle and registry
- * Responsible for loading, initializing, and managing visualizer and previewer plugins
+ * Responsible for loading, initializing, and managing visualization plugins
  *
  * Now platform-agnostic - works with any platform context (VS Code, Node, Browser)
  */
 export class PluginManager {
-  // Separate registries for visualizer and previewer plugins
+  // Registry for visualization plugins
   private visualizerPlugins: Map<string, IVisualizationPlugin> = new Map();
-  private previewerPlugins: Map<string, IPreviewPlugin> = new Map();
 
   private context: IPlatformContext;
 
@@ -39,7 +38,7 @@ export class PluginManager {
    * - Lifecycle management
    *
    * Platform is responsible for:
-   * - Providing plugin instances (via IPluginProvider)
+   * - (Phase 1: Framework loads plugins directly from plugin package)
    *
    * @returns Number of successfully loaded plugins
    */
@@ -47,35 +46,12 @@ export class PluginManager {
     const logger = this.context.logger.createChild('PluginManager');
 
     try {
-      logger.info('Loading plugins from platform provider...');
+      logger.info('Loading plugins...');
 
-      // Log provider availability
-      const hasVisualizerProvider = !!this.context.visualizerPluginProvider;
-      const hasPreviewerProvider = !!this.context.previewerPluginProvider;
-      logger.info(`[PluginManager] Provider check:`);
-      logger.info(`  - visualizerPluginProvider: ${hasVisualizerProvider ? 'YES' : 'NO'}`);
-      logger.info(`  - previewerPluginProvider: ${hasPreviewerProvider ? 'YES' : 'NO'}`);
+      // Load visualization plugins directly from plugin package
+      const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers();
 
-      let visualizerPlugins: IVisualizationPlugin[] = [];
-      let previewerPlugins: IPreviewPlugin[] = [];
-
-      // Get visualizer plugins if provider is available
-      if (this.context.visualizerPluginProvider) {
-        visualizerPlugins = this.context.visualizerPluginProvider.getVisualizerPlugins();
-        logger.info(`Received ${visualizerPlugins.length} visualizer plugin(s) from provider`);
-      } else {
-        logger.debug('No visualizerPluginProvider - skipping visualizer plugins');
-      }
-
-      // Get previewer plugins if provider is available
-      if (this.context.previewerPluginProvider) {
-        previewerPlugins = this.context.previewerPluginProvider.getPreviewerPlugins();
-        logger.info(`Received ${previewerPlugins.length} previewer plugin(s) from provider`);
-      } else {
-        logger.debug('No previewerPluginProvider - skipping previewer plugins');
-      }
-
-      const totalPlugins = visualizerPlugins.length + previewerPlugins.length;
+      const totalPlugins = visualizerPlugins.length;
 
       if (totalPlugins === 0) {
         logger.warn('No plugins provided by platform');
@@ -84,8 +60,7 @@ export class PluginManager {
 
       // Load visualizer plugins
       let loadedVisualizers = 0;
-      let loadedPreviewers = 0;
-      const errors: Array<{ pluginId: string; error: string; type: string }> = [];
+      const errors: Array<{ pluginId: string; error: string }> = [];
 
       // Register visualizer plugins
       for (const pluginCandidate of visualizerPlugins) {
@@ -93,7 +68,7 @@ export class PluginManager {
           if (!this.validateVisualizerPlugin(pluginCandidate)) {
             const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
             logger.warn(`Invalid visualizer plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure', type: 'visualizer' });
+            errors.push({ pluginId: id, error: 'Invalid plugin structure' });
             continue;
           }
 
@@ -122,72 +97,22 @@ export class PluginManager {
           const pluginId = pluginCandidate?.metadata?.id || 'unknown';
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
-          errors.push({ pluginId, error: errorMsg, type: 'visualizer' });
-        }
-      }
-
-      // Register previewer plugins
-      for (const pluginCandidate of previewerPlugins) {
-        try {
-          if (!this.validatePreviewerPlugin(pluginCandidate)) {
-            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
-            logger.warn(`Invalid previewer plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure', type: 'previewer' });
-            continue;
-          }
-
-          const plugin = pluginCandidate;
-
-          if (!this.isPluginEnabled(plugin.metadata.id)) {
-            logger.info(`Previewer plugin ${plugin.metadata.id} is disabled in settings`);
-            continue;
-          }
-
-          if (this.previewerPlugins.has(plugin.metadata.id)) {
-            logger.warn(`Previewer plugin ${plugin.metadata.id} is already registered, skipping`);
-            continue;
-          }
-
-          if (plugin.initialize) {
-            await plugin.initialize(this.context);
-          }
-
-          this.previewerPlugins.set(plugin.metadata.id, plugin);
-          loadedPreviewers++;
-          logger.success(
-            `✅ Loaded previewer: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
-          );
-        } catch (error) {
-          const pluginId = pluginCandidate?.metadata?.id || 'unknown';
-          const errorMsg = error instanceof Error ? error.message : String(error);
-          logger.error(`Failed to load previewer plugin ${pluginId}: ${errorMsg}`);
-          errors.push({ pluginId, error: errorMsg, type: 'previewer' });
+          errors.push({ pluginId, error: errorMsg });
         }
       }
 
       // Log summary
       if (errors.length > 0) {
         logger.warn(
-          `Failed to load ${errors.length} plugin(s): ${errors.map((e) => `${e.pluginId} (${e.type})`).join(', ')}`
+          `Failed to load ${errors.length} plugin(s): ${errors.map((e) => e.pluginId).join(', ')}`
         );
       }
 
       logger.success(
-        `✅ Successfully loaded ${loadedVisualizers} visualizer(s) and ${loadedPreviewers} previewer(s) (${loadedVisualizers + loadedPreviewers}/${totalPlugins} total)`
+        `✅ Successfully loaded ${loadedVisualizers} visualizer plugin(s) (${loadedVisualizers}/${totalPlugins} total)`
       );
 
-      if (loadedVisualizers > 0 && !this.context.visualizerPluginProvider) {
-        logger.error(
-          `⚠️ ERROR: Loaded ${loadedVisualizers} visualizer plugin(s) but visualizerPluginProvider was NOT set! This should not happen.`
-        );
-      }
-
-      if (loadedPreviewers > 0 && !this.context.previewerPluginProvider) {
-        logger.error(
-          `⚠️ ERROR: Loaded ${loadedPreviewers} previewer plugin(s) but previewerPluginProvider was NOT set! This should not happen.`
-        );
-      }
-      return loadedVisualizers + loadedPreviewers;
+      return loadedVisualizers;
     } catch (error) {
       this.context.logger.error(
         'Fatal error loading plugins:',
@@ -245,53 +170,6 @@ export class PluginManager {
   }
 
   /**
-   * Validate previewer plugin structure
-   * @param plugin Plugin to validate
-   * @returns true if plugin is valid
-   */
-  private validatePreviewerPlugin(plugin: any): plugin is IPreviewPlugin {
-    if (!plugin) {
-      return false;
-    }
-
-    // Check metadata
-    if (!plugin.metadata) {
-      return false;
-    }
-
-    if (!plugin.metadata.id || typeof plugin.metadata.id !== 'string') {
-      return false;
-    }
-
-    if (!plugin.metadata.name || typeof plugin.metadata.name !== 'string') {
-      return false;
-    }
-
-    if (
-      !plugin.metadata.filePatterns ||
-      !Array.isArray(plugin.metadata.filePatterns) ||
-      plugin.metadata.filePatterns.length === 0
-    ) {
-      return false;
-    }
-
-    // Check required properties for previewer
-    if (!plugin.parser) {
-      return false;
-    }
-
-    if (!plugin.runtime) {
-      return false;
-    }
-
-    if (typeof plugin.canHandle !== 'function') {
-      return false;
-    }
-
-    return true;
-  }
-
-  /**
    * Register a visualizer plugin
    * @param plugin The visualizer plugin to register
    */
@@ -336,50 +214,6 @@ export class PluginManager {
   }
 
   /**
-   * Register a previewer plugin
-   * @param plugin The previewer plugin to register
-   */
-  async registerPreviewer(plugin: IPreviewPlugin): Promise<void> {
-    try {
-      // Check if plugin is enabled in settings
-      if (!this.isPluginEnabled(plugin.metadata.id)) {
-        this.context.logger.info(
-          `Previewer plugin ${plugin.metadata.id} is disabled in settings, skipping`
-        );
-        return;
-      }
-
-      // Check if plugin with same ID already exists
-      if (this.previewerPlugins.has(plugin.metadata.id)) {
-        this.context.logger.warn(
-          `Previewer plugin with id '${plugin.metadata.id}' is already registered. Overwriting.`
-        );
-        // Dispose old plugin
-        const oldPlugin = this.previewerPlugins.get(plugin.metadata.id);
-        oldPlugin?.dispose?.();
-      }
-
-      // Initialize plugin with platform context
-      if (plugin.initialize) {
-        await plugin.initialize(this.context);
-      }
-
-      // Store in registry
-      this.previewerPlugins.set(plugin.metadata.id, plugin);
-
-      this.context.logger.success(
-        `Registered previewer plugin: ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
-      );
-    } catch (error) {
-      this.context.logger.error(
-        `Failed to register previewer plugin ${plugin.metadata.id}:`,
-        error
-      );
-      throw error;
-    }
-  }
-
-  /**
    * Unregister a visualizer plugin
    */
   unregisterVisualizer(pluginId: string): void {
@@ -391,22 +225,6 @@ export class PluginManager {
         this.context.logger.info(`Unregistered visualizer plugin: ${pluginId}`);
       } catch (error) {
         this.context.logger.error(`Failed to unregister visualizer plugin ${pluginId}:`, error);
-      }
-    }
-  }
-
-  /**
-   * Unregister a previewer plugin
-   */
-  unregisterPreviewer(pluginId: string): void {
-    const plugin = this.previewerPlugins.get(pluginId);
-    if (plugin) {
-      try {
-        plugin.dispose?.();
-        this.previewerPlugins.delete(pluginId);
-        this.context.logger.info(`Unregistered previewer plugin: ${pluginId}`);
-      } catch (error) {
-        this.context.logger.error(`Failed to unregister previewer plugin ${pluginId}:`, error);
       }
     }
   }
@@ -457,51 +275,6 @@ export class PluginManager {
   }
 
   /**
-   * Find the best previewer plugin that can handle the given file
-   * Returns the plugin with highest priority, or first matching if priorities are equal
-   */
-  findPreviewerPluginForFile(filePath: string): IPreviewPlugin | undefined {
-    const candidates = Array.from(this.previewerPlugins.values()).filter((plugin) => {
-      try {
-        return plugin.canHandle(filePath);
-      } catch (error) {
-        this.context.logger.error(
-          `Error checking if previewer plugin ${plugin.metadata.id} can handle file:`,
-          error
-        );
-        return false;
-      }
-    });
-
-    if (candidates.length === 0) {
-      return undefined;
-    }
-
-    // Sort by priority (higher priority first), maintaining registration order for equal priorities
-    const sorted = candidates.sort((a, b) => {
-      const priorityA = a.metadata.priority ?? 0;
-      const priorityB = b.metadata.priority ?? 0;
-      return priorityB - priorityA; // Higher priority comes first
-    });
-
-    const selected = sorted[0];
-    this.context.logger.debug(
-      `Selected previewer ${selected.metadata.id} (priority: ${selected.metadata.priority ?? 0}) for ${filePath}`
-    );
-
-    // Log info if multiple plugins match (helps debugging)
-    if (candidates.length > 1) {
-      this.context.logger.info(
-        `Multiple previewer plugins can handle ${filePath}: ${candidates
-          .map((c) => `${c.metadata.id} (priority: ${c.metadata.priority ?? 0})`)
-          .join(', ')} - selected highest priority`
-      );
-    }
-
-    return selected;
-  }
-
-  /**
    * Get visualizer plugin by ID
    */
   getVisualizerPlugin(pluginId: string): IVisualizationPlugin | undefined {
@@ -509,24 +282,10 @@ export class PluginManager {
   }
 
   /**
-   * Get previewer plugin by ID
-   */
-  getPreviewerPlugin(pluginId: string): IPreviewPlugin | undefined {
-    return this.previewerPlugins.get(pluginId);
-  }
-
-  /**
    * Get all registered visualizer plugins
    */
   getAllVisualizerPlugins(): IVisualizationPlugin[] {
     return Array.from(this.visualizerPlugins.values());
-  }
-
-  /**
-   * Get all registered previewer plugins
-   */
-  getAllPreviewerPlugins(): IPreviewPlugin[] {
-    return Array.from(this.previewerPlugins.values());
   }
 
   /**
@@ -539,15 +298,6 @@ export class PluginManager {
   }
 
   /**
-   * Get previewer plugins by tag
-   */
-  getPreviewerPluginsByTag(tag: string): IPreviewPlugin[] {
-    return Array.from(this.previewerPlugins.values()).filter((plugin) =>
-      plugin.metadata.tags?.includes(tag)
-    );
-  }
-
-  /**
    * Check if any visualizer plugin can handle the file
    */
   isSupportedFileForVisualization(filePath: string): boolean {
@@ -555,25 +305,13 @@ export class PluginManager {
   }
 
   /**
-   * Check if any previewer plugin can handle the file
-   */
-  isSupportedFileForPreview(filePath: string): boolean {
-    return this.findPreviewerPluginForFile(filePath) !== undefined;
-  }
-
-  /**
-   * Get list of all supported file patterns (visualizers and previewers)
+   * Get list of all supported file patterns
    */
   getSupportedFilePatterns(): string[] {
     const patterns = new Set<string>();
 
     // Collect from visualizer plugins
     this.visualizerPlugins.forEach((plugin) => {
-      plugin.metadata.filePatterns.forEach((pattern) => patterns.add(pattern));
-    });
-
-    // Collect from previewer plugins
-    this.previewerPlugins.forEach((plugin) => {
       plugin.metadata.filePatterns.forEach((pattern) => patterns.add(pattern));
     });
 
@@ -600,21 +338,14 @@ export class PluginManager {
    */
   getStatistics() {
     const stats = {
-      totalPlugins: this.visualizerPlugins.size + this.previewerPlugins.size,
+      totalPlugins: this.visualizerPlugins.size,
       visualizerPlugins: this.visualizerPlugins.size,
-      previewerPlugins: this.previewerPlugins.size,
       pluginsByAuthor: new Map<string, number>(),
       supportedPatterns: this.getSupportedFilePatterns().length,
     };
 
     // Collect from visualizer plugins
     this.visualizerPlugins.forEach((plugin) => {
-      const author = plugin.metadata.author;
-      stats.pluginsByAuthor.set(author, (stats.pluginsByAuthor.get(author) || 0) + 1);
-    });
-
-    // Collect from previewer plugins
-    this.previewerPlugins.forEach((plugin) => {
       const author = plugin.metadata.author;
       stats.pluginsByAuthor.set(author, (stats.pluginsByAuthor.get(author) || 0) + 1);
     });
@@ -645,26 +376,7 @@ export class PluginManager {
       }
     }
 
-    // Reload previewer plugins
-    const previewerIds = Array.from(this.previewerPlugins.keys());
-    const previewers = Array.from(this.previewerPlugins.values());
-
-    previewerIds.forEach((id) => this.unregisterPreviewer(id));
-
-    for (const plugin of previewers) {
-      try {
-        await this.registerPreviewer(plugin);
-      } catch (error) {
-        this.context.logger.error(
-          `Failed to reload previewer plugin ${plugin.metadata.id}:`,
-          error
-        );
-      }
-    }
-
-    this.context.logger.success(
-      `Reloaded ${this.visualizerPlugins.size} visualizer(s) and ${this.previewerPlugins.size} previewer(s)`
-    );
+    this.context.logger.success(`Reloaded ${this.visualizerPlugins.size} visualizer plugin(s)`);
   }
 
   /**
@@ -682,16 +394,6 @@ export class PluginManager {
       }
     });
     this.visualizerPlugins.clear();
-
-    // Dispose previewer plugins
-    this.previewerPlugins.forEach((plugin, id) => {
-      try {
-        plugin.dispose?.();
-      } catch (error) {
-        this.context.logger.error(`Error disposing previewer plugin ${id}:`, error);
-      }
-    });
-    this.previewerPlugins.clear();
 
     this.context.logger.info('All plugins disposed');
   }

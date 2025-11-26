@@ -83,7 +83,7 @@ The framework follows a layered architecture:
 ┌─────────────────────────────────────────┐
 │   Platform Layer (Adapters)            │
 │   - VS Code, Node.js, Browser          │
-│   - IFileSystem, ILogger, IUIRenderer  │
+│   - IFileSystem, ILogger              │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
@@ -166,7 +166,7 @@ interface IPlatformContext {
   fileSystem: IFileSystem; // File operations
   logger: ILogger; // Logging
   configStore: IConfigStore; // Configuration
-  uiRenderer: IUIRenderer; // UI display
+  // UI rendering handled directly by platform layer (not abstracted)
   platform: Platform; // 'vscode' | 'node' | 'browser'
 }
 ```

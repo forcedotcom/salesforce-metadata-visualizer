@@ -8,4 +8,3 @@
 export * from './IFileSystem';
 export * from './ILogger';
 export * from './IConfigStore';
-export * from './IUIRenderer';

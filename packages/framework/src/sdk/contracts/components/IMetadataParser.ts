@@ -24,4 +24,9 @@ export interface IMetadataParser<TData> {
    * Validate the parsed data
    */
   validate?(data: TData): ValidationResult;
+
+  /**
+   * Is the metadata file or the dependent files dirty
+   */
+  checkDirty?(filePath: string): boolean;
 }

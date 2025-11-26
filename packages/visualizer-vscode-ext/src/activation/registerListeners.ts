@@ -90,6 +90,15 @@ export function registerListeners(
     }
   });
 
+  const onDidChangeTextDocument = vscode.workspace.onDidChangeTextDocument(async (e) => {
+    const document = e.document;
+    // Pro Code Mode: Refresh side panel preview
+    // add debounce?
+    if (engine.canVisualize(document.fileName)) {
+      await engine.visualizeAndRender(document.uri, context.extensionUri);
+    }
+  });
+
   // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
@@ -119,6 +128,7 @@ export function registerListeners(
   context.subscriptions.push(
     onDidChangeActiveTextEditor,
     onWillSaveTextDocument,
+    onDidChangeTextDocument,
     onDidSaveTextDocument
   );
 }

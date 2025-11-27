@@ -13,9 +13,6 @@
  * - Shared types for plugin contracts
  * - Common utilities for plugins (XML parsing, etc.)
  *
- * No base classes - plugins implement interfaces directly for simplicity.
- * No preview contracts - visualization only.
- * Platform abstractions are provided by the framework package.
  */
 
 // SDK Contracts (minimal, visualization only)
@@ -28,9 +25,9 @@ export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
 export type { PluginContext } from './sdk/contracts/types/PluginContext';
-export type { WebviewMessage, VisualizerAction } from './sdk/contracts/core/IVisualizationPlugin';
+export type { WebviewMessage } from './sdk/contracts/core/IVisualizationPlugin';
 
-// Platform Abstractions (moved from framework to fix circular dependency)
+// Platform Abstractions
 export * from './abstractions';
 
 // Utilities

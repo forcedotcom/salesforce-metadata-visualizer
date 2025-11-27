@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IVisualizationPlugin } from '@salesforce/metadata-visualizer-core';
+import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
 

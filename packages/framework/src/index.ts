@@ -17,6 +17,3 @@
 // Export core framework classes (platform-agnostic only)
 export { PluginManager } from './core/PluginManager';
 export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
-
-// Re-export core-sdk (includes platform abstractions, contracts, and utilities)
-export * from '@salesforce/metadata-core-sdk';

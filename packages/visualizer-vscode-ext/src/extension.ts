@@ -6,7 +6,8 @@
  **/
 
 import * as vscode from 'vscode';
-import { IVisualizationPlugin, PluginManager } from '@salesforce/metadata-visualizer-core';
+import { PluginManager } from '@salesforce/metadata-visualizer-core';
+import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 
 /**
  * Metadata API for external extensions (like Einstein GPT)
@@ -32,7 +33,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   try {
     // Initialize the framework with VS Code visualization engine
-    const { engine, pluginCount } = await initializeFramework(context);
+    const { engine, pluginCount } = await initializeFramework();
 
     // Store references for use throughout extension
     visualizationEngine = engine;

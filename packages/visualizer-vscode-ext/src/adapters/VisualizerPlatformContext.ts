@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { IPlatformContext } from '@salesforce/metadata-visualizer-core';
+import { IPlatformContext } from '@salesforce/metadata-core-sdk';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
 import { VisualizerConfigStore } from './VisualizerConfigStore';

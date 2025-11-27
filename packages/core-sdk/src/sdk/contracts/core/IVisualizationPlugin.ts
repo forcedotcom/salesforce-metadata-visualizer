@@ -18,16 +18,6 @@ export interface WebviewMessage {
 }
 
 /**
- * Visualizer action configuration
- */
-export interface VisualizerAction {
-  id: string;
-  label: string;
-  icon?: string;
-  command?: string;
-}
-
-/**
  * Visualization plugin contract
  *
  * This is the main interface that all visualization plugins must implement.
@@ -96,13 +86,4 @@ export interface IVisualizationPlugin<TData = any> {
    * @returns Response data (optional)
    */
   handleMessage?(message: WebviewMessage): Promise<any>;
-
-  /**
-   * Get actions to display for this visualization
-   *
-   * Actions are displayed in the visualization UI (e.g., header buttons).
-   *
-   * @returns Array of action configurations
-   */
-  getActions?(): VisualizerAction[];
 }

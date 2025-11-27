@@ -11,9 +11,8 @@ import {
   VisualizationEngine,
   VisualizationResult,
   PluginManager,
-  IPlatformContext,
-  Logger,
 } from '@salesforce/metadata-visualizer-core';
+import { IPlatformContext, Logger } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
@@ -32,11 +31,7 @@ import { VisualizerModeFactory } from './modes';
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
 
-  constructor(
-    context: IPlatformContext,
-    pluginManager: PluginManager,
-    _extensionContext: vscode.ExtensionContext
-  ) {
+  constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
     this.logger = new Logger('VSCodeVisualizationEngine');
   }

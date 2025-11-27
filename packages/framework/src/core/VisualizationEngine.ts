@@ -5,16 +5,14 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { IPlatformContext } from '../abstractions';
-import { PluginManager } from './PluginManager';
-import * as path from 'path';
-// Import from core-sdk - using relative path to dist
-import type {
+import {
+  IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  ExternalDependencies,
   PluginContext,
-} from '../../../core-sdk/dist/index';
+} from '@salesforce/metadata-core-sdk';
+import { PluginManager } from './PluginManager';
+import * as path from 'path';
 
 /**
  * Rendered content from plugin renderer
@@ -22,8 +20,6 @@ import type {
 export interface RenderedContent {
   /** Complete HTML document from renderer.render() */
   html: string;
-  /** Optional external dependencies metadata for framework optimization */
-  externalDependencies?: ExternalDependencies;
 }
 
 /**
@@ -145,9 +141,7 @@ export class VisualizationEngine {
   /**
    * Render visualization using plugin renderer
    *
-   * Invokes renderer hooks:
-   * 1. render() - Required - returns complete HTML document
-   * 2. getExternalDependencies() - Optional - for framework optimization
+   * Invokes renderer.render() which returns complete HTML document.
    *
    * @private
    */
@@ -159,24 +153,11 @@ export class VisualizationEngine {
     const logger = this.context.logger.createChild('VisualizationEngine.render');
 
     try {
-      // 1. Render complete HTML (required hook)
       logger.debug('Rendering visualization HTML...');
       const html = await plugin.renderer.render(data, context);
 
-      // 2. Get external dependencies (optional hook - for optimization)
-      let externalDependencies: ExternalDependencies | undefined;
-      if (plugin.renderer.getExternalDependencies) {
-        logger.debug('Getting external dependencies metadata...');
-        externalDependencies = plugin.renderer.getExternalDependencies();
-      } else {
-        logger.debug(
-          'No external dependencies metadata provided, framework can parse HTML if needed'
-        );
-      }
-
       return {
         html,
-        externalDependencies,
       };
     } catch (error) {
       logger.error('Error rendering visualization:', error);
@@ -203,6 +184,7 @@ export class VisualizationEngine {
     return {
       filePath,
       fileName: path.basename(filePath),
+      logger: this.context.logger,
       config,
       platformData,
     };

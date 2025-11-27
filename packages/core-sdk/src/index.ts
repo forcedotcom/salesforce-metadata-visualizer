@@ -28,8 +28,10 @@ export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
 export type { PluginContext } from './sdk/contracts/types/PluginContext';
-export type { ExternalDependencies } from './sdk/contracts/types/ExternalDependencies';
 export type { WebviewMessage, VisualizerAction } from './sdk/contracts/core/IVisualizationPlugin';
+
+// Platform Abstractions (moved from framework to fix circular dependency)
+export * from './abstractions';
 
 // Utilities
 export { SalesforceXMLParser } from './utils/xmlParser';

@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-export * from './PlatformType';
-export * from './Result';
-export * from './FileMetadata';
-export * from './ConfigValue';
+export * from './IConfigStore';
+export * from './IFileSystem';
+export * from './ILogger';

@@ -9,9 +9,6 @@ This package provides the foundational contracts used by visualization plugins. 
 - ✅ Plugin contracts (visualization only)
 - ✅ Shared types for plugin contracts
 - ✅ Common utilities (XML parsing, logging)
-- ❌ No base classes (plugins implement interfaces directly)
-- ❌ No preview contracts (visualization only)
-- ❌ No platform abstractions (provided by framework package)
 
 ## Installation
 
@@ -70,7 +67,6 @@ Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`, `IConfigSto
 - `PluginMetadata` - Plugin metadata structure
 - `PluginContext` - Context passed to renderers
 - `ValidationResult` - Validation result structure
-- `ExternalDependencies` - External dependency metadata
 - `WebviewMessage` - Webview message type
 - `VisualizerAction` - Visualizer action configuration
 

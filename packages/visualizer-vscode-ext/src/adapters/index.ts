@@ -16,7 +16,6 @@
 export * from './VisualizerFileSystem';
 export * from './VisualizerLogger';
 export * from './VisualizerConfigStore';
-export * from './VisualizerPluginProvider';
 
 // Export platform context
 export * from './VisualizerPlatformContext';

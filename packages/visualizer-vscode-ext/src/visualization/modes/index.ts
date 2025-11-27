@@ -11,7 +11,7 @@
  * Exports all mode-related components for the Salesforce Metadata Visualizer Framework.
  *
  * Structure:
- * - contracts/: Core interfaces (IVisualizerMode, ChromeOptions)
+ * - contracts/: Core interfaces (IVisualizerMode)
  * - implementations/: Mode implementations (ProCodeVisualizerMode, EasyVisualizerMode)
  * - factory/: Mode factory for registry and lookup
  *
@@ -20,7 +20,6 @@
 
 // Contracts
 export * from './contracts/IVisualizerMode';
-export * from './contracts/ChromeOptions';
 
 // Factory
 export * from './factory/VisualizerModeFactory';

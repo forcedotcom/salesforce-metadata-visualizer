@@ -4,15 +4,14 @@
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
-import { IPlatformContext } from '../abstractions';
-import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { IPlatformContext, IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { getAllVisualizers } from 'salesforce-metadata-plugins-visualizer';
 
 /**
  * Manages plugin lifecycle and registry
  * Responsible for loading, initializing, and managing visualization plugins
  *
- * Now platform-agnostic - works with any platform context (VS Code, Node, Browser)
+ * It is platform agnostic, works with any platform context (VS Code, Node, Browser)
  */
 export class PluginManager {
   // Registry for visualization plugins
@@ -26,19 +25,16 @@ export class PluginManager {
   }
 
   /**
-   * Load plugins from platform provider
+   * Load plugins from plugin package
    *
    * Framework is responsible for:
-   * - Getting plugins from platform provider
+   * - Getting plugins from plugin package
    * - Validating plugin structure
    * - Checking if plugins are enabled in config
    * - Initializing plugins with context
-   * - Registering plugins in separate registries
+   * - Registering plugins in registry
    * - Error handling and logging
    * - Lifecycle management
-   *
-   * Platform is responsible for:
-   * - (Phase 1: Framework loads plugins directly from plugin package)
    *
    * @returns Number of successfully loaded plugins
    */
@@ -275,26 +271,10 @@ export class PluginManager {
   }
 
   /**
-   * Get visualizer plugin by ID
-   */
-  getVisualizerPlugin(pluginId: string): IVisualizationPlugin | undefined {
-    return this.visualizerPlugins.get(pluginId);
-  }
-
-  /**
    * Get all registered visualizer plugins
    */
   getAllVisualizerPlugins(): IVisualizationPlugin[] {
     return Array.from(this.visualizerPlugins.values());
-  }
-
-  /**
-   * Get visualizer plugins by tag
-   */
-  getVisualizerPluginsByTag(tag: string): IVisualizationPlugin[] {
-    return Array.from(this.visualizerPlugins.values()).filter((plugin) =>
-      plugin.metadata.tags?.includes(tag)
-    );
   }
 
   /**
@@ -334,26 +314,6 @@ export class PluginManager {
   }
 
   /**
-   * Get plugin statistics
-   */
-  getStatistics() {
-    const stats = {
-      totalPlugins: this.visualizerPlugins.size,
-      visualizerPlugins: this.visualizerPlugins.size,
-      pluginsByAuthor: new Map<string, number>(),
-      supportedPatterns: this.getSupportedFilePatterns().length,
-    };
-
-    // Collect from visualizer plugins
-    this.visualizerPlugins.forEach((plugin) => {
-      const author = plugin.metadata.author;
-      stats.pluginsByAuthor.set(author, (stats.pluginsByAuthor.get(author) || 0) + 1);
-    });
-
-    return stats;
-  }
-
-  /**
    * Reload all plugins
    */
   async reloadAll(): Promise<void> {
@@ -377,24 +337,5 @@ export class PluginManager {
     }
 
     this.context.logger.success(`Reloaded ${this.visualizerPlugins.size} visualizer plugin(s)`);
-  }
-
-  /**
-   * Dispose all plugins
-   */
-  dispose(): void {
-    this.context.logger.info('Disposing all plugins...');
-
-    // Dispose visualizer plugins
-    this.visualizerPlugins.forEach((plugin, id) => {
-      try {
-        plugin.dispose?.();
-      } catch (error) {
-        this.context.logger.error(`Error disposing visualizer plugin ${id}:`, error);
-      }
-    });
-    this.visualizerPlugins.clear();
-
-    this.context.logger.info('All plugins disposed');
   }
 }

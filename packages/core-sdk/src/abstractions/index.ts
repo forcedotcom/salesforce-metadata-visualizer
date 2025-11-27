@@ -8,22 +8,15 @@
 /**
  * Platform Abstractions
  *
- * This module provides platform-agnostic interfaces that allow the framework
+ * This module provides platform-agnostic interfaces that allow plugins and framework
  * to work across different platforms (VS Code, Node.js, Browser) without
  * coupling to any specific platform APIs.
- *
- * Structure:
- * - core/ - Core platform context interface
- * - services/ - Platform service interfaces (FileSystem, Logger, Config, UI)
- * - types/ - Shared types
- *
- * Note: Plugin providers are no longer needed - framework loads plugins directly.
  */
 
-// Core context
+// Core platform context
 export * from './core';
 
-// Platform services
+// Platform service interfaces
 export * from './services';
 
 // Shared types

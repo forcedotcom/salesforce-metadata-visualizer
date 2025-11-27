@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer-core';
+import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
@@ -34,8 +34,7 @@ export async function initializeFramework(
   const pluginManager = new PluginManager(platformContext);
   const engine = new VSCodeVisualizationEngine(platformContext, pluginManager, context);
 
-  // 3. Framework loads plugins via platform provider
-  //    Platform provides: plugin instances (VisualizerPluginProvider.getPlugins())
+  // 3. Framework loads plugins directly from plugin package
   //    Framework handles: validation, initialization, registration, error handling
   const pluginCount = await pluginManager.loadPlugins();
 

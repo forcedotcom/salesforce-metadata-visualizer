@@ -87,8 +87,7 @@
   },
   "dependencies": {
     "handlebars": "^4.7.8",
-    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/packages/visualizer",
-    "salesforce-metadata-visualizer-core": "file:../framework"
+    "@salesforce/metadata-visualizer-core": "file:../framework"
   },
   "contributes": {
     "commands": [
@@ -103,13 +102,13 @@
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.refreshPreview",
-        "title": "Refresh Metadata Preview",
+        "command": "salesforce-metadata.refreshVisualizer",
+        "title": "Refresh Metadata Visualizer",
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.closePreview",
-        "title": "Close Metadata Preview",
+        "command": "salesforce-metadata.closeVisualizerPanel",
+        "title": "Close Metadata Visualizer Panel",
         "category": "Salesforce"
       },
       {

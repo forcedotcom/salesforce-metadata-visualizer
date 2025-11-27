@@ -5,6 +5,8 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { ILogger } from '../../../abstractions/services/ILogger';
+
 /**
  * Platform-agnostic context provided to plugins during rendering
  */
@@ -14,6 +16,9 @@ export interface PluginContext {
 
   /** File name (without path) */
   fileName: string;
+
+  /** Logger instance */
+  logger: ILogger;
 
   /** Workspace configuration (generic key-value pairs) */
   config: Record<string, any>;

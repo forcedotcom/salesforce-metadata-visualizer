@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IVisualizationPlugin, PluginManager } from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin, PluginManager } from '@salesforce/metadata-visualizer-core';
 
 /**
  * Metadata API for external extensions (like Einstein GPT)
@@ -42,11 +42,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // In Pro Code mode, it opens files as text with preview:false for permanent tabs
     // In Easy Mode, it can show custom editor UI
     if (!genericEditorDisposable) {
-      const provider = new VisualizationModeResolver(
-        pluginManager,
-        visualizationEngine,
-        context.extensionUri
-      );
+      const provider = new VisualizationModeResolver(visualizationEngine, context.extensionUri);
       genericEditorDisposable = vscode.window.registerCustomEditorProvider(
         'salesforce.metadataEditor',
         provider,

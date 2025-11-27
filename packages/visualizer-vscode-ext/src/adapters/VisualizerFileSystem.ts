@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { IFileSystem, Result, FileMetadata } from 'salesforce-metadata-visualizer-core';
+import { IFileSystem, Result, FileMetadata } from '@salesforce/metadata-visualizer-core';
 
 /**
  * VS Code implementation of IFileSystem

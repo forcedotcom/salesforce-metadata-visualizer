@@ -1,5 +1,5 @@
 {
-  "name": "salesforce-metadata-visualizer-core",
+  "name": "@salesforce/metadata-visualizer-core",
   "version": "1.0.0",
   "description": "Platform agnostic framework for visualizing Salesforce metadata with extensible plugin system",
   "main": "./dist/index.js",
@@ -18,13 +18,8 @@
     "salesforce",
     "metadata",
     "visualizer",
-    "erd",
-    "flow",
     "diagram",
-    "sfdx",
-    "framework",
-    "sdk",
-    "platform-agnostic"
+    "sfdx"
   ],
   "engines": {
     "node": ">=18.0.0"
@@ -80,6 +75,5 @@
     "salesforce-metadata-plugins-visualizer": "file:../../salesforce-metadata-plugins/packages/visualizer",
     "fast-xml-parser": "^5.0.0",
     "glob": "^11.0.0"
-  },
-  "peerDependencies": {}
+  }
 }

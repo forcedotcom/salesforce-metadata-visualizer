@@ -13,33 +13,31 @@ import {
   PluginManager,
   IPlatformContext,
   Logger,
-} from 'salesforce-metadata-visualizer-core';
+} from '@salesforce/metadata-visualizer-core';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
 
 /**
- * VS Code-specific visualization engine
+ * VS Code specific visualization engine
  * Extends base VisualizationEngine with VS Code display capabilities
  *
  * Responsibilities:
  * - Delegates complete visualization lifecycle (parsing, validation, rendering) to base VisualizationEngine
- * - Handles VS Code-specific display (webviews, panels)
+ * - Handles VS Code specific display (webviews, panels)
  * - Manages WebviewHost lifecycle
  * - Handles webview messaging
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
-  private extensionContext: vscode.ExtensionContext;
   private logger: Logger;
 
   constructor(
     context: IPlatformContext,
     pluginManager: PluginManager,
-    extensionContext: vscode.ExtensionContext
+    _extensionContext: vscode.ExtensionContext
   ) {
     super(context, pluginManager);
-    this.extensionContext = extensionContext;
     this.logger = new Logger('VSCodeVisualizationEngine');
   }
 
@@ -48,7 +46,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    *
    * This is the main entry point for VS Code visualization.
    * Framework handles parsing, validation, and rendering.
-   * Platform layer only handles display.
+   * This layer only handles display.
    *
    * @param documentUri URI of the document to visualize
    * @param extensionUri URI of the extension
@@ -70,10 +68,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Create or wrap WebviewHost based on whether we have an existing panel
     let host: WebviewHost;
     if (existingPanel) {
-      // Wrap the existing panel (typically for custom editors in Easy Mode)
       host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
     } else {
-      // Create or show new webview host with mode-specific settings
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const viewColumn = modeImpl.getViewColumn();
       const panelOptions = modeImpl.getPanelOptions();
@@ -82,14 +78,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     try {
-      // Framework handles everything: parsing, validation, and rendering
       this.logger.debug(
         'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
       );
       const result = await super.visualize(filePath);
 
       // Platform layer only handles display
-      await this.displayVisualization(result, extensionUri, mode, host);
+      await this.displayVisualization(result, host);
 
       this.logger.success('Visualization displayed successfully');
     } catch (error) {
@@ -109,14 +104,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * - <head> with stylesheets, meta tags
    * - <body> with visualization content
    * - <script> tags for JavaScript
-   * - All external dependencies
    *
    * @private
    */
   private async displayVisualization(
     result: VisualizationResult,
-    extensionUri: vscode.Uri,
-    mode: VisualizationMode,
     host: WebviewHost
   ): Promise<void> {
     const { plugin, rendered, validation, filePath } = result;
@@ -134,14 +126,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
     if (validation && validation.warnings && validation.warnings.length > 0) {
       this.logger.debug('Validation warnings:', validation.warnings);
-    }
-
-    // Framework already rendered complete HTML, platform just displays it
-    // Platform can optionally optimize dependencies if metadata provided
-    if (rendered.externalDependencies) {
-      this.logger.debug('External dependencies metadata available for optimization');
-      // Framework can deduplicate, add preconnects, optimize loading order
-      // For now, just use the HTML as-is
     }
 
     // Display rendered HTML (framework already handled all rendering)
@@ -196,9 +180,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Refresh preview for current active file
+   * Refresh visualizer for current active file
    */
-  async refreshPreview(extensionUri: vscode.Uri): Promise<void> {
+  async refreshVisualizer(extensionUri: vscode.Uri): Promise<void> {
     const activeEditor = VSCodeHelpers.getActiveEditor();
     if (activeEditor && this.canVisualize(activeEditor.document.fileName)) {
       await this.visualizeAndRender(activeEditor.document.uri, extensionUri);
@@ -206,9 +190,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Close preview panel
+   * Close visualizer panel
    */
-  closePreview(): void {
+  closeVisualizerPanel(): void {
     const host = WebviewHost.currentPanel;
     if (host) {
       host.dispose();

@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { ILogger, LogLevel } from 'salesforce-metadata-visualizer-core';
+import { ILogger, LogLevel } from '@salesforce/metadata-visualizer-core';
 
 /**
  * VS Code implementation of ILogger using OutputChannel

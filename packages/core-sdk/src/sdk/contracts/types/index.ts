@@ -8,4 +8,3 @@
 export * from './PluginMetadata';
 export * from './ValidationResult';
 export * from './PluginContext';
-export * from './ExternalDependencies';

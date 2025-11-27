@@ -14,6 +14,7 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces",
+    "build:core-sdk": "npm run build --workspace=packages/core-sdk",
     "build:framework": "npm run build --workspace=packages/framework",
     "build:visualizer": "npm run build --workspace=packages/visualizer-vscode-ext",
     "watch": "npm run watch --workspaces --if-present",
@@ -32,6 +33,7 @@
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
   },
   "devDependencies": {
+    "@salesforce/metadata-plugins-visualizer": "file:../salesforce-metadata-plugins/packages/visualizer",
     "@vscode/vsce": "^3.6.2",
     "eslint": "^9.15.0",
     "husky": "^9.1.7",

@@ -5,10 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
-import * as Handlebars from 'handlebars';
-import templateSource from '../templates/easyMode.hbs?raw';
 import { IVisualizerMode } from '../contracts/IVisualizerMode';
-import { ChromeOptions } from '../contracts/ChromeOptions';
 
 /**
  * EASY_MODE implementation
@@ -18,55 +15,10 @@ import { ChromeOptions } from '../contracts/ChromeOptions';
  * ViewColumn: Active (replaces editor)
  *
  * Characteristics:
- * - Rich header with file info
- * - Full toolbar with visual editing controls
- * - Footer with action buttons
  * - Retains state for editing workflow
  * - Spacious layout with centered content
- *
  */
 export class EasyVisualizerMode implements IVisualizerMode {
-  applyChrome(pluginHTML: string, options: ChromeOptions): string {
-    const {
-      theme,
-      pluginName,
-      filePath,
-      enableModeToggle,
-      customCss,
-      customScripts,
-      actions,
-      externalDependencies,
-    } = options;
-
-    // Filter actions for easyMode
-    const headerActions =
-      actions?.headerActions?.filter(
-        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
-      ) || [];
-    const footerActions =
-      actions?.footerActions?.filter(
-        (action) => !action.visibleInModes || action.visibleInModes.includes('easyMode')
-      ) || [];
-
-    const template = Handlebars.compile(templateSource);
-    return template({
-      theme,
-      pluginName,
-      filePath,
-      enableModeToggle,
-      customCss,
-      customScripts,
-      pluginHTML,
-      headerActions,
-      footerActions,
-      externalDependencies: externalDependencies || {
-        preconnects: [],
-        stylesheets: [],
-        scripts: [],
-      },
-    });
-  }
-
   getViewColumn(): vscode.ViewColumn {
     return vscode.ViewColumn.Active; // Replace editor
   }

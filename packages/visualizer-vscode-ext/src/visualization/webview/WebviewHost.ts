@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
-import { Logger } from 'salesforce-metadata-visualizer-core';
+import { Logger } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { ErrorTemplate } from './templates/ErrorTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';

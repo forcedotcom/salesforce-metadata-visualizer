@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer-core';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 
@@ -15,16 +14,10 @@ import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
  * - Pro Code: Opens as text editor with side panel visualization
  */
 export class VisualizationModeResolver implements vscode.CustomTextEditorProvider {
-  private pluginManager: PluginManager;
   private engine: VSCodeVisualizationEngine;
   private extensionUri: vscode.Uri;
 
-  constructor(
-    pluginManager: PluginManager,
-    engine: VSCodeVisualizationEngine,
-    extensionUri: vscode.Uri
-  ) {
-    this.pluginManager = pluginManager;
+  constructor(engine: VSCodeVisualizationEngine, extensionUri: vscode.Uri) {
     this.engine = engine;
     this.extensionUri = extensionUri;
   }
@@ -36,7 +29,7 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
   ): Promise<void> {
     const mode = this.getMode();
 
-    // Pro Code Mode: Let file open as text, dispose this custom editor, PreviewManager will show side panel
+    // Pro Code Mode: Let file open as text, dispose this custom editor, visualizer will show side panel
     if (mode === VisualizationMode.PRO_CODE) {
       await this.openAsTextEditor(document, webviewPanel);
       return;
@@ -60,11 +53,8 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
   }
 
   private getMode(): VisualizationMode {
-    const config = vscode.workspace.getConfiguration(undefined, null);
-    const mode = config.get<string>(
-      'salesforce-metadata-visualizer.mode',
-      VisualizationMode.PRO_CODE
-    );
+    const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
     return mode === VisualizationMode.EASY_MODE
       ? VisualizationMode.EASY_MODE
       : VisualizationMode.PRO_CODE;
@@ -86,11 +76,10 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
         webviewPanel.dispose();
       }, 100);
     } catch (error) {
-      console.error('[VisualizationModeResolver] Failed to open as text editor:', error);
-      webviewPanel.dispose(); // Dispose on error
-      vscode.window.showErrorMessage(
-        `Failed to open file in text editor: ${error instanceof Error ? error.message : String(error)}`
-      );
+      webviewPanel.dispose();
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error('[VisualizationModeResolver] Failed to open as text editor:', errorMsg);
+      vscode.window.showErrorMessage(`Failed to open file in text editor: ${errorMsg}`);
     }
   }
 
@@ -119,11 +108,10 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
         vscode.commands.executeCommand('salesforce-metadata.showVisualizer');
       }, 200);
     } catch (error) {
-      console.error('[VisualizationModeResolver] Failed to open with visualization:', error);
       webviewPanel.dispose();
-      vscode.window.showErrorMessage(
-        `Failed to open file with visualization: ${error instanceof Error ? error.message : String(error)}`
-      );
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error('[VisualizationModeResolver] Failed to open with visualization:', errorMsg);
+      vscode.window.showErrorMessage(`Failed to open file with visualization: ${errorMsg}`);
     }
   }
 }

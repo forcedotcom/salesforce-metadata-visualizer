@@ -17,6 +17,7 @@
   },
   "files": [],
   "references": [
+    { "path": "./packages/core-sdk" },
     { "path": "./packages/framework" },
     { "path": "./packages/visualizer-vscode-ext" }
   ],

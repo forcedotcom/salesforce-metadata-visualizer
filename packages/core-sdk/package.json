@@ -1,0 +1,33 @@
+{
+  "name": "@salesforce/metadata-core-sdk",
+  "version": "1.0.0",
+  "description": "Core SDK with shared contracts and platform abstractions for visualization plugins",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "author": "Salesforce",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
+  },
+  "scripts": {
+    "build": "npm run clean && tsc",
+    "clean": "rm -rf dist",
+    "test": "echo \"No tests yet for core-sdk\" && exit 0",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "@types/node": "^20.0.0"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

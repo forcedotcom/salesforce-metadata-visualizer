@@ -77,4 +77,51 @@ export class VSCodeHelpers {
     const document = await vscode.workspace.openTextDocument(uri);
     return await vscode.window.showTextDocument(document, viewColumn);
   }
+
+  /**
+   * Get the appropriate ViewColumn for the visualizer webview
+   * - Reuse the rightmost column if it is empty or contains ONLY visualizer webviews.
+   * - Create a new column to the right if the rightmost column contains any other tabs.
+   *
+   * This implementation dynamically checks the existing tab groups and their content types
+   * without relying on hardcoded index mappings.
+   *
+   * @param visualizerViewType The viewType identifier for the visualizer webview
+   */
+  static getViewColumnForVisualizer(visualizerViewType: string): vscode.ViewColumn {
+    const tabGroups = vscode.window.tabGroups.all;
+
+    // If no groups exist, start at Column 1
+    if (tabGroups.length === 0) {
+      return vscode.ViewColumn.One;
+    }
+
+    // Sort groups by their viewColumn to ensure we find the true rightmost group
+    // (vscode.window.tabGroups.all is usually sorted, but explicit sorting is safer)
+    const sortedGroups = [...tabGroups].sort((a, b) => {
+      return (a.viewColumn || 0) - (b.viewColumn || 0);
+    });
+
+    const rightmostGroup = sortedGroups[sortedGroups.length - 1];
+    const rightmostViewColumn = rightmostGroup.viewColumn || vscode.ViewColumn.One;
+
+    // Check if the rightmost group contains any tabs that are NOT our visualizer
+    const hasNonVisualizerTabs = rightmostGroup.tabs.some((tab) => {
+      // If it's a webview, check if the viewType matches ours
+      if (tab.input instanceof vscode.TabInputWebview) {
+        return tab.input.viewType !== visualizerViewType;
+      }
+      // Any other tab type (TextEditor, CustomEditor, etc.) is considered "non-visualizer"
+      return true;
+    });
+
+    if (hasNonVisualizerTabs) {
+      // If there are other tabs, we must not disturb them. Open in a NEW column to the right.
+      // Passing (currentColumn + 1) instructs VS Code to create a new column adjacent to it.
+      return (rightmostViewColumn + 1) as vscode.ViewColumn;
+    }
+
+    // If the group is empty or only contains our visualizer, reuse it.
+    return rightmostViewColumn;
+  }
 }

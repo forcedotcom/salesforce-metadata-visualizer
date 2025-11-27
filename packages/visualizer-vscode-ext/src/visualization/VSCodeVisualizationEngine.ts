@@ -76,9 +76,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     } else {
       // Create or show new webview host with mode-specific settings
       const modeImpl = VisualizerModeFactory.getMode(mode);
-      const viewColumn = modeImpl.getViewColumn();
       const panelOptions = modeImpl.getPanelOptions();
-      host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
+      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
       host.showLoading();
     }
 
@@ -208,7 +207,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Show in host
     this.logger.debug('Showing visualization in webview host...');
-    host.showContent(plugin.metadata.id, completeHTML);
+    host.showContent(completeHTML);
 
     // Setup message handler for webview messages
     host.onDidReceiveMessage(async (message) => {

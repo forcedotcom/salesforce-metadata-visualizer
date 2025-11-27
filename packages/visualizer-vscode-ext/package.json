@@ -133,10 +133,18 @@
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.openAsText",
-        "title": "Open as Text Editor",
+        "command": "salesforce-metadata.visualise",
+        "title": "Visualise",
+        "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.visualiseFullScreen",
+        "title": "Maximize Group",
         "category": "Salesforce",
-        "icon": "$(go-to-file)"
+        "icon": {
+          "light": "assets/visualization-fullscreen-icon.svg",
+          "dark": "assets/visualization-fullscreen-icon_dark.svg"
+        }
       }
     ],
     "customEditors": [
@@ -152,11 +160,20 @@
       }
     ],
     "menus": {
+      "commandPalette": [{
+        "command": "salesforce-metadata.visualiseFullScreen",
+        "when": "false"
+      }],
       "editor/title": [
         {
-          "command": "salesforce-metadata.openAsText",
-          "when": "activeCustomEditorId == salesforce.metadataEditor",
-          "group": "navigation@100"
+          "command": "salesforce-metadata.visualise",
+          "group": "navigation@1",
+          "when": "salesforceMetadataVisualizer.showVisualizationButton"
+        },
+        {
+          "command": "salesforce-metadata.visualiseFullScreen",
+          "group": "navigation@-10",
+          "when": "salesforceMetadataVisualizer.webviewActive && !editorPartMaximizedEditorGroup"
         }
       ],
       "editor/context": [
@@ -196,6 +213,12 @@
             "*"
           ],
           "description": "List of enabled plugin IDs. Use ['*'] to enable all plugins."
+        },
+        "salesforce-metadata-visualizer.autoLoadVisualization": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Automatically load visualization when switching to visualizable files. When disabled, visualization only opens on explicit button click."
         }
       }
     }

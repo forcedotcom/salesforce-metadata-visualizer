@@ -101,12 +101,6 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
       setTimeout(() => {
         webviewPanel.dispose();
       }, 100);
-
-      // Trigger side panel visualization via command
-      // This ensures Pro Code mode behavior (text + side panel) as fallback
-      setTimeout(() => {
-        vscode.commands.executeCommand('salesforce-metadata.showVisualizer');
-      }, 200);
     } catch (error) {
       webviewPanel.dispose();
       const errorMsg = error instanceof Error ? error.message : String(error);

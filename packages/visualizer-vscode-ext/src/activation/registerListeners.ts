@@ -35,10 +35,7 @@ export function registerListeners(
    * Update context variable based on file visualization capability
    * Bascially checks if the active file opened has a registered visualization, if so returns true via engine.canVisualize
    */
-  async function updateShowVisualizationButtonContextVariable(
-    filePath: string | undefined
-  ): Promise<void> {
-    const canVisualize = filePath ? engine.canVisualize(filePath) : false;
+  async function setShowVisualizationBtnContext(canVisualize: boolean): Promise<void> {
     await vscode.commands.executeCommand(
       'setContext',
       'salesforceMetadataVisualizer.showVisualizationButton',
@@ -55,14 +52,14 @@ export function registerListeners(
       }
 
       if (!editor) {
-        await updateShowVisualizationButtonContextVariable(undefined);
+        await setShowVisualizationBtnContext(false);
         return;
       }
 
       const filePath = editor.document.fileName;
 
       // Update context variable based on file visualization capability
-      await updateShowVisualizationButtonContextVariable(filePath);
+      await setShowVisualizationBtnContext(engine.canVisualize(filePath));
 
       // Skip if we just processed this file (prevent duplicate renders)
       if (filePath === lastProcessedFile) {
@@ -113,9 +110,9 @@ export function registerListeners(
   // Initialize context variable on startup
   const activeEditor = vscode.window.activeTextEditor;
   if (activeEditor) {
-    updateShowVisualizationButtonContextVariable(activeEditor.document.fileName);
+    setShowVisualizationBtnContext(engine.canVisualize(activeEditor.document.fileName));
   } else {
-    updateShowVisualizationButtonContextVariable(undefined);
+    setShowVisualizationBtnContext(false);
   }
 
   context.subscriptions.push(onDidChangeActiveTextEditor, onDidSaveTextDocument);

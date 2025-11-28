@@ -21,7 +21,7 @@ export function registerCommands(
 ): void {
   // Visualize command - mode-agnostic, opens in rightmost column
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.visualize', async () => {
+    vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
       const activeEditor = vscode.window.activeTextEditor;
       if (!activeEditor) {
         // No active editor, do nothing. Ideally this should not happen as the command should be shown only if there is an active editor

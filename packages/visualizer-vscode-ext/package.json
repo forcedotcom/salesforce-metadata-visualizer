@@ -127,7 +127,7 @@
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.visualize",
+        "command": "salesforce-metadata.showVisualizer",
         "title": "Visualize",
         "category": "Salesforce"
       },
@@ -160,7 +160,7 @@
       }],
       "editor/title": [
         {
-          "command": "salesforce-metadata.visualize",
+          "command": "salesforce-metadata.showVisualizer",
           "group": "navigation@1",
           "when": "salesforceMetadataVisualizer.showVisualizationButton"
         },

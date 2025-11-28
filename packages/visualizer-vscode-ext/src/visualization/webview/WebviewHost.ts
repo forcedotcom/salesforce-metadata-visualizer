@@ -32,18 +32,52 @@ export class WebviewHost {
     // Handle panel disposal
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
 
+    // Update context variable when panel visibility changes
+    this.panel.onDidChangeViewState(
+      (e) => {
+        vscode.commands.executeCommand(
+          'setContext',
+          'salesforceMetadataVisualizer.webviewActive',
+          e.webviewPanel.active
+        );
+      },
+      null,
+      this.disposables
+    );
+
+    // Set initial context state
+    vscode.commands.executeCommand(
+      'setContext',
+      'salesforceMetadataVisualizer.webviewActive',
+      panel.active
+    );
+
     this.logger.info('WebviewHost created');
   }
 
   /**
    * Create or get existing webview host (singleton - reuses same panel)
+   * Opens in rightmost column by default, or creates a new column if rightmost has non-visualizer tabs
    */
   public static createOrShow(
     extensionUri: vscode.Uri,
     _filePath: string,
-    viewColumn: vscode.ViewColumn = vscode.ViewColumn.Beside,
     panelOptions?: vscode.WebviewPanelOptions
   ): WebviewHost {
+    // Setting higher value so that always forces tab to be opened to the right (99th column in this case)
+    // Unless someone crazier enough to open 99 columns and work with it.
+    let viewColumn = 99 as vscode.ViewColumn;
+
+    // Check if the rightmost column is empty and use it if available
+    const allGroups = vscode.window.tabGroups.all;
+    if (allGroups.length > 0) {
+      const sortedGroups = [...allGroups].sort((a, b) => a.viewColumn - b.viewColumn);
+      const rightMostGroup = sortedGroups[sortedGroups.length - 1];
+      if (rightMostGroup.tabs.length === 0) {
+        viewColumn = rightMostGroup.viewColumn;
+      }
+    }
+
     // If we already have a panel, reveal it and reuse it
     if (WebviewHost.currentInstance) {
       WebviewHost.currentInstance.panel.reveal(viewColumn, true);
@@ -53,7 +87,7 @@ export class WebviewHost {
     // Create new panel with specified view column
     const panel = vscode.window.createWebviewPanel(
       'salesforceVisualizer',
-      '🔷 Metadata Visualizer',
+      'Visualization',
       { viewColumn, preserveFocus: true },
       {
         enableScripts: true,
@@ -62,7 +96,10 @@ export class WebviewHost {
         ...panelOptions,
       }
     );
-
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(extensionUri, 'assets', 'visualization-tab-icon.svg'),
+      dark: vscode.Uri.joinPath(extensionUri, 'assets', 'visualization-tab-icon.svg'),
+    };
     WebviewHost.currentInstance = new WebviewHost(panel);
     return WebviewHost.currentInstance;
   }
@@ -97,10 +134,8 @@ export class WebviewHost {
   /**
    * Show HTML content from a plugin
    */
-  public showContent(pluginId: string, html: string): void {
-    this.logger.debug(`Showing content for plugin: ${pluginId}`);
+  public showContent(html: string): void {
     this.panel.webview.html = html;
-    this.panel.title = `🔷 ${pluginId}`;
   }
 
   /**
@@ -162,6 +197,13 @@ export class WebviewHost {
    */
   public dispose(): void {
     WebviewHost.currentInstance = undefined;
+
+    // Clear context variable
+    vscode.commands.executeCommand(
+      'setContext',
+      'salesforceMetadataVisualizer.webviewActive',
+      false
+    );
 
     // Dispose all subscriptions
     this.panel.dispose();

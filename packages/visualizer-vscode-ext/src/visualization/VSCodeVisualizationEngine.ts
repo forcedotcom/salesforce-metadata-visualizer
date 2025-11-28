@@ -66,9 +66,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
     } else {
       const modeImpl = VisualizerModeFactory.getMode(mode);
-      const viewColumn = modeImpl.getViewColumn();
       const panelOptions = modeImpl.getPanelOptions();
-      host = WebviewHost.createOrShow(extensionUri, filePath, viewColumn, panelOptions);
+      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
       host.showLoading();
     }
 
@@ -125,7 +124,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Display rendered HTML (framework already handled all rendering)
     this.logger.debug('Displaying rendered HTML in webview...');
-    host.showContent(plugin.metadata.id, rendered.html);
+    host.showContent(rendered.html);
 
     // Setup message handler for webview messages (platform-specific routing)
     host.onDidReceiveMessage(async (message) => {

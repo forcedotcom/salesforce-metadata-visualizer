@@ -42,6 +42,35 @@ export function registerCommands(
     })
   );
 
+  // Visualize command - mode-agnostic, opens in rightmost column
+  context.subscriptions.push(
+    vscode.commands.registerCommand('salesforce-metadata.visualize', async () => {
+      const activeEditor = vscode.window.activeTextEditor;
+      if (!activeEditor) {
+        // No active editor, do nothing. Ideally this should not happen as the command should be shown only if there is an active editor
+        return;
+      }
+
+      const filePath = activeEditor.document.fileName;
+      if (!engine.canVisualize(filePath)) {
+        // No active editor, do nothing. Ideally this should not happen as the command should be shown only if there is an active editor
+        return;
+      }
+
+      // Visualize and render the active file in the rightmost column
+      await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri);
+    })
+  );
+
+  // Maximize visualizer
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('salesforce-metadata.visualizeFullScreen', () => {
+      // This command is the key: it uses the built-in command.
+      vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+    })
+  );
+
   // List plugins
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.listPlugins', () => {

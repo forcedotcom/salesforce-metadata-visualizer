@@ -7,7 +7,6 @@
 
 import * as vscode from 'vscode';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
-import { VisualizationMode } from '../types/VisualizationMode';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -25,15 +24,28 @@ export function registerListeners(
   engine: VSCodeVisualizationEngine
 ): void {
   /**
-   * Check if we're in Easy Mode
+   * Check if autoLoadVisualization is enabled
    */
-  function isEasyMode(): boolean {
+  function isAutoLoadEnabled(): boolean {
     const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
-    return mode === VisualizationMode.EASY_MODE;
+    return config.get<boolean>('autoLoadVisualization', false);
   }
 
-  // Auto-show preview when switching to supported files
+  /**
+   * Update context variable based on file visualization capability
+   */
+  async function updateShowVisualizationButtonContextVariable(
+    filePath: string | undefined
+  ): Promise<void> {
+    const canVisualize = filePath ? engine.canVisualize(filePath) : false;
+    await vscode.commands.executeCommand(
+      'setContext',
+      'salesforceMetadataVisualizer.showVisualizationButton',
+      canVisualize
+    );
+  }
+
+  // Update context variable when active editor changes
   const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(
     async (editor: vscode.TextEditor | undefined) => {
       // Clear any pending debounce
@@ -42,19 +54,23 @@ export function registerListeners(
       }
 
       if (!editor) {
+        await updateShowVisualizationButtonContextVariable(undefined);
         return;
       }
 
       const filePath = editor.document.fileName;
+
+      // Update context variable based on file visualization capability
+      await updateShowVisualizationButtonContextVariable(filePath);
 
       // Skip if we just processed this file (prevent duplicate renders)
       if (filePath === lastProcessedFile) {
         return;
       }
 
-      // In Easy Mode, custom editor handles visualization - don't show side panel
-      if (isEasyMode() && engine.canVisualize(filePath)) {
-        lastProcessedFile = filePath;
+      // Only auto-load if autoLoadVisualization is enabled
+      if (!isAutoLoadEnabled()) {
+        lastProcessedFile = undefined;
         return;
       }
 
@@ -64,16 +80,21 @@ export function registerListeners(
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
           await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
-        }, 50); // 150ms debounce
+        }, 50);
       } else {
         lastProcessedFile = undefined;
       }
     }
   );
 
-  // Refresh visualizer when files are saved
+  // Refresh preview when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      // Only auto-refresh if autoLoadVisualization is enabled
+      if (!isAutoLoadEnabled()) {
+        return;
+      }
+
       const editor = vscode.window.visibleTextEditors.find(
         (editor) => editor.document === document
       );
@@ -81,17 +102,20 @@ export function registerListeners(
         return;
       }
 
-      // In Easy Mode, custom editor handles its own refresh - don't show side panel
-      if (isEasyMode() && engine.canVisualize(document.fileName)) {
-        return;
-      }
-
-      // Pro Code Mode: Refresh side panel visualizer
+      // Refresh side panel preview if file can be visualized (mode-agnostic)
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }
     }
   );
+
+  // Initialize context variable on startup
+  const activeEditor = vscode.window.activeTextEditor;
+  if (activeEditor) {
+    updateShowVisualizationButtonContextVariable(activeEditor.document.fileName);
+  } else {
+    updateShowVisualizationButtonContextVariable(undefined);
+  }
 
   context.subscriptions.push(onDidChangeActiveTextEditor, onDidSaveTextDocument);
 }

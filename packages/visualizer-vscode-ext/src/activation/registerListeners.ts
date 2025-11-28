@@ -80,7 +80,7 @@ export function registerListeners(
     }
   });
 
-  // Refresh preview when files are saved
+  // Refresh visualizer when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
       const editor = vscode.window.visibleTextEditors.find(
@@ -95,7 +95,7 @@ export function registerListeners(
         return;
       }
 
-      // Pro Code Mode: Refresh side panel preview
+      // Pro Code Mode: Refresh side panel visualizer
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }

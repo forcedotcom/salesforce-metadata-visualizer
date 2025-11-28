@@ -5,8 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import * as vscode from 'vscode';
-import { PluginManager } from 'salesforce-metadata-visualizer-core';
+import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
@@ -20,24 +19,18 @@ export interface FrameworkContext {
 
 /**
  * Initialize the visualizer framework with VS Code adapter
- *
  */
-export async function initializeFramework(
-  context: vscode.ExtensionContext
-): Promise<FrameworkContext> {
+export async function initializeFramework(): Promise<FrameworkContext> {
   // 1. Create platform context
   const platformContext = new VisualizerPlatformContext({
-    extensionContext: context,
     debug: false,
   });
 
   // 2. Initialize framework with VS Code engine
   const pluginManager = new PluginManager(platformContext);
-  const engine = new VSCodeVisualizationEngine(platformContext, pluginManager, context);
+  const engine = new VSCodeVisualizationEngine(platformContext, pluginManager);
 
-  // 3. Framework loads plugins via platform provider
-  //    Platform provides: plugin instances (VisualizerPluginProvider.getPlugins())
-  //    Framework handles: validation, initialization, registration, error handling
+  // 3. Framework loads plugins directly from plugin package
   const pluginCount = await pluginManager.loadPlugins();
 
   platformContext.logger.success(`✅ Framework initialized with ${pluginCount} plugin(s)`);

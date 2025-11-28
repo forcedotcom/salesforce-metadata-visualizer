@@ -110,15 +110,15 @@ You can also configure per-workspace:
 
 Access via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
 
-| Command                                 | Description                                  |
-| --------------------------------------- | -------------------------------------------- |
-| `Salesforce: Show Metadata Visualizer`  | Manually open visualization for current file |
-| `Salesforce: Refresh Metadata Preview`  | Refresh the current visualization            |
-| `Salesforce: List Visualizer Plugins`   | Show all available visualizer plugins        |
-| `Salesforce: Switch to Easy Mode`       | Enable full-screen custom editors            |
-| `Salesforce: Switch to Pro Mode`        | Enable text + side panel mode                |
-| `Salesforce: Reload Visualizer Plugins` | Reload all plugins (development)             |
-| `Salesforce: Open as Text Editor`       | Open metadata file in text editor            |
+| Command                                   | Description                                  |
+| ----------------------------------------- | -------------------------------------------- |
+| `Salesforce: Show Metadata Visualizer`    | Manually open visualization for current file |
+| `Salesforce: Refresh Metadata Visualizer` | Refresh the current visualization            |
+| `Salesforce: List Visualizer Plugins`     | Show all available visualizer plugins        |
+| `Salesforce: Switch to Easy Mode`         | Enable full-screen custom editors            |
+| `Salesforce: Switch to Pro Mode`          | Enable text + side panel mode                |
+| `Salesforce: Reload Visualizer Plugins`   | Reload all plugins (development)             |
+| `Salesforce: Open as Text Editor`         | Open metadata file in text editor            |
 
 ## 🔌 Supported Metadata Types
 

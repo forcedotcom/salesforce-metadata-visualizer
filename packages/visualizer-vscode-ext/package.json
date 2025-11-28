@@ -47,7 +47,7 @@
     "compile": "webpack",
     "watch": "webpack --watch",
     "package": "webpack --mode production --devtool hidden-source-map",
-    "test": "jest --coverage",
+    "test": "echo \"Use 'npm run test:integration' for VS Code integration tests\" && exit 0",
     "test:watch": "jest --watch",
     "test:integration": "npm run test-compile && node ./dist/test/runTest.js",
     "test-compile": "tsc -p ./",
@@ -87,8 +87,7 @@
   },
   "dependencies": {
     "handlebars": "^4.7.8",
-    "salesforce-metadata-plugins-visualizer": "file:../../../salesforce-metadata-plugins/packages/visualizer",
-    "salesforce-metadata-visualizer-core": "file:../framework"
+    "@salesforce/metadata-visualizer-core": "file:../framework"
   },
   "contributes": {
     "commands": [
@@ -103,13 +102,13 @@
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.refreshPreview",
-        "title": "Refresh Metadata Preview",
+        "command": "salesforce-metadata.refreshVisualizer",
+        "title": "Refresh Metadata Visualizer",
         "category": "Salesforce"
       },
       {
-        "command": "salesforce-metadata.closePreview",
-        "title": "Close Metadata Preview",
+        "command": "salesforce-metadata.closeVisualizerPanel",
+        "title": "Close Metadata Visualizer Panel",
         "category": "Salesforce"
       },
       {

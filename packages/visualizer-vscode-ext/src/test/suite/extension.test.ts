@@ -29,8 +29,8 @@ suite('Extension Test Suite', () => {
 
     assert.ok(commands.includes('salesforce-metadata.showVisualizer'));
     assert.ok(commands.includes('salesforce-metadata.listPlugins'));
-    assert.ok(commands.includes('salesforce-metadata.refreshPreview'));
-    assert.ok(commands.includes('salesforce-metadata.closePreview'));
+    assert.ok(commands.includes('salesforce-metadata.refreshVisualizer'));
+    assert.ok(commands.includes('salesforce-metadata.closeVisualizerPanel'));
     assert.ok(commands.includes('salesforce-metadata.reloadPlugins'));
   });
 });

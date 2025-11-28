@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { IVisualizationPlugin } from 'salesforce-metadata-visualizer-core';
+import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizationMode } from '../types/VisualizationMode';
 
@@ -65,17 +65,17 @@ export function registerCommands(
     })
   );
 
-  // Refresh preview
+  // Refresh visualizer
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.refreshPreview', async () => {
-      await engine.refreshPreview(context.extensionUri);
+    vscode.commands.registerCommand('salesforce-metadata.refreshVisualizer', async () => {
+      await engine.refreshVisualizer(context.extensionUri);
     })
   );
 
-  // Close preview
+  // Close visualizer panel
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.closePreview', () => {
-      engine.closePreview();
+    vscode.commands.registerCommand('salesforce-metadata.closeVisualizerPanel', () => {
+      engine.closeVisualizerPanel();
     })
   );
 
@@ -185,7 +185,7 @@ export function registerCommands(
         : vscode.ViewColumn.One; // Pro Code: Text editor in column 1
 
     // Close any existing webview panels and editors
-    engine.closePreview();
+    engine.closeVisualizerPanel();
     await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 
     // Wait for cleanup to complete

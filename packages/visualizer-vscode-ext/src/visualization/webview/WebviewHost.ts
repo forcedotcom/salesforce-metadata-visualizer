@@ -33,6 +33,8 @@ export class WebviewHost {
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
 
     // Update context variable when panel visibility changes
+    // webviewActive context variable helps in tracking if the current tab in focus/active is a webview and if so decide on showing certain
+    // action buttons like in this case maximize web view button
     this.panel.onDidChangeViewState(
       (e) => {
         vscode.commands.executeCommand(

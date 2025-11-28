@@ -19,29 +19,6 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
-  // Show visualizer
-  context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
-      const activeEditor = vscode.window.activeTextEditor;
-      if (activeEditor && engine.canVisualize(activeEditor.document.fileName)) {
-        // Read mode from configuration
-        const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-        const configMode = config.get<string>('mode', VisualizationMode.PRO_CODE);
-        const mode =
-          configMode === VisualizationMode.EASY_MODE
-            ? VisualizationMode.EASY_MODE
-            : VisualizationMode.PRO_CODE;
-
-        await vscode.window.showTextDocument(activeEditor.document, {
-          viewColumn: vscode.ViewColumn.One,
-          preserveFocus: false,
-          preview: false,
-        });
-        await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri, mode);
-      }
-    })
-  );
-
   // Visualize command - mode-agnostic, opens in rightmost column
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.visualize', async () => {
@@ -63,7 +40,8 @@ export function registerCommands(
   );
 
   // Maximize visualizer
-
+  // This command will invoke the native maximize group command which will expand the current active tab group to full width
+  // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.
   context.subscriptions.push(
     vscode.commands.registerCommand('salesforce-metadata.visualizeFullScreen', () => {
       // This command is the key: it uses the built-in command.

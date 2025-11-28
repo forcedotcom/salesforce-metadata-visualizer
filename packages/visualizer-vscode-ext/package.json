@@ -92,11 +92,6 @@
   "contributes": {
     "commands": [
       {
-        "command": "salesforce-metadata.showVisualizer",
-        "title": "Show Metadata Visualizer",
-        "category": "Salesforce"
-      },
-      {
         "command": "salesforce-metadata.listPlugins",
         "title": "List Visualizer Plugins",
         "category": "Salesforce"
@@ -173,20 +168,6 @@
           "command": "salesforce-metadata.visualizeFullScreen",
           "group": "navigation@-10",
           "when": "salesforceMetadataVisualizer.webviewActive && !editorPartMaximizedEditorGroup"
-        }
-      ],
-      "editor/context": [
-        {
-          "command": "salesforce-metadata.showVisualizer",
-          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
-          "group": "salesforce@1"
-        }
-      ],
-      "explorer/context": [
-        {
-          "command": "salesforce-metadata.showVisualizer",
-          "when": "resourceExtname =~ /\\.(tsx|jsx|js|html|css)$/",
-          "group": "salesforce@1"
         }
       ]
     },

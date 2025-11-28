@@ -15,7 +15,7 @@ let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
 /**
- * Register event listeners for automatic preview updates
+ * Register event listeners for automatic visualization updates
  *
  * Uses VSCodeVisualizationEngine which handles both parsing and rendering
  */
@@ -33,6 +33,7 @@ export function registerListeners(
 
   /**
    * Update context variable based on file visualization capability
+   * Bascially checks if the active file opened has a registered visualization, if so returns true via engine.canVisualize
    */
   async function updateShowVisualizationButtonContextVariable(
     filePath: string | undefined
@@ -74,7 +75,7 @@ export function registerListeners(
         return;
       }
 
-      // Pro Code Mode: Show side panel preview
+      // Show side panel visualization
       if (engine.canVisualize(filePath)) {
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
@@ -87,7 +88,7 @@ export function registerListeners(
     }
   );
 
-  // Refresh preview when files are saved
+  // Refresh visualization panel when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
       // Only auto-refresh if autoLoadVisualization is enabled
@@ -102,7 +103,7 @@ export function registerListeners(
         return;
       }
 
-      // Refresh side panel preview if file can be visualized (mode-agnostic)
+      // Refresh side panel visualization if file can be visualized
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }

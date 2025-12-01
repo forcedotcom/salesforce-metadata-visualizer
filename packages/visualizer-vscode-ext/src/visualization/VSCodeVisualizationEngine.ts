@@ -80,6 +80,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     host.showLoading();
+    if (super.isDocumentDirty(filePath)) {
+      return;
+    }
 
     try {
       this.logger.debug(

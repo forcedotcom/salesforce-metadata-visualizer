@@ -34,12 +34,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:xml",
-    "onLanguage:html",
-    "onLanguage:javascript",
-    "onLanguage:javascriptreact",
-    "onLanguage:typescript",
-    "onLanguage:typescriptreact"
+    "onLanguage:xml"
   ],
   "main": "./dist/extension.js",
   "scripts": {
@@ -92,87 +87,44 @@
   "contributes": {
     "commands": [
       {
-        "command": "salesforce-metadata.listPlugins",
+        "command": "sf.metadata.viz.listPlugins",
         "title": "List Visualizer Plugins",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.refreshVisualizer",
-        "title": "Refresh Metadata Visualizer",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.closeVisualizerPanel",
-        "title": "Close Metadata Visualizer Panel",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.reloadPlugins",
-        "title": "Reload Visualizer Plugins",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.revealStorage",
-        "title": "Reveal Workspace Storage (Debug)",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.switchToEasyMode",
-        "title": "Switch to Easy Mode (Full-screen Editors)",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.switchToProMode",
-        "title": "Switch to Pro Mode (Text + Side Panel)",
-        "category": "Salesforce"
-      },
-      {
-        "command": "salesforce-metadata.showVisualizer",
-        "title": "Visualise",
         "category": "Visualization"
       },
       {
-        "command": "salesforce-metadata.showVisualizerButton",
-        "title": "Visualise",
+        "command": "sf.metadata.viz.showVisualizer",
+        "title": "Show Visualizer",
         "category": "Visualization"
       },
       {
-        "command": "salesforce-metadata.visualizeFullScreen",
-        "title": "Maximize Group",
-        "category": "Salesforce",
+        "command": "sf.metadata.viz.visualizeFullScreen",
+        "title": "Full Screen Visualization",
+        "category": "Visualization",
         "icon": {
           "light": "assets/visualization-fullscreen-icon.svg",
           "dark": "assets/visualization-fullscreen-icon_dark.svg"
         }
       }
     ],
-    "customEditors": [
-      {
-        "viewType": "salesforce.metadataEditor",
-        "displayName": "Salesforce Metadata Editor",
-        "selector": [
-          {
-            "filenamePattern": "*-meta.xml"
-          }
-        ],
-        "priority": "default"
-      }
-    ],
     "menus": {
       "commandPalette": [{
-        "command": "salesforce-metadata.visualizeFullScreen",
+        "command": "sf.metadata.viz.visualizeFullScreen",
         "when": "false"
+      },
+      {
+          "command": "sf.metadata.viz.showVisualizer",
+          "when": "sf.metadata.viz.ctx.showVisualizationButton"
       }],
       "editor/title": [
         {
-          "command": "salesforce-metadata.showVisualizerButton",
+          "command": "sf.metadata.viz.showVisualizerButton",
           "group": "navigation@1",
-          "when": "salesforceMetadataVisualizer.showVisualizationButton"
+          "when": "sf.metadata.viz.ctx.showVisualizationButton"
         },
         {
-          "command": "salesforce-metadata.visualizeFullScreen",
+          "command": "sf.metadata.viz.visualizeFullScreen",
           "group": "navigation@-10",
-          "when": "salesforceMetadataVisualizer.webviewActive && !editorPartMaximizedEditorGroup"
+          "when": "sf.metadata.viz.ctx.webviewActive && !editorPartMaximizedEditorGroup"
         }
       ],
       "editor/context": [
@@ -201,27 +153,7 @@
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {
-        "salesforce-metadata-visualizer.mode": {
-          "type": "string",
-          "enum": [
-            "easyMode",
-            "proCode"
-          ],
-          "default": "proCode",
-          "scope": "resource",
-          "description": "Visualization mode: 'easyMode' for full-screen custom editors, 'proCode' for text editor + side panel preview."
-        },
-        "salesforceMetadataVisualizer.enabledPlugins": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "*"
-          ],
-          "description": "List of enabled plugin IDs. Use ['*'] to enable all plugins."
-       },
-        "salesforce-metadata-visualizer.autoLoadVisualization": {
+        "salesforce.metadataVisualizer.autoLoadVisualization": {
           "type": "boolean",
           "default": false,
           "scope": "resource",

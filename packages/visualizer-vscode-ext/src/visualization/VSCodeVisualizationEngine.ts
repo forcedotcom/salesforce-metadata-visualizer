@@ -187,16 +187,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Refresh visualizer for current active file
-   */
-  async refreshVisualizer(extensionUri: vscode.Uri): Promise<void> {
-    const activeEditor = VSCodeHelpers.getActiveEditor();
-    if (activeEditor && this.canVisualize(activeEditor.document.fileName)) {
-      await this.visualizeAndRender(activeEditor.document.uri, extensionUri);
-    }
-  }
-
-  /**
    * Close visualizer panel
    */
   closeVisualizerPanel(): void {

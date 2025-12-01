@@ -45,7 +45,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     if (!genericEditorDisposable) {
       const provider = new VisualizationModeResolver(visualizationEngine, context.extensionUri);
       genericEditorDisposable = vscode.window.registerCustomEditorProvider(
-        'salesforce.metadataEditor',
+        'sf.metadata.viz.metadataEditor',
         provider,
         {
           webviewOptions: { retainContextWhenHidden: true },

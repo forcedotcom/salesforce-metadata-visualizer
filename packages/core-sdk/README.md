@@ -67,7 +67,6 @@ Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`, `IConfigSto
 - `PluginMetadata` - Plugin metadata structure
 - `PluginContext` - Context passed to renderers
 - `ValidationResult` - Validation result structure
-- `WebviewMessage` - Webview message type
 - `VisualizerAction` - Visualizer action configuration
 
 ### Utilities

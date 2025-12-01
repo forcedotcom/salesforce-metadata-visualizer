@@ -13,16 +13,6 @@ import { IConfigStore, ConfigScope, ConfigValue } from '@salesforce/metadata-cor
  */
 export class VisualizerConfigStore implements IConfigStore {
   private static readonly CONFIG_SECTION = 'salesforce-metadata-visualizer';
-  private changeCallbacks: Array<(key: string, value: ConfigValue) => void> = [];
-
-  constructor() {
-    // Listen for configuration changes
-    vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration(VisualizerConfigStore.CONFIG_SECTION)) {
-        this.notifyChangeCallbacks();
-      }
-    });
-  }
 
   get<T extends ConfigValue>(key: string, defaultValue?: T): T | undefined {
     const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
@@ -31,16 +21,20 @@ export class VisualizerConfigStore implements IConfigStore {
 
   async set(key: string, value: ConfigValue, scope?: ConfigScope): Promise<void> {
     const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
-    const target = this.mapConfigScope(scope);
+    const target =
+      scope === ConfigScope.Workspace
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global;
     await config.update(key, value, target);
-    this.notifyChangeCallbacks();
   }
 
   async delete(key: string, scope?: ConfigScope): Promise<void> {
     const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
-    const target = this.mapConfigScope(scope);
+    const target =
+      scope === ConfigScope.Workspace
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global;
     await config.update(key, undefined, target);
-    this.notifyChangeCallbacks();
   }
 
   has(key: string): boolean {
@@ -54,16 +48,12 @@ export class VisualizerConfigStore implements IConfigStore {
     );
   }
 
-  keys(): string[] {
-    const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
-    return Object.keys(config);
-  }
-
   getSection(prefix: string): Record<string, ConfigValue> {
     const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
     const section: Record<string, ConfigValue> = {};
+    const allKeys = Object.keys(config);
 
-    this.keys().forEach((key) => {
+    allKeys.forEach((key) => {
       if (key.startsWith(prefix)) {
         const value = config.get(key);
         if (value !== undefined) {
@@ -73,34 +63,5 @@ export class VisualizerConfigStore implements IConfigStore {
     });
 
     return section;
-  }
-
-  onDidChange(callback: (key: string, value: ConfigValue) => void): void {
-    this.changeCallbacks.push(callback);
-  }
-
-  private mapConfigScope(scope?: ConfigScope): vscode.ConfigurationTarget {
-    switch (scope) {
-      case ConfigScope.Global:
-        return vscode.ConfigurationTarget.Global;
-      case ConfigScope.Workspace:
-        return vscode.ConfigurationTarget.Workspace;
-      case ConfigScope.User:
-        return vscode.ConfigurationTarget.Global;
-      default:
-        return vscode.ConfigurationTarget.Global;
-    }
-  }
-
-  private notifyChangeCallbacks(): void {
-    const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
-    this.changeCallbacks.forEach((callback) => {
-      this.keys().forEach((key) => {
-        const value = config.get(key);
-        if (value !== undefined) {
-          callback(key, value as ConfigValue);
-        }
-      });
-    });
   }
 }

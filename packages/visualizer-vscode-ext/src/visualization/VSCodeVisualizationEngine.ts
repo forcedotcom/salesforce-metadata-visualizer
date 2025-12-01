@@ -26,7 +26,6 @@ import { VisualizerModeFactory } from './modes';
  * - Delegates complete visualization lifecycle (parsing, validation, rendering) to base VisualizationEngine
  * - Handles VS Code specific display (webviews, panels)
  * - Manages WebviewHost lifecycle
- * - Handles webview messaging
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
@@ -163,7 +162,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug('Validation warnings:', validation.warnings);
     }
 
-    // Display rendered HTML (framework already handled all rendering)
     this.logger.debug('Displaying rendered HTML in webview...');
     host.showContent(rendered.html);
 

@@ -70,11 +70,6 @@ export class PluginManager {
 
           const plugin = pluginCandidate;
 
-          if (!this.isPluginEnabled(plugin.metadata.id)) {
-            logger.info(`Visualizer plugin ${plugin.metadata.id} is disabled in settings`);
-            continue;
-          }
-
           if (this.visualizerPlugins.has(plugin.metadata.id)) {
             logger.warn(`Visualizer plugin ${plugin.metadata.id} is already registered, skipping`);
             continue;
@@ -171,14 +166,6 @@ export class PluginManager {
    */
   async registerVisualizer(plugin: IVisualizationPlugin): Promise<void> {
     try {
-      // Check if plugin is enabled in settings
-      if (!this.isPluginEnabled(plugin.metadata.id)) {
-        this.context.logger.info(
-          `Visualizer plugin ${plugin.metadata.id} is disabled in settings, skipping`
-        );
-        return;
-      }
-
       // Check if plugin with same ID already exists
       if (this.visualizerPlugins.has(plugin.metadata.id)) {
         this.context.logger.warn(
@@ -299,17 +286,28 @@ export class PluginManager {
   }
 
   /**
-   * Check if plugin is enabled in settings
+   * Reload all plugins
    */
-  private isPluginEnabled(pluginId: string): boolean {
-    const enabledPlugins: string[] = this.context.config.get('enabledPlugins', ['*']) || ['*'];
+  async reloadAll(): Promise<void> {
+    this.context.logger.info('Reloading all plugins...');
 
-    // '*' means all plugins are enabled
-    if (enabledPlugins.includes('*')) {
-      return true;
+    // Reload visualizer plugins
+    const visualizerIds = Array.from(this.visualizerPlugins.keys());
+    const visualizers = Array.from(this.visualizerPlugins.values());
+
+    visualizerIds.forEach((id) => this.unregisterVisualizer(id));
+
+    for (const plugin of visualizers) {
+      try {
+        await this.registerVisualizer(plugin);
+      } catch (error) {
+        this.context.logger.error(
+          `Failed to reload visualizer plugin ${plugin.metadata.id}:`,
+          error
+        );
+      }
     }
 
-    // Check if specific plugin is enabled
-    return enabledPlugins.includes(pluginId);
+    this.context.logger.success(`Reloaded ${this.visualizerPlugins.size} visualizer plugin(s)`);
   }
 }

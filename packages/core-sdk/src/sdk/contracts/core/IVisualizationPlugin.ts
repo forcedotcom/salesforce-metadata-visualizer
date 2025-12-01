@@ -10,14 +10,6 @@ import { IMetadataParser } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
 
 /**
- * Webview message type for plugin message handling
- */
-export interface WebviewMessage {
-  command: string;
-  payload?: any;
-}
-
-/**
  * Visualization plugin contract
  *
  * This is the main interface that all visualization plugins must implement.
@@ -27,7 +19,7 @@ export interface WebviewMessage {
  * - Must have a `renderer` property (required)
  * - Must have a `parser` property (required)
  * - Must implement `canHandle()` and `initialize()` lifecycle hooks
- * - Optional lifecycle hooks: `dispose()`, `handleMessage()`, `getActions()`
+ * - Optional lifecycle hooks: `dispose()`, `getActions()`
  *
  * **Examples**: Object ERD, Flow diagrams, Permission Set matrices
  */
@@ -75,15 +67,4 @@ export interface IVisualizationPlugin<TData = any> {
    * Plugin should clean up resources, timers, subscriptions, file watchers, etc.
    */
   dispose?(): void;
-
-  /**
-   * Handle messages from webview
-   *
-   * Called when the webview sends a custom message to the plugin.
-   * Plugin can handle custom commands/messages from the visualization UI.
-   *
-   * @param message - Message from webview
-   * @returns Response data (optional)
-   */
-  handleMessage?(message: WebviewMessage): Promise<any>;
 }

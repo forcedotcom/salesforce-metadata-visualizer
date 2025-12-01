@@ -25,7 +25,6 @@ export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
 export type { PluginContext } from './sdk/contracts/types/PluginContext';
-export type { WebviewMessage } from './sdk/contracts/core/IVisualizationPlugin';
 
 // Platform Abstractions
 export * from './abstractions';

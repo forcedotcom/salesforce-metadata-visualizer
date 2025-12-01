@@ -152,13 +152,6 @@ export class VisualizationEngine {
    * @returns True if the document has unsaved changes; false otherwise
    */
   isDocumentDirty(filePath: string): boolean {
-    // Find visualizer plugin that can handle this file
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-
-    if (plugin?.parser.checkDirty) {
-      return plugin?.parser.checkDirty(filePath);
-    }
-
     const normalizedTargetPath = path.normalize(filePath);
 
     for (const document of vscode.workspace.textDocuments) {

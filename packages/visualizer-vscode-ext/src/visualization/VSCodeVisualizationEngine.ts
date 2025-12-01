@@ -30,6 +30,7 @@ import { VisualizerModeFactory } from './modes';
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
+  activeVizPath: string = '';
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -129,6 +130,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Display rendered HTML (framework already handled all rendering)
     this.logger.debug('Displaying rendered HTML in webview...');
     host.showContent(rendered.html);
+
+    this.activeVizPath = filePath;
+
+    // Clear active path when the host is disposed
+    host.getPanel().onDidDispose(() => {
+      this.activeVizPath = '';
+    });
 
     // Setup message handler for webview messages (platform-specific routing)
     host.onDidReceiveMessage(async (message) => {

@@ -18,47 +18,18 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
-  // Visualize command handler
-  const visualizeHandler = async (uri?: vscode.Uri) => {
-    // 1. Determine the target file
-    // If triggered from Explorer, 'uri' is provided.
-    // If triggered from Command Palette/Shortcut, use active editor.
-    let targetUri = uri;
-    if (!targetUri && vscode.window.activeTextEditor) {
-      targetUri = vscode.window.activeTextEditor.document.uri;
-    }
-
-    if (!targetUri) {
-      vscode.window.showInformationMessage('Please select a file to visualize.');
-      return;
-    }
-
-    // If triggered from explorer/context, ensure the file is open in the editor (Col 1)
-    // This ensures we get the split view (Text Left | Visualizer Right)
-    // BUT: Only force this if the file is not already visible.
-    // If it is visible (e.g. user right-clicked in a split pane), respect their current layout.
-    if (uri) {
-      const isVisible = vscode.window.visibleTextEditors.some(
-        (editor) => editor.document.uri.fsPath === uri.fsPath
-      );
-
-      if (!isVisible) {
-        await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.One });
-      }
-    }
-
-    // 3. Visualize and render the active file in the rightmost column
-    await engine.visualizeAndRender(targetUri, context.extensionUri);
-  };
-
   // Visualize command - mode-agnostic, opens in rightmost column
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.showVisualizer', visualizeHandler)
+    vscode.commands.registerCommand('sf.metadata.viz.showVisualizer', (uri?: vscode.Uri) =>
+      visualizeHandler(uri, context, engine)
+    )
   );
 
   // Visualize button command - Else shortcut key shows in the top-right also
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.showVisualizerButton', visualizeHandler)
+    vscode.commands.registerCommand('sf.metadata.viz.showVisualizerButton', (uri?: vscode.Uri) =>
+      visualizeHandler(uri, context, engine)
+    )
   );
 
   // Maximize visualizer
@@ -94,3 +65,42 @@ export function registerCommands(
     })
   );
 }
+
+/**
+ * Handles the visualization logic
+ */
+const visualizeHandler = async (
+  uri: vscode.Uri | undefined,
+  context: vscode.ExtensionContext,
+  engine: VSCodeVisualizationEngine
+): Promise<void> => {
+  // 1. Determine the target file
+  // If triggered from Explorer, 'uri' is provided.
+  // If triggered from Command Palette/Shortcut, use active editor.
+  let targetUri = uri;
+  if (!targetUri && vscode.window.activeTextEditor) {
+    targetUri = vscode.window.activeTextEditor.document.uri;
+  }
+
+  if (!targetUri) {
+    vscode.window.showInformationMessage('Please select a file to visualize.');
+    return;
+  }
+
+  // If triggered from explorer/context, ensure the file is open in the editor (Col 1)
+  // This ensures we get the split view (Text Left | Visualizer Right)
+  // BUT: Only force this if the file is not already visible.
+  // If it is visible (e.g. user right-clicked in a split pane), respect their current layout.
+  if (uri) {
+    const isVisible = vscode.window.visibleTextEditors.some(
+      (editor) => editor.document.uri.fsPath === uri.fsPath
+    );
+
+    if (!isVisible) {
+      await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.One });
+    }
+  }
+
+  // 3. Visualize and render the active file in the rightmost column
+  await engine.visualizeAndRender(targetUri, context.extensionUri);
+};

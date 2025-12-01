@@ -1,0 +1,517 @@
+/**
+ * Salesforce Metadata Visualizer Design System - Utility Classes
+ * Utility classes for layout, spacing, typography and common patterns
+ */
+
+/* === Reset & Base === */
+
+.viz-reset {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.viz-base {
+  font-family: var(--viz-font-family);
+  font-size: var(--viz-font-size-base);
+  line-height: var(--viz-line-height-normal);
+  color: var(--viz-fg-primary);
+  background: var(--viz-bg-primary);
+}
+
+/* === Display === */
+
+.viz-hidden {
+  display: none;
+}
+
+.viz-block {
+  display: block;
+}
+
+.viz-inline {
+  display: inline;
+}
+
+.viz-inline-block {
+  display: inline-block;
+}
+
+.viz-flex {
+  display: flex;
+}
+
+.viz-inline-flex {
+  display: inline-flex;
+}
+
+.viz-grid {
+  display: grid;
+}
+
+.viz-inline-grid {
+  display: inline-grid;
+}
+
+/* === Flexbox === */
+
+.viz-flex-row {
+  flex-direction: row;
+}
+
+.viz-flex-col {
+  flex-direction: column;
+}
+
+.viz-flex-wrap {
+  flex-wrap: wrap;
+}
+
+.viz-flex-nowrap {
+  flex-wrap: nowrap;
+}
+
+.viz-items-start {
+  align-items: flex-start;
+}
+
+.viz-items-center {
+  align-items: center;
+}
+
+.viz-items-end {
+  align-items: flex-end;
+}
+
+.viz-items-stretch {
+  align-items: stretch;
+}
+
+.viz-justify-start {
+  justify-content: flex-start;
+}
+
+.viz-justify-center {
+  justify-content: center;
+}
+
+.viz-justify-end {
+  justify-content: flex-end;
+}
+
+.viz-justify-between {
+  justify-content: space-between;
+}
+
+.viz-justify-around {
+  justify-content: space-around;
+}
+
+.viz-justify-evenly {
+  justify-content: space-evenly;
+}
+
+.viz-flex-1 {
+  flex: 1 1 0%;
+}
+
+.viz-flex-auto {
+  flex: 1 1 auto;
+}
+
+.viz-flex-none {
+  flex: none;
+}
+
+/* === Gap === */
+
+.viz-gap-0 { gap: var(--viz-space-0); }
+.viz-gap-1 { gap: var(--viz-space-1); }
+.viz-gap-2 { gap: var(--viz-space-2); }
+.viz-gap-3 { gap: var(--viz-space-3); }
+.viz-gap-4 { gap: var(--viz-space-4); }
+.viz-gap-5 { gap: var(--viz-space-5); }
+.viz-gap-6 { gap: var(--viz-space-6); }
+.viz-gap-8 { gap: var(--viz-space-8); }
+.viz-gap-10 { gap: var(--viz-space-10); }
+.viz-gap-12 { gap: var(--viz-space-12); }
+
+.viz-gap-xs { gap: var(--viz-space-xs); }
+.viz-gap-sm { gap: var(--viz-space-sm); }
+.viz-gap-md { gap: var(--viz-space-md); }
+.viz-gap-lg { gap: var(--viz-space-lg); }
+.viz-gap-xl { gap: var(--viz-space-xl); }
+.viz-gap-2xl { gap: var(--viz-space-2xl); }
+
+/* === Padding === */
+
+.viz-p-0 { padding: var(--viz-space-0); }
+.viz-p-1 { padding: var(--viz-space-1); }
+.viz-p-2 { padding: var(--viz-space-2); }
+.viz-p-3 { padding: var(--viz-space-3); }
+.viz-p-4 { padding: var(--viz-space-4); }
+.viz-p-5 { padding: var(--viz-space-5); }
+.viz-p-6 { padding: var(--viz-space-6); }
+.viz-p-8 { padding: var(--viz-space-8); }
+.viz-p-10 { padding: var(--viz-space-10); }
+.viz-p-12 { padding: var(--viz-space-12); }
+
+.viz-px-0 { padding-left: var(--viz-space-0); padding-right: var(--viz-space-0); }
+.viz-px-1 { padding-left: var(--viz-space-1); padding-right: var(--viz-space-1); }
+.viz-px-2 { padding-left: var(--viz-space-2); padding-right: var(--viz-space-2); }
+.viz-px-3 { padding-left: var(--viz-space-3); padding-right: var(--viz-space-3); }
+.viz-px-4 { padding-left: var(--viz-space-4); padding-right: var(--viz-space-4); }
+.viz-px-5 { padding-left: var(--viz-space-5); padding-right: var(--viz-space-5); }
+.viz-px-6 { padding-left: var(--viz-space-6); padding-right: var(--viz-space-6); }
+.viz-px-8 { padding-left: var(--viz-space-8); padding-right: var(--viz-space-8); }
+
+.viz-py-0 { padding-top: var(--viz-space-0); padding-bottom: var(--viz-space-0); }
+.viz-py-1 { padding-top: var(--viz-space-1); padding-bottom: var(--viz-space-1); }
+.viz-py-2 { padding-top: var(--viz-space-2); padding-bottom: var(--viz-space-2); }
+.viz-py-3 { padding-top: var(--viz-space-3); padding-bottom: var(--viz-space-3); }
+.viz-py-4 { padding-top: var(--viz-space-4); padding-bottom: var(--viz-space-4); }
+.viz-py-5 { padding-top: var(--viz-space-5); padding-bottom: var(--viz-space-5); }
+.viz-py-6 { padding-top: var(--viz-space-6); padding-bottom: var(--viz-space-6); }
+.viz-py-8 { padding-top: var(--viz-space-8); padding-bottom: var(--viz-space-8); }
+
+.viz-pt-1 { padding-top: var(--viz-space-1); }
+.viz-pt-2 { padding-top: var(--viz-space-2); }
+.viz-pt-3 { padding-top: var(--viz-space-3); }
+.viz-pt-4 { padding-top: var(--viz-space-4); }
+.viz-pt-6 { padding-top: var(--viz-space-6); }
+.viz-pt-8 { padding-top: var(--viz-space-8); }
+
+.viz-pb-1 { padding-bottom: var(--viz-space-1); }
+.viz-pb-2 { padding-bottom: var(--viz-space-2); }
+.viz-pb-3 { padding-bottom: var(--viz-space-3); }
+.viz-pb-4 { padding-bottom: var(--viz-space-4); }
+.viz-pb-6 { padding-bottom: var(--viz-space-6); }
+.viz-pb-8 { padding-bottom: var(--viz-space-8); }
+
+.viz-pl-1 { padding-left: var(--viz-space-1); }
+.viz-pl-2 { padding-left: var(--viz-space-2); }
+.viz-pl-3 { padding-left: var(--viz-space-3); }
+.viz-pl-4 { padding-left: var(--viz-space-4); }
+.viz-pl-6 { padding-left: var(--viz-space-6); }
+.viz-pl-8 { padding-left: var(--viz-space-8); }
+
+.viz-pr-1 { padding-right: var(--viz-space-1); }
+.viz-pr-2 { padding-right: var(--viz-space-2); }
+.viz-pr-3 { padding-right: var(--viz-space-3); }
+.viz-pr-4 { padding-right: var(--viz-space-4); }
+.viz-pr-6 { padding-right: var(--viz-space-6); }
+.viz-pr-8 { padding-right: var(--viz-space-8); }
+
+/* === Margin === */
+
+.viz-m-0 { margin: var(--viz-space-0); }
+.viz-m-1 { margin: var(--viz-space-1); }
+.viz-m-2 { margin: var(--viz-space-2); }
+.viz-m-3 { margin: var(--viz-space-3); }
+.viz-m-4 { margin: var(--viz-space-4); }
+.viz-m-5 { margin: var(--viz-space-5); }
+.viz-m-6 { margin: var(--viz-space-6); }
+.viz-m-8 { margin: var(--viz-space-8); }
+.viz-m-auto { margin: auto; }
+
+.viz-mx-0 { margin-left: var(--viz-space-0); margin-right: var(--viz-space-0); }
+.viz-mx-1 { margin-left: var(--viz-space-1); margin-right: var(--viz-space-1); }
+.viz-mx-2 { margin-left: var(--viz-space-2); margin-right: var(--viz-space-2); }
+.viz-mx-3 { margin-left: var(--viz-space-3); margin-right: var(--viz-space-3); }
+.viz-mx-4 { margin-left: var(--viz-space-4); margin-right: var(--viz-space-4); }
+.viz-mx-5 { margin-left: var(--viz-space-5); margin-right: var(--viz-space-5); }
+.viz-mx-6 { margin-left: var(--viz-space-6); margin-right: var(--viz-space-6); }
+.viz-mx-8 { margin-left: var(--viz-space-8); margin-right: var(--viz-space-8); }
+.viz-mx-auto { margin-left: auto; margin-right: auto; }
+
+.viz-my-0 { margin-top: var(--viz-space-0); margin-bottom: var(--viz-space-0); }
+.viz-my-1 { margin-top: var(--viz-space-1); margin-bottom: var(--viz-space-1); }
+.viz-my-2 { margin-top: var(--viz-space-2); margin-bottom: var(--viz-space-2); }
+.viz-my-3 { margin-top: var(--viz-space-3); margin-bottom: var(--viz-space-3); }
+.viz-my-4 { margin-top: var(--viz-space-4); margin-bottom: var(--viz-space-4); }
+.viz-my-5 { margin-top: var(--viz-space-5); margin-bottom: var(--viz-space-5); }
+.viz-my-6 { margin-top: var(--viz-space-6); margin-bottom: var(--viz-space-6); }
+.viz-my-8 { margin-top: var(--viz-space-8); margin-bottom: var(--viz-space-8); }
+
+.viz-mt-1 { margin-top: var(--viz-space-1); }
+.viz-mt-2 { margin-top: var(--viz-space-2); }
+.viz-mt-3 { margin-top: var(--viz-space-3); }
+.viz-mt-4 { margin-top: var(--viz-space-4); }
+.viz-mt-6 { margin-top: var(--viz-space-6); }
+.viz-mt-8 { margin-top: var(--viz-space-8); }
+
+.viz-mb-1 { margin-bottom: var(--viz-space-1); }
+.viz-mb-2 { margin-bottom: var(--viz-space-2); }
+.viz-mb-3 { margin-bottom: var(--viz-space-3); }
+.viz-mb-4 { margin-bottom: var(--viz-space-4); }
+.viz-mb-6 { margin-bottom: var(--viz-space-6); }
+.viz-mb-8 { margin-bottom: var(--viz-space-8); }
+
+.viz-ml-1 { margin-left: var(--viz-space-1); }
+.viz-ml-2 { margin-left: var(--viz-space-2); }
+.viz-ml-3 { margin-left: var(--viz-space-3); }
+.viz-ml-4 { margin-left: var(--viz-space-4); }
+.viz-ml-6 { margin-left: var(--viz-space-6); }
+.viz-ml-8 { margin-left: var(--viz-space-8); }
+.viz-ml-auto { margin-left: auto; }
+
+.viz-mr-1 { margin-right: var(--viz-space-1); }
+.viz-mr-2 { margin-right: var(--viz-space-2); }
+.viz-mr-3 { margin-right: var(--viz-space-3); }
+.viz-mr-4 { margin-right: var(--viz-space-4); }
+.viz-mr-6 { margin-right: var(--viz-space-6); }
+.viz-mr-8 { margin-right: var(--viz-space-8); }
+.viz-mr-auto { margin-right: auto; }
+
+/* === Width & Height === */
+
+.viz-w-full { width: 100%; }
+.viz-w-auto { width: auto; }
+.viz-w-fit { width: fit-content; }
+
+.viz-h-full { height: 100%; }
+.viz-h-auto { height: auto; }
+.viz-h-fit { height: fit-content; }
+
+.viz-min-w-0 { min-width: 0; }
+.viz-min-w-full { min-width: 100%; }
+
+.viz-min-h-0 { min-height: 0; }
+.viz-min-h-full { min-height: 100%; }
+
+.viz-max-w-none { max-width: none; }
+.viz-max-w-full { max-width: 100%; }
+
+.viz-max-h-none { max-height: none; }
+.viz-max-h-full { max-height: 100%; }
+
+/* === Position === */
+
+.viz-static { position: static; }
+.viz-relative { position: relative; }
+.viz-absolute { position: absolute; }
+.viz-fixed { position: fixed; }
+.viz-sticky { position: sticky; }
+
+.viz-top-0 { top: 0; }
+.viz-right-0 { right: 0; }
+.viz-bottom-0 { bottom: 0; }
+.viz-left-0 { left: 0; }
+
+.viz-inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+
+/* === Overflow === */
+
+.viz-overflow-auto { overflow: auto; }
+.viz-overflow-hidden { overflow: hidden; }
+.viz-overflow-visible { overflow: visible; }
+.viz-overflow-scroll { overflow: scroll; }
+
+.viz-overflow-x-auto { overflow-x: auto; }
+.viz-overflow-x-hidden { overflow-x: hidden; }
+.viz-overflow-x-scroll { overflow-x: scroll; }
+
+.viz-overflow-y-auto { overflow-y: auto; }
+.viz-overflow-y-hidden { overflow-y: hidden; }
+.viz-overflow-y-scroll { overflow-y: scroll; }
+
+/* === Typography === */
+
+.viz-text-xs { font-size: var(--viz-font-size-xs); }
+.viz-text-sm { font-size: var(--viz-font-size-sm); }
+.viz-text-base { font-size: var(--viz-font-size-base); }
+.viz-text-md { font-size: var(--viz-font-size-md); }
+.viz-text-lg { font-size: var(--viz-font-size-lg); }
+.viz-text-xl { font-size: var(--viz-font-size-xl); }
+.viz-text-2xl { font-size: var(--viz-font-size-2xl); }
+.viz-text-3xl { font-size: var(--viz-font-size-3xl); }
+
+.viz-font-normal { font-weight: var(--viz-font-weight-normal); }
+.viz-font-medium { font-weight: var(--viz-font-weight-medium); }
+.viz-font-semibold { font-weight: var(--viz-font-weight-semibold); }
+.viz-font-bold { font-weight: var(--viz-font-weight-bold); }
+
+.viz-leading-tight { line-height: var(--viz-line-height-tight); }
+.viz-leading-normal { line-height: var(--viz-line-height-normal); }
+.viz-leading-relaxed { line-height: var(--viz-line-height-relaxed); }
+
+.viz-tracking-tight { letter-spacing: var(--viz-letter-spacing-tight); }
+.viz-tracking-normal { letter-spacing: var(--viz-letter-spacing-normal); }
+.viz-tracking-wide { letter-spacing: var(--viz-letter-spacing-wide); }
+
+.viz-text-left { text-align: left; }
+.viz-text-center { text-align: center; }
+.viz-text-right { text-align: right; }
+.viz-text-justify { text-align: justify; }
+
+.viz-text-uppercase { text-transform: uppercase; }
+.viz-text-lowercase { text-transform: lowercase; }
+.viz-text-capitalize { text-transform: capitalize; }
+.viz-text-normal-case { text-transform: none; }
+
+.viz-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-break-words { word-wrap: break-word; word-break: break-word; }
+.viz-break-all { word-break: break-all; }
+
+/* === Text Colors === */
+
+.viz-text-primary { color: var(--viz-fg-primary); }
+.viz-text-secondary { color: var(--viz-fg-secondary); }
+.viz-text-muted { color: var(--viz-fg-muted); }
+.viz-text-inverse { color: var(--viz-fg-inverse); }
+
+.viz-text-success { color: var(--viz-success); }
+.viz-text-warning { color: var(--viz-warning); }
+.viz-text-error { color: var(--viz-error); }
+.viz-text-info { color: var(--viz-info); }
+
+.viz-text-accent { color: var(--viz-accent-primary); }
+.viz-text-link { color: var(--viz-link); }
+
+/* === Background Colors === */
+
+.viz-bg-primary { background-color: var(--viz-bg-primary); }
+.viz-bg-secondary { background-color: var(--viz-bg-secondary); }
+.viz-bg-tertiary { background-color: var(--viz-bg-tertiary); }
+.viz-bg-hover { background-color: var(--viz-bg-hover); }
+.viz-bg-active { background-color: var(--viz-bg-active); }
+.viz-bg-focus { background-color: var(--viz-bg-focus); }
+
+.viz-bg-transparent { background-color: transparent; }
+
+/* === Borders === */
+
+.viz-border { border: 1px solid var(--viz-border-primary); }
+.viz-border-0 { border: 0; }
+.viz-border-2 { border: 2px solid var(--viz-border-primary); }
+
+.viz-border-t { border-top: 1px solid var(--viz-border-primary); }
+.viz-border-r { border-right: 1px solid var(--viz-border-primary); }
+.viz-border-b { border-bottom: 1px solid var(--viz-border-primary); }
+.viz-border-l { border-left: 1px solid var(--viz-border-primary); }
+
+.viz-border-primary { border-color: var(--viz-border-primary); }
+.viz-border-secondary { border-color: var(--viz-border-secondary); }
+.viz-border-focus { border-color: var(--viz-border-focus); }
+.viz-border-error { border-color: var(--viz-border-error); }
+.viz-border-warning { border-color: var(--viz-border-warning); }
+
+.viz-border-solid { border-style: solid; }
+.viz-border-dashed { border-style: dashed; }
+.viz-border-dotted { border-style: dotted; }
+.viz-border-none { border-style: none; }
+
+/* === Border Radius === */
+
+.viz-rounded-none { border-radius: var(--viz-radius-none); }
+.viz-rounded-xs { border-radius: var(--viz-radius-xs); }
+.viz-rounded-sm { border-radius: var(--viz-radius-sm); }
+.viz-rounded { border-radius: var(--viz-radius-md); }
+.viz-rounded-md { border-radius: var(--viz-radius-md); }
+.viz-rounded-lg { border-radius: var(--viz-radius-lg); }
+.viz-rounded-xl { border-radius: var(--viz-radius-xl); }
+.viz-rounded-2xl { border-radius: var(--viz-radius-2xl); }
+.viz-rounded-full { border-radius: var(--viz-radius-full); }
+
+.viz-rounded-t-sm { border-top-left-radius: var(--viz-radius-sm); border-top-right-radius: var(--viz-radius-sm); }
+.viz-rounded-r-sm { border-top-right-radius: var(--viz-radius-sm); border-bottom-right-radius: var(--viz-radius-sm); }
+.viz-rounded-b-sm { border-bottom-left-radius: var(--viz-radius-sm); border-bottom-right-radius: var(--viz-radius-sm); }
+.viz-rounded-l-sm { border-top-left-radius: var(--viz-radius-sm); border-bottom-left-radius: var(--viz-radius-sm); }
+
+/* === Shadows === */
+
+.viz-shadow-none { box-shadow: none; }
+.viz-shadow-xs { box-shadow: var(--viz-shadow-xs); }
+.viz-shadow-sm { box-shadow: var(--viz-shadow-sm); }
+.viz-shadow { box-shadow: var(--viz-shadow-md); }
+.viz-shadow-md { box-shadow: var(--viz-shadow-md); }
+.viz-shadow-lg { box-shadow: var(--viz-shadow-lg); }
+.viz-shadow-xl { box-shadow: var(--viz-shadow-xl); }
+.viz-shadow-2xl { box-shadow: var(--viz-shadow-2xl); }
+.viz-shadow-inner { box-shadow: var(--viz-shadow-inner); }
+
+/* === Transitions === */
+
+.viz-transition { transition: all var(--viz-transition-base); }
+.viz-transition-fast { transition: all var(--viz-transition-fast); }
+.viz-transition-slow { transition: all var(--viz-transition-slow); }
+.viz-transition-colors {
+  transition: color var(--viz-transition-base),
+              background-color var(--viz-transition-base),
+              border-color var(--viz-transition-base);
+}
+
+/* === Transform === */
+
+.viz-transform { transform: translateZ(0); }
+.viz-scale-95 { transform: scale(0.95); }
+.viz-scale-100 { transform: scale(1); }
+.viz-scale-105 { transform: scale(1.05); }
+
+/* === Cursor === */
+
+.viz-cursor-auto { cursor: auto; }
+.viz-cursor-default { cursor: default; }
+.viz-cursor-pointer { cursor: pointer; }
+.viz-cursor-wait { cursor: wait; }
+.viz-cursor-text { cursor: text; }
+.viz-cursor-move { cursor: move; }
+.viz-cursor-not-allowed { cursor: not-allowed; }
+
+/* === Select === */
+
+.viz-select-none { user-select: none; }
+.viz-select-text { user-select: text; }
+.viz-select-all { user-select: all; }
+.viz-select-auto { user-select: auto; }
+
+/* === Pointer Events === */
+
+.viz-pointer-events-none { pointer-events: none; }
+.viz-pointer-events-auto { pointer-events: auto; }
+
+/* === Stack Layout (Convenience class) === */
+
+.viz-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--viz-space-md);
+}
+
+.viz-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--viz-space-sm);
+}
+
+.viz-stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--viz-space-lg);
+}
+
+.viz-hstack {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--viz-space-md);
+}
+
+.viz-hstack-sm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--viz-space-sm);
+}
+
+.viz-hstack-lg {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--viz-space-lg);
+}

@@ -1,0 +1,301 @@
+/**
+ * Salesforce Metadata Visualizer Design System
+ * Main stylesheet that imports all design system components
+ *
+ * This file is automatically injected into all webviews by the framework
+ * to provide consistent theming and component styles across all plugins.
+ */
+
+/* Import design tokens (CSS variables) */
+@import './tokens.css';
+
+/* Import utility classes */
+@import './utilities.css';
+
+/* Import component styles */
+@import './components.css';
+
+/**
+ * Global base styles for webviews
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--viz-font-family);
+  font-size: var(--viz-font-size-base);
+  line-height: var(--viz-line-height-normal);
+  color: var(--viz-fg-primary);
+  background: var(--viz-bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--viz-bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--viz-border-secondary);
+  border-radius: var(--viz-radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--viz-fg-muted);
+}
+
+/* Selection styling */
+::selection {
+  background: var(--viz-accent-primary);
+  color: white;
+}
+
+/* Focus ring styling */
+:focus-visible {
+  outline: 2px solid var(--viz-border-focus);
+  outline-offset: 2px;
+}
+
+/* Link styling */
+a {
+  color: var(--viz-link);
+  text-decoration: none;
+  transition: var(--viz-transition-colors);
+}
+
+a:hover {
+  color: var(--viz-link-hover);
+  text-decoration: underline;
+}
+
+/* Heading styles */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0 0 var(--viz-space-md) 0;
+  font-weight: var(--viz-font-weight-semibold);
+  color: var(--viz-fg-primary);
+  line-height: var(--viz-line-height-tight);
+}
+
+h1 { font-size: var(--viz-font-size-3xl); }
+h2 { font-size: var(--viz-font-size-2xl); }
+h3 { font-size: var(--viz-font-size-xl); }
+h4 { font-size: var(--viz-font-size-lg); }
+h5 { font-size: var(--viz-font-size-md); }
+h6 { font-size: var(--viz-font-size-base); }
+
+/* Paragraph styles */
+p {
+  margin: 0 0 var(--viz-space-md) 0;
+  color: var(--viz-fg-primary);
+}
+
+/* List styles */
+ul, ol {
+  margin: 0 0 var(--viz-space-md) 0;
+  padding-left: var(--viz-space-lg);
+}
+
+li {
+  margin-bottom: var(--viz-space-xs);
+}
+
+/* Table styles */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+/* Form element resets */
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Image styles */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Code styles */
+code {
+  font-family: var(--viz-font-mono);
+  font-size: 0.9em;
+  background: var(--viz-bg-tertiary);
+  padding: 2px var(--viz-space-1);
+  border-radius: var(--viz-radius-xs);
+  border: 1px solid var(--viz-border-primary);
+}
+
+pre {
+  font-family: var(--viz-font-mono);
+  background: var(--viz-bg-tertiary);
+  padding: var(--viz-space-md);
+  border-radius: var(--viz-radius-md);
+  border: 1px solid var(--viz-border-primary);
+  overflow-x: auto;
+  margin: 0 0 var(--viz-space-md) 0;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  border: none;
+}
+
+/* Blockquote styles */
+blockquote {
+  margin: 0 0 var(--viz-space-md) 0;
+  padding: var(--viz-space-md);
+  border-left: 4px solid var(--viz-accent-primary);
+  background: var(--viz-bg-secondary);
+  border-radius: 0 var(--viz-radius-md) var(--viz-radius-md) 0;
+}
+
+/* Horizontal rule */
+hr {
+  border: none;
+  height: 1px;
+  background: var(--viz-border-primary);
+  margin: var(--viz-space-lg) 0;
+}
+
+/**
+ * Responsive utilities
+ */
+
+/* Mobile-first responsive breakpoints */
+@media (min-width: 640px) {
+  .viz-sm\:block { display: block; }
+  .viz-sm\:flex { display: flex; }
+  .viz-sm\:hidden { display: none; }
+  .viz-sm\:text-sm { font-size: var(--viz-font-size-sm); }
+  .viz-sm\:text-base { font-size: var(--viz-font-size-base); }
+  .viz-sm\:text-lg { font-size: var(--viz-font-size-lg); }
+}
+
+@media (min-width: 768px) {
+  .viz-md\:block { display: block; }
+  .viz-md\:flex { display: flex; }
+  .viz-md\:hidden { display: none; }
+  .viz-md\:text-base { font-size: var(--viz-font-size-base); }
+  .viz-md\:text-lg { font-size: var(--viz-font-size-lg); }
+  .viz-md\:text-xl { font-size: var(--viz-font-size-xl); }
+}
+
+@media (min-width: 1024px) {
+  .viz-lg\:block { display: block; }
+  .viz-lg\:flex { display: flex; }
+  .viz-lg\:hidden { display: none; }
+  .viz-lg\:text-lg { font-size: var(--viz-font-size-lg); }
+  .viz-lg\:text-xl { font-size: var(--viz-font-size-xl); }
+  .viz-lg\:text-2xl { font-size: var(--viz-font-size-2xl); }
+}
+
+/**
+ * Print styles
+ */
+@media print {
+  .viz-print\:hidden { display: none !important; }
+
+  * {
+    color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .viz-card,
+  .viz-panel {
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+}
+
+/**
+ * Accessibility utilities
+ */
+
+/* Screen reader only content */
+.viz-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reduce motion for users who prefer it */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .viz-spinner {
+    animation: none;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .viz-card,
+  .viz-panel,
+  .viz-button,
+  .viz-form-control {
+    border-width: 2px;
+  }
+}
+
+/**
+ * Dark mode utilities (for plugins that want to detect theme)
+ */
+
+.viz-dark-mode-only {
+  display: none;
+}
+
+.viz-light-mode-only {
+  display: block;
+}
+
+[data-vscode-theme-kind="vscode-dark"] .viz-dark-mode-only,
+[data-vscode-theme-kind="vscode-high-contrast-dark"] .viz-dark-mode-only {
+  display: block;
+}
+
+[data-vscode-theme-kind="vscode-dark"] .viz-light-mode-only,
+[data-vscode-theme-kind="vscode-high-contrast-dark"] .viz-light-mode-only {
+  display: none;
+}
+
+[data-vscode-theme-kind="vscode-light"] .viz-dark-mode-only,
+[data-vscode-theme-kind="vscode-high-contrast-light"] .viz-dark-mode-only {
+  display: none;
+}
+
+[data-vscode-theme-kind="vscode-light"] .viz-light-mode-only,
+[data-vscode-theme-kind="vscode-high-contrast-light"] .viz-light-mode-only {
+  display: block;
+}

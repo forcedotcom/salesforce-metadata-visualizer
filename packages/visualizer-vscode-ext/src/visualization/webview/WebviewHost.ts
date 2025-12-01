@@ -9,6 +9,7 @@ import { Logger } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { ErrorTemplate } from './templates/ErrorTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
+import { HtmlUtils } from './utils/HtmlUtils';
 
 /**
  * Generic webview container for plugin visualizations
@@ -131,9 +132,12 @@ export class WebviewHost {
 
   /**
    * Show HTML content from a plugin
+   * Automatically injects design system CSS into the content
    */
   public showContent(html: string): void {
-    this.panel.webview.html = html;
+    // Inject design system CSS into the HTML content
+    const enhancedHtml = HtmlUtils.injectDesignSystem(html);
+    this.panel.webview.html = enhancedHtml;
   }
 
   /**

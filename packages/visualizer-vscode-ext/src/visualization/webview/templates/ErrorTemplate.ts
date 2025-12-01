@@ -17,55 +17,28 @@ export class ErrorTemplate {
   public static generate(error: string): string {
     const escapedError = HtmlUtils.escapeHtml(error);
 
-    return `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Error</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            background: var(--vscode-editor-background);
-            color: var(--vscode-editor-foreground);
-            font-family: var(--vscode-font-family);
-            padding: 20px;
-          }
-          .error-container {
-            max-width: 600px;
-            text-align: center;
-          }
-          .error-icon {
-            font-size: 48px;
-            margin-bottom: 20px;
-          }
-          .error-title {
-            font-size: 18px;
-            font-weight: 600;
-            margin-bottom: 10px;
-            color: var(--vscode-errorForeground);
-          }
-          .error-message {
-            font-size: 14px;
-            line-height: 1.5;
-            opacity: 0.9;
-            word-wrap: break-word;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="error-container">
-          <div class="error-icon">❌</div>
-          <div class="error-title">Visualization Error</div>
-          <div class="error-message">${escapedError}</div>
+    const content = `
+      <div class="viz-flex viz-items-center viz-justify-center viz-h-full viz-p-6">
+        <div class="viz-alert viz-alert-error viz-max-w-none" style="max-width: 600px;">
+          <div class="viz-alert-icon">
+            <div style="font-size: 24px;">❌</div>
+          </div>
+          <div class="viz-alert-content">
+            <div class="viz-alert-title viz-text-lg">Visualization Error</div>
+            <div class="viz-alert-description viz-break-words">${escapedError}</div>
+          </div>
         </div>
-      </body>
-      </html>
+      </div>
     `;
+
+    const additionalCSS = `
+      html, body {
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+      }
+    `;
+
+    return HtmlUtils.createDocument('Error', content, additionalCSS);
   }
 }

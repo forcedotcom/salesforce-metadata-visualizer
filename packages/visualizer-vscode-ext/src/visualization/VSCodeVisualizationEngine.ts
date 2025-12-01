@@ -17,6 +17,7 @@ import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
+import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
 
 /**
  * VS Code specific visualization engine
@@ -68,8 +69,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
-      host.showLoading();
     }
+
+    // Handle unsupported files by showing the template
+    if (!this.canVisualize(filePath)) {
+      const html = UnsupportedTemplate.generate(path.basename(filePath));
+      host.showContent(html);
+      this.logger.info('Shown unsupported template for file: ' + filePath);
+      return;
+    }
+
+    host.showLoading();
 
     try {
       this.logger.debug(

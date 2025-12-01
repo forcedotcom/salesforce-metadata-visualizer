@@ -34,16 +34,6 @@ export function registerCommands(
       return;
     }
 
-    const filePath = targetUri.fsPath;
-
-    // 2. Check if the specific file is supported
-    if (!engine.canVisualize(filePath)) {
-      vscode.window.showInformationMessage(
-        `No visualizer available for: ${vscode.workspace.asRelativePath(filePath)}`
-      );
-      return;
-    }
-
     // If triggered from explorer/context, ensure the file is open in the editor (Col 1)
     // This ensures we get the split view (Text Left | Visualizer Right)
     // BUT: Only force this if the file is not already visible.

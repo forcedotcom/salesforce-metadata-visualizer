@@ -128,7 +128,12 @@
       },
       {
         "command": "salesforce-metadata.showVisualizer",
-        "title": "Visualize",
+        "title": "Visualise",
+        "category": "Salesforce"
+      },
+      {
+        "command": "salesforce-metadata.showVisualizerButton",
+        "title": "Visualise",
         "category": "Salesforce"
       },
       {
@@ -160,7 +165,7 @@
       }],
       "editor/title": [
         {
-          "command": "salesforce-metadata.showVisualizer",
+          "command": "salesforce-metadata.showVisualizerButton",
           "group": "navigation@1",
           "when": "salesforceMetadataVisualizer.showVisualizationButton"
         },
@@ -169,8 +174,30 @@
           "group": "navigation@-10",
           "when": "salesforceMetadataVisualizer.webviewActive && !editorPartMaximizedEditorGroup"
         }
+      ],
+      "editor/context": [
+        {
+          "command": "salesforce-metadata.showVisualizer",
+          "group": "z_visualize",
+          "when": "salesforceMetadataVisualizer.showVisualizationButton"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "salesforce-metadata.showVisualizer",
+          "group": "z_visualize",
+          "when": "resourceFilename =~ /.*-meta\\.xml$/"
+        }
       ]
     },
+    "keybindings": [
+      {
+        "command": "salesforce-metadata.showVisualizer",
+        "key": "cmd+alt+p",
+        "mac": "cmd+alt+p",
+        "when": "salesforceMetadataVisualizer.showVisualizationButton || resourceFilename =~ /.*-meta\\.xml$/"
+      }
+    ],
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {

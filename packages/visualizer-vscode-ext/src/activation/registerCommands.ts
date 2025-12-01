@@ -19,24 +19,57 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   engine: VSCodeVisualizationEngine
 ): void {
+  // Visualize command handler
+  const visualizeHandler = async (uri?: vscode.Uri) => {
+    // 1. Determine the target file
+    // If triggered from Explorer, 'uri' is provided.
+    // If triggered from Command Palette/Shortcut, use active editor.
+    let targetUri = uri;
+    if (!targetUri && vscode.window.activeTextEditor) {
+      targetUri = vscode.window.activeTextEditor.document.uri;
+    }
+
+    if (!targetUri) {
+      vscode.window.showInformationMessage('Please select a file to visualize.');
+      return;
+    }
+
+    const filePath = targetUri.fsPath;
+
+    // 2. Check if the specific file is supported
+    if (!engine.canVisualize(filePath)) {
+      vscode.window.showInformationMessage(
+        `No visualizer available for: ${vscode.workspace.asRelativePath(filePath)}`
+      );
+      return;
+    }
+
+    // If triggered from explorer/context, ensure the file is open in the editor (Col 1)
+    // This ensures we get the split view (Text Left | Visualizer Right)
+    // BUT: Only force this if the file is not already visible.
+    // If it is visible (e.g. user right-clicked in a split pane), respect their current layout.
+    if (uri) {
+      const isVisible = vscode.window.visibleTextEditors.some(
+        (editor) => editor.document.uri.fsPath === uri.fsPath
+      );
+
+      if (!isVisible) {
+        await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.One });
+      }
+    }
+
+    // 3. Visualize and render the active file in the rightmost column
+    await engine.visualizeAndRender(targetUri, context.extensionUri);
+  };
+
   // Visualize command - mode-agnostic, opens in rightmost column
   context.subscriptions.push(
-    vscode.commands.registerCommand('salesforce-metadata.showVisualizer', async () => {
-      const activeEditor = vscode.window.activeTextEditor;
-      if (!activeEditor) {
-        // No active editor, do nothing. Ideally this should not happen as the command should be shown only if there is an active editor
-        return;
-      }
+    vscode.commands.registerCommand('salesforce-metadata.showVisualizer', visualizeHandler)
+  );
 
-      const filePath = activeEditor.document.fileName;
-      if (!engine.canVisualize(filePath)) {
-        // No active editor, do nothing. Ideally this should not happen as the command should be shown only if there is an active editor
-        return;
-      }
-
-      // Visualize and render the active file in the rightmost column
-      await engine.visualizeAndRender(activeEditor.document.uri, context.extensionUri);
-    })
+  // Visualize button command - Else shortcut key shows in the top-right also
+  context.subscriptions.push(
+    vscode.commands.registerCommand('salesforce-metadata.showVisualizerButton', visualizeHandler)
   );
 
   // Maximize visualizer

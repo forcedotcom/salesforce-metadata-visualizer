@@ -85,6 +85,15 @@ export function registerListeners(
     }
   );
 
+  const onDidChangeTextDocument = vscode.workspace.onDidChangeTextDocument(async (e) => {
+    const document = e.document;
+    if (engine.canVisualize(document.fileName)) {
+      setTimeout(async () => {
+        await engine.visualizeAndRender(document.uri, context.extensionUri);
+      }, 10);
+    }
+  });
+
   // Refresh visualization panel when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
@@ -115,5 +124,9 @@ export function registerListeners(
     setShowVisualizationBtnContext(false);
   }
 
-  context.subscriptions.push(onDidChangeActiveTextEditor, onDidSaveTextDocument);
+  context.subscriptions.push(
+    onDidChangeActiveTextEditor,
+    onDidChangeTextDocument,
+    onDidSaveTextDocument
+  );
 }

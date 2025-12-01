@@ -68,7 +68,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
-      host.showLoading();
+    }
+
+    host.showLoading();
+    if (super.isDocumentDirty(filePath)) {
+      return;
     }
 
     try {

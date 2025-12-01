@@ -7,7 +7,6 @@
 
 import * as vscode from 'vscode';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
-import { VisualizationMode } from '../types/VisualizationMode';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -16,7 +15,7 @@ let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
 /**
- * Register event listeners for automatic preview updates
+ * Register event listeners for automatic visualization updates
  *
  * Uses VSCodeVisualizationEngine which handles both parsing and rendering
  */
@@ -25,15 +24,26 @@ export function registerListeners(
   engine: VSCodeVisualizationEngine
 ): void {
   /**
-   * Check if we're in Easy Mode
+   * Check if autoLoadVisualization is enabled
    */
-  function isEasyMode(): boolean {
+  function isAutoLoadEnabled(): boolean {
     const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
-    return mode === VisualizationMode.EASY_MODE;
+    return config.get<boolean>('autoLoadVisualization', false);
   }
 
-  // Auto-show preview when switching to supported files
+  /**
+   * Update context variable based on file visualization capability
+   * Bascially checks if the active file opened has a registered visualization, if so returns true via engine.canVisualize
+   */
+  async function setShowVisualizationBtnContext(canVisualize: boolean): Promise<void> {
+    await vscode.commands.executeCommand(
+      'setContext',
+      'salesforceMetadataVisualizer.showVisualizationButton',
+      canVisualize
+    );
+  }
+
+  // Update context variable when active editor changes
   const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(
     async (editor: vscode.TextEditor | undefined) => {
       // Clear any pending debounce
@@ -42,29 +52,33 @@ export function registerListeners(
       }
 
       if (!editor) {
+        await setShowVisualizationBtnContext(false);
         return;
       }
 
       const filePath = editor.document.fileName;
+
+      // Update context variable based on file visualization capability
+      await setShowVisualizationBtnContext(engine.canVisualize(filePath));
 
       // Skip if we just processed this file (prevent duplicate renders)
       if (filePath === lastProcessedFile) {
         return;
       }
 
-      // In Easy Mode, custom editor handles visualization - don't show side panel
-      if (isEasyMode() && engine.canVisualize(filePath)) {
-        lastProcessedFile = filePath;
+      // Only auto-load if autoLoadVisualization is enabled
+      if (!isAutoLoadEnabled()) {
+        lastProcessedFile = undefined;
         return;
       }
 
-      // Pro Code Mode: Show side panel preview
+      // Show side panel visualization
       if (engine.canVisualize(filePath)) {
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
           await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
-        }, 50); // 150ms debounce
+        }, 50);
       } else {
         lastProcessedFile = undefined;
       }
@@ -80,9 +94,14 @@ export function registerListeners(
     }
   });
 
-  // Refresh visualizer when files are saved
+  // Refresh visualization panel when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      // Only auto-refresh if autoLoadVisualization is enabled
+      if (!isAutoLoadEnabled()) {
+        return;
+      }
+
       const editor = vscode.window.visibleTextEditors.find(
         (editor) => editor.document === document
       );
@@ -90,17 +109,20 @@ export function registerListeners(
         return;
       }
 
-      // In Easy Mode, custom editor handles its own refresh - don't show side panel
-      if (isEasyMode() && engine.canVisualize(document.fileName)) {
-        return;
-      }
-
-      // Pro Code Mode: Refresh side panel visualizer
+      // Refresh side panel visualization if file can be visualized
       if (engine.canVisualize(document.fileName)) {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }
     }
   );
+
+  // Initialize context variable on startup
+  const activeEditor = vscode.window.activeTextEditor;
+  if (activeEditor) {
+    setShowVisualizationBtnContext(engine.canVisualize(activeEditor.document.fileName));
+  } else {
+    setShowVisualizationBtnContext(false);
+  }
 
   context.subscriptions.push(
     onDidChangeActiveTextEditor,

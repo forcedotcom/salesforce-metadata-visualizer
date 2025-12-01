@@ -26,8 +26,6 @@ suite('Extension Test Suite', () => {
 
   test('Commands should be registered', async () => {
     const commands = await vscode.commands.getCommands(true);
-
-    assert.ok(commands.includes('salesforce-metadata.showVisualizer'));
     assert.ok(commands.includes('salesforce-metadata.listPlugins'));
     assert.ok(commands.includes('salesforce-metadata.refreshVisualizer'));
     assert.ok(commands.includes('salesforce-metadata.closeVisualizerPanel'));

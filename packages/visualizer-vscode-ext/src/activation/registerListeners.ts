@@ -27,7 +27,7 @@ export function registerListeners(
    * Check if autoLoadVisualization is enabled
    */
   function isAutoLoadEnabled(): boolean {
-    const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
+    const config = vscode.workspace.getConfiguration('salesforce.metadataVisualizer');
     return config.get<boolean>('autoLoadVisualization', false);
   }
 
@@ -38,7 +38,7 @@ export function registerListeners(
   async function setShowVisualizationBtnContext(canVisualize: boolean): Promise<void> {
     await vscode.commands.executeCommand(
       'setContext',
-      'salesforceMetadataVisualizer.showVisualizationButton',
+      'sf.metadata.viz.ctx.showVisualizationButton',
       canVisualize
     );
   }

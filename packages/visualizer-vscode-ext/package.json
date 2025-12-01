@@ -129,12 +129,12 @@
       {
         "command": "salesforce-metadata.showVisualizer",
         "title": "Visualise",
-        "category": "Salesforce"
+        "category": "Visualization"
       },
       {
         "command": "salesforce-metadata.showVisualizerButton",
         "title": "Visualise",
-        "category": "Salesforce"
+        "category": "Visualization"
       },
       {
         "command": "salesforce-metadata.visualizeFullScreen",

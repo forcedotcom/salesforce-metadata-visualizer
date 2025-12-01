@@ -93,12 +93,12 @@
       },
       {
         "command": "sf.metadata.viz.showVisualizer",
-        "title": "Visualize",
+        "title": "Show Visualizer",
         "category": "Salesforce"
       },
       {
         "command": "sf.metadata.viz.visualizeFullScreen",
-        "title": "Maximize Group",
+        "title": "Full Screen Visualization",
         "category": "Salesforce",
         "icon": {
           "light": "assets/visualization-fullscreen-icon.svg",

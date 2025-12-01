@@ -33,7 +33,7 @@
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
   },
   "devDependencies": {
-    "@salesforce/metadata-plugins-visualizer": "file:../salesforce-metadata-plugins/packages/visualizer",
+    "@salesforce/metadata-plugins": "file:../salesforce-metadata-plugins",
     "@vscode/vsce": "^3.6.2",
     "eslint": "^9.15.0",
     "husky": "^9.1.7",

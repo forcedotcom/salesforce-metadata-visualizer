@@ -97,6 +97,11 @@
         "category": "Visualization"
       },
       {
+        "command": "sf.metadata.viz.showVisualizerButton",
+        "title": "Show Visualizer",
+        "category": "Visualization"
+      },
+      {
         "command": "sf.metadata.viz.visualizeFullScreen",
         "title": "Full Screen Visualization",
         "category": "Visualization",
@@ -112,8 +117,8 @@
         "when": "false"
       },
       {
-          "command": "sf.metadata.viz.showVisualizer",
-          "when": "sf.metadata.viz.ctx.showVisualizationButton"
+        "command": "sf.metadata.viz.showVisualizer",
+        "when": "sf.metadata.viz.ctx.showVisualizationButton"
       }],
       "editor/title": [
         {
@@ -129,14 +134,14 @@
       ],
       "editor/context": [
         {
-          "command": "salesforce-metadata.showVisualizer",
+          "command": "sf.metadata.viz.showVisualizer",
           "group": "sf.metadata.visualize",
-          "when": "salesforceMetadataVisualizer.showVisualizationButton"
+          "when": "sf.metadata.viz.ctx.showVisualizationButton"
         }
       ],
       "explorer/context": [
         {
-          "command": "salesforce-metadata.showVisualizer",
+          "command": "sf.metadata.viz.showVisualizer",
           "group": "sf.metadata.visualize",
           "when": "resourceFilename =~ /.*-meta\\.xml$/"
         }
@@ -144,10 +149,10 @@
     },
     "keybindings": [
       {
-        "command": "salesforce-metadata.showVisualizer",
+        "command": "sf.metadata.viz.showVisualizer",
         "key": "cmd+alt+p",
         "mac": "cmd+alt+p",
-        "when": "salesforceMetadataVisualizer.showVisualizationButton || resourceFilename =~ /.*-meta\\.xml$/"
+        "when": "sf.metadata.viz.ctx.showVisualizationButton || resourceFilename =~ /.*-meta\\.xml$/"
       }
     ],
     "configuration": {

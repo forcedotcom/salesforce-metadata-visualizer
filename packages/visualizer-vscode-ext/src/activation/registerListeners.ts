@@ -27,8 +27,7 @@ export function registerListeners(
    * Check if autoLoadVisualization is enabled
    */
   function isAutoLoadEnabled(): boolean {
-    const config = vscode.workspace.getConfiguration('salesforce.metadataVisualizer');
-    return config.get<boolean>('autoLoadVisualization', false);
+    return engine.getConfig().get<boolean>('autoLoadVisualization', false) ?? false;
   }
 
   /**

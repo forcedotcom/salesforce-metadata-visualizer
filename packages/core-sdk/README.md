@@ -51,7 +51,7 @@ export class MyVisualizer implements IVisualizationPlugin<MyData> {
 
 ### Platform Abstractions
 
-Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`, `IConfigStore`) are provided by the framework package (`@salesforce/metadata-visualizer-core`), not the core-sdk. Plugins receive these at runtime through the `initialize()` method.
+Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`) are provided by the framework package (`@salesforce/metadata-visualizer-core`), not the core-sdk. Plugins receive these at runtime through the `initialize()` method.
 
 ## API
 

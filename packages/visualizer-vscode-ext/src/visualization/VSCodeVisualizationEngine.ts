@@ -17,6 +17,7 @@ import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
+import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 
 /**
  * VS Code specific visualization engine
@@ -26,6 +27,7 @@ import { VisualizerModeFactory } from './modes';
  * - Delegates complete visualization lifecycle (parsing, validation, rendering) to base VisualizationEngine
  * - Handles VS Code specific display (webviews, panels)
  * - Manages WebviewHost lifecycle
+ * - Provides configuration via VisualizerConfigStore utility
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
@@ -34,6 +36,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
     this.logger = new Logger('VSCodeVisualizationEngine');
+    // Create config store as a utility (not part of platform context)
+    this.configStore = new VisualizerConfigStore();
+  }
+
+  /**
+   * Get configuration store utility
+   */
+  getConfig(): VisualizerConfigStore {
+    return this.configStore;
   }
 
   /**

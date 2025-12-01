@@ -53,29 +53,6 @@ export class VisualizerFileSystem implements IFileSystem {
     }
   }
 
-  async listFiles(directoryPath: string, pattern?: string): Promise<Result<string[]>> {
-    try {
-      const uri = vscode.Uri.file(directoryPath);
-      const entries = await vscode.workspace.fs.readDirectory(uri);
-
-      let files = entries
-        .filter(([_, type]) => type === vscode.FileType.File)
-        .map(([name]) => path.join(directoryPath, name));
-
-      if (pattern) {
-        const regex = new RegExp(pattern);
-        files = files.filter((file) => regex.test(file));
-      }
-
-      return { success: true, data: files };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error : new Error(String(error)),
-      };
-    }
-  }
-
   async getMetadata(filePath: string): Promise<Result<FileMetadata>> {
     try {
       const uri = vscode.Uri.file(filePath);
@@ -101,7 +78,24 @@ export class VisualizerFileSystem implements IFileSystem {
 
   async findFiles(pattern: string, maxResults?: number): Promise<Result<string[]>> {
     try {
-      const uris = await vscode.workspace.findFiles(pattern, '**/node_modules/**', maxResults);
+      // Exclude common directories that shouldn't be searched
+      const excludePattern = '**/node_modules/**';
+
+      // Search in the current workspace folder (first workspace folder)
+      const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+
+      if (!workspaceFolder) {
+        // No workspace folder available, return empty result
+        return { success: true, data: [] };
+      }
+
+      // Use RelativePattern to scope search to the current workspace folder
+      const uris = await vscode.workspace.findFiles(
+        new vscode.RelativePattern(workspaceFolder, pattern),
+        excludePattern,
+        maxResults
+      );
+
       const paths = uris.map((uri) => uri.fsPath);
       return { success: true, data: paths };
     } catch (error) {

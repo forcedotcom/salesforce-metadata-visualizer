@@ -166,27 +166,16 @@ export class VisualizationEngine {
   }
 
   /**
-   * Create PluginContext from IPlatformContext (simple helper, no factory needed)
+   * Create PluginContext from IPlatformContext
    *
-   * Uses platform data from IPlatformContext to create PluginContext.
-   * This keeps the framework simple - no factory pattern needed.
-   *
-   * @private
+   * @protected
    */
-  private createPluginContext(filePath: string): PluginContext {
-    // Get platform-specific data from IPlatformContext
-    const platformData = this.context.platformData || {};
-
-    // Get config - IConfigStore doesn't have getAll(), so we'll use an empty object for now
-    // Platform implementations should provide config via platformData if needed
-    const config = (platformData.config as Record<string, any>) || {};
-
+  protected createPluginContext(filePath: string): PluginContext {
     return {
       filePath,
       fileName: path.basename(filePath),
       logger: this.context.logger,
-      config,
-      platformData,
+      fileSystem: this.context.fileSystem,
     };
   }
 

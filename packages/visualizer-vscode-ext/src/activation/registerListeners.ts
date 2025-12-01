@@ -38,7 +38,7 @@ export function registerListeners(
   async function setShowVisualizationBtnContext(canVisualize: boolean): Promise<void> {
     await vscode.commands.executeCommand(
       'setContext',
-      'salesforceMetadataVisualizer.showVisualizationButton',
+      'sf.metadata.viz.ctx.showVisualizationButton',
       canVisualize
     );
   }

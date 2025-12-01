@@ -39,7 +39,7 @@ export class WebviewHost {
       (e) => {
         vscode.commands.executeCommand(
           'setContext',
-          'salesforceMetadataVisualizer.webviewActive',
+          'sf.metadata.viz.ctx.webviewActive',
           e.webviewPanel.active
         );
       },
@@ -50,7 +50,7 @@ export class WebviewHost {
     // Set initial context state
     vscode.commands.executeCommand(
       'setContext',
-      'salesforceMetadataVisualizer.webviewActive',
+      'sf.metadata.viz.ctx.webviewActive',
       panel.active
     );
 
@@ -203,7 +203,7 @@ export class WebviewHost {
     // Clear context variable
     vscode.commands.executeCommand(
       'setContext',
-      'salesforceMetadataVisualizer.webviewActive',
+      'sf.metadata.viz.ctx.webviewActive',
       false
     );
 

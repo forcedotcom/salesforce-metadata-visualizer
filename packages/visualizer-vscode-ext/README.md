@@ -95,7 +95,7 @@ Open Settings (`Cmd+,` / `Ctrl+,`) and search for "Salesforce Metadata Visualize
   "salesforce-metadata-visualizer.enableCustomEditors": false,
 
   // Enabled plugins (use "*" for all, or specify plugin IDs)
-  "salesforceMetadataVisualizer.enabledPlugins": ["*"]
+  "sf.metadata.viz.ctx.enabledPlugins": ["*"]
 }
 ```
 

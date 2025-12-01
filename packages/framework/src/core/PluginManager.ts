@@ -312,30 +312,4 @@ export class PluginManager {
     // Check if specific plugin is enabled
     return enabledPlugins.includes(pluginId);
   }
-
-  /**
-   * Reload all plugins
-   */
-  async reloadAll(): Promise<void> {
-    this.context.logger.info('Reloading all plugins...');
-
-    // Reload visualizer plugins
-    const visualizerIds = Array.from(this.visualizerPlugins.keys());
-    const visualizers = Array.from(this.visualizerPlugins.values());
-
-    visualizerIds.forEach((id) => this.unregisterVisualizer(id));
-
-    for (const plugin of visualizers) {
-      try {
-        await this.registerVisualizer(plugin);
-      } catch (error) {
-        this.context.logger.error(
-          `Failed to reload visualizer plugin ${plugin.metadata.id}:`,
-          error
-        );
-      }
-    }
-
-    this.context.logger.success(`Reloaded ${this.visualizerPlugins.size} visualizer plugin(s)`);
-  }
 }

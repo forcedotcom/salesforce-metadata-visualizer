@@ -152,7 +152,7 @@
         "command": "sf.metadata.viz.showVisualizer",
         "key": "cmd+alt+p",
         "mac": "cmd+alt+p",
-        "when": "sf.metadata.viz.ctx.showVisualizationButton || resourceFilename =~ /.*-meta\\.xml$/"
+        "when": "sf.metadata.viz.ctx.showVisualizationButton"
       }
     ],
     "configuration": {

@@ -27,8 +27,7 @@ export interface IMetadataRenderer<TData> {
    *
    * @param data - Parsed metadata data
    * @param filePath - Path to the file being rendered
-   * @param platformContext - Platform context providing file system, logger, etc.
    * @returns Complete HTML document as string
    */
-  render(data: TData, filePath: string, platformContext: IPlatformContext): Promise<string>;
+  render(data: TData, filePath: string): Promise<string>;
 }

@@ -19,10 +19,9 @@ export interface IMetadataParser<TData> {
    * Parse a single metadata file
    *
    * @param filePath - Path to the metadata file
-   * @param platformContext - Platform context providing file system, logger, etc.
    * @returns Parsed data structure
    */
-  parse(filePath: string, platformContext: IPlatformContext): Promise<TData>;
+  parse(filePath: string): Promise<TData>;
 
   /**
    * Validate the parsed data

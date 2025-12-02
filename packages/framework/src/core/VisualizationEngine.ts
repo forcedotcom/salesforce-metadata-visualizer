@@ -90,9 +90,9 @@ export class VisualizationEngine {
     logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
     try {
-      // 2. Parse the metadata file with platformContext
+      // 2. Parse the metadata file
       logger.debug('Parsing metadata...');
-      const data = await plugin.parser.parse(filePath, this.context);
+      const data = await plugin.parser.parse(filePath);
 
       // 3. Validate if validator is provided
       let validation: ValidationResult | undefined;
@@ -148,7 +148,7 @@ export class VisualizationEngine {
 
     try {
       logger.debug('Rendering visualization HTML...');
-      const html = await plugin.renderer.render(data, filePath, this.context);
+      const html = await plugin.renderer.render(data, filePath);
 
       return {
         html,

@@ -55,17 +55,12 @@ export class VisualizerFileSystem implements IFileSystem {
 
   async getMetadata(filePath: string): Promise<Result<FileMetadata>> {
     try {
-      const uri = vscode.Uri.file(filePath);
-      const stat = await vscode.workspace.fs.stat(uri);
-
       return {
         success: true,
         data: {
           path: filePath,
           fileName: path.basename(filePath),
           extension: path.extname(filePath),
-          size: stat.size,
-          lastModified: new Date(stat.mtime),
         },
       };
     } catch (error) {

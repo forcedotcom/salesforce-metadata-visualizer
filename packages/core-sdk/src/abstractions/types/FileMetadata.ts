@@ -12,6 +12,4 @@ export interface FileMetadata {
   path: string;
   fileName: string;
   extension: string;
-  size: number;
-  lastModified: Date;
 }

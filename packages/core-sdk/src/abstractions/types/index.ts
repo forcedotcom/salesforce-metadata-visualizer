@@ -6,5 +6,4 @@
  **/
 
 export * from './FileMetadata';
-export * from './PlatformType';
 export * from './Result';

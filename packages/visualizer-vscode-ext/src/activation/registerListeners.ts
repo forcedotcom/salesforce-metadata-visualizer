@@ -87,7 +87,12 @@ export function registerListeners(
 
   const onDidChangeTextDocument = vscode.workspace.onDidChangeTextDocument(async (e) => {
     const document = e.document;
-    if (engine.canVisualize(document.fileName)) {
+    // Show loading only if the panel is showing visualization
+    // of the current file or its dependencies
+    if (
+      engine.canVisualize(document.fileName) &&
+      engine.activeVizPaths.some((path) => path === document.fileName)
+    ) {
       setTimeout(async () => {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }, 10);

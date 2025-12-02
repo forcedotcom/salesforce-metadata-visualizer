@@ -30,6 +30,7 @@ import { VisualizerModeFactory } from './modes';
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
+  activeVizPaths: string[] = [];
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -71,7 +72,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     host.showLoading();
-    if (super.isDocumentDirty(filePath)) {
+    if (this.isDocumentDirty(filePath)) {
       return;
     }
 
@@ -92,6 +93,42 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         throw error;
       }
     }
+  }
+
+  /**
+   * Determine if the target file (or any visualization-dependent file) has unsaved changes.
+   *
+   * Behavior:
+   * - If the responsible visualizer plugin exposes `parser.getVizDependentFilePaths(filePath)`,
+   *   those paths are included in the dirty check (to account for derived/related docs).
+   * - Otherwise, only the target file is checked.
+   * - The check scans VS Code's open text documents and returns true if any matching
+   *   document is currently marked as dirty.
+   *
+   * @param filePath Absolute path of the file to check.
+   * @returns True if the file or any dependent file has unsaved changes; false otherwise.
+   */
+  private isDocumentDirty(filePath: string): boolean {
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+
+    const normalizedTargetPath = path.normalize(filePath);
+
+    const pathsToCheck = [normalizedTargetPath];
+
+    if (plugin?.parser.getVizDependentFilePaths) {
+      pathsToCheck.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+    }
+
+    for (const document of vscode.workspace.textDocuments) {
+      const documentPath = path.normalize(document.fileName);
+
+      if (document.isDirty && pathsToCheck.some((path) => path === documentPath)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -129,6 +166,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Display rendered HTML (framework already handled all rendering)
     this.logger.debug('Displaying rendered HTML in webview...');
     host.showContent(rendered.html);
+
+    this.activeVizPaths = [filePath];
+
+    if (plugin?.parser.getVizDependentFilePaths) {
+      this.activeVizPaths.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+    }
+
+    // Clear active path when the host is disposed
+    host.getPanel().onDidDispose(() => {
+      this.activeVizPaths = [];
+    });
 
     // Setup message handler for webview messages (platform-specific routing)
     host.onDidReceiveMessage(async (message) => {

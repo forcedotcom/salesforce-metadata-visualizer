@@ -38,7 +38,9 @@ export interface IFileSystem {
   getMetadata(path: string): Promise<Result<FileMetadata>>;
 
   /**
-   * Find files matching pattern
+   * Find files matching pattern in the current workspace
+   * @param pattern Glob pattern to match files
+   * @param maxResults Optional maximum number of results
    */
   findFiles(pattern: string, maxResults?: number): Promise<Result<string[]>>;
 

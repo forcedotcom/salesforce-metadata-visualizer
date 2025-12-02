@@ -9,10 +9,8 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  PluginContext,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
-import * as path from 'path';
 
 /**
  * Rendered content from plugin renderer
@@ -110,16 +108,12 @@ export class VisualizationEngine {
         }
       }
 
-      // 4. Create PluginContext from IPlatformContext (simple, no factory needed)
-      logger.debug('Creating visualization context...');
-      const pluginContext = this.createPluginContext(filePath);
-
-      // 5. Render visualization (invoke renderer hooks)
+      // 4. Render visualization (invoke renderer hooks)
       logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,
         data,
-        pluginContext
+        filePath
       );
 
       logger.success('Metadata parsed, validated, and rendered successfully');
@@ -148,13 +142,13 @@ export class VisualizationEngine {
   private async renderVisualization<T>(
     plugin: IVisualizationPlugin<T>,
     data: T,
-    context: PluginContext
+    filePath: string
   ): Promise<RenderedContent> {
     const logger = this.context.logger.createChild('VisualizationEngine.render');
 
     try {
       logger.debug('Rendering visualization HTML...');
-      const html = await plugin.renderer.render(data, context);
+      const html = await plugin.renderer.render(data, filePath);
 
       return {
         html,
@@ -163,31 +157,6 @@ export class VisualizationEngine {
       logger.error('Error rendering visualization:', error);
       throw error;
     }
-  }
-
-  /**
-   * Create PluginContext from IPlatformContext (simple helper, no factory needed)
-   *
-   * Uses platform data from IPlatformContext to create PluginContext.
-   * This keeps the framework simple - no factory pattern needed.
-   *
-   * @private
-   */
-  private createPluginContext(filePath: string): PluginContext {
-    // Get platform-specific data from IPlatformContext
-    const platformData = this.context.platformData || {};
-
-    // Get config - IConfigStore doesn't have getAll(), so we'll use an empty object for now
-    // Platform implementations should provide config via platformData if needed
-    const config = (platformData.config as Record<string, any>) || {};
-
-    return {
-      filePath,
-      fileName: path.basename(filePath),
-      logger: this.context.logger,
-      config,
-      platformData,
-    };
   }
 
   /**

@@ -6,6 +6,7 @@
  **/
 
 import { ValidationResult } from '../types/ValidationResult';
+import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
 
 /**
  * Contract for parsing metadata files

@@ -96,16 +96,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Check whether the target file has unsaved changes in the current editor.
+   * Determine if the target file (or any visualization-dependent file) has unsaved changes.
    *
-   * Uses plugin-aware logic when available:
-   * - If the responsible visualizer plugin exposes `parser.checkDirty(filePath)`,
-   *   that implementation is used (to support virtual/derived documents).
-   * - Otherwise, falls back to scanning VS Code's open text documents and
-   *   returns true if a matching document is marked as dirty.
+   * Behavior:
+   * - If the responsible visualizer plugin exposes `parser.getVizDependentFilePaths(filePath)`,
+   *   those paths are included in the dirty check (to account for derived/related docs).
+   * - Otherwise, only the target file is checked.
+   * - The check scans VS Code's open text documents and returns true if any matching
+   *   document is currently marked as dirty.
    *
-   * @param filePath - Absolute or workspace-relative path to the file to check
-   * @returns True if the document has unsaved changes; false otherwise
+   * @param filePath Absolute path of the file to check.
+   * @returns True if the file or any dependent file has unsaved changes; false otherwise.
    */
   private isDocumentDirty(filePath: string): boolean {
     // Find visualizer plugin that can handle this file

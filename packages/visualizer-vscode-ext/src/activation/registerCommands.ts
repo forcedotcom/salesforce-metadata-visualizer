@@ -25,13 +25,6 @@ export function registerCommands(
     )
   );
 
-  // Visualize button command - Else shortcut key shows in the top-right also
-  context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.showVisualizerButton', (uri?: vscode.Uri) =>
-      visualizeHandler(uri, context, engine)
-    )
-  );
-
   // Maximize visualizer
   // This command will invoke the native maximize group command which will expand the current active tab group to full width
   // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.

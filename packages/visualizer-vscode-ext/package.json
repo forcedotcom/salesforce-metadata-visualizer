@@ -97,11 +97,6 @@
         "category": "Visualization"
       },
       {
-        "command": "sf.metadata.viz.showVisualizerButton",
-        "title": "Show Visualizer",
-        "category": "Visualization"
-      },
-      {
         "command": "sf.metadata.viz.visualizeFullScreen",
         "title": "Full Screen Visualization",
         "category": "Visualization",
@@ -122,7 +117,7 @@
       }],
       "editor/title": [
         {
-          "command": "sf.metadata.viz.showVisualizerButton",
+          "command": "sf.metadata.viz.showVisualizer",
           "group": "navigation@1",
           "when": "sf.metadata.viz.ctx.showVisualizationButton"
         },
@@ -147,14 +142,6 @@
         }
       ]
     },
-    "keybindings": [
-      {
-        "command": "sf.metadata.viz.showVisualizer",
-        "key": "cmd+alt+p",
-        "mac": "cmd+alt+p",
-        "when": "sf.metadata.viz.ctx.showVisualizationButton"
-      }
-    ],
     "configuration": {
       "title": "Salesforce Metadata Visualizer",
       "properties": {

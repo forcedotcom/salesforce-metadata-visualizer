@@ -8,6 +8,7 @@
 import { PluginMetadata } from '../types/PluginMetadata';
 import { IMetadataParser } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
+import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
 
 /**
  * Visualization plugin contract
@@ -53,12 +54,11 @@ export interface IVisualizationPlugin<TData = any> {
    * Initialize plugin with platform context
    *
    * Called once when the plugin is first loaded by the framework.
-   * Plugin should store the context and initialize any dependencies.
+   * Plugin should setup logger and initialize any visualizer specific dependencies.
    *
-   * @param context - Platform context providing file system, logger, config, etc.
-   *                  (Type provided by framework package)
+   * @param context - Platform context providing file system, logger, etc.
    */
-  initialize(context: any): Promise<void>;
+  initialize(context: IPlatformContext): Promise<void>;
 
   /**
    * Dispose plugin resources

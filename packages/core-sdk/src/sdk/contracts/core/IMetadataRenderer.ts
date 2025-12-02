@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { PluginContext } from '../types/PluginContext';
+import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
 
 /**
  * Contract for rendering metadata visualizations
@@ -26,8 +26,9 @@ export interface IMetadataRenderer<TData> {
    * Framework will inject this HTML into platform shell (VS Code webview, browser, etc.)
    *
    * @param data - Parsed metadata data
-   * @param context - Plugin context with file info, config, etc.
+   * @param filePath - Path to the file being rendered
+   * @param platformContext - Platform context providing file system, logger, etc.
    * @returns Complete HTML document as string
    */
-  render(data: TData, context: PluginContext): Promise<string>;
+  render(data: TData, filePath: string, platformContext: IPlatformContext): Promise<string>;
 }

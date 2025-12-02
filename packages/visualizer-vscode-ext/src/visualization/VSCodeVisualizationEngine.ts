@@ -122,7 +122,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     for (const document of vscode.workspace.textDocuments) {
       const documentPath = path.normalize(document.fileName);
 
-      if (document.isDirty && pathsToCheck.find((path) => path === documentPath)) {
+      if (document.isDirty && pathsToCheck.some((path) => path === documentPath)) {
         return true;
       }
     }

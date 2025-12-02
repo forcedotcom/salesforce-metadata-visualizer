@@ -12,7 +12,6 @@ import {
   PluginContext,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
-import * as vscode from 'vscode';
 import * as path from 'path';
 
 /**
@@ -58,7 +57,7 @@ export interface VisualizationResult<T = any> {
  */
 export class VisualizationEngine {
   private context: IPlatformContext;
-  private pluginManager: PluginManager;
+  protected pluginManager: PluginManager;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
@@ -137,32 +136,6 @@ export class VisualizationEngine {
       logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;
     }
-  }
-
-  /**
-   * Check whether the target file has unsaved changes in the current editor.
-   *
-   * Uses plugin-aware logic when available:
-   * - If the responsible visualizer plugin exposes `parser.checkDirty(filePath)`,
-   *   that implementation is used (to support virtual/derived documents).
-   * - Otherwise, falls back to scanning VS Code's open text documents and
-   *   returns true if a matching document is marked as dirty.
-   *
-   * @param filePath - Absolute or workspace-relative path to the file to check
-   * @returns True if the document has unsaved changes; false otherwise
-   */
-  isDocumentDirty(filePath: string): boolean {
-    const normalizedTargetPath = path.normalize(filePath);
-
-    for (const document of vscode.workspace.textDocuments) {
-      const documentPath = path.normalize(document.fileName);
-
-      if (documentPath === normalizedTargetPath && document.isDirty) {
-        return true;
-      }
-    }
-
-    return false;
   }
 
   /**

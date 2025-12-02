@@ -32,4 +32,15 @@ export interface IMetadataParser<TData> {
    * @returns Validation result with errors and warnings
    */
   validate?(data: TData): ValidationResult;
+
+  /**
+   * Check if the metadata file or the dependent files are dirty
+   *
+   * Optional hook for the plugins to check if the filepath passed is dependent on
+   * generating the visualizer and is dirty.
+   *
+   * @param filePath - File path of the file being updated
+   * @returns boolean
+   */
+  getVizDependentFilePaths?(filePath: string): string[];
 }

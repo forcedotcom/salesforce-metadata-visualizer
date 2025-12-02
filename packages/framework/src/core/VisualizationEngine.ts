@@ -11,7 +11,6 @@ import {
   ValidationResult,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
-import * as path from 'path';
 
 /**
  * Rendered content from plugin renderer

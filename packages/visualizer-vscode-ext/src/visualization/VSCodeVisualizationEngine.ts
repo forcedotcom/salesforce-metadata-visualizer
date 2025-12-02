@@ -31,12 +31,12 @@ import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
+  private configStore: VisualizerConfigStore;
   activeVizPaths: string[] = [];
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
     this.logger = new Logger('VSCodeVisualizationEngine');
-    // Create config store as a utility (not part of platform context)
     this.configStore = new VisualizerConfigStore();
   }
 
@@ -90,7 +90,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug(
         'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
       );
-      const result = await super.visualize(filePath);
+      const result = await this.visualize(filePath);
 
       // Platform layer only handles display
       await this.displayVisualization(result, host);
@@ -185,31 +185,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Clear active path when the host is disposed
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
-    });
-
-    // Setup message handler for webview messages (platform-specific routing)
-    host.onDidReceiveMessage(async (message) => {
-      this.logger.debug('Received message from webview:', message.command);
-      try {
-        // Delegate messages to plugin
-        if (plugin.handleMessage) {
-          const response = await plugin.handleMessage(message);
-          if (response) {
-            host.postMessage({
-              command: 'response',
-              requestId: message.payload?.requestId,
-              data: response,
-            });
-          }
-        }
-      } catch (error) {
-        this.logger.error('Error handling message:', error);
-        host.postMessage({
-          command: 'error',
-          requestId: message.payload?.requestId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
     });
   }
 

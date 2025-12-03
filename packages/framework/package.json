@@ -72,8 +72,6 @@
   },
   "dependencies": {
     "@salesforce/metadata-core-sdk": "file:../core-sdk",
-    "@salesforce/metadata-plugins": "file:../../../salesforce-metadata-plugins",
-    "fast-xml-parser": "^5.0.0",
-    "glob": "^11.0.0"
+    "@salesforce/metadata-plugins": "file:../../../salesforce-metadata-plugins"
   }
 }

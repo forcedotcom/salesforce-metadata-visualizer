@@ -133,7 +133,7 @@
       "properties": {
         "salesforce.metadataVisualizer.autoLoadVisualization": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "resource",
           "description": "Automatically load visualization when switching to visualizable files. When disabled, visualization only opens on explicit button click."
         }

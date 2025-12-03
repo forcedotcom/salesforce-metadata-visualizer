@@ -18,7 +18,14 @@ export default tseslint.config(
 
   // Global settings
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**', 'webpack.config.js', 'coverage/**'],
+    ignores: [
+      'out/**',
+      'dist/**',
+      'node_modules/**',
+      '**/*.config.js',
+      '**/*.config.mjs',
+      'coverage/**',
+    ],
   },
 
   // TypeScript files

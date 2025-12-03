@@ -3,10 +3,10 @@
   "displayName": "Salesforce Metadata Visualizer",
   "description": "VS Code Extension to visualize Salesforce metadata (Objects, Flows, Pages, Permissions) with interactive diagrams",
   "version": "1.0.0",
-  "publisher": "Salesforce",
+  "publisher": "salesforce",
   "icon": "icon.png",
-  "author": "Salesforce",
-  "license": "MIT",
+  "author": "salesforce",
+  "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
@@ -107,14 +107,16 @@
       }
     ],
     "menus": {
-      "commandPalette": [{
-        "command": "sf.metadata.viz.visualizeFullScreen",
-        "when": "false"
-      },
-      {
+      "commandPalette": [
+        {
+          "command": "sf.metadata.viz.visualizeFullScreen",
+          "when": "false"
+        },
+        {
           "command": "sf.metadata.viz.showVisualizer",
           "when": "sf.metadata.viz.ctx.showVisualizationButton"
-      }],
+        }
+      ],
       "editor/title": [
         {
           "command": "sf.metadata.viz.showVisualizer",

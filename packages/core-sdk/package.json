@@ -4,7 +4,7 @@
   "description": "Core SDK with shared contracts and platform abstractions for visualization plugins",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "author": "Salesforce",
+  "author": "salesforce",
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",

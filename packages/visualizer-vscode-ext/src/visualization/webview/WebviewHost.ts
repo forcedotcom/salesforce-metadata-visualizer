@@ -76,9 +76,9 @@ export class WebviewHost {
       }
     }
 
-    // If we already have a panel, reveal it and reuse it
+    // If we already have a panel, reveal it in its current location (don't move it)
     if (WebviewHost.currentInstance) {
-      WebviewHost.currentInstance.panel.reveal(viewColumn, true);
+      WebviewHost.currentInstance.panel.reveal(undefined, true);
       return WebviewHost.currentInstance;
     }
 

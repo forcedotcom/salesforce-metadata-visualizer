@@ -5,8 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
-
 /**
  * Contract for rendering metadata visualizations
  *

@@ -4,8 +4,8 @@
   "description": "Platform agnostic framework for visualizing Salesforce metadata with extensible plugin system",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "author": "Salesforce",
-  "license": "MIT",
+  "author": "salesforce",
+  "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
@@ -72,8 +72,6 @@
   },
   "dependencies": {
     "@salesforce/metadata-core-sdk": "file:../core-sdk",
-    "@salesforce/metadata-plugins": "file:../../../salesforce-metadata-plugins",
-    "fast-xml-parser": "^5.0.0",
-    "glob": "^11.0.0"
+    "@salesforce/metadata-plugins": "file:../../../salesforce-metadata-plugins"
   }
 }

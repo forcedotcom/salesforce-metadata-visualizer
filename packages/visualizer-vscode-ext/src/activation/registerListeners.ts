@@ -13,6 +13,13 @@ import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationE
  */
 let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
+let saveDebounceTimer: NodeJS.Timeout | undefined;
+const lastSaveTimestamps = new Map<string, number>();
+
+/**
+ * Configuration for debouncing and hot editing detection
+ */
+const SAVE_DEBOUNCE_MS = 800; // Wait 800ms after last save before visualizing
 
 /**
  * Register event listeners for automatic visualization updates
@@ -98,7 +105,7 @@ export function registerListeners(
     }
   });
 
-  // Refresh visualization panel when files are saved
+  // Refresh visualization panel when files are saved (with debouncing)
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
       // Only auto-refresh if autoLoadVisualization is enabled
@@ -113,9 +120,26 @@ export function registerListeners(
         return;
       }
 
-      // Refresh side panel visualization if file can be visualized
-      if (engine.canVisualize(document.fileName)) {
-        await engine.visualizeAndRender(document.uri, context.extensionUri);
+      // Track save timestamp for hot editing detection
+      const filePath = document.fileName;
+      lastSaveTimestamps.set(filePath, Date.now());
+
+      // Clear existing save debounce timer
+      if (saveDebounceTimer) {
+        clearTimeout(saveDebounceTimer);
+      }
+
+      // Refresh side panel visualization if file can be visualized (debounced)
+      if (engine.canVisualize(filePath)) {
+        saveDebounceTimer = setTimeout(async () => {
+          await engine.visualizeAndRender(
+            document.uri,
+            context.extensionUri,
+            undefined,
+            undefined,
+            lastSaveTimestamps
+          );
+        }, SAVE_DEBOUNCE_MS);
       }
     }
   );

@@ -20,6 +20,11 @@ import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 
 /**
+ * Configuration for hot editing detection
+ */
+const HOT_EDITING_GRACE_PERIOD_MS = 2500; // Suppress errors for 2.5s after last save
+
+/**
  * VS Code specific visualization engine
  * Extends base VisualizationEngine with VS Code display capabilities
  *
@@ -48,6 +53,30 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Check if a file is in hot editing period (recent saves indicate active editing)
+   *
+   * @param filePath Path to check
+   * @param lastSaveTimestamps Map of file paths to last save timestamps
+   * @returns true if the file was saved recently (within grace period)
+   */
+  private isInHotEditingPeriod(
+    filePath: string,
+    lastSaveTimestamps?: Map<string, number>
+  ): boolean {
+    if (!lastSaveTimestamps) {
+      return false;
+    }
+
+    const lastSaveTime = lastSaveTimestamps.get(filePath);
+    if (!lastSaveTime) {
+      return false;
+    }
+
+    const timeSinceLastSave = Date.now() - lastSaveTime;
+    return timeSinceLastSave < HOT_EDITING_GRACE_PERIOD_MS;
+  }
+
+  /**
    * Visualize and display in VS Code webview
    *
    * This is the main entry point for VS Code visualization.
@@ -59,12 +88,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param mode Visualization mode (defaults to PRO_CODE)
    * @param existingPanel Optional existing webview panel (for custom editors in Easy Mode)
    *                      If provided, wraps the existing panel instead of creating a new one
+   * @param lastSaveTimestamps Optional map of file paths to last save timestamps for hot editing detection
    */
   async visualizeAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
     mode: VisualizationMode = VisualizationMode.PRO_CODE,
-    existingPanel?: vscode.WebviewPanel
+    existingPanel?: vscode.WebviewPanel,
+    lastSaveTimestamps?: Map<string, number>
   ): Promise<void> {
     const filePath = documentUri.fsPath;
     this.logger.info(
@@ -97,7 +128,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
       this.logger.success('Visualization displayed successfully');
     } catch (error) {
-      this.handleRenderError(error, host);
+      const isHotEditing = this.isInHotEditingPeriod(filePath, lastSaveTimestamps);
+      this.handleRenderError(error, host, isHotEditing);
       // Re-throw if using existing panel (caller expects to handle it)
       if (existingPanel) {
         throw error;
@@ -190,9 +222,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   /**
    * Handle rendering errors
+   *
+   * During hot editing periods (rapid saves), errors are logged but not displayed
+   * to avoid showing transient parse errors from malformed intermediate states.
+   *
+   * @param error The error that occurred
+   * @param host The webview host
+   * @param isHotEditing Whether we're in a hot editing period (rapid saves)
    * @private
    */
-  private handleRenderError(error: unknown, host: WebviewHost): void {
+  private handleRenderError(
+    error: unknown,
+    host: WebviewHost,
+    isHotEditing: boolean = false
+  ): void {
     this.logger.error('Error rendering visualization:', error);
 
     // Check if no plugin found
@@ -202,7 +245,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
-    // Other errors
+    // During hot editing period, suppress error display (keep showing loading state)
+    if (isHotEditing) {
+      this.logger.info('Suppressing error display during hot editing period');
+      // Keep showing loading state instead of error
+      // The error will be shown if parsing still fails after editing stabilizes
+      return;
+    }
+
+    // After editing has stabilized, show errors normally
     VSCodeHelpers.showError(
       `Failed to visualize: ${error instanceof Error ? error.message : String(error)}`
     );

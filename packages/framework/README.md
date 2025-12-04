@@ -165,7 +165,6 @@ Provides platform-specific implementations.
 interface IPlatformContext {
   fileSystem: IFileSystem; // File operations
   logger: ILogger; // Logging
-  configStore: IConfigStore; // Configuration
   // UI rendering handled directly by platform layer (not abstracted)
   platform: Platform; // 'vscode' | 'node' | 'browser'
 }

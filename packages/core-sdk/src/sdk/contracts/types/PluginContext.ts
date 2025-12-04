@@ -6,6 +6,7 @@
  **/
 
 import { ILogger } from '../../../abstractions/services/ILogger';
+import { IFileSystem } from '../../../abstractions/services/IFileSystem';
 
 /**
  * Platform-agnostic context provided to plugins during rendering
@@ -20,14 +21,6 @@ export interface PluginContext {
   /** Logger instance */
   logger: ILogger;
 
-  /** Workspace configuration (generic key-value pairs) */
-  config: Record<string, any>;
-
-  /**
-   * Platform-specific data
-   *
-   * Platforms can attach their own context here.
-   * Includes fileSystem, workspaceUri, extensionUri, etc. as needed.
-   */
-  platformData?: Record<string, any>;
+  /** File system operations */
+  fileSystem: IFileSystem;
 }

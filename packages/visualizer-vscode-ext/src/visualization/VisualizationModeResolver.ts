@@ -53,8 +53,7 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
   }
 
   private getMode(): VisualizationMode {
-    const config = vscode.workspace.getConfiguration('salesforce-metadata-visualizer');
-    const mode = config.get<string>('mode', VisualizationMode.PRO_CODE);
+    const mode = this.engine.getConfig().get<string>('mode', VisualizationMode.PRO_CODE);
     return mode === VisualizationMode.EASY_MODE
       ? VisualizationMode.EASY_MODE
       : VisualizationMode.PRO_CODE;

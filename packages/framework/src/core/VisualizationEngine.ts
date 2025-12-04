@@ -9,11 +9,8 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  PluginContext,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
-import * as vscode from 'vscode';
-import * as path from 'path';
 
 /**
  * Rendered content from plugin renderer
@@ -58,7 +55,7 @@ export interface VisualizationResult<T = any> {
  */
 export class VisualizationEngine {
   private context: IPlatformContext;
-  private pluginManager: PluginManager;
+  protected pluginManager: PluginManager;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
@@ -111,16 +108,12 @@ export class VisualizationEngine {
         }
       }
 
-      // 4. Create PluginContext from IPlatformContext (simple, no factory needed)
-      logger.debug('Creating visualization context...');
-      const pluginContext = this.createPluginContext(filePath);
-
-      // 5. Render visualization (invoke renderer hooks)
+      // 4. Render visualization (invoke renderer hooks)
       logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,
         data,
-        pluginContext
+        filePath
       );
 
       logger.success('Metadata parsed, validated, and rendered successfully');
@@ -140,39 +133,6 @@ export class VisualizationEngine {
   }
 
   /**
-   * Check whether the target file has unsaved changes in the current editor.
-   *
-   * Uses plugin-aware logic when available:
-   * - If the responsible visualizer plugin exposes `parser.checkDirty(filePath)`,
-   *   that implementation is used (to support virtual/derived documents).
-   * - Otherwise, falls back to scanning VS Code's open text documents and
-   *   returns true if a matching document is marked as dirty.
-   *
-   * @param filePath - Absolute or workspace-relative path to the file to check
-   * @returns True if the document has unsaved changes; false otherwise
-   */
-  isDocumentDirty(filePath: string): boolean {
-    // Find visualizer plugin that can handle this file
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-
-    if (plugin?.parser.checkDirty) {
-      return plugin?.parser.checkDirty(filePath);
-    }
-
-    const normalizedTargetPath = path.normalize(filePath);
-
-    for (const document of vscode.workspace.textDocuments) {
-      const documentPath = path.normalize(document.fileName);
-
-      if (documentPath === normalizedTargetPath && document.isDirty) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
    * Render visualization using plugin renderer
    *
    * Invokes renderer.render() which returns complete HTML document.
@@ -182,13 +142,13 @@ export class VisualizationEngine {
   private async renderVisualization<T>(
     plugin: IVisualizationPlugin<T>,
     data: T,
-    context: PluginContext
+    filePath: string
   ): Promise<RenderedContent> {
     const logger = this.context.logger.createChild('VisualizationEngine.render');
 
     try {
       logger.debug('Rendering visualization HTML...');
-      const html = await plugin.renderer.render(data, context);
+      const html = await plugin.renderer.render(data, filePath);
 
       return {
         html,
@@ -197,31 +157,6 @@ export class VisualizationEngine {
       logger.error('Error rendering visualization:', error);
       throw error;
     }
-  }
-
-  /**
-   * Create PluginContext from IPlatformContext (simple helper, no factory needed)
-   *
-   * Uses platform data from IPlatformContext to create PluginContext.
-   * This keeps the framework simple - no factory pattern needed.
-   *
-   * @private
-   */
-  private createPluginContext(filePath: string): PluginContext {
-    // Get platform-specific data from IPlatformContext
-    const platformData = this.context.platformData || {};
-
-    // Get config - IConfigStore doesn't have getAll(), so we'll use an empty object for now
-    // Platform implementations should provide config via platformData if needed
-    const config = (platformData.config as Record<string, any>) || {};
-
-    return {
-      filePath,
-      fileName: path.basename(filePath),
-      logger: this.context.logger,
-      config,
-      platformData,
-    };
   }
 
   /**

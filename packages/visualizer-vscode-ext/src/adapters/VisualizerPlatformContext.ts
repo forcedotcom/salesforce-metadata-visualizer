@@ -8,7 +8,6 @@
 import { IPlatformContext } from '@salesforce/metadata-core-sdk';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
-import { VisualizerConfigStore } from './VisualizerConfigStore';
 
 /**
  * Options for creating VS Code platform context
@@ -26,20 +25,12 @@ export interface VisualizerPlatformContextOptions {
 export class VisualizerPlatformContext implements IPlatformContext {
   public readonly fileSystem: VisualizerFileSystem;
   public readonly logger: VisualizerLogger;
-  public readonly config: VisualizerConfigStore;
-  public readonly platformData: Record<string, unknown>;
 
   constructor(options: VisualizerPlatformContextOptions = {}) {
     const { debug = false } = options;
 
-    // Initialize platform-specific implementations
+    // Initialize platform specific implementations
     this.fileSystem = new VisualizerFileSystem();
     this.logger = new VisualizerLogger(debug);
-    this.config = new VisualizerConfigStore();
-
-    // Store platform data for plugins
-    this.platformData = {
-      fileSystem: this.fileSystem, // Provide file system access to plugins
-    };
   }
 }

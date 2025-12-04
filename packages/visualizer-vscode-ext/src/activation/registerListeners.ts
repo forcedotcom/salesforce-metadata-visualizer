@@ -27,8 +27,7 @@ export function registerListeners(
    * Check if autoLoadVisualization is enabled
    */
   function isAutoLoadEnabled(): boolean {
-    const config = vscode.workspace.getConfiguration('salesforce.metadataVisualizer');
-    return config.get<boolean>('autoLoadVisualization', false);
+    return engine.getConfig().get<boolean>('autoLoadVisualization', false) ?? false;
   }
 
   /**
@@ -87,7 +86,12 @@ export function registerListeners(
 
   const onDidChangeTextDocument = vscode.workspace.onDidChangeTextDocument(async (e) => {
     const document = e.document;
-    if (engine.canVisualize(document.fileName)) {
+    // Show loading only if the panel is showing visualization
+    // of the current file or its dependencies
+    if (
+      engine.canVisualize(document.fileName) &&
+      engine.activeVizPaths.some((path) => path === document.fileName)
+    ) {
       setTimeout(async () => {
         await engine.visualizeAndRender(document.uri, context.extensionUri);
       }, 10);

@@ -34,13 +34,17 @@ export interface IMetadataParser<TData> {
   validate?(data: TData): ValidationResult;
 
   /**
-   * Check if the metadata file or the dependent files are dirty
+   * Get visualization-dependent file paths
    *
-   * Optional hook for the plugins to check if the filepath passed is dependent on
-   * generating the visualizer and is dirty.
+   * Optional hook that returns additional file paths whose changes should trigger
+   * re-visualization of the target file. Useful for plugins that generate
+   * visualizations from multiple related files (e.g., metadata XML + associated files).
    *
-   * @param filePath - File path of the file being updated
-   * @returns boolean
+   * When any of these dependent files are modified or marked dirty, the visualization
+   * engine will detect it and can refresh the visualization accordingly.
+   *
+   * @param filePath - Path to the primary metadata file being visualized
+   * @returns Array of absolute file paths that this visualization depends on (empty array if none)
    */
-  checkDirty?(filePath: string): boolean;
+  getVizDependentFilePaths?(filePath: string): string[];
 }

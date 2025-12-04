@@ -17,6 +17,7 @@ import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
+import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
 
 /**
@@ -27,14 +28,24 @@ import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
  * - Delegates complete visualization lifecycle (parsing, validation, rendering) to base VisualizationEngine
  * - Handles VS Code specific display (webviews, panels)
  * - Manages WebviewHost lifecycle
- * - Handles webview messaging
+ * - Provides configuration via VisualizerConfigStore utility
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
+  private configStore: VisualizerConfigStore;
+  activeVizPaths: string[] = [];
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
     this.logger = new Logger('VSCodeVisualizationEngine');
+    this.configStore = new VisualizerConfigStore();
+  }
+
+  /**
+   * Get configuration store utility
+   */
+  getConfig(): VisualizerConfigStore {
+    return this.configStore;
   }
 
   /**
@@ -78,7 +89,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     host.showLoading();
-    if (super.isDocumentDirty(filePath)) {
+    if (this.isDocumentDirty(filePath)) {
       return;
     }
 
@@ -86,7 +97,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug(
         'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
       );
-      const result = await super.visualize(filePath);
+      const result = await this.visualize(filePath);
 
       // Platform layer only handles display
       await this.displayVisualization(result, host);
@@ -99,6 +110,42 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         throw error;
       }
     }
+  }
+
+  /**
+   * Determine if the target file (or any visualization-dependent file) has unsaved changes.
+   *
+   * Behavior:
+   * - If the responsible visualizer plugin exposes `parser.getVizDependentFilePaths(filePath)`,
+   *   those paths are included in the dirty check (to account for derived/related docs).
+   * - Otherwise, only the target file is checked.
+   * - The check scans VS Code's open text documents and returns true if any matching
+   *   document is currently marked as dirty.
+   *
+   * @param filePath Absolute path of the file to check.
+   * @returns True if the file or any dependent file has unsaved changes; false otherwise.
+   */
+  private isDocumentDirty(filePath: string): boolean {
+    // Find visualizer plugin that can handle this file
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+
+    const normalizedTargetPath = path.normalize(filePath);
+
+    const pathsToCheck = [normalizedTargetPath];
+
+    if (plugin?.parser.getVizDependentFilePaths) {
+      pathsToCheck.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+    }
+
+    for (const document of vscode.workspace.textDocuments) {
+      const documentPath = path.normalize(document.fileName);
+
+      if (document.isDirty && pathsToCheck.some((path) => path === documentPath)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -133,44 +180,19 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug('Validation warnings:', validation.warnings);
     }
 
-    // Display rendered HTML (framework already handled all rendering)
     this.logger.debug('Displaying rendered HTML in webview...');
     host.showContent(rendered.html);
 
-    // Setup message handler for webview messages (platform-specific routing)
-    host.onDidReceiveMessage(async (message) => {
-      this.logger.debug('Received message from webview:', message.command);
-      try {
-        // Delegate messages to plugin
-        if (plugin.handleMessage) {
-          const response = await plugin.handleMessage(message);
-          if (response) {
-            host.postMessage({
-              command: 'response',
-              requestId: message.payload?.requestId,
-              data: response,
-            });
-          }
-        }
-      } catch (error) {
-        this.logger.error('Error handling message:', error);
-        host.postMessage({
-          command: 'error',
-          requestId: message.payload?.requestId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    });
-  }
+    this.activeVizPaths = [filePath];
 
-  /**
-   * Handle unsupported files by displaying the unsupported template
-   * @private
-   */
-  private handleUnsupportedFile(host: WebviewHost, filePath: string): void {
-    const html = UnsupportedTemplate.generate(path.basename(filePath));
-    host.showContent(html);
-    this.logger.info('Shown unsupported template for file: ' + filePath);
+    if (plugin?.parser.getVizDependentFilePaths) {
+      this.activeVizPaths.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+    }
+
+    // Clear active path when the host is disposed
+    host.getPanel().onDidDispose(() => {
+      this.activeVizPaths = [];
+    });
   }
 
   /**

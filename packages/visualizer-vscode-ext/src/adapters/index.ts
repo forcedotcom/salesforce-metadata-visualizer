@@ -15,7 +15,6 @@
 // Export platform specific implementations
 export * from './VisualizerFileSystem';
 export * from './VisualizerLogger';
-export * from './VisualizerConfigStore';
 
 // Export platform context
 export * from './VisualizerPlatformContext';

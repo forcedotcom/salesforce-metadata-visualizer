@@ -8,14 +8,7 @@
 import { PluginMetadata } from '../types/PluginMetadata';
 import { IMetadataParser } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
-
-/**
- * Webview message type for plugin message handling
- */
-export interface WebviewMessage {
-  command: string;
-  payload?: any;
-}
+import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
 
 /**
  * Visualization plugin contract
@@ -27,7 +20,7 @@ export interface WebviewMessage {
  * - Must have a `renderer` property (required)
  * - Must have a `parser` property (required)
  * - Must implement `canHandle()` and `initialize()` lifecycle hooks
- * - Optional lifecycle hooks: `dispose()`, `handleMessage()`, `getActions()`
+ * - Optional lifecycle hooks: `dispose()`, `getActions()`
  *
  * **Examples**: Object ERD, Flow diagrams, Permission Set matrices
  */
@@ -61,12 +54,11 @@ export interface IVisualizationPlugin<TData = any> {
    * Initialize plugin with platform context
    *
    * Called once when the plugin is first loaded by the framework.
-   * Plugin should store the context and initialize any dependencies.
+   * Plugin should setup logger and initialize any visualizer specific dependencies.
    *
-   * @param context - Platform context providing file system, logger, config, etc.
-   *                  (Type provided by framework package)
+   * @param context - Platform context providing file system, logger, etc.
    */
-  initialize(context: any): Promise<void>;
+  initialize(context: IPlatformContext): Promise<void>;
 
   /**
    * Dispose plugin resources
@@ -75,15 +67,4 @@ export interface IVisualizationPlugin<TData = any> {
    * Plugin should clean up resources, timers, subscriptions, file watchers, etc.
    */
   dispose?(): void;
-
-  /**
-   * Handle messages from webview
-   *
-   * Called when the webview sends a custom message to the plugin.
-   * Plugin can handle custom commands/messages from the visualization UI.
-   *
-   * @param message - Message from webview
-   * @returns Response data (optional)
-   */
-  handleMessage?(message: WebviewMessage): Promise<any>;
 }

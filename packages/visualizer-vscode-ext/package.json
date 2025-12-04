@@ -127,6 +127,20 @@
           "group": "navigation@-10",
           "when": "sf.metadata.viz.ctx.webviewActive && !editorPartMaximizedEditorGroup"
         }
+      ],
+      "editor/context": [
+        {
+          "command": "sf.metadata.viz.showVisualizer",
+          "group": "sf.metadata.visualize",
+          "when": "sf.metadata.viz.ctx.showVisualizationButton"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "sf.metadata.viz.showVisualizer",
+          "group": "sf.metadata.visualize",
+          "when": "!explorerResourceIsFolder"
+        }
       ]
     },
     "configuration": {

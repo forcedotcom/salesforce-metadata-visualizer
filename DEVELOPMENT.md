@@ -2,29 +2,213 @@
 
 This document provides guidance on development workflows, automation tools, and best practices for the Salesforce Metadata Visualizer extension.
 
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Node.js** 18.x or higher
+- **npm** 9.x or higher
+- **VS Code** 1.86.0 or higher (for extension development)
+
 ### Installation
 
+#### 1. Clone the Repository
+
 ```bash
-# Install dependencies
+git clone https://github.com/forcedotcom/salesforce-metadata-visualizer.git
+cd salesforce-metadata-visualizer
+```
+
+#### 2. Clone the Plugins Repository (Required)
+
+The extension requires the plugins repository as a sibling directory:
+
+```bash
+cd ..
+git clone https://github.com/forcedotcom/salesforce-metadata-plugins.git
+cd salesforce-metadata-visualizer
+```
+
+#### 3. Install Dependencies
+
+```bash
+npm install
+```
+
+This installs dependencies for all packages in the monorepo.
+
+#### 4. Build All Packages (Correct Order)
+
+**Important:** Build in the correct dependency order:
+
+```bash
+# Step 1: Build SDK (core-sdk)
+npm run build:core-sdk
+
+# Step 2: Build Plugins (requires SDK)
+cd ../salesforce-metadata-plugins
+npm install
+npm run build
+cd ../salesforce-metadata-visualizer
+
+# Step 3: Build Framework (requires SDK)
+npm run build:framework
+
+# Step 4: Build Extension (requires Framework)
+npm run build:visualizer
+```
+
+Or build everything at once (the workspace build handles dependencies):
+
+```bash
+npm run build
+```
+
+### 📦 Using the VS Code Extension
+
+#### Development Mode
+
+```bash
+# Open in VS Code
+code .
+
+# Press F5 to launch Extension Development Host
+```
+
+## 💻 Development
+
+### ⚠️ Important: Build Order
+
+The packages have dependencies that require building in a specific order:
+
+1. **SDK (core-sdk)** - Foundation package, no dependencies
+2. **Plugins** - Depends on SDK
+3. **Framework** - Depends on SDK
+4. **Extension** - Depends on Framework (and uses Plugins)
+
+**Correct build sequence:**
+
+```bash
+# 1. Build SDK
+npm run build:core-sdk
+
+# 2. Build Plugins (in sibling directory)
+cd ../salesforce-metadata-plugins
+npm install
+npm run build
+cd ../salesforce-metadata-visualizer
+
+# 3. Build Framework
+npm run build:framework
+
+# 4. Build Extension
+npm run build:visualizer
+```
+
+**Or use the automated build** (handles dependencies):
+
+```bash
+npm run build
+```
+
+### Project Scripts
+
+```bash
+# Install dependencies (all packages)
 npm install
 
-# Build the extension
-npm run compile
+# Build all packages (in correct order)
+npm run build
+npm run build:core-sdk      # Build SDK only
+npm run build:framework     # Build framework only
+npm run build:visualizer    # Build extension only
 
-# Watch mode for development
+# Watch mode (auto-rebuild)
 npm run watch
+
+# Run tests
+npm run test
+npm run test:framework
+npm run test:visualizer
+
+# Lint & format
+npm run lint
+npm run lint:fix
+
+# Clean build artifacts
+npm run clean
+
+# Package extension as VSIX
+npm run package:visualizer
 ```
 
 ### Development Workflow
 
-1. Make code changes in the `src/` directory
-2. The TypeScript compiler will automatically recompile (if using `npm run watch`)
-3. Press `F5` in VSCode to launch the Extension Development Host
-4. Test your changes in the development instance
+1. **Make changes** to framework or extension code
+2. **Build**: `npm run build` (or run watch mode)
+3. **Test**: Press `F5` in VS Code to launch Extension Development Host
+4. **Reload**: Press `Cmd+R` / `Ctrl+R` in Extension Development Host to reload
+5. **Debug**: Use VS Code's built-in debugger with breakpoints
+
+### Adding New Metadata Types
+
+The plugin architecture makes it easy to add support for new metadata types:
+
+1. **Create a new plugin** in `salesforce-metadata-plugins/src/plugins/<type>/`
+2. **Implement the interfaces**:
+   - `IMetadataParser` - Parse XML metadata
+   - `IMetadataRenderer` - Generate HTML visualization
+   - `IMetadataVisualizer` - Combine parser + renderer
+3. **Register the plugin** in the plugins package `src/index.ts`
+4. **Rebuild plugins** and test with sample metadata files
+
+## 🧪 Testing
+
+### Unit Tests
+
+```bash
+# Run all tests
+npm run test
+
+# Run tests with coverage
+npm run test:coverage
+
+# Run tests in watch mode
+npm run test:watch
+```
+
+### Integration Tests
+
+```bash
+# Launch Extension Development Host
+# Open test fixtures in _test-data-backup/
+# Verify visualizations appear correctly
+```
+
+## 🐛 Troubleshooting
+
+### Common Issues
+
+**Extension not activating:**
+
+- Check VS Code version (must be 1.86.0+)
+- Reload window: `Cmd+Shift+P` → "Reload Window"
+- Check output panel: View → Output → Salesforce Metadata Visualizer
+
+**Visualization not showing:**
+
+- Ensure file matches pattern: `*-meta.xml`
+- Check for XML parsing errors in Developer Tools console
+- Verify plugins are installed: Run "List Visualizer Plugins" command
+
+**Build errors:**
+
+- Clear node_modules: `rm -rf node_modules && npm install`
+- Rebuild: `npm run clean && npm run build`
 
 ---
 
-## Development Automation
+## Development Automation & Tools
 
 This project includes several automation tools to improve code quality and development speed:
 
@@ -184,135 +368,6 @@ This runs:
 1. ESLint (linting)
 2. TypeScript compiler (type checking)
 3. Webpack (compilation)
-
----
-
-## Current Status: POC Phase
-
-This codebase is currently in **Proof of Concept (POC) phase**. The automation setup is intentionally lenient to allow for rapid development and experimentation.
-
-### POC Linter Settings
-
-**Relaxed Rules (currently WARN/OFF, not ERROR):**
-
-- `@typescript-eslint/no-explicit-any` - Using `any` type
-- `@typescript-eslint/no-floating-promises` - Unhandled promises
-- `@typescript-eslint/ban-types` - Problematic types
-
-**Disabled Safety Checks:**
-
-- `@typescript-eslint/no-unsafe-assignment`
-- `@typescript-eslint/no-unsafe-member-access`
-- `@typescript-eslint/no-unsafe-call`
-- `@typescript-eslint/require-await`
-
-### POC Test Coverage
-
-**Current state:**
-
-- ✅ Test infrastructure is set up
-- ⚠️ Tests are placeholder stubs (always pass)
-- ⚠️ Coverage thresholds are commented out
-
----
-
-## Moving to Production
-
-When transitioning from POC to production-ready code, follow these steps:
-
-### 1. Tighten Linter Rules
-
-Update `.eslintrc.json`:
-
-```json
-{
-  "rules": {
-    // Change from "warn/off" to "error"
-    "@typescript-eslint/no-explicit-any": "error",
-    "@typescript-eslint/no-floating-promises": "error",
-    "@typescript-eslint/ban-types": "error",
-
-    // Re-enable safety checks
-    "@typescript-eslint/no-unsafe-assignment": "warn",
-    "@typescript-eslint/no-unsafe-member-access": "warn",
-    "@typescript-eslint/no-unsafe-call": "warn",
-    "@typescript-eslint/require-await": "warn"
-  }
-}
-```
-
-### 2. Replace Placeholder Tests
-
-For each test file:
-
-1. Remove `expect(true).toBe(true)` placeholders
-2. Add real test cases with actual assertions
-3. Test both success and error scenarios
-4. Test edge cases
-
-### 3. Enable Coverage Thresholds
-
-Update `jest.config.js`:
-
-```javascript
-coverageThreshold: {
-  global: {
-    branches: 70,      // Start with 70% and increase over time
-    functions: 70,
-    lines: 80,
-    statements: 80,
-  },
-},
-```
-
-### 4. Fix Type Safety Issues
-
-- Replace all `any` types with proper types
-- Add explicit return types to functions
-- Handle all promise rejections
-- Remove unsafe type assertions
-
----
-
-## Best Practices
-
-### 1. TypeScript Best Practices
-
-```typescript
-// ✅ Good
-interface PluginConfig {
-  id: string;
-  enabled: boolean;
-}
-
-function getPlugin(id: string): Plugin | undefined {
-  return plugins.get(id);
-}
-
-// ❌ Avoid
-function getPlugin(id: any): any {
-  return plugins.get(id);
-}
-```
-
-### 2. Error Handling
-
-```typescript
-// ✅ Good
-try {
-  await loadPlugin(pluginPath);
-} catch (error) {
-  logger.error(`Failed to load plugin: ${pluginPath}`, error);
-  throw new PluginLoadError(`Cannot load plugin from ${pluginPath}`, error);
-}
-
-// ❌ Avoid
-try {
-  await loadPlugin(pluginPath);
-} catch (error) {
-  // Silent failure
-}
-```
 
 ---
 

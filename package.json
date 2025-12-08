@@ -30,9 +30,12 @@
     "publish:framework": "npm run publish --workspace=packages/framework",
     "publish:visualizer": "cd packages/visualizer-vscode-ext && vsce publish --no-dependencies",
     "dev": "npm run watch",
-    "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
+    "verify": "npm run lint && npm run typecheck && npm run build && npm run test",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^19.6.0",
+    "@commitlint/config-conventional": "^19.6.0",
     "@salesforce/metadata-plugins": "file:../salesforce-metadata-plugins",
     "@vscode/vsce": "^3.6.2",
     "eslint": "^9.15.0",

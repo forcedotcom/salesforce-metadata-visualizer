@@ -31,6 +31,7 @@
     "publish:visualizer": "cd packages/visualizer-vscode-ext && vsce publish --no-dependencies",
     "dev": "npm run watch",
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test",
+    "automation-test": "npm run build && npm run package:visualizer && cd packages/metadata-visualizer-automation-tests && npm install && npx extest get-vscode && npx extest get-chromedriver && npx extest install-vsix -f ../visualizer-vscode-ext/salesforce-metadata-visualizer-vscode-*.vsix && npm run test",
     "prepare": "husky"
   },
   "devDependencies": {

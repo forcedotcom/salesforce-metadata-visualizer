@@ -156,14 +156,6 @@ code .
 
 ## 💻 Development
 
-### Automation & Best Practices
-
-To ensure code quality and consistency, this repository employs several automated checks:
-
-*   **Commit Messages**: Must follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat(core): add new mode`, `fix: resolve crash`).
-*   **Pre-commit**: Automatically runs `eslint --fix` and `prettier --write` on staged files.
-*   **Pre-push**: Automatically runs tests to prevent broken code from being pushed.
-
 ### Project Scripts
 
 ```bash

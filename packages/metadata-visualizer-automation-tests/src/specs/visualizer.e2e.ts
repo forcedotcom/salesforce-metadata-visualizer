@@ -7,52 +7,53 @@
 
 import { expect } from 'chai';
 import * as path from 'path';
-import { VSBrowser, Workbench, EditorView, WebDriver, WebView } from 'vscode-extension-tester';
+// Minimal imports from vscode-extension-tester - only what's not provided by test-tools
+import { VSBrowser, WebView } from 'vscode-extension-tester';
+// Higher-level utilities from Salesforce test-tools
+import { Duration, pause } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
+import {
+  executeQuickPick,
+  getWorkbench,
+} from '@salesforce/salesforcedx-vscode-test-tools/lib/src/ui-interaction/index.js';
 
 describe('Metadata Visualizer E2E', function () {
   this.timeout(60000); // Increased timeout for E2E operations
-  let driver: WebDriver;
-  let workbench: Workbench;
 
   const assetsDir = path.resolve(process.cwd(), 'src/assets');
   const testFileName = 'TestObject.object-meta.xml';
   const testFilePath = path.join(assetsDir, testFileName);
 
-  before(async () => {
-    driver = VSBrowser.instance.driver;
-    workbench = new Workbench();
-  });
-
   after(async () => {
-    // Cleanup: Close all editors
-    await new EditorView().closeAllEditors();
+    // Cleanup: Close all editors using getWorkbench() helper
+    const workbench = getWorkbench();
+    const editorView = workbench.getEditorView();
+    await editorView.closeAllEditors();
   });
 
   it('should open visualizer from command palette for a metadata file', async () => {
     // 1. Open the test file
     await VSBrowser.instance.openResources(testFilePath);
 
-    // Verify file is open
-    const editorView = new EditorView();
+    // Verify file is open using getWorkbench() helper
+    const workbench = getWorkbench();
+    const editorView = workbench.getEditorView();
     const titles = await editorView.getOpenEditorTitles();
     expect(titles).to.include(testFileName);
 
     // Wait for editor to settle
-    await driver.sleep(2000);
+    await pause(Duration.seconds(2));
 
-    // 2. Invoke the "Show Visualizer" command
-    // The command category is 'Visualization' and title is 'Show Visualizer'
-    await workbench.executeCommand('Visualization: Show Visualizer');
+    // 2. Invoke the "Show Visualizer" command using test-tools helper
+    await executeQuickPick('Visualization: Show Visualizer', Duration.seconds(5));
 
     // 3. Wait for the Webview to load
     // The visualizer opens in a WebviewPanel with title 'Visualization'
-
-    // Wait for the new tab to appear using a retry loop
-    const editorViewAfterCommand = new EditorView();
+    const driver = VSBrowser.instance.driver;
     await driver.wait(
       async () => {
         try {
-          const tabs = await editorViewAfterCommand.getOpenEditorTitles();
+          const freshEditorView = getWorkbench().getEditorView();
+          const tabs = await freshEditorView.getOpenEditorTitles();
           return tabs.includes('Visualization');
         } catch {
           return false;
@@ -62,7 +63,8 @@ describe('Metadata Visualizer E2E', function () {
       'Visualization tab did not appear'
     );
 
-    const openTabs = await editorViewAfterCommand.getOpenEditorTitles();
+    const editorViewAfter = getWorkbench().getEditorView();
+    const openTabs = await editorViewAfter.getOpenEditorTitles();
     expect(openTabs).to.include('Visualization');
 
     // 4. Verify Webview Content
@@ -83,18 +85,19 @@ describe('Metadata Visualizer E2E', function () {
     await VSBrowser.instance.openResources(testFilePath);
 
     // Wait for editor to settle
-    await driver.sleep(2000);
+    await pause(Duration.seconds(2));
 
     // 2. Click the editor title action
     // "Show Visualizer" button should be present in the editor title area
     // Use retry loop for getAction as editor groups might be refreshing
+    const driver = VSBrowser.instance.driver;
     let action;
     await driver.wait(
       async () => {
         try {
-          // Re-initialize EditorView to get fresh elements
-          const freshView = new EditorView();
-          action = await freshView.getAction('Show Visualizer');
+          // Use getWorkbench() helper to get fresh EditorView
+          const editorView = getWorkbench().getEditorView();
+          action = await editorView.getAction('Show Visualizer');
           return action !== undefined;
         } catch {
           return false;
@@ -108,11 +111,11 @@ describe('Metadata Visualizer E2E', function () {
     await action!.click();
 
     // 3. Wait for the Webview to load
-    const editorViewAfterClick = new EditorView();
     await driver.wait(
       async () => {
         try {
-          const tabs = await editorViewAfterClick.getOpenEditorTitles();
+          const editorView = getWorkbench().getEditorView();
+          const tabs = await editorView.getOpenEditorTitles();
           return tabs.includes('Visualization');
         } catch {
           return false;
@@ -122,7 +125,8 @@ describe('Metadata Visualizer E2E', function () {
       'Visualization tab did not appear after clicking button'
     );
 
-    const openTabs = await editorViewAfterClick.getOpenEditorTitles();
+    const editorView = getWorkbench().getEditorView();
+    const openTabs = await editorView.getOpenEditorTitles();
     expect(openTabs).to.include('Visualization');
   });
 });

@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { IPlatformContext, PLUGINS_DIR } from '@salesforce/metadata-core-sdk';
+import { IPlatformContext, PLUGINS_DIR, PLUGINS_DIST_DIR } from '@salesforce/metadata-core-sdk';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
 
@@ -24,12 +24,6 @@ export interface VisualizerPlatformContextOptions {
  *
  * This class provides VS Code specific implementations of all platform abstractions,
  * allowing the framework to run in VS Code without any direct dependencies on VS Code APIs.
- *
- * React builds base path follows the structure from build-react-apps.mjs:
- * - Build script outputs to: dist/plugins/{pluginId}/ui/
- * - CopyWebpackPlugin copies to: {extensionUri}/plugins/{pluginId}/ui/
- * - Base path provided: {extensionUri}/plugins
- * - Framework constructs: {basePath}/{pluginId}/ui
  */
 export class VisualizerPlatformContext implements IPlatformContext {
   public readonly fileSystem: VisualizerFileSystem;
@@ -43,10 +37,11 @@ export class VisualizerPlatformContext implements IPlatformContext {
     this.fileSystem = new VisualizerFileSystem();
     this.logger = new VisualizerLogger(debug);
 
-    // Set React builds base path (matches structure from build-react-apps.mjs)
-    // Build script outputs to: dist/plugins/{pluginId}/ui/
-    // CopyWebpackPlugin copies to: {extensionUri}/plugins/{pluginId}/ui/
+    // React builds base path follows the structure from build-react-apps.mjs:
+    // Build script outputs to: {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
+    // CopyWebpackPlugin copies to: {extensionUri}/{PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
     // Framework will construct: {reactBuildsBasePath}/{pluginId}/ui
-    this.reactBuildsBasePath = path.join(extensionUri.fsPath, PLUGINS_DIR);
+    // Note: extensionUri points to extension root, webpack outputs to {PLUGINS_DIST_DIR}/
+    this.reactBuildsBasePath = path.join(extensionUri.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
   }
 }

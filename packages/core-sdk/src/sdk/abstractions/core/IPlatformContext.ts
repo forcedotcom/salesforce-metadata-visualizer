@@ -24,4 +24,15 @@ export interface IPlatformContext {
    * Logging
    */
   readonly logger: ILogger;
+
+  /**
+   * Base path for React builds
+   *
+   * Platform provides the base path where React builds are located.
+   * Framework constructs full path: {reactBuildsBasePath}/{pluginId}/ui/
+   *
+   * Example: "/path/to/extension/plugins" or "/path/to/dist/plugins"
+   * Framework will construct: "/path/to/extension/plugins/{pluginId}/ui"
+   */
+  readonly reactBuildsBasePath: string;
 }

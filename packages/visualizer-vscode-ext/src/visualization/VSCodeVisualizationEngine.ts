@@ -7,12 +7,18 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import {
   VisualizationEngine,
   VisualizationResult,
   PluginManager,
 } from '@salesforce/metadata-visualizer-core';
-import { IPlatformContext, Logger } from '@salesforce/metadata-core-sdk';
+import {
+  IPlatformContext,
+  Logger,
+  PLUGINS_DIR,
+  REACT_UI_DIR_NAME,
+} from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
@@ -34,6 +40,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private logger: Logger;
   private configStore: VisualizerConfigStore;
   activeVizPaths: string[] = [];
+  private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -74,12 +81,27 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Create or wrap WebviewHost based on whether we have an existing panel
     let host: WebviewHost;
+
+    // Add plugins dist to localResourceRoots for React apps
+    // Store VS Code extensionUri for use in asset path conversion
+    this.extensionUriVSCode = extensionUri;
+
+    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+
+    if (pluginsReactBuildUri) {
+      console.log(
+        `[VSCodeVisualizationEngine] Adding React builds to localResourceRoots: ${pluginsReactBuildUri.fsPath}`
+      );
+    } else {
+      console.log(`[VSCodeVisualizationEngine] Could not find React builds directory`);
+    }
+
     if (existingPanel) {
-      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
+      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath, pluginsReactBuildUri);
     } else {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
-      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
+      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
     }
 
     // Handle unsupported files by showing the template
@@ -97,9 +119,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.logger.debug(
         'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
       );
+
+      // Framework uses resolver from platform context (no path resolution needed here)
       const result = await this.visualize(filePath);
 
-      // Platform layer only handles display
       await this.displayVisualization(result, host);
 
       this.logger.success('Visualization displayed successfully');
@@ -157,6 +180,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * - <body> with visualization content
    * - <script> tags for JavaScript
    *
+   * For React apps, converts relative asset paths to webview URIs.
+   *
    * @private
    */
   private async displayVisualization(
@@ -181,7 +206,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     this.logger.debug('Displaying rendered HTML in webview...');
-    host.showContent(rendered.html);
+
+    // Convert asset paths to webview URIs for React apps
+    // Use exact pluginId from plugin.metadata.id (no extraction logic)
+    const pluginId = plugin.metadata.id;
+    let html = rendered.html;
+    html = this.convertAssetPathsToWebviewUris(html, host.getPanel().webview, pluginId);
+
+    // Log HTML snippet for debugging (first 500 chars)
+    this.logger.debug(`HTML preview: ${html.substring(0, 500)}...`);
+
+    host.showContent(html);
 
     this.activeVizPaths = [filePath];
 
@@ -193,6 +228,134 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
     });
+  }
+
+  /**
+   * Find React builds directory URI in extension
+   *
+   * Returns the URI to extension/plugins/ where React builds are copied by CopyWebpackPlugin.
+   * This is the only strategy needed - React builds are always copied here during webpack bundling.
+   *
+   * @returns URI to extension/plugins/ directory (React builds location), or undefined if not found
+   * @private
+   */
+  private findPluginsReactBuildUri(): vscode.Uri | undefined {
+    if (this.extensionUriVSCode) {
+      const pluginsPath = path.join(this.extensionUriVSCode.fsPath, PLUGINS_DIR);
+      if (fs.existsSync(pluginsPath)) {
+        console.log(
+          `[VSCodeVisualizationEngine] Found React builds in extension/${PLUGINS_DIR}/: ${pluginsPath}`
+        );
+        return vscode.Uri.file(pluginsPath);
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Convert relative asset paths in HTML to webview URIs
+   *
+   * React apps have separate CSS/JS files that need to be accessible via webview URIs.
+   * This method finds asset references and converts them to webview-compatible URIs.
+   *
+   * Uses the exact pluginId from plugin.metadata.id (no extraction logic).
+   *
+   * @param html HTML content with asset references
+   * @param webview VS Code webview instance
+   * @param pluginId Plugin ID from plugin.metadata.id (exact value, no extraction)
+   * @private
+   */
+  private convertAssetPathsToWebviewUris(
+    html: string,
+    webview: vscode.Webview,
+    pluginId: string
+  ): string {
+    let convertedHtml = html;
+
+    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+    if (!pluginsReactBuildUri) {
+      console.log(
+        `[VSCodeVisualizationEngine] Could not find React builds directory, skipping asset conversion`
+      );
+      return html;
+    }
+
+    // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
+    const pluginsBasePath = pluginsReactBuildUri.fsPath;
+    console.log(
+      `[VSCodeVisualizationEngine] Converting asset paths using plugins base: ${pluginsBasePath}`
+    );
+
+    // Convert asset paths (React apps always have assets, HTML apps won't match regex anyway)
+    this.logger.debug(`Converting asset paths for plugin: ${pluginId}`);
+
+    // Convert CSS asset paths
+    const cssRegex = /<link[^>]*href=["']([^"']+\.css[^"']*)["'][^>]*>/gi;
+    convertedHtml = convertedHtml.replace(cssRegex, (match, assetPath) => {
+      // Skip if already a webview URI or absolute URL
+      if (assetPath.startsWith('vscode-webview:') || assetPath.startsWith('http')) {
+        return match;
+      }
+
+      // Convert relative path to absolute file path
+      // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.css")
+      // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
+      const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
+      const uiPath = path.isAbsolute(normalizedPath)
+        ? normalizedPath
+        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+      // Fallback to webview/ for Handlebars plugins (legacy)
+      const webviewPath = path.isAbsolute(normalizedPath)
+        ? normalizedPath
+        : path.join(pluginsBasePath, pluginId, 'webview', normalizedPath);
+      const absolutePath = fs.existsSync(uiPath) ? uiPath : webviewPath;
+
+      // Check if file exists
+      if (!fs.existsSync(absolutePath)) {
+        this.logger.warn(`Asset file not found: ${absolutePath}`);
+        return match;
+      }
+
+      // Convert to webview URI
+      const webviewUri = webview.asWebviewUri(vscode.Uri.file(absolutePath));
+      this.logger.debug(`Converted CSS: ${assetPath} -> ${webviewUri.toString()}`);
+      return match.replace(assetPath, webviewUri.toString());
+    });
+
+    // Convert JS asset paths
+    const jsRegex = /<script[^>]*src=["']([^"']+\.js[^"']*)["'][^>]*><\/script>/gi;
+    convertedHtml = convertedHtml.replace(jsRegex, (match, assetPath) => {
+      // Skip if already a webview URI or absolute URL
+      if (assetPath.startsWith('vscode-webview:') || assetPath.startsWith('http')) {
+        return match;
+      }
+
+      // Convert relative path to absolute file path
+      // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.js")
+      // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
+      const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
+      const uiPath = path.isAbsolute(normalizedPath)
+        ? normalizedPath
+        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+      // Fallback to webview/ for Handlebars plugins (legacy)
+      const webviewPath = path.isAbsolute(normalizedPath)
+        ? normalizedPath
+        : path.join(pluginsBasePath, pluginId, 'webview', normalizedPath);
+      const absolutePath = fs.existsSync(uiPath) ? uiPath : webviewPath;
+
+      // Check if file exists
+      if (!fs.existsSync(absolutePath)) {
+        this.logger.warn(`Asset file not found: ${absolutePath}`);
+        return match;
+      }
+
+      // Convert to webview URI
+      const webviewUri = webview.asWebviewUri(vscode.Uri.file(absolutePath));
+      this.logger.debug(`Converted JS: ${assetPath} -> ${webviewUri.toString()}`);
+      return match.replace(assetPath, webviewUri.toString());
+    });
+
+    return convertedHtml;
   }
 
   /**

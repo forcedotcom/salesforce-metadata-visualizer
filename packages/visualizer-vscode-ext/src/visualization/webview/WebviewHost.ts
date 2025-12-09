@@ -60,7 +60,8 @@ export class WebviewHost {
   public static createOrShow(
     extensionUri: vscode.Uri,
     _filePath: string,
-    panelOptions?: vscode.WebviewPanelOptions
+    panelOptions?: vscode.WebviewPanelOptions,
+    additionalResourceRoot?: vscode.Uri
   ): WebviewHost {
     // Setting higher value so that always forces tab to be opened to the right (99th column in this case)
     // Unless someone crazier enough to open 99 columns and work with it.
@@ -83,6 +84,11 @@ export class WebviewHost {
     }
 
     // Create new panel with specified view column
+    const resourceRoots = [extensionUri];
+    if (additionalResourceRoot) {
+      resourceRoots.push(additionalResourceRoot);
+    }
+
     const panel = vscode.window.createWebviewPanel(
       'salesforceVisualizer',
       'Visualization',
@@ -90,7 +96,7 @@ export class WebviewHost {
       {
         enableScripts: true,
         retainContextWhenHidden: panelOptions?.retainContextWhenHidden ?? true,
-        localResourceRoots: [extensionUri],
+        localResourceRoots: resourceRoots,
         ...panelOptions,
       }
     );
@@ -109,12 +115,17 @@ export class WebviewHost {
   public static fromExisting(
     panel: vscode.WebviewPanel,
     extensionUri: vscode.Uri,
-    _filePath: string
+    _filePath: string,
+    additionalResourceRoot?: vscode.Uri
   ): WebviewHost {
     // Configure webview options
+    const resourceRoots = [extensionUri];
+    if (additionalResourceRoot) {
+      resourceRoots.push(additionalResourceRoot);
+    }
     panel.webview.options = {
       enableScripts: true,
-      localResourceRoots: [extensionUri],
+      localResourceRoots: resourceRoots,
     };
 
     // Create a new instance WITHOUT setting it as currentInstance

@@ -24,6 +24,8 @@ export default tseslint.config(
       'node_modules/**',
       '**/*.config.js',
       '**/*.config.mjs',
+      'scripts/**/*.js',
+      'scripts/**/*.mjs',
       'coverage/**',
     ],
   },

@@ -5,27 +5,51 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import type { RenderingResult } from '../types/RenderingResult';
+
 /**
  * Contract for rendering metadata visualizations
  *
- * Plugins return complete HTML documents including all dependencies.
- * Framework injects HTML into platform shell (VS Code webview, browser, etc.)
+ * Plugins return RenderingResult describing how to render the visualization.
+ * Framework processes RenderingResult to generate platform-specific HTML.
+ *
+ * **Simplified Responsibility**:
+ * - Plugin receives data and filePath (framework already has these)
+ * - Plugin returns minimal RenderingResult (just type)
+ * - Framework derives pluginId from plugin.metadata.id
+ * - Framework always uses its own data and context when generating HTML
+ * - Framework handles path resolution, HTML generation, asset conversion
+ *
+ * @example React rendering
+ * ```typescript
+ * async render(data: MyData, filePath: string): Promise<RenderingResult> {
+ *   return {
+ *     type: 'react'
+ *   };
+ * }
+ * ```
  */
 export interface IMetadataRenderer<TData> {
   /**
-   * Render visualization as complete HTML (required)
+   * Render visualization
    *
-   * Plugin returns complete HTML document including:
-   * - <head> with stylesheets, meta tags, preconnects, etc.
-   * - <body> with visualization content
-   * - <script> tags for JavaScript
-   * - All external dependencies (<script src="...">, <link href="...">)
+   * Simple, focused responsibility:
+   * - Receives parsed data and file path (framework provides these)
+   * - Returns minimal RenderingResult (just type)
+   * - Framework derives pluginId from plugin.metadata.id
+   * - Framework always uses its own data and context when generating HTML
+   * - No path resolution, no HTML generation (framework handles it)
    *
-   * Framework will inject this HTML into platform shell (VS Code webview, browser, etc.)
+   * Framework processes RenderingResult to:
+   * - Derive pluginId from plugin.metadata.id (extracts directory name if needed)
+   * - Always use framework's own data and context (never from renderer)
+   * - Resolve React build paths (for 'react' type)
+   * - Generate HTML using HtmlVizGenerator (framework provides data and context)
+   * - Convert asset paths to platform-specific URIs
    *
-   * @param data - Parsed metadata data
+   * @param data - Parsed metadata data (from parser)
    * @param filePath - Path to the file being rendered
-   * @returns Complete HTML document as string
+   * @returns RenderingResult describing visualization
    */
-  render(data: TData, filePath: string): Promise<string>;
+  render(data: TData, filePath: string): Promise<RenderingResult>;
 }

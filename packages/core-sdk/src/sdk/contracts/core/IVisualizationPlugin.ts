@@ -8,7 +8,7 @@
 import { PluginMetadata } from '../types/PluginMetadata';
 import { IMetadataParser } from './IMetadataParser';
 import { IMetadataRenderer } from './IMetadataRenderer';
-import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
+import { IPlatformContext } from '../../abstractions/core/IPlatformContext';
 
 /**
  * Visualization plugin contract

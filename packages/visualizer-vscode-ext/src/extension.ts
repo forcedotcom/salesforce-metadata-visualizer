@@ -33,7 +33,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   try {
     // Initialize the framework with VS Code visualization engine
-    const { engine, pluginCount } = await initializeFramework();
+    const { engine, pluginCount } = await initializeFramework(context);
 
     // Store references for use throughout extension
     visualizationEngine = engine;

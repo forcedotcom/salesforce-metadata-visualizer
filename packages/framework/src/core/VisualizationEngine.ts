@@ -5,18 +5,23 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import * as path from 'path';
+import * as fs from 'fs';
 import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
+  RenderingResult,
+  HtmlVizGenerator,
+  REACT_UI_DIR_NAME,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
 
 /**
- * Rendered content from plugin renderer
+ * Rendered content
  */
 export interface RenderedContent {
-  /** Complete HTML document from renderer.render() */
+  /** Complete HTML document */
   html: string;
 }
 
@@ -41,17 +46,6 @@ export interface VisualizationResult<T = any> {
  *
  * Orchestrates the visualization process using registered plugins.
  * This is the main entry point for generating visualizations.
- *
- * @example
- * ```typescript
- * const context = createVSCodeContext({ extensionContext });
- * const pluginManager = new PluginManager(context);
- * const engine = new VisualizationEngine(context, pluginManager);
- *
- * // Visualize a file
- * const result = await engine.visualize('/path/to/file.object-meta.xml');
- * console.log(result.plugin.metadata.name, result.data);
- * ```
  */
 export class VisualizationEngine {
   private context: IPlatformContext;
@@ -70,8 +64,7 @@ export class VisualizationEngine {
    * 1. Plugin discovery
    * 2. Parsing
    * 3. Validation
-   * 4. Context creation (from IPlatformContext - simple, no factory needed)
-   * 5. Rendering (all renderer hooks)
+   * 5. Rendering
    *
    * @param filePath - Path to metadata file
    * @returns Complete visualization result with rendered content
@@ -135,7 +128,8 @@ export class VisualizationEngine {
   /**
    * Render visualization using plugin renderer
    *
-   * Invokes renderer.render() which returns complete HTML document.
+   * Invokes renderer.render() which returns RenderingResult.
+   * Framework processes RenderingResult to generate HTML.
    *
    * @private
    */
@@ -147,8 +141,29 @@ export class VisualizationEngine {
     const logger = this.context.logger.createChild('VisualizationEngine.render');
 
     try {
-      logger.debug('Rendering visualization HTML...');
-      const html = await plugin.renderer.render(data, filePath);
+      logger.debug('Calling plugin renderer...');
+      const renderingResult: RenderingResult = await plugin.renderer.render(data, filePath);
+
+      // Use exact pluginId from plugin.metadata.id (no extraction logic)
+      const pluginId = plugin.metadata.id;
+
+      logger.debug(
+        `Processing RenderingResult: type=${renderingResult.type}, pluginId=${pluginId}`
+      );
+
+      // Framework processes RenderingResult to generate HTML
+      const rendererContext: RenderingResult & {
+        pluginId: string;
+        data: any;
+        filePath: string;
+      } = {
+        ...renderingResult,
+        pluginId, // Framework provides pluginId
+        data, // Framework always uses the parsed data provided by the Plugins' parser.
+        filePath, // Framework provides filePath
+      };
+
+      const html = await this.processRendition(rendererContext);
 
       return {
         html,
@@ -171,6 +186,92 @@ export class VisualizationEngine {
    */
   getSupportedFilePatterns(): string[] {
     return this.pluginManager.getSupportedFilePatterns();
+  }
+
+  /**
+   * Process RenderingResult and generate HTML
+   *
+   * Framework calls this after plugin returns RenderingResult.
+   * Handles HTML generation. Uses React build path resolver from platform context.
+   *
+   * **Note**: `result.pluginId`, `result.data`, and `result.filePath` are guaranteed to be present
+   * (framework fills them in before calling this method). Framework always uses its own data and filePath.
+   *
+   * @param result RenderingResult from plugin renderer (with pluginId/data/filePath filled in by framework)
+   * @returns Complete HTML document ready for platform rendering
+   */
+  private async processRendition(
+    result: RenderingResult & { pluginId: string; data: any; filePath: string }
+  ): Promise<string> {
+    const logger = this.context.logger.createChild('VisualizationEngine');
+    logger.debug(`Processing rendering result: type=${result.type}, pluginId=${result.pluginId}`);
+
+    if (result.type === 'react') {
+      return this.processReactRendering(result, logger);
+    } else if (result.type === 'html') {
+      return this.processHtmlRendering(result, logger);
+    } else {
+      throw new Error(`Unsupported rendering type: ${(result as any).type}`);
+    }
+  }
+
+  /**
+   * Process React rendering
+   *
+   * Constructs React build path using base path from platform context.
+   * Framework builds path: {reactBuildsBasePath}/{pluginId}/ui/
+   */
+  private processReactRendering(
+    result: RenderingResult & { pluginId: string; data: any; filePath: string },
+    logger: any
+  ): string {
+    // Construct full path using base path from platform context
+    // Path structure: {reactBuildsBasePath}/{pluginId}/{REACT_UI_DIR_NAME}/
+    const reactBuildPath = path.join(
+      this.context.reactBuildsBasePath,
+      result.pluginId,
+      REACT_UI_DIR_NAME
+    );
+
+    // Validate that build directory exists
+    if (!fs.existsSync(reactBuildPath)) {
+      throw new Error(
+        `React build directory not found for plugin "${result.pluginId}": ${reactBuildPath}. ` +
+          `Ensure React app is built and copied to the expected location.`
+      );
+    }
+
+    const indexPath = path.join(reactBuildPath, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+      throw new Error(
+        `React build index.html not found: ${indexPath}. ` +
+          `Ensure React app build output includes index.html`
+      );
+    }
+
+    logger.debug(`Resolved React build path: ${reactBuildPath}`);
+
+    // Generate HTML using HtmlVizGenerator
+    return HtmlVizGenerator.generate({
+      buildDir: reactBuildPath,
+      pluginId: result.pluginId,
+      data: result.data,
+      filePath: result.filePath,
+    });
+  }
+
+  /**
+   * Process direct HTML rendering
+   */
+  private processHtmlRendering(
+    result: RenderingResult & { pluginId: string; data: any; filePath: string },
+    logger: any
+  ): string {
+    if (!result.html) {
+      throw new Error('HTML rendering type requires html property');
+    }
+    logger.debug('Using direct HTML rendering');
+    return result.html;
   }
 
   /**

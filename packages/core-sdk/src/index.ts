@@ -18,9 +18,7 @@
 // SDK Contracts (minimal, visualization only)
 export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin';
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser';
-export { IMetadataRenderer } from './sdk/contracts/core/IMetadataRenderer';
 export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
-export type { RenderingResult, RenderingType } from './sdk/contracts/types/RenderingResult';
 
 // Types
 export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';

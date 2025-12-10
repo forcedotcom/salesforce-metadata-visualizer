@@ -11,7 +11,6 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  RenderingResult,
   HtmlVizGenerator,
   REACT_UI_DIR_NAME,
   ILogger,
@@ -103,7 +102,7 @@ export class VisualizationEngine {
         }
       }
 
-      // 4. Render visualization (invoke renderer hooks)
+      // 4. Render visualization
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,
@@ -128,10 +127,9 @@ export class VisualizationEngine {
   }
 
   /**
-   * Render visualization using plugin renderer
+   * Render visualization
    *
-   * Invokes renderer.render() which returns RenderingResult.
-   * Framework processes RenderingResult to generate HTML.
+   * Framework auto detects React plugins build artifacts.
    *
    * @private
    */
@@ -141,29 +139,14 @@ export class VisualizationEngine {
     filePath: string
   ): Promise<RenderedContent> {
     try {
-      this.logger.debug('Calling plugin renderer...');
-      const renderingResult: RenderingResult = await plugin.renderer.render(data, filePath);
-
-      // Use exact pluginId from plugin.metadata.id (no extraction logic)
       const pluginId = plugin.metadata.id;
+      this.logger.debug(`Auto-detecting React plugin: ${pluginId}`);
 
-      this.logger.debug(
-        `Processing RenderingResult: type=${renderingResult.type}, pluginId=${pluginId}`
-      );
-
-      // Framework processes RenderingResult to generate HTML
-      const rendererContext: RenderingResult & {
-        pluginId: string;
-        data: any;
-        filePath: string;
-      } = {
-        ...renderingResult,
-        pluginId, // Framework provides pluginId
-        data, // Framework always uses the parsed data provided by the Plugins' parser.
-        filePath, // Framework provides filePath
-      };
-
-      const html = await this.processRendition(rendererContext);
+      const html = await this.processReactRendering({
+        pluginId,
+        data,
+        filePath,
+      });
 
       return {
         html,
@@ -186,31 +169,6 @@ export class VisualizationEngine {
    */
   getSupportedFilePatterns(): string[] {
     return this.pluginManager.getSupportedFilePatterns();
-  }
-
-  /**
-   * Process RenderingResult and generate HTML
-   *
-   * Framework calls this after plugin returns RenderingResult.
-   * Handles HTML generation. Uses React build path resolver from platform context.
-   *
-   * @param result RenderingResult from plugin renderer (with pluginId/data/filePath filled in by framework)
-   * @returns Complete HTML document ready for platform rendering
-   */
-  private async processRendition(
-    result: RenderingResult & { pluginId: string; data: any; filePath: string }
-  ): Promise<string> {
-    this.logger.debug(
-      `Processing rendering result: type=${result.type}, pluginId=${result.pluginId}`
-    );
-
-    if (result.type === 'react') {
-      return this.processReactRendering(result);
-    } else if (result.type === 'html') {
-      return this.processHtmlRendering(result);
-    } else {
-      throw new Error(`Unsupported rendering type: ${(result as any).type}`);
-    }
   }
 
   /**
@@ -244,13 +202,16 @@ export class VisualizationEngine {
    * Framework builds path: {reactBuildsBasePath}/{directoryName}/ui/
    * Note: Uses directory name (extracted from metadata ID) to match build output structure.
    */
-  private processReactRendering(
-    result: RenderingResult & { pluginId: string; data: any; filePath: string }
-  ): string {
+  private async processReactRendering(params: {
+    pluginId: string;
+    data: any;
+    filePath: string;
+  }): Promise<string> {
+    const { pluginId, data, filePath } = params;
     // Extract directory name from metadata ID to match build output structure
     // Plugin Build script outputs to: dist/plugins/{directoryName}/ui/
     // Framework expects: {reactBuildsBasePath}/{directoryName}/ui/
-    const pluginDirName = this.extractPluginDirName(result.pluginId);
+    const pluginDirName = this.extractPluginDirName(pluginId);
     const reactBuildPath = path.join(
       this.context.reactBuildsBasePath,
       pluginDirName,
@@ -260,7 +221,7 @@ export class VisualizationEngine {
     // Validate that build directory exists
     if (!fs.existsSync(reactBuildPath)) {
       throw new Error(
-        `React build directory not found for plugin "${result.pluginId}" (directory: "${pluginDirName}"): ${reactBuildPath}. ` +
+        `React build directory not found for plugin "${pluginId}" (directory: "${pluginDirName}"): ${reactBuildPath}. ` +
           `Ensure React app is built and copied to the expected location.`
       );
     }
@@ -278,23 +239,10 @@ export class VisualizationEngine {
     // Generate HTML using HtmlVizGenerator
     return HtmlVizGenerator.generate({
       buildDir: reactBuildPath,
-      pluginId: result.pluginId,
-      data: result.data,
-      filePath: result.filePath,
+      pluginId,
+      data,
+      filePath,
     });
-  }
-
-  /**
-   * Process direct HTML rendering
-   */
-  private processHtmlRendering(
-    result: RenderingResult & { pluginId: string; data: any; filePath: string }
-  ): string {
-    if (!result.html) {
-      throw new Error('HTML rendering type requires html property');
-    }
-    this.logger.debug('Using direct HTML rendering');
-    return result.html;
   }
 
   /**

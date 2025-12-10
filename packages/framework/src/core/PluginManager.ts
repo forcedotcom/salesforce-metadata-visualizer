@@ -149,10 +149,6 @@ export class PluginManager {
       return false;
     }
 
-    if (!plugin.renderer) {
-      return false;
-    }
-
     if (typeof plugin.canHandle !== 'function') {
       return false;
     }

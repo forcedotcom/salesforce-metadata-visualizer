@@ -7,7 +7,6 @@
 
 import { PluginMetadata } from '../types/PluginMetadata';
 import { IMetadataParser } from './IMetadataParser';
-import { IMetadataRenderer } from './IMetadataRenderer';
 import { IPlatformContext } from '../../abstractions/core/IPlatformContext';
 
 /**
@@ -17,10 +16,10 @@ import { IPlatformContext } from '../../abstractions/core/IPlatformContext';
  * Plugins implement this interface directly - no base class needed.
  *
  * **Key Characteristics**:
- * - Must have a `renderer` property (required)
  * - Must have a `parser` property (required)
  * - Must implement `canHandle()` and `initialize()` lifecycle hooks
  * - Optional lifecycle hooks: `dispose()`, `getActions()`
+ * - Framework auto-detects React plugins by checking for ui/ directory
  *
  * **Examples**: Object ERD, Flow diagrams, Permission Set matrices
  */
@@ -34,11 +33,6 @@ export interface IVisualizationPlugin<TData = any> {
    * Parser for extracting structured data from metadata files
    */
   parser: IMetadataParser<TData>;
-
-  /**
-   * Renderer for generating visualization HTML
-   */
-  readonly renderer: IMetadataRenderer<TData>;
 
   /**
    * Check if this plugin can handle the given file path

@@ -31,7 +31,7 @@
     "publish:visualizer": "cd packages/visualizer-vscode-ext && vsce publish --no-dependencies",
     "dev": "npm run watch",
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test && npm run automation-test",
-    "automation-test": "bash packages/visualizer-vscode-ext/scripts/run-automation-tests.sh",
+    "automation-test": "bash packages/visualizer-vscode-ext/scripts/run-e2e-tests.sh",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -179,7 +179,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Display visualization result in VS Code webview
    *
    * Framework already rendered complete HTML, platform layer only handles display.
-   * Routes to React or Handlebars handling based on HTML structure.
+   * All plugins now use React, so we process React app HTML.
    *
    * @private
    */
@@ -206,17 +206,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     this.vsCodeLogger.debug('Displaying rendered HTML in webview...');
 
-    // Determine rendering type and route to appropriate handler
+    // Process React app HTML (all plugins now use React)
     const pluginId = plugin.metadata.id;
     const html = rendered.html;
-    const isReactApp = this.isReactAppHtml(html);
-
-    let processedHtml: string;
-    if (isReactApp) {
-      processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
-    } else {
-      processedHtml = this.processHandlebarsHtml(html, host.getPanel().webview, pluginId);
-    }
+    const processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
 
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
@@ -233,25 +226,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
     });
-  }
-
-  /**
-   * Check if HTML is from a React app (has separate CSS/JS asset references)
-   *
-   * React apps have separate asset files referenced in HTML:
-   * - <link rel="stylesheet" href="./assets/...">
-   * - <script src="./assets/...">
-   *
-   * Handlebars apps typically have inline styles/scripts or no separate assets.
-   *
-   * @param html HTML content to check
-   * @returns true if HTML appears to be from a React app
-   * @private
-   */
-  private isReactAppHtml(html: string): boolean {
-    // React apps have CSS/JS assets referenced in the HTML
-    const hasReactAssets = /href=["']([^"']+\.css)|src=["']([^"']+\.js)/.test(html);
-    return hasReactAssets;
   }
 
   /**
@@ -352,32 +326,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       );
       return match.replace(assetPath, webviewUri.toString());
     });
-  }
-
-  /**
-   * Process Handlebars HTML: Convert asset paths to webview URIs (legacy support)
-   *
-   * Handlebars plugins return direct HTML, typically with inline styles/scripts.
-   * Some legacy plugins may have separate asset files in the webview/ directory.
-   *
-   * TODO: Remove this method when Handlebars support is deprecated.
-   *
-   * @param html HTML content from Handlebars plugin
-   * @param webview VS Code webview instance
-   * @param pluginId Plugin ID from plugin.metadata.id (e.g., 'salesforce.flow')
-   * @returns HTML with converted asset paths (if any)
-   * @private
-   */
-  private processHandlebarsHtml(html: string, webview: vscode.Webview, pluginId: string): string {
-    this.vsCodeLogger.debug(`Processing Handlebars HTML for plugin: ${pluginId}`);
-
-    // Handlebars plugins typically return complete HTML with inline styles/scripts
-    // No asset conversion needed for most cases
-    // Legacy plugins may have assets in webview/ directory, but this is deprecated
-
-    // For now, return HTML as-is (no asset conversion needed)
-    // If legacy Handlebars plugins need asset conversion, add it here
-    return html;
   }
 
   /**

@@ -29,7 +29,6 @@ export interface HtmlVizConfig {
  * Utility for generating HTML from React build output
  *
  * Plugin teams use this in their render() method to generate HTML from pre-built React apps.
- * Similar to how Handlebars plugins use Handlebars.compile().
  *
  * @example
  * ```typescript

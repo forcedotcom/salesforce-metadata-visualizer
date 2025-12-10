@@ -1,0 +1,53 @@
+#!/bin/bash
+# =============================================================================
+# E2E Automation Test Runner
+# =============================================================================
+# This script runs the end-to-end automation tests for the Metadata Visualizer
+# extension. It builds the extension, packages it as a VSIX, and runs
+# Selenium-based UI tests against a real VS Code instance.
+# =============================================================================
+
+set -e  # Exit immediately if any command fails
+
+echo ""
+echo "=========================================="
+echo "  E2E Automation Test Runner"
+echo "=========================================="
+echo ""
+
+# Step 1: Build all packages
+echo " Building all packages..."
+npm run build
+
+# Step 2: Package the extension as VSIX
+echo ""
+echo " Packaging extension as VSIX..."
+npm run package:visualizer
+
+# Step 3: Setup test environment
+echo ""
+echo " Setting up test environment..."
+cd packages/visualizer-vscode-ext
+
+echo " Downloading VS Code test instance..."
+npx extest get-vscode
+
+echo " Downloading ChromeDriver..."
+npx extest get-chromedriver
+
+# Step 4: Install the extension in test VS Code
+echo ""
+echo " Installing extension in test VS Code..."
+npx extest install-vsix -f salesforce-metadata-visualizer-vscode-*.vsix
+
+# Step 5: Run E2E tests
+echo ""
+echo " Running E2E tests..."
+npm run test:e2e
+
+echo ""
+echo "=========================================="
+echo "  ✅ All E2E tests completed successfully!"
+echo "=========================================="
+echo ""
+

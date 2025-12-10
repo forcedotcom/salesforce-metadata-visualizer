@@ -19,7 +19,8 @@ import {
 describe('Metadata Visualizer E2E', function () {
   this.timeout(60000); // Increased timeout for E2E operations
 
-  const assetsDir = path.resolve(process.cwd(), 'src/assets');
+  // Path relative to the package root (visualizer-vscode-ext)
+  const assetsDir = path.resolve(process.cwd(), 'src/test/e2e/assets');
   const testFileName = 'TestObject.object-meta.xml';
   const testFilePath = path.join(assetsDir, testFileName);
 

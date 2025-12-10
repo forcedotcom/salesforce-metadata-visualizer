@@ -87,6 +87,7 @@ The packages have dependencies that require building in a specific order:
 4. **Extension** - Depends on Framework (and uses Plugins)
 
 **Correct build sequence:**
+
 ```bash
 # 1. Build SDK
 npm run build:core-sdk
@@ -105,6 +106,7 @@ npm run build:visualizer
 ```
 
 **Or use the automated build** (handles dependencies):
+
 ```bash
 npm run build
 ```
@@ -349,7 +351,7 @@ npm run test
 
 End-to-End automation tests run against the packaged VSIX file using Selenium-based automation.
 
-**Location:** `packages/metadata-visualizer-automation-tests/`
+**Location:** `packages/visualizer-vscode-ext/src/test/e2e/`
 
 **Framework:**
 
@@ -372,7 +374,7 @@ This script automatically:
 
 **Adding New E2E Tests:**
 
-1. Create a new file in `packages/metadata-visualizer-automation-tests/src/specs/`
+1. Create a new file in `packages/visualizer-vscode-ext/src/test/e2e/specs/`
 2. Use `getWorkbench()` from `@salesforce/salesforcedx-vscode-test-tools` for UI interactions
 3. Use `executeQuickPick()` for command palette interactions
 4. Ensure cleanup in an `after` block (close editors, reset state)

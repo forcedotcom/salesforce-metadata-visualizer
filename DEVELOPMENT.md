@@ -87,6 +87,7 @@ The packages have dependencies that require building in a specific order:
 4. **Extension** - Depends on Framework (and uses Plugins)
 
 **Correct build sequence:**
+
 ```bash
 # 1. Build SDK
 npm run build:core-sdk
@@ -105,6 +106,7 @@ npm run build:visualizer
 ```
 
 **Or use the automated build** (handles dependencies):
+
 ```bash
 npm run build
 ```
@@ -344,6 +346,38 @@ npm run test
 - `src/test/runTest.ts` - Test runner
 
 **Note:** Integration tests download and launch VSCode, so they take longer to run.
+
+### E2E Automation Tests
+
+End-to-End automation tests run against the packaged VSIX file using Selenium-based automation.
+
+**Location:** `packages/visualizer-vscode-ext/src/test/e2e/`
+
+**Framework:**
+
+- [vscode-extension-tester](https://github.com/redhat-developer/vscode-extension-tester) - Selenium-based driver for VS Code
+- [@salesforce/salesforcedx-vscode-test-tools](https://www.npmjs.com/package/@salesforce/salesforcedx-vscode-test-tools) - Higher-level utilities for Salesforce extensions
+
+**Run tests:**
+
+```bash
+npm run automation-test
+```
+
+This script automatically:
+
+1. Builds all packages
+2. Packages the extension as VSIX
+3. Downloads VS Code and ChromeDriver
+4. Installs the VSIX in a test VS Code instance
+5. Runs the E2E tests
+
+**Adding New E2E Tests:**
+
+1. Create a new file in `packages/visualizer-vscode-ext/src/test/e2e/specs/`
+2. Use `getWorkbench()` from `@salesforce/salesforcedx-vscode-test-tools` for UI interactions
+3. Use `executeQuickPick()` for command palette interactions
+4. Ensure cleanup in an `after` block (close editors, reset state)
 
 ---
 

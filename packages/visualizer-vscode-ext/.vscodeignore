@@ -11,6 +11,9 @@ src/**
 **/__tests__/**
 **/__mocks__/**
 
+# Scripts (automation tests)
+scripts/**
+
 # Coverage reports
 coverage/**
 .nyc_output/**

@@ -4,6 +4,25 @@ const fs = require('fs');
 const { PLUGINS_DIST_DIR, PLUGINS_DIR } = require('@salesforce/metadata-core-sdk');
 
 /**
+ * Custom webpack plugin to clean the plugins directory before copying
+ * This ensures old React artifacts are removed and don't accumulate
+ */
+class CleanPluginsPlugin {
+  constructor(destinationPath) {
+    this.destinationPath = destinationPath;
+  }
+
+  apply(compiler) {
+    compiler.hooks.beforeRun.tap('CleanPluginsPlugin', () => {
+      if (fs.existsSync(this.destinationPath)) {
+        console.log(`[webpack] Cleaning plugins directory: ${this.destinationPath}`);
+        fs.rmSync(this.destinationPath, { recursive: true, force: true });
+      }
+    });
+  }
+}
+
+/**
  * Resolves the path to the plugins package using Node.js require.resolve.
  * This uses Node's built-in module resolution which handles workspace hoisting automatically.
  *
@@ -70,13 +89,15 @@ function resolvePluginsDistPath() {
 }
 
 const pluginsDistPath = resolvePluginsDistPath();
+const distPath = path.resolve(__dirname, 'dist');
+const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
 module.exports = {
   target: 'node',
   mode: 'none',
   entry: './src/extension.ts',
   output: {
-    path: path.resolve(__dirname, 'dist'),
+    path: distPath,
     filename: 'extension.js',
     libraryTarget: 'commonjs2',
   },
@@ -84,6 +105,8 @@ module.exports = {
     vscode: 'commonjs vscode',
   },
   plugins: [
+    // Clean plugins directory before copying to prevent accumulation of old artifacts
+    new CleanPluginsPlugin(pluginsDestinationPath),
     // Copy React builds from plugins package to extension package
     new CopyWebpackPlugin({
       patterns: [

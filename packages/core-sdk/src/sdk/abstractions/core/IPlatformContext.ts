@@ -9,7 +9,7 @@ import { IFileSystem } from '../services/IFileSystem';
 import { ILogger } from '../services/ILogger';
 
 /**
- * Platform context provides all platform-specific services
+ * Platform context provides all platform specific services
  *
  * This is the main interface that ties together all platform abstractions.
  * Each platform (VS Code, Node, Browser) provides its own implementation.
@@ -31,8 +31,8 @@ export interface IPlatformContext {
    * Platform provides the base path where React builds are located.
    * Framework constructs full path: {reactBuildsBasePath}/{pluginId}/ui/
    *
-   * Example: "/path/to/extension/plugins" or "/path/to/dist/plugins"
-   * Framework will construct: "/path/to/extension/plugins/{pluginId}/ui"
+   * Example: "{PathToExtensionRoot}plugins"
+   * Framework will construct: "{PathToExtensionRoot}/{pluginId}/ui"
    */
   readonly reactBuildsBasePath: string;
 }

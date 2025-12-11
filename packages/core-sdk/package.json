@@ -10,12 +10,8 @@
       "default": "./dist/index.js"
     },
     "./react": {
-      "types": "./dist/react/index.d.ts",
-      "default": "./dist/react/index.js"
-    },
-    "./react/webview": {
-      "types": "./dist/react/webview/index.d.ts",
-      "default": "./dist/react/webview/index.js"
+      "types": "./dist/sdk/react/index.d.ts",
+      "default": "./dist/sdk/react/index.js"
     }
   },
   "author": "salesforce",
@@ -32,10 +28,6 @@
   },
   "dependencies": {
     "fast-xml-parser": "^5.3.0"
-  },
-  "peerDependencies": {
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

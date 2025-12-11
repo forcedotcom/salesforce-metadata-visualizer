@@ -255,10 +255,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     const pluginsBasePath = pluginsReactBuildUri.fsPath; // {PATH_TO_EXTENSION}}/dist/plugins
-    const pluginDirName = this.extractPluginDirName(pluginId); // e.g. permissionset
-    this.vsCodeLogger.debug(
-      `Converting React asset paths for plugin: ${pluginId} (directory: ${pluginDirName})`
-    );
+    // Use pluginId directly (metadata.id matches folder name)
+    this.vsCodeLogger.debug(`Converting React asset paths for plugin: ${pluginId}`);
 
     // Convert CSS and JS asset paths using shared logic
     let convertedHtml = html;
@@ -266,7 +264,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       convertedHtml,
       webview,
       pluginsBasePath,
-      pluginDirName,
+      pluginId,
       /<link[^>]*href=["']([^"']+\.css[^"']*)["'][^>]*>/gi,
       'CSS'
     );
@@ -274,7 +272,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       convertedHtml,
       webview,
       pluginsBasePath,
-      pluginDirName,
+      pluginId,
       /<script[^>]*src=["']([^"']+\.js[^"']*)["'][^>]*><\/script>/gi,
       'JS'
     );
@@ -288,7 +286,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param html HTML content to process
    * @param webview VS Code webview instance
    * @param pluginsBasePath Base path to plugins directory
-   * @param pluginDirName Directory name of the plugin (e.g., 'permissionset')
+   * @param pluginId Plugin ID (metadata.id, matches folder name)
    * @param regex Regex pattern to match asset references
    * @param assetType Type of asset ('CSS' or 'JS') for logging
    * @returns HTML with converted asset paths
@@ -298,7 +296,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     html: string,
     webview: vscode.Webview,
     pluginsBasePath: string,
-    pluginDirName: string,
+    pluginId: string,
     regex: RegExp,
     assetType: 'CSS' | 'JS'
   ): string {
@@ -310,11 +308,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
       // Convert relative path to absolute file path
       // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.css")
-      // Assets are in extension/plugins/{pluginDirName}/ui/ (copied by CopyWebpackPlugin)
+      // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
       const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
       const uiPath = path.isAbsolute(normalizedPath)
         ? normalizedPath
-        : path.join(pluginsBasePath, pluginDirName, REACT_UI_DIR_NAME, normalizedPath);
+        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
 
       // Check if file exists
       if (!fs.existsSync(uiPath)) {

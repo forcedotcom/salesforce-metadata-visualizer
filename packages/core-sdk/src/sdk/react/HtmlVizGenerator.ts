@@ -26,22 +26,7 @@ export interface HtmlVizConfig {
 }
 
 /**
- * Utility for generating HTML from React build output
- *
- * Plugin teams use this in their render() method to generate HTML from pre-built React apps.
- *
- * @example
- * ```typescript
- * async render(data: MyData, filePath: string): Promise<string> {
- *   const reactBuildDir = path.join(__dirname, 'ui');
- *   return HtmlVizGenerator.generate({
- *     buildDir: reactBuildDir,
- *     pluginId: 'my-plugin',
- *     data,
- *     filePath,
- *   });
- * }
- * ```
+ * Service for generating HTML from React build output
  */
 export class HtmlVizGenerator {
   /**
@@ -155,7 +140,7 @@ export class HtmlVizGenerator {
       <script>
         // Set plugin data IMMEDIATELY (before React scripts execute)
         // This ensures data is available when React app initializes
-        // Use synchronous script execution (no IIFE needed, but wrap to avoid scope issues)
+        // Wrap in IIFE to avoid polluting global scope
         (function() {
           try {
             window.__PLUGIN_DATA__ = ${JSON.stringify(data)};
@@ -166,16 +151,11 @@ export class HtmlVizGenerator {
             })};
             window.__FILE_ID__ = ${JSON.stringify(fileId)};
             
-            // Mark data as ready (set synchronously)
-            window.__PLUGIN_DATA_READY__ = true;
-            
             // Dispatch custom event to notify React app of data change
-            if (typeof window !== 'undefined' && window.dispatchEvent) {
-              window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId } }));
-            }
+            // Some plugins (object, flexipage, permissionset) listen for this event
+            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId } }));
           } catch (error) {
             console.error('[HtmlVizGenerator] Error injecting plugin data:', error);
-            window.__PLUGIN_DATA_ERROR__ = error.message || String(error);
           }
         })();
       </script>

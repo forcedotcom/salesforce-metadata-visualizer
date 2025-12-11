@@ -132,7 +132,6 @@ export class PluginManager {
 
   /**
    * Internal helper function to validate plugin metadata.
-   * Not exported - only used by PluginManager.
    *
    * Validates:
    * - id is non-empty string

@@ -173,30 +173,6 @@ export class VisualizationEngine {
   }
 
   /**
-   * Extract directory name from plugin metadata ID
-   *
-   * Build script uses directory names (e.g., 'permissionset') for output paths,
-   * but framework receives metadata IDs (e.g., 'salesforce.permissionset').
-   * This function extracts the directory name from the metadata ID.
-   *
-   * Examples:
-   * - salesforce.permissionset → permissionset
-   * - salesforce.flow → flow
-   * - custom.plugin → custom.plugin (if no salesforce prefix)
-   *
-   * @param pluginId Plugin metadata ID (e.g., 'salesforce.permissionset')
-   * @returns Directory name (e.g., 'permissionset')
-   */
-  protected extractPluginDirName(pluginId: string): string {
-    // Remove 'salesforce.' prefix if present
-    if (pluginId.startsWith('salesforce.')) {
-      return pluginId.replace(/^salesforce\./, '');
-    }
-    // If no prefix, return as-is (for future extensibility)
-    return pluginId;
-  }
-
-  /**
    * Process React rendering
    *
    * Constructs React build path using base path from platform context.
@@ -209,21 +185,13 @@ export class VisualizationEngine {
     filePath: string;
   }): Promise<string> {
     const { pluginId, data, filePath } = params;
-    // Extract directory name from metadata ID to match build output structure
-    // Plugin Build script outputs to: dist/plugins/{directoryName}/ui/
-    // Framework expects: {reactBuildsBasePath}/{directoryName}/ui/
-    // TODO: Need to improve metadataId and directory name handling, it should be independent
-    const pluginDirName = this.extractPluginDirName(pluginId);
-    const reactBuildPath = path.join(
-      this.context.reactBuildsBasePath,
-      pluginDirName,
-      REACT_UI_DIR_NAME
-    );
+    // Use pluginId directly (metadata.id matches folder name)
+    const reactBuildPath = path.join(this.context.reactBuildsBasePath, pluginId, REACT_UI_DIR_NAME);
 
     // Validate that build directory exists
     if (!fs.existsSync(reactBuildPath)) {
       throw new Error(
-        `React build directory not found for plugin "${pluginId}" (directory: "${pluginDirName}"): ${reactBuildPath}. ` +
+        `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
           `Ensure React app is built and copied to the expected location.`
       );
     }

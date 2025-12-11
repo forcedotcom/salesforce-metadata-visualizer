@@ -189,7 +189,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   ): Promise<void> {
     const { plugin, rendered, validation, filePath } = result;
 
-    this.vsCodeLogger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+    const metadata = (plugin as any).metadata;
+    this.vsCodeLogger.info(
+      `Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`
+    );
 
     // Show validation errors if any
     if (validation && !validation.valid) {
@@ -207,7 +210,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.debug('Displaying rendered HTML in webview...');
 
     // Process React app HTML (all plugins now use React)
-    const pluginId = plugin.metadata.id;
+    const pluginId = (plugin as any).metadata?.id;
     const html = rendered.html;
     const processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
 

@@ -65,16 +65,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
     // Log plugin details
     pluginManager.getAllVisualizerPlugins().forEach((plugin) => {
-      console.log(
-        `  • ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
-      );
+      const metadata = (plugin as any).metadata;
+      console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
 
     // Return API for external extensions (like Einstein GPT)
     return {
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
-        console.log(`✅ External visualizer registered: ${visualizer.metadata.name}`);
+        const metadata = (visualizer as any).metadata;
+        console.log(`✅ External visualizer registered: ${metadata?.name || 'unknown'}`);
       },
       unregister: (pluginId: string) => {
         pluginManager.unregisterVisualizer(pluginId);

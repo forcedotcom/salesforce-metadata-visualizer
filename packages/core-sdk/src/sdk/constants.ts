@@ -36,4 +36,3 @@ export const PLUGINS_DIR = 'plugins';
  * Used for React app build outputs: dist/plugins/{pluginId}/ui/
  */
 export const REACT_UI_DIR_NAME = 'ui';
-

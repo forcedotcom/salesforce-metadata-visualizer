@@ -10,15 +10,15 @@
  *
  * Contains identifying and descriptive information about a plugin.
  */
-export interface PluginMetadata {
-  /** Unique identifier (e.g., 'salesforce.object') */
+export interface MetadataPluginInfo {
+  /**
+   * Unique identifier for the plugin.
+   * Must match the plugin folder name (e.g., 'object' for plugins/object/, 'flow' for plugins/flow/).
+   */
   id: string;
 
   /** Display name */
   name: string;
-
-  /** Version (semver) */
-  version: string;
 
   /** Description */
   description?: string;
@@ -28,12 +28,6 @@ export interface PluginMetadata {
 
   /** File patterns this plugin handles */
   filePatterns: string[];
-
-  /** Icon for the visualizer */
-  icon?: string;
-
-  /** Tags for categorization */
-  tags?: string[];
 
   /**
    * Priority for plugin selection when multiple plugins can handle the same file

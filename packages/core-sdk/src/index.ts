@@ -21,7 +21,7 @@ export { IMetadataParser } from './sdk/contracts/core/IMetadataParser';
 export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 
 // Types
-export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';
+export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
 export type { PluginContext } from './sdk/contracts/types/PluginContext';
 

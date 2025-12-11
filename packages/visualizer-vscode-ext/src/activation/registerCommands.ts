@@ -46,10 +46,10 @@ export function registerCommands(
       }
 
       const pluginInfo = plugins
-        .map(
-          (p: IVisualizationPlugin) =>
-            `• ${p.metadata.name} v${p.metadata.version}\n  ID: ${p.metadata.id}\n  Author: ${p.metadata.author}\n  Supports: ${p.metadata.filePatterns.join(', ')}`
-        )
+        .map((p: IVisualizationPlugin) => {
+          const metadata = (p as any).metadata;
+          return `• ${metadata?.name || 'unknown'}\n  ID: ${metadata?.id || 'unknown'}\n  Author: ${metadata?.author || 'unknown'}\n  Supports: ${metadata?.filePatterns?.join(', ') || 'none'}`;
+        })
         .join('\n\n');
 
       vscode.window.showInformationMessage(`Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`, {

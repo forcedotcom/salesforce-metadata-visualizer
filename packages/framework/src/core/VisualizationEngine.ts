@@ -81,7 +81,8 @@ export class VisualizationEngine {
       throw new Error(`No visualizer plugin available for file: ${filePath}`);
     }
 
-    this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+    const metadata = (plugin as any).metadata;
+    this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
 
     try {
       // 2. Parse the metadata file
@@ -139,7 +140,7 @@ export class VisualizationEngine {
     filePath: string
   ): Promise<RenderedContent> {
     try {
-      const pluginId = plugin.metadata.id;
+      const pluginId = (plugin as any).metadata?.id;
       this.logger.debug(`Auto-detecting React plugin: ${pluginId}`);
 
       const html = await this.processReactRendering({
@@ -211,6 +212,7 @@ export class VisualizationEngine {
     // Extract directory name from metadata ID to match build output structure
     // Plugin Build script outputs to: dist/plugins/{directoryName}/ui/
     // Framework expects: {reactBuildsBasePath}/{directoryName}/ui/
+    // TODO: Need to improve metadataId and directory name handling, it should be independent
     const pluginDirName = this.extractPluginDirName(pluginId);
     const reactBuildPath = path.join(
       this.context.reactBuildsBasePath,

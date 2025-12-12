@@ -31,7 +31,6 @@ export class MyVisualizer implements IVisualizationPlugin<MyData> {
   readonly metadata = {
     id: 'my.visualizer',
     name: 'My Visualizer',
-    version: '1.0.0',
     author: 'My Team',
     filePatterns: ['**/*.my-meta.xml'],
   };
@@ -64,7 +63,7 @@ Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`) are provide
 
 ### Types
 
-- `PluginMetadata` - Plugin metadata structure
+- `MetadataPluginInfo` - Plugin metadata structure
 - `PluginContext` - Context passed to renderers
 - `ValidationResult` - Validation result structure
 - `VisualizerAction` - Visualizer action configuration

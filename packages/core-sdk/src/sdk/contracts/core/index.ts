@@ -7,5 +7,4 @@
 
 export * from './IVisualizationPlugin';
 export * from './IMetadataParser';
-export * from './IMetadataRenderer';
 export * from './IVersionedParser';

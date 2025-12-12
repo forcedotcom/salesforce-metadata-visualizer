@@ -5,7 +5,9 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { IPlatformContext } from '@salesforce/metadata-core-sdk';
+import * as vscode from 'vscode';
+import * as path from 'path';
+import { IPlatformContext, PLUGINS_DIR, PLUGINS_DIST_DIR } from '@salesforce/metadata-core-sdk';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
 
@@ -14,6 +16,7 @@ import { VisualizerLogger } from './VisualizerLogger';
  */
 export interface VisualizerPlatformContextOptions {
   debug?: boolean;
+  extensionUri: vscode.Uri;
 }
 
 /**
@@ -25,12 +28,20 @@ export interface VisualizerPlatformContextOptions {
 export class VisualizerPlatformContext implements IPlatformContext {
   public readonly fileSystem: VisualizerFileSystem;
   public readonly logger: VisualizerLogger;
+  public readonly reactBuildsBasePath: string;
 
-  constructor(options: VisualizerPlatformContextOptions = {}) {
-    const { debug = false } = options;
+  constructor(options: VisualizerPlatformContextOptions) {
+    const { debug = false, extensionUri } = options;
 
     // Initialize platform specific implementations
     this.fileSystem = new VisualizerFileSystem();
     this.logger = new VisualizerLogger(debug);
+
+    // React builds base path follows the structure from build-react-apps.mjs:
+    // Build script outputs to: {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
+    // CopyWebpackPlugin copies to: {extensionUri}/{PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
+    // Framework will construct: {reactBuildsBasePath}/{pluginId}/ui
+    // Note: extensionUri points to extension root, webpack outputs to {PLUGINS_DIST_DIR}/
+    this.reactBuildsBasePath = path.join(extensionUri.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
   }
 }

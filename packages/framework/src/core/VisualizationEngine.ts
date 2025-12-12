@@ -5,18 +5,23 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import * as path from 'path';
+import * as fs from 'fs';
 import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
+  HtmlVizGenerator,
+  REACT_UI_DIR_NAME,
+  ILogger,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
 
 /**
- * Rendered content from plugin renderer
+ * Rendered content
  */
 export interface RenderedContent {
-  /** Complete HTML document from renderer.render() */
+  /** Complete HTML document */
   html: string;
 }
 
@@ -41,26 +46,17 @@ export interface VisualizationResult<T = any> {
  *
  * Orchestrates the visualization process using registered plugins.
  * This is the main entry point for generating visualizations.
- *
- * @example
- * ```typescript
- * const context = createVSCodeContext({ extensionContext });
- * const pluginManager = new PluginManager(context);
- * const engine = new VisualizationEngine(context, pluginManager);
- *
- * // Visualize a file
- * const result = await engine.visualize('/path/to/file.object-meta.xml');
- * console.log(result.plugin.metadata.name, result.data);
- * ```
  */
 export class VisualizationEngine {
   private context: IPlatformContext;
   protected pluginManager: PluginManager;
+  private logger: ILogger;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
     this.pluginManager = pluginManager;
-    this.context.logger.info('VisualizationEngine initialized');
+    this.logger = this.context.logger.createChild('VisualizationEngine');
+    this.logger.info('VisualizationEngine initialized');
   }
 
   /**
@@ -70,53 +66,52 @@ export class VisualizationEngine {
    * 1. Plugin discovery
    * 2. Parsing
    * 3. Validation
-   * 4. Context creation (from IPlatformContext - simple, no factory needed)
-   * 5. Rendering (all renderer hooks)
+   * 5. Rendering
    *
    * @param filePath - Path to metadata file
    * @returns Complete visualization result with rendered content
    */
   async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
-    const logger = this.context.logger.createChild('VisualizationEngine');
-    logger.info(`Visualizing: ${filePath}`);
+    this.logger.info(`Visualizing: ${filePath}`);
 
     // 1. Find plugin
     const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
     if (!plugin) {
-      logger.warn(`No visualizer plugin found to handle: ${filePath}`);
+      this.logger.warn(`No visualizer plugin found to handle: ${filePath}`);
       throw new Error(`No visualizer plugin available for file: ${filePath}`);
     }
 
-    logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+    const metadata = (plugin as any).metadata;
+    this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
 
     try {
       // 2. Parse the metadata file
-      logger.debug('Parsing metadata...');
+      this.logger.debug('Parsing metadata...');
       const data = await plugin.parser.parse(filePath);
 
       // 3. Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
-        logger.debug('Validating parsed data...');
+        this.logger.debug('Validating parsed data...');
         validation = plugin.parser.validate(data);
         if (!validation.valid && validation.errors.length > 0) {
-          logger.error('Validation errors found:', validation.errors);
+          this.logger.error('Validation errors found:', validation.errors);
           throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
         }
         if (validation.warnings && validation.warnings.length > 0) {
-          logger.debug('Validation warnings:', validation.warnings);
+          this.logger.debug('Validation warnings:', validation.warnings);
         }
       }
 
-      // 4. Render visualization (invoke renderer hooks)
-      logger.debug('Rendering visualization...');
+      // 4. Render visualization
+      this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,
         data,
         filePath
       );
 
-      logger.success('Metadata parsed, validated, and rendered successfully');
+      this.logger.success('Metadata parsed, validated, and rendered successfully');
 
       // 6. Return complete result
       return {
@@ -127,15 +122,15 @@ export class VisualizationEngine {
         rendered,
       };
     } catch (error) {
-      logger.error(`Failed to visualize ${filePath}:`, error);
+      this.logger.error(`Failed to visualize ${filePath}:`, error);
       throw error;
     }
   }
 
   /**
-   * Render visualization using plugin renderer
+   * Render visualization
    *
-   * Invokes renderer.render() which returns complete HTML document.
+   * Framework auto detects React plugins build artifacts.
    *
    * @private
    */
@@ -144,17 +139,21 @@ export class VisualizationEngine {
     data: T,
     filePath: string
   ): Promise<RenderedContent> {
-    const logger = this.context.logger.createChild('VisualizationEngine.render');
-
     try {
-      logger.debug('Rendering visualization HTML...');
-      const html = await plugin.renderer.render(data, filePath);
+      const pluginId = (plugin as any).metadata?.id;
+      this.logger.debug(`Auto-detecting React plugin: ${pluginId}`);
+
+      const html = await this.processReactRendering({
+        pluginId,
+        data,
+        filePath,
+      });
 
       return {
         html,
       };
     } catch (error) {
-      logger.error('Error rendering visualization:', error);
+      this.logger.error('Error rendering visualization:', error);
       throw error;
     }
   }
@@ -174,9 +173,52 @@ export class VisualizationEngine {
   }
 
   /**
+   * Process React rendering
+   *
+   * Constructs React build path using base path from platform context.
+   * Framework builds path: {reactBuildsBasePath}/{directoryName}/ui/
+   * Note: Uses directory name (extracted from metadata ID) to match build output structure.
+   */
+  private async processReactRendering(params: {
+    pluginId: string;
+    data: any;
+    filePath: string;
+  }): Promise<string> {
+    const { pluginId, data, filePath } = params;
+    // Use pluginId directly (metadata.id matches folder name)
+    const reactBuildPath = path.join(this.context.reactBuildsBasePath, pluginId, REACT_UI_DIR_NAME);
+
+    // Validate that build directory exists
+    if (!fs.existsSync(reactBuildPath)) {
+      throw new Error(
+        `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
+          `Ensure React app is built and copied to the expected location.`
+      );
+    }
+
+    const indexPath = path.join(reactBuildPath, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+      throw new Error(
+        `React build index.html not found: ${indexPath}. ` +
+          `Ensure React app build output includes index.html`
+      );
+    }
+
+    this.logger.debug(`Resolved React build path: ${reactBuildPath}`);
+
+    // Generate HTML using HtmlVizGenerator
+    return HtmlVizGenerator.generate({
+      buildDir: reactBuildPath,
+      pluginId,
+      data,
+      filePath,
+    });
+  }
+
+  /**
    * Dispose resources
    */
   dispose(): void {
-    this.context.logger.info('VisualizationEngine disposed');
+    this.logger.info('VisualizationEngine disposed');
   }
 }

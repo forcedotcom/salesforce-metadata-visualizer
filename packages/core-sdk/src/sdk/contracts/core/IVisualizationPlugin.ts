@@ -5,10 +5,9 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { PluginMetadata } from '../types/PluginMetadata';
+import { MetadataPluginInfo } from '../types/MetadataPluginInfo';
 import { IMetadataParser } from './IMetadataParser';
-import { IMetadataRenderer } from './IMetadataRenderer';
-import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
+import { IPlatformContext } from '../../abstractions/core/IPlatformContext';
 
 /**
  * Visualization plugin contract
@@ -17,18 +16,25 @@ import { IPlatformContext } from '../../../abstractions/core/IPlatformContext';
  * Plugins implement this interface directly - no base class needed.
  *
  * **Key Characteristics**:
- * - Must have a `renderer` property (required)
+ * - Must implement `getMetadataPluginInfo()` hook to provide metadata
  * - Must have a `parser` property (required)
  * - Must implement `canHandle()` and `initialize()` lifecycle hooks
  * - Optional lifecycle hooks: `dispose()`, `getActions()`
+ * - Framework auto detects renderer react plugins implementation by checking for ui/ directory
  *
  * **Examples**: Object ERD, Flow diagrams, Permission Set matrices
  */
 export interface IVisualizationPlugin<TData = any> {
   /**
-   * Plugin metadata
+   * Get plugin metadata information.
+   *
+   * This is a mandatory hook that plugins must implement.
+   * Framework calls this during plugin registration to get plugin metadata.
+   * Framework then validates the returned metadata information and log it.
+   *
+   * @returns MetadataPluginInfo object with all metadata fields including id
    */
-  readonly metadata: PluginMetadata;
+  getMetadataPluginInfo(): MetadataPluginInfo;
 
   /**
    * Parser for extracting structured data from metadata files
@@ -36,13 +42,7 @@ export interface IVisualizationPlugin<TData = any> {
   parser: IMetadataParser<TData>;
 
   /**
-   * Renderer for generating visualization HTML
-   */
-  readonly renderer: IMetadataRenderer<TData>;
-
-  /**
    * Check if this plugin can handle the given file path
-   *
    * Called by the framework to determine which plugin should handle a file.
    *
    * @param filePath - Path to the metadata file

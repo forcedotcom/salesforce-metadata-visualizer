@@ -12,7 +12,7 @@ export class UnsupportedTemplate {
   /**
    * Generate unsupported file HTML with message
    */
-  public static generate(fileName: string = 'this file'): string {
+  public static generate(_fileName: string = 'this file'): string {
     return `
       <!DOCTYPE html>
       <html lang="en">

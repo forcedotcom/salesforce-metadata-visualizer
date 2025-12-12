@@ -7,12 +7,19 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import {
   VisualizationEngine,
   VisualizationResult,
   PluginManager,
 } from '@salesforce/metadata-visualizer-core';
-import { IPlatformContext, Logger } from '@salesforce/metadata-core-sdk';
+import {
+  IPlatformContext,
+  ILogger,
+  PLUGINS_DIR,
+  PLUGINS_DIST_DIR,
+  REACT_UI_DIR_NAME,
+} from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
@@ -31,13 +38,14 @@ import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
  * - Provides configuration via VisualizerConfigStore utility
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
-  private logger: Logger;
   private configStore: VisualizerConfigStore;
   activeVizPaths: string[] = [];
+  private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
+  private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
-    this.logger = new Logger('VSCodeVisualizationEngine');
+    this.vsCodeLogger = context.logger.createChild('VSCodeVisualizationEngine');
     this.configStore = new VisualizerConfigStore();
   }
 
@@ -68,18 +76,38 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
     const filePath = documentUri.fsPath;
-    this.logger.info(
+    this.vsCodeLogger.info(
       `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
     );
 
+    // Store VS Code extensionUri for use in asset path conversion
+    this.extensionUriVSCode = extensionUri;
+
+    // Find React builds directory for localResourceRoots
+    // This MUST be done BEFORE creating WebviewHost because:
+    // 1. VS Code webviews have Content Security Policy (CSP) restrictions
+    // 2. localResourceRoots specifies which directories the webview can access
+    // 3. React apps have CSS/JS assets that need to be loaded from {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/assets/
+    // 4. Without adding this directory to localResourceRoots, the webview will block loading those assets
+    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+
+    if (pluginsReactBuildUri) {
+      console.log(
+        `[VSCodeVisualizationEngine] Adding React builds to localResourceRoots: ${pluginsReactBuildUri.fsPath}`
+      );
+    } else {
+      console.log(`[VSCodeVisualizationEngine] Could not find React builds directory`);
+    }
+
     // Create or wrap WebviewHost based on whether we have an existing panel
     let host: WebviewHost;
+
     if (existingPanel) {
-      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath);
+      host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath, pluginsReactBuildUri);
     } else {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
-      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions);
+      host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
     }
 
     // Handle unsupported files by showing the template
@@ -94,18 +122,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     try {
-      this.logger.debug(
+      this.vsCodeLogger.debug(
         'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
       );
+
       const result = await this.visualize(filePath);
 
-      // Platform layer only handles display
       await this.displayVisualization(result, host);
 
-      this.logger.success('Visualization displayed successfully');
+      this.vsCodeLogger.success('Visualization displayed successfully');
     } catch (error) {
       this.handleRenderError(error, host);
-      // Re-throw if using existing panel (caller expects to handle it)
       if (existingPanel) {
         throw error;
       }
@@ -152,10 +179,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Display visualization result in VS Code webview
    *
    * Framework already rendered complete HTML, platform layer only handles display.
-   * The HTML from renderer.render() already includes:
-   * - <head> with stylesheets, meta tags
-   * - <body> with visualization content
-   * - <script> tags for JavaScript
+   * All plugins now use React, so we process React app HTML.
    *
    * @private
    */
@@ -165,11 +189,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   ): Promise<void> {
     const { plugin, rendered, validation, filePath } = result;
 
-    this.logger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+    const metadata = (plugin as any).metadata;
+    this.vsCodeLogger.info(
+      `Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`
+    );
 
     // Show validation errors if any
     if (validation && !validation.valid) {
-      this.logger.warn('Validation errors found:', validation.errors);
+      this.vsCodeLogger.warn('Validation errors found:', validation.errors);
       if (validation.errors && validation.errors.length > 0) {
         VSCodeHelpers.showWarning(
           `Validation errors in ${path.basename(filePath)}: ${validation.errors[0]}`
@@ -177,11 +204,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
     }
     if (validation && validation.warnings && validation.warnings.length > 0) {
-      this.logger.debug('Validation warnings:', validation.warnings);
+      this.vsCodeLogger.debug('Validation warnings:', validation.warnings);
     }
 
-    this.logger.debug('Displaying rendered HTML in webview...');
-    host.showContent(rendered.html);
+    this.vsCodeLogger.debug('Displaying rendered HTML in webview...');
+
+    // Process React app HTML (all plugins now use React)
+    const pluginId = (plugin as any).metadata?.id;
+    const html = rendered.html;
+    const processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
+
+    // Log HTML snippet for debugging (first 500 chars)
+    this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
+
+    host.showContent(processedHtml);
 
     this.activeVizPaths = [filePath];
 
@@ -196,13 +232,132 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Process React app HTML: Convert asset paths to webview URIs
+   *
+   * React apps have separate CSS/JS files that need to be accessible via webview URIs.
+   * This method finds asset references and converts them to webview-compatible URIs.
+   *
+   * @param html HTML content with React asset references
+   * @param webview VS Code webview instance
+   * @param pluginId Plugin ID from plugin.metadata.id (e.g., 'salesforce.permissionset')
+   * @returns HTML with converted asset paths
+   * @private
+   */
+  private processReactAppHtml(html: string, webview: vscode.Webview, pluginId: string): string {
+    this.vsCodeLogger.debug(`Processing React app HTML for plugin: ${pluginId}`);
+
+    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+    if (!pluginsReactBuildUri) {
+      this.vsCodeLogger.warn(
+        `Could not find React builds directory for plugin ${pluginId}, skipping asset conversion`
+      );
+      return html;
+    }
+
+    const pluginsBasePath = pluginsReactBuildUri.fsPath; // {PATH_TO_EXTENSION}}/dist/plugins
+    // Use pluginId directly (metadata.id matches folder name)
+    this.vsCodeLogger.debug(`Converting React asset paths for plugin: ${pluginId}`);
+
+    // Convert CSS and JS asset paths using shared logic
+    let convertedHtml = html;
+    convertedHtml = this.convertReactAssetPaths(
+      convertedHtml,
+      webview,
+      pluginsBasePath,
+      pluginId,
+      /<link[^>]*href=["']([^"']+\.css[^"']*)["'][^>]*>/gi,
+      'CSS'
+    );
+    convertedHtml = this.convertReactAssetPaths(
+      convertedHtml,
+      webview,
+      pluginsBasePath,
+      pluginId,
+      /<script[^>]*src=["']([^"']+\.js[^"']*)["'][^>]*><\/script>/gi,
+      'JS'
+    );
+
+    return convertedHtml;
+  }
+
+  /**
+   * Convert React asset paths to webview URIs (shared logic for CSS and JS)
+   *
+   * @param html HTML content to process
+   * @param webview VS Code webview instance
+   * @param pluginsBasePath Base path to plugins directory
+   * @param pluginId Plugin ID (metadata.id, matches folder name)
+   * @param regex Regex pattern to match asset references
+   * @param assetType Type of asset ('CSS' or 'JS') for logging
+   * @returns HTML with converted asset paths
+   * @private
+   */
+  private convertReactAssetPaths(
+    html: string,
+    webview: vscode.Webview,
+    pluginsBasePath: string,
+    pluginId: string,
+    regex: RegExp,
+    assetType: 'CSS' | 'JS'
+  ): string {
+    return html.replace(regex, (match, assetPath) => {
+      // Skip if already a webview URI or absolute URL
+      if (assetPath.startsWith('vscode-webview:') || assetPath.startsWith('http')) {
+        return match;
+      }
+
+      // Convert relative path to absolute file path
+      // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.css")
+      // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
+      const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
+      const uiPath = path.isAbsolute(normalizedPath)
+        ? normalizedPath
+        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+
+      // Check if file exists
+      if (!fs.existsSync(uiPath)) {
+        this.vsCodeLogger.warn(`React ${assetType} asset file not found: ${uiPath}`);
+        return match;
+      }
+
+      // Convert to webview URI
+      const webviewUri = webview.asWebviewUri(vscode.Uri.file(uiPath));
+      this.vsCodeLogger.debug(
+        `Converted React ${assetType}: ${assetPath} -> ${webviewUri.toString()}`
+      );
+      return match.replace(assetPath, webviewUri.toString());
+    });
+  }
+
+  /**
+   * Find React builds directory URI in extension
+   *
+   * Returns the URI to extension/{PLUGINS_DIST_DIR}/plugins/ where React builds are copied by CopyWebpackPlugin.
+   * React builds are always copied here during webpack bundling.
+   *
+   * @returns URI to extension/{PLUGINS_DIST_DIR}/plugins/ directory (React builds location), or undefined if not found
+   * @private
+   */
+  private findPluginsReactBuildUri(): vscode.Uri | undefined {
+    if (this.extensionUriVSCode) {
+      const pluginsPath = path.join(this.extensionUriVSCode.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
+      if (fs.existsSync(pluginsPath)) {
+        console.log(
+          `[VSCodeVisualizationEngine] Found React builds in extension/${PLUGINS_DIST_DIR}/${PLUGINS_DIR}/: ${pluginsPath}`
+        );
+        return vscode.Uri.file(pluginsPath);
+      }
+    }
+    return undefined;
+  }
+  /**
    * Handle unsupported files by displaying the unsupported template
    * @private
    */
   private handleUnsupportedFile(host: WebviewHost, filePath: string): void {
     const html = UnsupportedTemplate.generate(path.basename(filePath));
     host.showContent(html);
-    this.logger.info('Shown unsupported template for file: ' + filePath);
+    this.vsCodeLogger.info('Shown unsupported template for file: ' + filePath);
   }
 
   /**
@@ -210,11 +365,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private handleRenderError(error: unknown, host: WebviewHost): void {
-    this.logger.error('Error rendering visualization:', error);
+    this.vsCodeLogger.error('Error rendering visualization:', error);
 
     // Check if no plugin found
     if (error instanceof Error && error.message.includes('No visualizer plugin available')) {
-      this.logger.warn('No plugin found for file type');
+      this.vsCodeLogger.warn('No plugin found for file type');
       host.showUnsupported();
       return;
     }

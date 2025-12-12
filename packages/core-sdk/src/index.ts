@@ -18,17 +18,22 @@
 // SDK Contracts (minimal, visualization only)
 export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin';
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser';
-export { IMetadataRenderer } from './sdk/contracts/core/IMetadataRenderer';
 export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 
 // Types
-export type { PluginMetadata } from './sdk/contracts/types/PluginMetadata';
+export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
 export type { PluginContext } from './sdk/contracts/types/PluginContext';
 
 // Platform Abstractions
-export * from './abstractions';
+export * from './sdk/abstractions';
 
 // Utilities
-export { SalesforceXMLParser } from './utils/xmlParser';
-export { Logger } from './utils/logger';
+export { SalesforceXMLParser } from './sdk/utils/xmlParser';
+export { Logger } from './sdk/utils/logger';
+
+// Constants
+export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants';
+
+// React Support (optional - plugin teams can use for React apps)
+export * from './sdk/react';

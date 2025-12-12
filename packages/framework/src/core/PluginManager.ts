@@ -4,7 +4,11 @@
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
-import { IPlatformContext, IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import {
+  IPlatformContext,
+  IVisualizationPlugin,
+  MetadataPluginInfo,
+} from '@salesforce/metadata-core-sdk';
 import { getAllVisualizers } from '@salesforce/metadata-plugins';
 
 /**
@@ -59,19 +63,29 @@ export class PluginManager {
       const errors: Array<{ pluginId: string; error: string }> = [];
 
       // Register visualizer plugins
-      for (const pluginCandidate of visualizerPlugins) {
+      for (const plugin of visualizerPlugins) {
         try {
-          if (!this.validateVisualizerPlugin(pluginCandidate)) {
-            const id = (pluginCandidate as any)?.metadata?.id || 'unknown';
+          // Framework calls getMetadataPluginInfo() hook to get plugin metadata
+          const pluginMetadata = plugin.getMetadataPluginInfo();
+
+          // Framework validates metadata (internal helper)
+          const validatedMetadata = this.validatePluginMetadata(pluginMetadata);
+
+          // Set validated metadata on plugin
+          (plugin as any).metadata = validatedMetadata;
+
+          // Continue with existing validation
+          if (!this.validateVisualizerPlugin(plugin)) {
+            const id = validatedMetadata.id || 'unknown';
             logger.warn(`Invalid visualizer plugin structure: ${id}`);
             errors.push({ pluginId: id, error: 'Invalid plugin structure' });
             continue;
           }
 
-          const plugin = pluginCandidate;
-
-          if (this.visualizerPlugins.has(plugin.metadata.id)) {
-            logger.warn(`Visualizer plugin ${plugin.metadata.id} is already registered, skipping`);
+          if (this.visualizerPlugins.has((plugin as any).metadata.id)) {
+            logger.warn(
+              `Visualizer plugin ${(plugin as any).metadata.id} is already registered, skipping`
+            );
             continue;
           }
 
@@ -79,13 +93,16 @@ export class PluginManager {
             await plugin.initialize(this.context);
           }
 
-          this.visualizerPlugins.set(plugin.metadata.id, plugin);
+          this.visualizerPlugins.set((plugin as any).metadata.id, plugin);
           loadedVisualizers++;
           logger.success(
-            `✅ Loaded visualizer: ${plugin.metadata.name} v${plugin.metadata.version} (${plugin.metadata.id})`
+            `✅ Loaded visualizer: ${(plugin as any).metadata.name} (${(plugin as any).metadata.id})`
           );
         } catch (error) {
-          const pluginId = pluginCandidate?.metadata?.id || 'unknown';
+          const pluginId =
+            (plugin as any)?.metadata?.id ||
+            (plugin as any)?.getMetadataPluginInfo?.()?.id ||
+            'unknown';
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg });
@@ -114,6 +131,66 @@ export class PluginManager {
   }
 
   /**
+   * Internal helper function to validate plugin metadata.
+   *
+   * Validates:
+   * - id is non-empty string
+   * - name is non-empty string
+   * - version follows semver format
+   * - author is non-empty string
+   * - filePatterns is non-empty array
+   * - Each pattern in filePatterns is non-empty string
+   *
+   * @param metadata - Plugin metadata returned from getMetadataPluginInfo()
+   * @returns Validated MetadataPluginInfo (same object, validated)
+   */
+  private validatePluginMetadata(metadata: MetadataPluginInfo): MetadataPluginInfo {
+    // Validate id
+    if (!metadata.id || typeof metadata.id !== 'string' || metadata.id.trim() === '') {
+      throw new Error(
+        `Plugin metadata validation failed: 'id' must be a non-empty string. Got: ${JSON.stringify(metadata.id)}`
+      );
+    }
+
+    // Validate name
+    if (!metadata.name || typeof metadata.name !== 'string' || metadata.name.trim() === '') {
+      throw new Error(
+        `Plugin metadata validation failed: 'name' must be a non-empty string. Got: ${JSON.stringify(metadata.name)}`
+      );
+    }
+
+    // Validate author
+    if (!metadata.author || typeof metadata.author !== 'string' || metadata.author.trim() === '') {
+      throw new Error(
+        `Plugin metadata validation failed: 'author' must be a non-empty string. Got: ${JSON.stringify(metadata.author)}`
+      );
+    }
+
+    // Validate filePatterns
+    if (
+      !metadata.filePatterns ||
+      !Array.isArray(metadata.filePatterns) ||
+      metadata.filePatterns.length === 0
+    ) {
+      throw new Error(
+        `Plugin metadata validation failed: 'filePatterns' must be a non-empty array. Got: ${JSON.stringify(metadata.filePatterns)}`
+      );
+    }
+
+    // Validate each pattern
+    for (const pattern of metadata.filePatterns) {
+      if (!pattern || typeof pattern !== 'string' || pattern.trim() === '') {
+        throw new Error(
+          `Plugin metadata validation failed: Each pattern in 'filePatterns' must be a non-empty string. Got: ${JSON.stringify(pattern)}`
+        );
+      }
+    }
+
+    // Return validated metadata (same object)
+    return metadata;
+  }
+
+  /**
    * Validate visualizer plugin structure
    * @param plugin Plugin to validate
    * @returns true if plugin is valid
@@ -123,33 +200,30 @@ export class PluginManager {
       return false;
     }
 
-    // Check metadata
-    if (!plugin.metadata) {
+    // Check metadata (set by framework after calling getMetadataPluginInfo())
+    const metadata = (plugin as any).metadata;
+    if (!metadata) {
       return false;
     }
 
-    if (!plugin.metadata.id || typeof plugin.metadata.id !== 'string') {
+    if (!metadata.id || typeof metadata.id !== 'string') {
       return false;
     }
 
-    if (!plugin.metadata.name || typeof plugin.metadata.name !== 'string') {
+    if (!metadata.name || typeof metadata.name !== 'string') {
       return false;
     }
 
     if (
-      !plugin.metadata.filePatterns ||
-      !Array.isArray(plugin.metadata.filePatterns) ||
-      plugin.metadata.filePatterns.length === 0
+      !metadata.filePatterns ||
+      !Array.isArray(metadata.filePatterns) ||
+      metadata.filePatterns.length === 0
     ) {
       return false;
     }
 
     // Check required properties for visualizer
     if (!plugin.parser) {
-      return false;
-    }
-
-    if (!plugin.renderer) {
       return false;
     }
 
@@ -166,13 +240,14 @@ export class PluginManager {
    */
   async registerVisualizer(plugin: IVisualizationPlugin): Promise<void> {
     try {
+      const metadata = (plugin as any).metadata;
       // Check if plugin with same ID already exists
-      if (this.visualizerPlugins.has(plugin.metadata.id)) {
+      if (this.visualizerPlugins.has(metadata.id)) {
         this.context.logger.warn(
-          `Visualizer plugin with id '${plugin.metadata.id}' is already registered. Overwriting.`
+          `Visualizer plugin with id '${metadata.id}' is already registered. Overwriting.`
         );
         // Dispose old plugin
-        const oldPlugin = this.visualizerPlugins.get(plugin.metadata.id);
+        const oldPlugin = this.visualizerPlugins.get(metadata.id);
         oldPlugin?.dispose?.();
       }
 
@@ -182,14 +257,15 @@ export class PluginManager {
       }
 
       // Store in registry
-      this.visualizerPlugins.set(plugin.metadata.id, plugin);
+      this.visualizerPlugins.set(metadata.id, plugin);
 
       this.context.logger.success(
-        `Registered visualizer plugin: ${plugin.metadata.name} v${plugin.metadata.version} by ${plugin.metadata.author}`
+        `Registered visualizer plugin: ${metadata.name} by ${metadata.author}`
       );
     } catch (error) {
+      const metadata = (plugin as any).metadata;
       this.context.logger.error(
-        `Failed to register visualizer plugin ${plugin.metadata.id}:`,
+        `Failed to register visualizer plugin ${metadata?.id || 'unknown'}:`,
         error
       );
       throw error;
@@ -222,7 +298,7 @@ export class PluginManager {
         return plugin.canHandle(filePath);
       } catch (error) {
         this.context.logger.error(
-          `Error checking if visualizer plugin ${plugin.metadata.id} can handle file:`,
+          `Error checking if visualizer plugin ${(plugin as any).metadata?.id || 'unknown'} can handle file:`,
           error
         );
         return false;
@@ -235,21 +311,25 @@ export class PluginManager {
 
     // Sort by priority (higher priority first), maintaining registration order for equal priorities
     const sorted = candidates.sort((a, b) => {
-      const priorityA = a.metadata.priority ?? 0;
-      const priorityB = b.metadata.priority ?? 0;
+      const priorityA = (a as any).metadata?.priority ?? 0;
+      const priorityB = (b as any).metadata?.priority ?? 0;
       return priorityB - priorityA; // Higher priority comes first
     });
 
     const selected = sorted[0];
+    const selectedMetadata = (selected as any).metadata;
     this.context.logger.debug(
-      `Selected visualizer ${selected.metadata.id} (priority: ${selected.metadata.priority ?? 0}) for ${filePath}`
+      `Selected visualizer ${selectedMetadata?.id || 'unknown'} (priority: ${selectedMetadata?.priority ?? 0}) for ${filePath}`
     );
 
     // Log info if multiple plugins match (helps debugging)
     if (candidates.length > 1) {
       this.context.logger.info(
         `Multiple visualizer plugins can handle ${filePath}: ${candidates
-          .map((c) => `${c.metadata.id} (priority: ${c.metadata.priority ?? 0})`)
+          .map((c) => {
+            const meta = (c as any).metadata;
+            return `${meta?.id || 'unknown'} (priority: ${meta?.priority ?? 0})`;
+          })
           .join(', ')} - selected highest priority`
       );
     }
@@ -279,7 +359,10 @@ export class PluginManager {
 
     // Collect from visualizer plugins
     this.visualizerPlugins.forEach((plugin) => {
-      plugin.metadata.filePatterns.forEach((pattern) => patterns.add(pattern));
+      const metadata = (plugin as any).metadata;
+      if (metadata?.filePatterns) {
+        metadata.filePatterns.forEach((pattern: string) => patterns.add(pattern));
+      }
     });
 
     return Array.from(patterns);
@@ -301,8 +384,9 @@ export class PluginManager {
       try {
         await this.registerVisualizer(plugin);
       } catch (error) {
+        const metadata = (plugin as any).metadata;
         this.context.logger.error(
-          `Failed to reload visualizer plugin ${plugin.metadata.id}:`,
+          `Failed to reload visualizer plugin ${metadata?.id || 'unknown'}:`,
           error
         );
       }

@@ -5,8 +5,8 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { ILogger } from '../../../abstractions/services/ILogger';
-import { IFileSystem } from '../../../abstractions/services/IFileSystem';
+import { ILogger } from '../../abstractions/services/ILogger';
+import { IFileSystem } from '../../abstractions/services/IFileSystem';
 
 /**
  * Platform-agnostic context provided to plugins during rendering

@@ -110,7 +110,6 @@ const html = HtmlVizGenerator.generate({
 
 - `IVisualizationPlugin<TData>` - Main plugin interface
 - `IMetadataParser<TData>` - Parser contract
-- `IVersionedParser<TData>` - Optional versioned parser interface
 
 ### Types
 

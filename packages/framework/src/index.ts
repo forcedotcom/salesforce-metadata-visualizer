@@ -17,3 +17,6 @@
 // Export core framework classes (platform-agnostic only)
 export { PluginManager } from './core/PluginManager';
 export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
+
+// Export framework utilities
+export { SfdxProjectConfigReader } from './utils/SfdxProjectConfigReader';

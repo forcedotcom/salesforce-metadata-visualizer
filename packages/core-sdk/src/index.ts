@@ -18,7 +18,6 @@
 // SDK Contracts (minimal, visualization only)
 export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin';
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser';
-export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
 
 // Types
 export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo';
@@ -31,6 +30,13 @@ export * from './sdk/abstractions';
 // Utilities
 export { SalesforceXMLParser } from './sdk/utils/xmlParser';
 export { Logger } from './sdk/utils/logger';
+// Note: SfdxProjectConfigReader is now in the framework layer (stateful service)
+
+// Note: VersionResolutionService is now in the framework layer, not SDK
+// SDK provides types and utilities, framework provides orchestration services
+
+// Version Types
+export type { VersionInfo } from './sdk/contracts/types/VersionInfo';
 
 // Constants
 export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants';

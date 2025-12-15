@@ -14,8 +14,10 @@ import {
   HtmlVizGenerator,
   REACT_UI_DIR_NAME,
   ILogger,
+  VersionInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
+import { VersionResolutionService } from './VersionResolutionService';
 
 /**
  * Rendered content
@@ -51,11 +53,16 @@ export class VisualizationEngine {
   private context: IPlatformContext;
   protected pluginManager: PluginManager;
   private logger: ILogger;
+  private versionResolver: VersionResolutionService;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
     this.pluginManager = pluginManager;
     this.logger = this.context.logger.createChild('VisualizationEngine');
+
+    // Initialize version resolver
+    this.versionResolver = new VersionResolutionService(context.fileSystem);
+
     this.logger.info('VisualizationEngine initialized');
   }
 
@@ -85,11 +92,24 @@ export class VisualizationEngine {
     this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
 
     try {
-      // 2. Parse the metadata file
-      this.logger.debug('Parsing metadata...');
-      const data = await plugin.parser.parse(filePath);
+      // 2. Resolve API version
+      // Version resolution is required - if it fails, we throw error (fail fast)
+      this.logger.debug('Resolving API version...');
+      const versionResult = await this.versionResolver.resolveVersion(filePath);
+      const versionInfo: VersionInfo = {
+        apiVersion: versionResult.apiVersion,
+        source: versionResult.source,
+      };
 
-      // 3. Validate if validator is provided
+      this.logger.info(
+        `Resolved API version: ${versionInfo.apiVersion} (source: ${versionInfo.source})`
+      );
+
+      // 3. Parse the metadata file (version info always provided)
+      this.logger.debug('Parsing metadata...');
+      const data = await plugin.parser.parse(filePath, versionInfo);
+
+      // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
         this.logger.debug('Validating parsed data...');
@@ -103,7 +123,7 @@ export class VisualizationEngine {
         }
       }
 
-      // 4. Render visualization
+      // 5. Render visualization
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,

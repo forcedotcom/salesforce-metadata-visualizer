@@ -10,7 +10,11 @@ import * as path from 'path';
 // Minimal imports from vscode-extension-tester - only what's not provided by test-tools
 import { VSBrowser, WebView } from 'vscode-extension-tester';
 // Higher-level utilities from Salesforce test-tools
-import { Duration, pause } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
+import {
+  Duration,
+  pause,
+  openFile,
+} from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
 import {
   executeQuickPick,
   getWorkbench,
@@ -44,10 +48,10 @@ describe('Metadata Visualizer E2E', function () {
   });
 
   it('should open visualizer from command palette for a metadata file', async () => {
-    // 1. Open the test file using the full path from package root
+    // 1. Open the test file using openFile from test-tools (works in CI headless environments)
     console.log(`Opening test file: ${testFilePath}`);
 
-    await VSBrowser.instance.openResources(testFilePath);
+    await openFile(testFilePath);
 
     // Wait for editor to open
     const driver = VSBrowser.instance.driver;
@@ -115,8 +119,8 @@ describe('Metadata Visualizer E2E', function () {
   });
 
   it('should open visualizer by clicking the editor title button', async () => {
-    // 1. Open the test file using the full path from package root
-    await VSBrowser.instance.openResources(testFilePath);
+    // 1. Open the test file using openFile from test-tools
+    await openFile(testFilePath);
 
     // Wait for editor to settle
     await pause(Duration.seconds(2));

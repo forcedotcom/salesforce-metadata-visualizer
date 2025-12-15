@@ -43,8 +43,7 @@ jobs:
         with:
           repository: forcedotcom/salesforce-metadata-plugins
           path: salesforce-metadata-plugins
-          # If using a private repo, uncomment and configure:
-          # token: ${{ secrets.PLUGINS_REPO_TOKEN }}
+          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
       
       # -----------------------------------------------------------------------
       # Setup Node.js with caching
@@ -132,6 +131,7 @@ jobs:
         with:
           repository: forcedotcom/salesforce-metadata-plugins
           path: salesforce-metadata-plugins
+          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
       
       # -----------------------------------------------------------------------
       # Setup Node.js with caching

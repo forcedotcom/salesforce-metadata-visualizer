@@ -1,0 +1,195 @@
+# =============================================================================
+# Commit Workflow - Primary CI Pipeline
+# =============================================================================
+# This workflow runs on every push to main and on pull requests.
+# It validates code quality, runs tests, packages the VSIX, and runs E2E tests.
+# =============================================================================
+
+name: Commit Workflow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs for the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  # ===========================================================================
+  # Job: Build and Test
+  # ===========================================================================
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      # -----------------------------------------------------------------------
+      # Checkout repositories
+      # -----------------------------------------------------------------------
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+        with:
+          path: salesforce-metadata-visualizer
+      
+      - name: Checkout plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: forcedotcom/salesforce-metadata-plugins
+          path: salesforce-metadata-plugins
+          # If using a private repo, uncomment and configure:
+          # token: ${{ secrets.PLUGINS_REPO_TOKEN }}
+      
+      # -----------------------------------------------------------------------
+      # Setup Node.js with caching
+      # -----------------------------------------------------------------------
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: |
+            salesforce-metadata-visualizer/package-lock.json
+            salesforce-metadata-plugins/package-lock.json
+      
+      # -----------------------------------------------------------------------
+      # Build plugins first (dependency)
+      # -----------------------------------------------------------------------
+      - name: Install plugins dependencies
+        working-directory: salesforce-metadata-plugins
+        run: npm ci
+      
+      - name: Build plugins
+        working-directory: salesforce-metadata-plugins
+        run: npm run build
+      
+      # -----------------------------------------------------------------------
+      # Install and validate visualizer
+      # -----------------------------------------------------------------------
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: npm ci
+      
+      - name: Lint
+        working-directory: salesforce-metadata-visualizer
+        run: npm run lint
+      
+      - name: Type check
+        working-directory: salesforce-metadata-visualizer
+        run: npm run typecheck
+      
+      - name: Build all packages
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build
+      
+      # -----------------------------------------------------------------------
+      # Run unit tests
+      # -----------------------------------------------------------------------
+      - name: Run unit tests
+        working-directory: salesforce-metadata-visualizer
+        run: npm run test
+      
+      # -----------------------------------------------------------------------
+      # Package VSIX
+      # -----------------------------------------------------------------------
+      - name: Package extension as VSIX
+        working-directory: salesforce-metadata-visualizer
+        run: npm run package:visualizer
+      
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ github.sha }}
+          path: salesforce-metadata-visualizer/packages/visualizer-vscode-ext/*.vsix
+          retention-days: 30
+          if-no-files-found: error
+
+  # ===========================================================================
+  # Job: E2E Tests
+  # ===========================================================================
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    
+    steps:
+      # -----------------------------------------------------------------------
+      # Checkout repositories
+      # -----------------------------------------------------------------------
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+        with:
+          path: salesforce-metadata-visualizer
+      
+      - name: Checkout plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: forcedotcom/salesforce-metadata-plugins
+          path: salesforce-metadata-plugins
+      
+      # -----------------------------------------------------------------------
+      # Setup Node.js with caching
+      # -----------------------------------------------------------------------
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: |
+            salesforce-metadata-visualizer/package-lock.json
+            salesforce-metadata-plugins/package-lock.json
+      
+      # -----------------------------------------------------------------------
+      # Install display server for E2E tests
+      # -----------------------------------------------------------------------
+      - name: Install xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      
+      # -----------------------------------------------------------------------
+      # Build plugins first (dependency)
+      # -----------------------------------------------------------------------
+      - name: Install plugins dependencies
+        working-directory: salesforce-metadata-plugins
+        run: npm ci
+      
+      - name: Build plugins
+        working-directory: salesforce-metadata-plugins
+        run: npm run build
+      
+      # -----------------------------------------------------------------------
+      # Install visualizer and run E2E tests
+      # -----------------------------------------------------------------------
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: npm ci
+      
+      - name: Build all packages
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build
+      
+      - name: Run E2E automation tests
+        working-directory: salesforce-metadata-visualizer
+        run: xvfb-run -a npm run automation-test
+        env:
+          DISPLAY: ':99'
+      
+      # -----------------------------------------------------------------------
+      # Upload test artifacts on failure
+      # -----------------------------------------------------------------------
+      - name: Upload E2E test screenshots on failure
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots-${{ github.sha }}
+          path: |
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/screenshots
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/.vscode-test
+          retention-days: 7
+          if-no-files-found: ignore
+

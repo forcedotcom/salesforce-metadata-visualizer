@@ -1,0 +1,174 @@
+# =============================================================================
+# Initiate New Release Workflow
+# =============================================================================
+# This workflow creates a new release branch and opens a PR to main.
+# It should be triggered manually when you're ready to start a release.
+# =============================================================================
+
+name: Initiate New Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_bump:
+        description: 'Version bump type (optional - leave empty to skip version bump)'
+        required: false
+        type: choice
+        options:
+          - ''
+          - patch
+          - minor
+          - major
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  initiate-release:
+    name: Create Release Branch and PR
+    runs-on: ubuntu-latest
+    
+    steps:
+      # -----------------------------------------------------------------------
+      # Checkout repository
+      # -----------------------------------------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      
+      # -----------------------------------------------------------------------
+      # Setup Git
+      # -----------------------------------------------------------------------
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      
+      # -----------------------------------------------------------------------
+      # Generate release branch name
+      # -----------------------------------------------------------------------
+      - name: Generate release branch name
+        id: branch-name
+        run: |
+          DATE=$(date +%Y-%m-%d)
+          RUN_NUMBER=${{ github.run_attempt }}
+          BRANCH_NAME="release/${DATE}-${RUN_NUMBER}"
+          echo "branch_name=${BRANCH_NAME}" >> $GITHUB_OUTPUT
+          echo "release_date=${DATE}" >> $GITHUB_OUTPUT
+          echo "Generated branch name: ${BRANCH_NAME}"
+      
+      # -----------------------------------------------------------------------
+      # Setup Node.js (if version bump is needed)
+      # -----------------------------------------------------------------------
+      - name: Setup Node.js
+        if: ${{ github.event.inputs.version_bump != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      # -----------------------------------------------------------------------
+      # Bump version (if requested)
+      # -----------------------------------------------------------------------
+      - name: Bump version
+        if: ${{ github.event.inputs.version_bump != '' }}
+        run: |
+          # Bump root package version
+          npm version ${{ github.event.inputs.version_bump }} --no-git-tag-version
+          
+          # Get the new version
+          NEW_VERSION=$(node -p "require('./package.json').version")
+          echo "NEW_VERSION=${NEW_VERSION}" >> $GITHUB_ENV
+          echo "Bumped version to: ${NEW_VERSION}"
+      
+      # -----------------------------------------------------------------------
+      # Create release branch
+      # -----------------------------------------------------------------------
+      - name: Create release branch
+        run: |
+          git checkout -b ${{ steps.branch-name.outputs.branch_name }}
+          
+          # Commit version bump if it was done
+          if [ -n "${{ github.event.inputs.version_bump }}" ]; then
+            git add package.json package-lock.json
+            git commit -m "chore: bump version to ${NEW_VERSION}"
+          fi
+          
+          git push origin ${{ steps.branch-name.outputs.branch_name }}
+      
+      # -----------------------------------------------------------------------
+      # Create Pull Request
+      # -----------------------------------------------------------------------
+      - name: Create Pull Request
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const branchName = '${{ steps.branch-name.outputs.branch_name }}';
+            const releaseDate = '${{ steps.branch-name.outputs.release_date }}';
+            const versionBump = '${{ github.event.inputs.version_bump }}';
+            
+            let body = `## Release Branch: ${branchName}\n\n`;
+            body += `**Release Date:** ${releaseDate}\n\n`;
+            body += `**Created by:** @${{ github.actor }}\n\n`;
+            body += `**Workflow Run:** [${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n\n`;
+            
+            if (versionBump) {
+              body += `**Version Bump:** ${versionBump}\n\n`;
+            }
+            
+            body += `## Checklist\n\n`;
+            body += `- [ ] Review and update CHANGELOG.md\n`;
+            body += `- [ ] Run \`Test, Build, and Release\` workflow on this branch\n`;
+            body += `- [ ] Perform release testing\n`;
+            body += `- [ ] Approve this PR (but DO NOT merge manually)\n`;
+            body += `- [ ] Run \`Merge Release Branch\` workflow to merge\n\n`;
+            body += `## What issues does this PR fix or reference?\n\n`;
+            body += `<!-- Add GUS work item or GitHub issue links here -->\n`;
+            
+            const { data: pr } = await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Release ${releaseDate}`,
+              head: branchName,
+              base: 'main',
+              body: body,
+              draft: false
+            });
+            
+            console.log(`Created PR #${pr.number}: ${pr.html_url}`);
+            
+            // Add labels if they exist
+            try {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                labels: ['release']
+              });
+            } catch (e) {
+              console.log('Could not add label (label may not exist):', e.message);
+            }
+      
+      # -----------------------------------------------------------------------
+      # Output summary
+      # -----------------------------------------------------------------------
+      - name: Output summary
+        run: |
+          echo "## Release Initiated Successfully! 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Branch:** \`${{ steps.branch-name.outputs.branch_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
+          echo "1. Review the created PR and update CHANGELOG.md" >> $GITHUB_STEP_SUMMARY
+          echo "2. Run the **Test, Build, and Release** workflow on this branch" >> $GITHUB_STEP_SUMMARY
+          echo "3. Perform release testing with the generated VSIX" >> $GITHUB_STEP_SUMMARY
+          echo "4. Approve the PR (do not merge manually)" >> $GITHUB_STEP_SUMMARY
+          echo "5. Run the **Merge Release Branch** workflow to complete the release" >> $GITHUB_STEP_SUMMARY
+

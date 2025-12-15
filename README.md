@@ -180,7 +180,7 @@ The framework enforces plugin metadata requirements:
 
 ````
 
-**Rendering**: The framework automatically handles rendering. Plugins don't implement a `render()` method. Instead, the framework detects React builds and uses `HtmlVizGenerator` to inject plugin data.
+**Rendering**: The framework automatically handles rendering.. Instead, the framework detects React builds and uses `HtmlVizGenerator` to inject plugin data.
 
 ## 🚀 Getting Started
 
@@ -220,7 +220,6 @@ npm run format
 - **[Core SDK README](packages/core-sdk/README.md)** - SDK contracts and utilities
 - **[Framework README](packages/framework/README.md)** - Framework API and usage
 - **[Extension README](packages/visualizer-vscode-ext/README.md)** - VS Code extension details
-- **[Plugins README](../salesforce-metadata-plugins/README.md)** - Plugin development guide
 
 ## 🔧 Key Concepts
 
@@ -246,8 +245,6 @@ Plugins can build React UIs:
 2. Build with Vite (configured in `vite.config.ts`)
 3. Framework auto-detects React builds in `dist/plugins/<id>/ui/`
 4. Use `HtmlVizGenerator` from SDK to inject plugin data
-
-See `PLUGIN_STANDALONE_DEVELOPMENT_DESIGN.md` for details.
 
 ### Platform Abstractions
 

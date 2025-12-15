@@ -1,4 +1,4 @@
-# Salesforce Metadata Visualizer Framework
+# @salesforce/metadata-visualizer-core
 
 > 🎯 Platform-agnostic framework for visualizing Salesforce metadata with an extensible plugin system
 
@@ -14,65 +14,39 @@ The Salesforce Metadata Visualizer Framework is a **platform-agnostic** TypeScri
 - 🌍 **Platform-Agnostic** - Works in VS Code, Node.js, browsers, and more
 - 🔌 **Plugin-Based Architecture** - Extensible system for custom visualizers
 - 📦 **Modular Design** - Clean separation of concerns (parse → render → display)
-- 🎨 **Adapter Pattern** - Easy integration with different platforms
 - 🔒 **Type-Safe** - Full TypeScript support with comprehensive type definitions
-- 🧩 **SDK Included** - Easy-to-use base classes for building plugins
 - ⚡ **Lightweight** - Minimal dependencies, focused API
+- ✅ **Contract Enforcement** - Framework validates plugin metadata and structure
 
 ## 📦 Installation
 
 ```bash
-npm install salesforce-metadata-visualizer
+npm install @salesforce/metadata-visualizer-core
 ```
 
 ## 🚀 Quick Start
 
-### Basic Usage with VS Code
+### Basic Usage
 
 ```typescript
 import {
   PluginManager,
   VisualizationEngine,
-  createVSCodeContext,
-} from 'salesforce-metadata-visualizer';
-import * as vscode from 'vscode';
+} from '@salesforce/metadata-visualizer-core';
+import { IPlatformContext } from '@salesforce/metadata-core-sdk';
+import { getAllVisualizers } from '@salesforce/metadata-plugins';
 
-// Initialize framework with VS Code context
-const context = createVSCodeContext(extensionContext);
+// Initialize framework with platform context
+const context: IPlatformContext = /* your platform context */;
 const pluginManager = new PluginManager(context);
-const engine = new VisualizationEngine(pluginManager, context);
+const engine = new VisualizationEngine(context, pluginManager);
 
-// Register plugins
-await pluginManager.discoverAndRegister();
+// Load plugins (automatically loads from @salesforce/metadata-plugins via getAllVisualizers())
+await pluginManager.loadPlugins();
 
 // Visualize a metadata file
-const uri = vscode.Uri.file('/path/to/Account.object-meta.xml');
-await engine.visualize(uri);
-```
-
-### Using with Node.js
-
-```typescript
-import {
-  PluginManager,
-  VisualizationEngine,
-  VisualizerInitializer,
-} from 'salesforce-metadata-visualizer';
-import fs from 'fs';
-
-// Initialize for Node.js environment
-const initializer = new VisualizerInitializer({
-  platform: 'node',
-  logger: console,
-  fileSystem: fs,
-});
-
-const { pluginManager, engine } = await initializer.initialize();
-
-// Visualize metadata
-const content = fs.readFileSync('Account.object-meta.xml', 'utf-8');
-const result = await engine.visualizeContent(content, 'object');
-console.log(result.html);
+const result = await engine.visualize('/path/to/Account.object-meta.xml');
+console.log(result.rendered.html);
 ```
 
 ## 🏗️ Architecture
@@ -81,24 +55,22 @@ The framework follows a layered architecture:
 
 ```
 ┌─────────────────────────────────────────┐
-│   Platform Layer (Adapters)            │
+│   Platform Layer                        │
 │   - VS Code, Node.js, Browser          │
-│   - IFileSystem, ILogger              │
+│   - IPlatformContext (IFileSystem, ILogger) │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
 │   Core Framework                        │
 │   - VisualizationEngine                 │
 │   - PluginManager                       │
-│   - PreviewManager (VS Code)            │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
 │   Plugin System (SDK)                   │
-│   - IMetadataVisualizer                 │
+│   - IVisualizationPlugin                │
 │   - IMetadataParser                     │
-│   - IMetadataRenderer                   │
-│   - Base Classes                        │
+│   - MetadataPluginInfo                  │
 └─────────────────────────────────────────┘
 ```
 
@@ -107,12 +79,21 @@ The framework follows a layered architecture:
 ```
 1. Input: Metadata File
    ↓
-2. Parser: Extract structured data
+2. Plugin Discovery: Find plugin via canHandle()
    ↓
-3. Renderer: Generate HTML visualization
+3. Parser: Extract structured data
    ↓
-4. UI Renderer: Display in platform (webview, browser, etc.)
+4. Framework Auto-Detection: Check for React build in ui/ directory
+   ↓
+5. Framework Rendering: Generate HTML from React build (using HtmlVizGenerator)
+   ↓
+6. UI Renderer: Display in platform (webview, browser, etc.)
 ```
+
+**Rendering**: The framework automatically handles rendering by:
+
+- Detecting React builds in `dist/plugins/{pluginId}/ui/` directory
+- Using `HtmlVizGenerator` to inject plugin data into React HTML
 
 ## 📚 Core API
 
@@ -122,16 +103,14 @@ Main entry point for visualizing metadata.
 
 ```typescript
 class VisualizationEngine {
-  constructor(pluginManager: PluginManager, context: IPlatformContext);
+  constructor(context: IPlatformContext, pluginManager: PluginManager);
 
-  // Visualize a file by URI
-  async visualize(uri: Uri): Promise<void>;
-
-  // Visualize content directly
-  async visualizeContent(content: string, metadataType: string): Promise<VisualizationResult>;
-
-  // Get supported metadata types
-  getSupportedTypes(): string[];
+  /**
+   * Visualize and render a metadata file
+   * @param filePath - Path to metadata file
+   * @returns Complete visualization result with rendered content
+   */
+  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>>;
 }
 ```
 
@@ -143,17 +122,31 @@ Manages plugin registration and lifecycle.
 class PluginManager {
   constructor(context: IPlatformContext);
 
-  // Auto-discover and register plugins
-  async discoverAndRegister(): Promise<void>;
+  /**
+   * Load plugins from plugin package
+   * Automatically loads plugins from @salesforce/metadata-plugins via getAllVisualizers()
+   *
+   * Framework responsibilities:
+   * - Calls getMetadataPluginInfo() hook on each plugin
+   * - Validates plugin metadata (id, name, author, filePatterns)
+   * - Validates plugin structure (parser, canHandle, initialize, render)
+   * - Initializes plugins with platform context
+   * - Registers plugins in internal registry
+   * - Handles errors and logs results
+   *
+   * @returns Number of successfully loaded plugins
+   */
+  async loadPlugins(): Promise<number>;
 
-  // Manually register a plugin
-  register(plugin: IMetadataVisualizer): void;
+  /**
+   * Find plugin that can handle the given file path
+   */
+  findVisualizerPluginForFile(filePath: string): IVisualizationPlugin | undefined;
 
-  // Get plugin for metadata type
-  getVisualizer(metadataType: string): IMetadataVisualizer | undefined;
-
-  // List all registered plugins
-  listPlugins(): PluginInfo[];
+  /**
+   * Get all registered plugins
+   */
+  getAllPlugins(): IVisualizationPlugin[];
 }
 ```
 
@@ -163,169 +156,145 @@ Provides platform-specific implementations.
 
 ```typescript
 interface IPlatformContext {
-  fileSystem: IFileSystem; // File operations
-  logger: ILogger; // Logging
-  // UI rendering handled directly by platform layer (not abstracted)
-  platform: Platform; // 'vscode' | 'node' | 'browser'
+  readonly fileSystem: IFileSystem; // File operations
+  readonly logger: ILogger; // Logging
+  readonly reactBuildsBasePath: string; // Base path for React builds
 }
 ```
 
 ## 🧩 Building Plugins
 
-### Plugin Structure
+### Plugin Contract
 
-Every plugin implements `IMetadataVisualizer`:
+Every plugin implements `IVisualizationPlugin`:
 
 ```typescript
-interface IMetadataVisualizer {
-  id: string; // Unique identifier
-  displayName: string; // Human-readable name
-  supportedTypes: string[]; // Metadata types (e.g., ['object'])
-  version: string; // Plugin version
+interface IVisualizationPlugin<TData = any> {
+  /**
+   * Get plugin metadata information (mandatory hook)
+   * Framework calls this during plugin registration
+   */
+  getMetadataPluginInfo(): MetadataPluginInfo;
 
-  // Lifecycle
-  initialize(context: VisualizationContext): Promise<void>;
-  canHandle(metadataType: string): boolean;
-  visualize(context: VisualizationContext): Promise<VisualizationResult>;
-  dispose(): Promise<void>;
+  /**
+   * Parser for extracting structured data from metadata files (required)
+   */
+  parser: IMetadataParser<TData>;
+
+  /**
+   * Check if this plugin can handle the given file path (required)
+   */
+  canHandle(filePath: string): boolean;
+
+  /**
+   * Initialize plugin with platform context (required)
+   */
+  initialize(context: IPlatformContext): Promise<void>;
+
+  /**
+   * Dispose plugin resources (optional)
+   */
+  dispose?(): void;
 }
 ```
+
+**Note**: Rendering is handled automatically by the framework. The framework auto-detects React builds by checking for `ui/` directory in plugin build outputs.
+}
+
+````
+
+### Metadata Contract
+
+Plugins must provide metadata via `getMetadataPluginInfo()`:
+
+```typescript
+interface MetadataPluginInfo {
+  /**
+   * Unique identifier for the plugin.
+   * Must match the plugin folder name (e.g., 'object' for plugins/object/)
+   */
+  id: string;
+
+  name: string; // Human-readable name
+  description: string; // Plugin description
+  author: string; // Plugin author/team
+  filePatterns: string[]; // File patterns this plugin handles (e.g., ['.object-meta.xml'])
+}
+````
 
 ### Example: Custom Object Visualizer
 
 ```typescript
-import { BaseVisualizer, BaseParser, BaseRenderer } from 'salesforce-metadata-visualizer/sdk';
+import {
+  IVisualizationPlugin,
+  MetadataPluginInfo,
+  IMetadataParser,
+  IPlatformContext,
+} from '@salesforce/metadata-core-sdk';
 
-// 1. Parser: Extract data from XML
-class ObjectParser extends BaseParser<ObjectMetadata> {
-  async parse(content: string): Promise<ObjectMetadata> {
-    const xml = await this.parseXml(content);
-    return {
-      name: xml.CustomObject.fullName,
-      fields: xml.CustomObject.fields || [],
-      relationships: this.extractRelationships(xml),
-    };
+interface ObjectMetadata {
+  name: string;
+  fields: Field[];
+}
+
+class ObjectParser implements IMetadataParser<ObjectMetadata> {
+  async parse(filePath: string): Promise<ObjectMetadata> {
+    // Parse XML and return structured data
+    return { name: 'Account', fields: [] };
   }
 }
 
-// 2. Renderer: Generate HTML
-class ObjectRenderer extends BaseRenderer<ObjectMetadata> {
-  async render(data: ObjectMetadata): Promise<string> {
-    return this.html`
-      <div class="object-diagram">
-        <h1>${data.name}</h1>
-        <div class="fields">
-          ${data.fields.map((f) => this.renderField(f))}
-        </div>
-      </div>
-    `;
-  }
-}
+export class ObjectVisualizer implements IVisualizationPlugin<ObjectMetadata> {
+  // Cache metadata for efficiency (return same instance)
+  private readonly pluginMetadata: MetadataPluginInfo = {
+    id: 'object', // Must match folder name
+    name: 'Object Visualizer',
+    description: 'Visualize Salesforce Custom Objects',
+    author: 'Object Team',
+    filePatterns: ['.object-meta.xml'],
+  };
 
-// 3. Visualizer: Combine parser + renderer
-class ObjectVisualizer extends BaseVisualizer<ObjectMetadata> {
-  id = 'object-visualizer';
-  displayName = 'Object Visualizer';
-  supportedTypes = ['object'];
+  readonly parser: IMetadataParser<ObjectMetadata>;
 
   constructor() {
-    super(new ObjectParser(), new ObjectRenderer());
+    this.parser = new ObjectParser();
   }
+
+  getMetadataPluginInfo(): MetadataPluginInfo {
+    return this.pluginMetadata; // Return cached instance
+  }
+
+  canHandle(filePath: string): boolean {
+    return filePath.endsWith('.object-meta.xml');
+  }
+
+  async initialize(context: IPlatformContext): Promise<void> {
+    // Initialize plugin with platform context
+  }
+
+  // Framework auto-detects React builds and handles rendering automatically
 }
-
-// 4. Export plugin
-export default new ObjectVisualizer();
 ```
 
-### Base Classes
+### Plugin Lifecycle
 
-The SDK provides base classes to simplify plugin development:
+1. **Registration**: Framework calls `getMetadataPluginInfo()` and validates metadata
+2. **Initialization**: Framework calls `initialize(context)` once
+3. **File Handling**: Framework calls `canHandle(filePath)` to find matching plugin
+4. **Parsing**: Framework calls `parser.parse(filePath)` to extract data
+5. **Rendering**: Framework auto-detects React builds in `ui/` directory and handles rendering automatically
+6. **Disposal**: Framework calls `dispose()` when plugin is unloaded
 
-**BaseVisualizer**
+## 🔧 Plugin Metadata Validation
 
-- Combines parser and renderer
-- Handles lifecycle management
-- Provides error handling
+The framework enforces plugin metadata contract:
 
-**BaseParser**
-
-- XML parsing utilities
-- Validation helpers
-- Caching support
-
-**BaseRenderer**
-
-- HTML template utilities
-- CSS injection
-- Script injection
-
-## 🔧 Configuration
-
-### Plugin Discovery
-
-By default, plugins are discovered from:
-
-- `node_modules/*/dist` (npm packages with `salesforce-metadata-visualizer-plugin` keyword)
-- Custom paths via configuration
-
-```typescript
-const pluginManager = new PluginManager(context, {
-  pluginPaths: ['./custom-plugins', '../my-visualizers'],
-  autoDiscover: true,
-});
-```
-
-### Visualization Modes
-
-The framework supports different visualization modes:
-
-```typescript
-enum VisualizationMode {
-  EASY = 'easyMode', // Full-screen custom editors
-  PRO = 'proCode', // Text editor + side panel
-}
-
-// Configure via context
-const context = createVSCodeContext(extensionContext, {
-  mode: VisualizationMode.PRO,
-});
-```
-
-## 🎨 Adapters
-
-### VS Code Adapter
-
-```typescript
-import { createVSCodeContext } from 'salesforce-metadata-visualizer/adapters';
-
-const context = createVSCodeContext(extensionContext, {
-  mode: 'proCode',
-  enableLogging: true,
-});
-```
-
-### Node.js Adapter
-
-```typescript
-import { VisualizerInitializer } from 'salesforce-metadata-visualizer';
-
-const initializer = new VisualizerInitializer({
-  platform: 'node',
-  logger: console,
-  fileSystem: fs,
-});
-```
-
-### Browser Adapter
-
-```typescript
-import { BrowserAdapter } from 'salesforce-metadata-visualizer/adapters';
-
-const context = new BrowserAdapter({
-  logger: console,
-  fileSystem: new VirtualFileSystem(),
-});
-```
+- ✅ Validates `id` is non-empty string (must match folder name)
+- ✅ Validates `name` is non-empty string
+- ✅ Validates `author` is non-empty string
+- ✅ Validates `filePatterns` is non-empty array
+- ✅ Validates each pattern is non-empty string
+- ✅ TypeScript enforces plugin structure (`parser`, `canHandle`, etc.)
 
 ## 🧪 Testing
 
@@ -340,95 +309,36 @@ npm run test:coverage
 npm run test:watch
 ```
 
-### Testing Plugins
-
-```typescript
-import { ObjectVisualizer } from './ObjectVisualizer';
-import { createMockContext } from 'salesforce-metadata-visualizer/testing';
-
-describe('ObjectVisualizer', () => {
-  it('should visualize object metadata', async () => {
-    const visualizer = new ObjectVisualizer();
-    const context = createMockContext();
-
-    await visualizer.initialize(context);
-
-    const result = await visualizer.visualize({
-      content: '<CustomObject>...</CustomObject>',
-      metadataType: 'object',
-    });
-
-    expect(result.html).toContain('object-diagram');
-  });
-});
-```
-
 ## 📝 TypeScript Types
 
 The framework is fully typed. Import types as needed:
 
 ```typescript
 import type {
-  IMetadataVisualizer,
+  IVisualizationPlugin,
   IMetadataParser,
-  IMetadataRenderer,
-  VisualizationContext,
+  MetadataPluginInfo,
+  IPlatformContext,
   VisualizationResult,
-  PluginInfo,
-  Platform,
-} from 'salesforce-metadata-visualizer';
-```
-
-## 🔍 Utilities
-
-### XML Parsing
-
-```typescript
-import { xmlParser } from 'salesforce-metadata-visualizer/sdk/utils';
-
-const data = await xmlParser.parse(xmlString);
-```
-
-### HTML Builder
-
-```typescript
-import { htmlBuilder } from 'salesforce-metadata-visualizer/sdk/utils';
-
-const html = htmlBuilder
-  .create()
-  .addStyle('body { margin: 0; }')
-  .addScript('console.log("Ready")')
-  .addContent('<div>Content</div>')
-  .build();
-```
-
-### Logger
-
-```typescript
-import { logger } from 'salesforce-metadata-visualizer/sdk/utils';
-
-logger.info('Processing metadata...');
-logger.error('Failed to parse', error);
-logger.debug('Detailed info', data);
+} from '@salesforce/metadata-core-sdk';
 ```
 
 ## 📦 Package Exports
 
 ```typescript
 // Core classes
-import { VisualizationEngine, PluginManager } from 'salesforce-metadata-visualizer';
+import {
+  PluginManager,
+  VisualizationEngine,
+  VisualizationResult,
+} from '@salesforce/metadata-visualizer-core';
 
-// SDK for plugin development
-import { BaseVisualizer, BaseParser, BaseRenderer } from 'salesforce-metadata-visualizer/sdk';
-
-// Contracts/Interfaces
-import type { IMetadataVisualizer } from 'salesforce-metadata-visualizer/sdk/contracts';
-
-// Utilities
-import { xmlParser, htmlBuilder } from 'salesforce-metadata-visualizer/sdk/utils';
-
-// Adapters
-import { createVSCodeContext } from 'salesforce-metadata-visualizer/adapters';
+// Platform abstractions
+import {
+  IPlatformContext,
+  IFileSystem,
+  ILogger,
+} from '@salesforce/metadata-visualizer-core/abstractions';
 ```
 
 ---

@@ -57,10 +57,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: |
-            salesforce-metadata-visualizer/package-lock.json
-            salesforce-metadata-plugins/package-lock.json
       
       # -----------------------------------------------------------------------
       # Step 1: Install visualizer and build core-sdk first
@@ -69,7 +65,9 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm install --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps --verbose
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer
@@ -162,10 +160,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: |
-            salesforce-metadata-visualizer/package-lock.json
-            salesforce-metadata-plugins/package-lock.json
       
       # -----------------------------------------------------------------------
       # Install display server for E2E tests
@@ -178,7 +172,9 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm install --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps --verbose
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer

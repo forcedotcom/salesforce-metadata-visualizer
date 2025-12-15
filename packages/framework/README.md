@@ -94,7 +94,6 @@ The framework follows a layered architecture:
 
 - Detecting React builds in `dist/plugins/{pluginId}/ui/` directory
 - Using `HtmlVizGenerator` to inject plugin data into React HTML
-- Plugins don't need to implement a `render()` method
 
 ## 📚 Core API
 
@@ -199,7 +198,7 @@ interface IVisualizationPlugin<TData = any> {
 }
 ```
 
-**Note**: Rendering is handled automatically by the framework. The framework auto-detects React builds by checking for `ui/` directory in plugin build outputs. Plugins don't need to implement a `render()` method.
+**Note**: Rendering is handled automatically by the framework. The framework auto-detects React builds by checking for `ui/` directory in plugin build outputs.
 }
 
 ````
@@ -273,7 +272,6 @@ export class ObjectVisualizer implements IVisualizationPlugin<ObjectMetadata> {
     // Initialize plugin with platform context
   }
 
-  // Note: No render() method needed!
   // Framework auto-detects React builds and handles rendering automatically
 }
 ```

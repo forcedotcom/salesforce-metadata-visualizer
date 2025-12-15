@@ -28,10 +28,10 @@ env:
 
 jobs:
   # ===========================================================================
-  # Job: Build and Test
+  # Job: Build, Test, and E2E
   # ===========================================================================
-  build-and-test:
-    name: Build and Test
+  build-test-e2e:
+    name: Build, Test & E2E
     runs-on: ubuntu-latest
     
     steps:
@@ -51,113 +51,7 @@ jobs:
           token: ${{ secrets.PLUGINS_REPO_TOKEN }}
       
       # -----------------------------------------------------------------------
-      # Setup Node.js with caching
-      # -----------------------------------------------------------------------
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      
-      # -----------------------------------------------------------------------
-      # Step 1: Install plugins dependencies first
-      # (Required so husky is available when visualizer links plugins)
-      # -----------------------------------------------------------------------
-      - name: Install plugins dependencies
-        working-directory: salesforce-metadata-plugins
-        run: |
-          rm -rf package-lock.json node_modules
-          npm install --legacy-peer-deps
-
-      # -----------------------------------------------------------------------
-      # Step 2: Install visualizer and build core-sdk
-      # -----------------------------------------------------------------------
-      - name: Install visualizer dependencies
-        working-directory: salesforce-metadata-visualizer
-        run: |
-          rm -rf package-lock.json node_modules
-          npm install --legacy-peer-deps
-      
-      - name: Build core-sdk
-        working-directory: salesforce-metadata-visualizer
-        run: npm run build:core-sdk
-      
-      # -----------------------------------------------------------------------
-      # Step 3: Build plugins
-      # -----------------------------------------------------------------------
-      - name: Build plugins
-        working-directory: salesforce-metadata-plugins
-        run: npm run build
-      
-      # -----------------------------------------------------------------------
-      # Step 3: Build rest of visualizer (framework and extension)
-      # -----------------------------------------------------------------------
-      - name: Build framework
-        working-directory: salesforce-metadata-visualizer
-        run: npm run build:framework
-      
-      - name: Build visualizer extension
-        working-directory: salesforce-metadata-visualizer
-        run: npm run build:visualizer
-      
-      # -----------------------------------------------------------------------
-      # Code quality checks
-      # -----------------------------------------------------------------------
-      - name: Lint
-        working-directory: salesforce-metadata-visualizer
-        run: npm run lint
-      
-      - name: Type check
-        working-directory: salesforce-metadata-visualizer
-        run: npm run typecheck
-      
-      # -----------------------------------------------------------------------
-      # Run unit tests
-      # -----------------------------------------------------------------------
-      - name: Run unit tests
-        working-directory: salesforce-metadata-visualizer
-        run: npm run test
-      
-      # -----------------------------------------------------------------------
-      # Package VSIX
-      # -----------------------------------------------------------------------
-      - name: Package extension as VSIX
-        working-directory: salesforce-metadata-visualizer
-        run: npm run package:visualizer
-      
-      - name: Upload VSIX artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: vsix-${{ github.sha }}
-          path: salesforce-metadata-visualizer/packages/visualizer-vscode-ext/*.vsix
-          retention-days: 30
-          if-no-files-found: error
-
-  # ===========================================================================
-  # Job: E2E Tests
-  # ===========================================================================
-  e2e-tests:
-    name: E2E Tests
-    runs-on: ubuntu-latest
-    needs: build-and-test
-    
-    steps:
-      # -----------------------------------------------------------------------
-      # Checkout repositories
-      # -----------------------------------------------------------------------
-      - name: Checkout visualizer repository
-        uses: actions/checkout@v4
-        with:
-          path: salesforce-metadata-visualizer
-      
-      - name: Checkout plugins repository
-        uses: actions/checkout@v4
-        with:
-          repository: forcedotcom/salesforce-metadata-plugins
-          path: salesforce-metadata-plugins
-          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
-      
-      # -----------------------------------------------------------------------
-      # Setup Node.js with caching
+      # Setup Node.js
       # -----------------------------------------------------------------------
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -200,7 +94,7 @@ jobs:
         run: npm run build
       
       # -----------------------------------------------------------------------
-      # Step 3: Build rest of visualizer
+      # Step 4: Build rest of visualizer (framework and extension)
       # -----------------------------------------------------------------------
       - name: Build framework
         working-directory: salesforce-metadata-visualizer
@@ -209,6 +103,39 @@ jobs:
       - name: Build visualizer extension
         working-directory: salesforce-metadata-visualizer
         run: npm run build:visualizer
+      
+      # -----------------------------------------------------------------------
+      # Code quality checks
+      # -----------------------------------------------------------------------
+      - name: Lint
+        working-directory: salesforce-metadata-visualizer
+        run: npm run lint
+      
+      - name: Type check
+        working-directory: salesforce-metadata-visualizer
+        run: npm run typecheck
+      
+      # -----------------------------------------------------------------------
+      # Run unit tests
+      # -----------------------------------------------------------------------
+      - name: Run unit tests
+        working-directory: salesforce-metadata-visualizer
+        run: npm run test
+      
+      # -----------------------------------------------------------------------
+      # Package VSIX
+      # -----------------------------------------------------------------------
+      - name: Package extension as VSIX
+        working-directory: salesforce-metadata-visualizer
+        run: npm run package:visualizer
+      
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ github.sha }}
+          path: salesforce-metadata-visualizer/packages/visualizer-vscode-ext/*.vsix
+          retention-days: 30
+          if-no-files-found: error
       
       # -----------------------------------------------------------------------
       # Run E2E tests

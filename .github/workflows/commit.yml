@@ -3,6 +3,11 @@
 # =============================================================================
 # This workflow runs on every push to main and on pull requests.
 # It validates code quality, runs tests, packages the VSIX, and runs E2E tests.
+#
+# Build Order (due to file: dependencies):
+#   1. Install visualizer deps & build core-sdk
+#   2. Install plugins deps & build plugins (depends on core-sdk)
+#   3. Build visualizer framework & extension (depends on plugins)
 # =============================================================================
 
 name: Commit Workflow
@@ -58,23 +63,43 @@ jobs:
             salesforce-metadata-plugins/package-lock.json
       
       # -----------------------------------------------------------------------
-      # Build plugins first (dependency)
+      # Step 1: Install visualizer and build core-sdk first
+      # (Plugins depends on core-sdk via file: reference)
+      # -----------------------------------------------------------------------
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: npm ci
+      
+      - name: Build core-sdk
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:core-sdk
+      
+      # -----------------------------------------------------------------------
+      # Step 2: Install and build plugins
+      # (Now that core-sdk is built, plugins can resolve its file: dependency)
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm ci
+        run: npm install
       
       - name: Build plugins
         working-directory: salesforce-metadata-plugins
         run: npm run build
       
       # -----------------------------------------------------------------------
-      # Install and validate visualizer
+      # Step 3: Build rest of visualizer (framework and extension)
       # -----------------------------------------------------------------------
-      - name: Install visualizer dependencies
+      - name: Build framework
         working-directory: salesforce-metadata-visualizer
-        run: npm ci
+        run: npm run build:framework
       
+      - name: Build visualizer extension
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:visualizer
+      
+      # -----------------------------------------------------------------------
+      # Code quality checks
+      # -----------------------------------------------------------------------
       - name: Lint
         working-directory: salesforce-metadata-visualizer
         run: npm run lint
@@ -82,10 +107,6 @@ jobs:
       - name: Type check
         working-directory: salesforce-metadata-visualizer
         run: npm run typecheck
-      
-      - name: Build all packages
-        working-directory: salesforce-metadata-visualizer
-        run: npm run build
       
       # -----------------------------------------------------------------------
       # Run unit tests
@@ -152,27 +173,41 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
       
       # -----------------------------------------------------------------------
-      # Build plugins first (dependency)
+      # Step 1: Install visualizer and build core-sdk first
+      # -----------------------------------------------------------------------
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: npm ci
+      
+      - name: Build core-sdk
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:core-sdk
+      
+      # -----------------------------------------------------------------------
+      # Step 2: Install and build plugins
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm ci
+        run: npm install
       
       - name: Build plugins
         working-directory: salesforce-metadata-plugins
         run: npm run build
       
       # -----------------------------------------------------------------------
-      # Install visualizer and run E2E tests
+      # Step 3: Build rest of visualizer
       # -----------------------------------------------------------------------
-      - name: Install visualizer dependencies
+      - name: Build framework
         working-directory: salesforce-metadata-visualizer
-        run: npm ci
+        run: npm run build:framework
       
-      - name: Build all packages
+      - name: Build visualizer extension
         working-directory: salesforce-metadata-visualizer
-        run: npm run build
+        run: npm run build:visualizer
       
+      # -----------------------------------------------------------------------
+      # Run E2E tests
+      # -----------------------------------------------------------------------
       - name: Run E2E automation tests
         working-directory: salesforce-metadata-visualizer
         run: xvfb-run -a npm run automation-test
@@ -192,4 +227,3 @@ jobs:
             salesforce-metadata-visualizer/packages/visualizer-vscode-ext/.vscode-test
           retention-days: 7
           if-no-files-found: ignore
-

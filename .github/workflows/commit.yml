@@ -64,14 +64,18 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm ci --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
 
       # -----------------------------------------------------------------------
       # Step 2: Install visualizer and build core-sdk
       # -----------------------------------------------------------------------
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm ci --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer
@@ -171,14 +175,18 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm ci --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
 
       # -----------------------------------------------------------------------
       # Step 2: Install visualizer and build core-sdk
       # -----------------------------------------------------------------------
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm ci --legacy-peer-deps
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer

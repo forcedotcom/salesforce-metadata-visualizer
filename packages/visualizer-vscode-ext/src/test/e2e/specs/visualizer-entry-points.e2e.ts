@@ -25,6 +25,21 @@ describe('Metadata Visualizer E2E', function () {
   const testFileName = 'TestObject.object-meta.xml';
   const testFilePath = path.join(assetsDir, testFileName);
 
+  before(async () => {
+    // First, open the assets directory as a workspace folder
+    // This is required for VS Code to be able to open files within it
+    console.log(`Opening workspace folder: ${assetsDir}`);
+    if (!fs.existsSync(assetsDir)) {
+      throw new Error(`Assets directory does not exist at path: ${assetsDir}`);
+    }
+
+    await VSBrowser.instance.openResources(assetsDir);
+
+    // Wait for the workspace to be ready
+    await pause(Duration.seconds(3));
+    console.log('Workspace folder opened');
+  });
+
   after(async () => {
     // Cleanup: Close all editors using getWorkbench() helper
     const workbench = getWorkbench();
@@ -33,8 +48,8 @@ describe('Metadata Visualizer E2E', function () {
   });
 
   it('should open visualizer from command palette for a metadata file', async () => {
-    // 1. Open the test file using VSBrowser API
-    console.log(`Resolved test file path: ${testFilePath}`);
+    // 1. Open the test file - workspace is already set up in before() hook
+    console.log(`Opening test file: ${testFilePath}`);
     if (!fs.existsSync(testFilePath)) {
       throw new Error(`Test file does not exist at path: ${testFilePath}`);
     }

@@ -26,6 +26,43 @@ Agreement. You can do so by going to https://cla.salesforce.com/sign-cla.
 - When you are done, create a pull request for us to review.
 - When we review your pull request, we will create a feature branch from your code to trigger the required checks and keep the feature branch updated with your fork.
 
+### PR Title Format
+
+The PR title **must** start with a work item ID followed by a colon and description:
+
+```
+W-<workItemId>: <description>
+```
+
+**Examples:**
+
+- `W-12345678: Add metadata visualization for custom objects`
+- `W-87654321: Fix parsing error for field dependencies`
+
+### PR Body Format
+
+The PR body **must** contain the work item reference in the following format:
+
+```
+@W-<workItemId>@
+```
+
+This links the PR to the work item for tracking purposes.
+
+**Example PR body:**
+
+```
+## Summary
+Added support for visualizing custom object metadata.
+
+## Work Item
+@W-12345678@
+
+## Testing
+- Added unit tests for parser
+- Verified E2E tests pass
+```
+
 ### Merging Pull Requests
 
 - Pull request merging is restricted to squash & merge only.

@@ -45,7 +45,7 @@
     "test": "echo \"Use 'npm run test:integration' for VS Code integration tests\" && exit 0",
     "test:watch": "jest --watch",
     "test:integration": "npm run test-compile && node ./dist/test/runTest.js",
-    "test:e2e": "extest run-tests src/test/e2e/specs/*.e2e.ts",
+    "test:e2e": "npm run test-compile && extest run-tests dist/test/e2e/specs/*.e2e.js",
     "test-compile": "tsc -p ./",
     "lint": "eslint src",
     "lint:fix": "eslint src --ext .ts --fix",

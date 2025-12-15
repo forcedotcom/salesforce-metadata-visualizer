@@ -192,16 +192,46 @@ visualizer-vscode-ext/
 ├── src/
 │   ├── extension.ts              # Extension entry point
 │   ├── activation/               # Initialization logic
-│   ├── adapters/                 # VS Code adapters
-│   ├── core/                     # Core functionality
-│   │   ├── GenericEditorProvider.ts
-│   │   ├── PreviewManager.ts
-│   │   └── WebviewHost.ts
+│   │   ├── initializeFramework.ts    # Framework initialization
+│   │   ├── registerCommands.ts      # Command registration
+│   │   └── registerListeners.ts     # Event listener registration
+│   ├── adapters/                 # VS Code platform adapters
+│   │   ├── VisualizerPlatformContext.ts  # Implements IPlatformContext
+│   │   ├── VisualizerFileSystem.ts       # Implements IFileSystem
+│   │   └── VisualizerLogger.ts          # Implements ILogger
+│   ├── visualization/            # VS Code-specific visualization logic
+│   │   ├── VSCodeVisualizationEngine.ts  # Extends VisualizationEngine
+│   │   ├── VisualizationModeResolver.ts  # Mode resolution
+│   │   ├── webview/                      # Webview management
+│   │   └── modes/                         # Visualization modes
+│   ├── utils/                    # Utility functions
 │   └── types/                    # TypeScript types
-├── dist/                         # Webpack output
+├── dist/                         # Webpack output (includes bundled plugins)
 ├── webpack.config.js             # Webpack configuration
 └── package.json                  # Extension manifest
 ```
+
+### Platform Adapters
+
+The extension implements platform abstractions from `@salesforce/metadata-core-sdk`:
+
+- **`VisualizerPlatformContext`** - Implements `IPlatformContext`
+  - Provides VS Code file system, logger, and React builds path
+- **`VisualizerFileSystem`** - Implements `IFileSystem`
+  - Wraps VS Code workspace file operations
+- **`VisualizerLogger`** - Implements `ILogger`
+  - Uses VS Code OutputChannel for logging
+
+### Dependencies
+
+The extension has direct dependencies on:
+
+- **`@salesforce/metadata-visualizer-core`** (framework) - Core visualization engine
+  - Provides `PluginManager` and `VisualizationEngine`
+- **`@salesforce/metadata-core-sdk`** (direct) - Platform abstractions and types
+  - Used to implement platform adapters (`IPlatformContext`, `IFileSystem`, `ILogger`)
+  - Provides type definitions (`IVisualizationPlugin`, `MetadataPluginInfo`, etc.)
+  - Framework also depends on SDK (transitive), but npm deduplicates automatically
 
 ## 🐛 Troubleshooting
 

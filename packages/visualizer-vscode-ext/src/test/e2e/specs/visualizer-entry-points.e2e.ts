@@ -33,20 +33,13 @@ describe('Metadata Visualizer E2E', function () {
   });
 
   it('should open visualizer from command palette for a metadata file', async () => {
-    // 1. Open the test file
+    // 1. Open the test file using VSBrowser API
     console.log(`Resolved test file path: ${testFilePath}`);
     if (!fs.existsSync(testFilePath)) {
       throw new Error(`Test file does not exist at path: ${testFilePath}`);
     }
 
-    await VSBrowser.instance.driver.executeScript(function (path: string) {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore - this runs in the VS Code context where 'vscode' module is available
-      const vscode = require('vscode'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const uri = vscode.Uri.file(path);
-      vscode.commands.executeCommand('vscode.open', uri);
-    }, testFilePath);
-    console.log('Request sent to open file via vscode.open command');
+    await VSBrowser.instance.openResources(testFilePath);
 
     // Wait for editor to open
     const driver = VSBrowser.instance.driver;

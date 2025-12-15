@@ -65,10 +65,14 @@ jobs:
       # -----------------------------------------------------------------------
       # Step 1: Install visualizer and build core-sdk first
       # (Plugins depends on core-sdk via file: reference)
+      # Note: Using 'npm install' instead of 'npm ci' due to file: dependencies
       # -----------------------------------------------------------------------
+      - name: Clear npm cache
+        run: npm cache clean --force
+      
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm ci
+        run: npm install --legacy-peer-deps
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer
@@ -80,7 +84,7 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm install
+        run: npm install --legacy-peer-deps
       
       - name: Build plugins
         working-directory: salesforce-metadata-plugins
@@ -175,9 +179,12 @@ jobs:
       # -----------------------------------------------------------------------
       # Step 1: Install visualizer and build core-sdk first
       # -----------------------------------------------------------------------
+      - name: Clear npm cache
+        run: npm cache clean --force
+      
       - name: Install visualizer dependencies
         working-directory: salesforce-metadata-visualizer
-        run: npm ci
+        run: npm install --legacy-peer-deps
       
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer
@@ -188,7 +195,7 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install plugins dependencies
         working-directory: salesforce-metadata-plugins
-        run: npm install
+        run: npm install --legacy-peer-deps
       
       - name: Build plugins
         working-directory: salesforce-metadata-plugins

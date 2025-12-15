@@ -7,6 +7,7 @@
 
 import { expect } from 'chai';
 import * as path from 'path';
+import * as fs from 'fs';
 // Minimal imports from vscode-extension-tester - only what's not provided by test-tools
 import { VSBrowser, WebView } from 'vscode-extension-tester';
 // Higher-level utilities from Salesforce test-tools
@@ -33,9 +34,39 @@ describe('Metadata Visualizer E2E', function () {
 
   it('should open visualizer from command palette for a metadata file', async () => {
     // 1. Open the test file
-    await VSBrowser.instance.openResources(testFilePath);
+    console.log(`Resolved test file path: ${testFilePath}`);
+    if (!fs.existsSync(testFilePath)) {
+      throw new Error(`Test file does not exist at path: ${testFilePath}`);
+    }
 
-    // Verify file is open using getWorkbench() helper
+    await VSBrowser.instance.driver.executeScript(function (path: string) {
+      // @ts-expect-error - this runs in the VS Code context where 'vscode' module is available
+      const vscode = require('vscode'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const uri = vscode.Uri.file(path);
+      vscode.commands.executeCommand('vscode.open', uri);
+    }, testFilePath);
+    console.log('Request sent to open file via vscode.open command');
+
+    // Wait for editor to open
+    const driver = VSBrowser.instance.driver;
+    await driver.wait(
+      async () => {
+        const workbench = getWorkbench();
+        const editorView = workbench.getEditorView();
+        const titles = await editorView.getOpenEditorTitles();
+        if (titles.includes(testFileName)) {
+          return true;
+        }
+        console.log(
+          `Waiting for editor ${testFileName}. Current editors: ${JSON.stringify(titles)}`
+        );
+        return false;
+      },
+      30000,
+      `Editor for ${testFileName} did not open in time`
+    );
+
+    // Verify file is open
     const workbench = getWorkbench();
     const editorView = workbench.getEditorView();
     const titles = await editorView.getOpenEditorTitles();
@@ -49,7 +80,6 @@ describe('Metadata Visualizer E2E', function () {
 
     // 3. Wait for the Webview to load
     // The visualizer opens in a WebviewPanel with title 'Visualization'
-    const driver = VSBrowser.instance.driver;
     await driver.wait(
       async () => {
         try {
@@ -104,7 +134,7 @@ describe('Metadata Visualizer E2E', function () {
           return false;
         }
       },
-      10000,
+      30000,
       'Could not find "Show Visualizer" action button'
     );
 

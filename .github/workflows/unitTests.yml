@@ -1,0 +1,32 @@
+# =============================================================================
+# Unit Tests - Main Orchestrator Workflow
+# =============================================================================
+# Orchestrates unit tests across different platforms.
+# This workflow is designed to be called by other workflows.
+# Currently runs Linux tests; can be extended for Windows/macOS if needed.
+# =============================================================================
+
+name: Unit Tests
+
+on:
+  workflow_call:
+    inputs:
+      branch-name:
+        description: Branch name to run this workflow on
+        required: false
+        default: ${{ github.ref_name }}
+        type: string
+
+jobs:
+  linux-unit-tests:
+    uses: ./.github/workflows/unitTestsLinux.yml
+    secrets: inherit
+    with:
+      branch-name: ${{ inputs.branch-name }}
+
+  # Uncomment to add Windows tests when needed:
+  # windows-unit-tests:
+  #   uses: ./.github/workflows/unitTestsWindows.yml
+  #   secrets: inherit
+  #   with:
+  #     branch-name: ${{ inputs.branch-name }}

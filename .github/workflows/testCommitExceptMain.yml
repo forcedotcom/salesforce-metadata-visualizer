@@ -1,0 +1,17 @@
+# =============================================================================
+# Commit Workflow (Non-Main Branches)
+# =============================================================================
+# This workflow runs on pushes to any branch except main.
+# It runs build and test workflows to validate changes before PR.
+# =============================================================================
+
+name: Commit Workflow (Feature Branches)
+
+on:
+  push:
+    branches-ignore: [main]
+
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/buildAndTest.yml
+    secrets: inherit

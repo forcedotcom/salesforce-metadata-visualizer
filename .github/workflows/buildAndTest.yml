@@ -1,0 +1,40 @@
+# =============================================================================
+# Build and Test - Orchestrator Workflow
+# =============================================================================
+# Orchestrates unit tests and build workflows.
+# This workflow can be called by other workflows or triggered manually.
+# Each job appears as a separate check in the CI pipeline for better visibility.
+# =============================================================================
+
+name: Build and Test
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      branch-name:
+        description: Branch name to run this workflow on
+        required: false
+        default: ${{ github.ref_name }}
+        type: string
+      label:
+        description: Label for the generated vsix artifact
+        default: vsix-${{ github.sha }}
+        required: false
+        type: string
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    uses: ./.github/workflows/unitTests.yml
+    secrets: inherit
+    with:
+      branch-name: ${{ inputs.branch-name }}
+
+  build-extension:
+    name: Build Extension
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      branch-name: ${{ inputs.branch-name }}
+      label: ${{ inputs.label }}

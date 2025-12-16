@@ -14,5 +14,5 @@ on:
 
 jobs:
   pr-validation:
+    name: PR Title Validation
     uses: salesforcecli/github-workflows/.github/workflows/validatePR.yml@main
-

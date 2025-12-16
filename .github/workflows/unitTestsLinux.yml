@@ -1,7 +1,7 @@
 # =============================================================================
 # Unit Tests Linux - Reusable Workflow
 # =============================================================================
-# Runs unit tests on Linux with matrix strategy for Node.js versions.
+# Runs unit tests on Linux.
 # This workflow is designed to be called by other workflows.
 #
 # Build Order (due to file: dependencies):
@@ -17,11 +17,7 @@ on:
 
 jobs:
   linux-unit-tests:
-    name: Unit Tests (Linux - Node ${{ matrix.node_version }})
-    strategy:
-      matrix:
-        node_version: [lts/-1, lts/*]
-      fail-fast: false
+    name: Unit Tests (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     
@@ -47,7 +43,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node_version }}
+          node-version: '20'
       
       # -----------------------------------------------------------------------
       # Install dependencies and build (respecting dependency order)

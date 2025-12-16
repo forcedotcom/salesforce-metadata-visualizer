@@ -12,11 +12,6 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      branch-name:
-        description: Branch name to run this workflow on
-        required: false
-        default: ${{ github.ref_name }}
-        type: string
       label:
         description: Label for the generated vsix artifact
         default: vsix-${{ github.sha }}
@@ -28,13 +23,10 @@ jobs:
     name: Unit Tests
     uses: ./.github/workflows/unitTests.yml
     secrets: inherit
-    with:
-      branch-name: ${{ inputs.branch-name }}
 
   build-extension:
     name: Build Extension
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      branch-name: ${{ inputs.branch-name }}
       label: ${{ inputs.label }}

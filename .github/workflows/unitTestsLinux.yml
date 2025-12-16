@@ -14,12 +14,6 @@ name: Unit Tests Linux
 
 on:
   workflow_call:
-    inputs:
-      branch-name:
-        description: Branch name to run this workflow on
-        required: false
-        default: ${{ github.ref_name }}
-        type: string
 
 jobs:
   linux-unit-tests:
@@ -38,7 +32,6 @@ jobs:
       - name: Checkout visualizer repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.branch-name }}
           path: salesforce-metadata-visualizer
       
       - name: Checkout plugins repository

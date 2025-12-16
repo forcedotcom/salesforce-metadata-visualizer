@@ -10,7 +10,11 @@ import * as path from 'path';
 // Minimal imports from vscode-extension-tester - only what's not provided by test-tools
 import { VSBrowser, WebView } from 'vscode-extension-tester';
 // Higher-level utilities from Salesforce test-tools
-import { Duration, pause } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
+import {
+  Duration,
+  pause,
+  openFile,
+} from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
 import {
   executeQuickPick,
   getWorkbench,
@@ -19,23 +23,56 @@ import {
 describe('Metadata Visualizer E2E', function () {
   this.timeout(60000); // Increased timeout for E2E operations
 
-  // Path relative to the package root (visualizer-vscode-ext)
-  const assetsDir = path.resolve(process.cwd(), 'src/test/e2e/assets');
+  // The test file - use __dirname to construct path relative to compiled test file
+  // Assets are copied to dist/test/e2e/assets/ during test-compile (same level as specs/)
   const testFileName = 'TestObject.object-meta.xml';
-  const testFilePath = path.join(assetsDir, testFileName);
+  const testFilePath = path.resolve(__dirname, '..', 'assets', testFileName);
 
   after(async () => {
     // Cleanup: Close all editors using getWorkbench() helper
-    const workbench = getWorkbench();
-    const editorView = workbench.getEditorView();
-    await editorView.closeAllEditors();
+    // Wrap in try-catch to prevent cleanup failures from failing the test suite
+    try {
+      // Press Escape multiple times to dismiss any dialogs that might be blocking
+      const driver = VSBrowser.instance.driver;
+      for (let i = 0; i < 3; i++) {
+        await driver.actions().sendKeys('\uE00C').perform(); // Escape key
+        await pause(Duration.milliseconds(200));
+      }
+
+      const workbench = getWorkbench();
+      const editorView = workbench.getEditorView();
+      await editorView.closeAllEditors();
+    } catch (error) {
+      console.log('Cleanup warning (non-fatal):', error);
+    }
   });
 
   it('should open visualizer from command palette for a metadata file', async () => {
-    // 1. Open the test file
-    await VSBrowser.instance.openResources(testFilePath);
+    // 1. Open the test file using openFile from test-tools (works in CI headless environments)
+    console.log(`Opening test file: ${testFilePath}`);
 
-    // Verify file is open using getWorkbench() helper
+    await openFile(testFilePath);
+
+    // Wait for editor to open
+    const driver = VSBrowser.instance.driver;
+    await driver.wait(
+      async () => {
+        const workbench = getWorkbench();
+        const editorView = workbench.getEditorView();
+        const titles = await editorView.getOpenEditorTitles();
+        if (titles.includes(testFileName)) {
+          return true;
+        }
+        console.log(
+          `Waiting for editor ${testFileName}. Current editors: ${JSON.stringify(titles)}`
+        );
+        return false;
+      },
+      30000,
+      `Editor for ${testFileName} did not open in time`
+    );
+
+    // Verify file is open
     const workbench = getWorkbench();
     const editorView = workbench.getEditorView();
     const titles = await editorView.getOpenEditorTitles();
@@ -45,11 +82,11 @@ describe('Metadata Visualizer E2E', function () {
     await pause(Duration.seconds(2));
 
     // 2. Invoke the "Show Visualizer" command using test-tools helper
-    await executeQuickPick('Visualization: Show Visualizer', Duration.seconds(5));
+    // Use longer timeout to handle CI environments where UI can be slower
+    await executeQuickPick('Visualization: Show Visualizer', Duration.seconds(10));
 
     // 3. Wait for the Webview to load
     // The visualizer opens in a WebviewPanel with title 'Visualization'
-    const driver = VSBrowser.instance.driver;
     await driver.wait(
       async () => {
         try {
@@ -82,8 +119,8 @@ describe('Metadata Visualizer E2E', function () {
   });
 
   it('should open visualizer by clicking the editor title button', async () => {
-    // 1. Open the test file
-    await VSBrowser.instance.openResources(testFilePath);
+    // 1. Open the test file using openFile from test-tools
+    await openFile(testFilePath);
 
     // Wait for editor to settle
     await pause(Duration.seconds(2));
@@ -104,7 +141,7 @@ describe('Metadata Visualizer E2E', function () {
           return false;
         }
       },
-      10000,
+      30000,
       'Could not find "Show Visualizer" action button'
     );
 

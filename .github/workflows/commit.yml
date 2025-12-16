@@ -1,0 +1,61 @@
+# =============================================================================
+# Commit Workflow - Primary CI Pipeline
+# =============================================================================
+# This workflow runs on every push to main and on pull requests.
+# It orchestrates modular workflows for better visibility in the CI pipeline:
+#   - Code Quality (lint, typecheck)
+#   - Unit Tests
+#   - Build Extension
+#   - E2E Tests
+#
+# Each workflow appears as a separate check, making it easy to identify
+# which part of the pipeline failed.
+# =============================================================================
+
+name: Commit Workflow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs for the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ===========================================================================
+  # Job: Code Quality
+  # ===========================================================================
+  code-quality:
+    name: Code Quality
+    uses: ./.github/workflows/codeQuality.yml
+    secrets: inherit
+
+  # ===========================================================================
+  # Job: Unit Tests
+  # ===========================================================================
+  unit-tests:
+    name: Unit Tests
+    uses: ./.github/workflows/unitTests.yml
+    secrets: inherit
+
+  # ===========================================================================
+  # Job: Build Extension
+  # ===========================================================================
+  build-extension:
+    name: Build Extension
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      label: vsix-${{ github.sha }}
+
+  # ===========================================================================
+  # Job: E2E Tests
+  # ===========================================================================
+  e2e-tests:
+    name: E2E Tests
+    uses: ./.github/workflows/e2eTests.yml
+    secrets: inherit

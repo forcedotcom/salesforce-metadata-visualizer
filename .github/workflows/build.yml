@@ -1,0 +1,98 @@
+# =============================================================================
+# Build VS Code Extension - Reusable Workflow
+# =============================================================================
+# Builds and packages the VS Code extension as VSIX artifact.
+# This workflow is designed to be called by other workflows.
+#
+# Build Order (due to file: dependencies):
+#   1. Install visualizer deps & build core-sdk
+#   2. Install plugins deps & build plugins (depends on core-sdk)
+#   3. Build visualizer framework & extension (depends on plugins)
+# =============================================================================
+
+name: Build VS Code Extension
+
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Label for the generated vsix artifact
+        required: false
+        default: vsix-${{ github.sha }}
+        type: string
+
+jobs:
+  build-extension:
+    name: Build Extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    
+    steps:
+      # -----------------------------------------------------------------------
+      # Checkout repositories
+      # -----------------------------------------------------------------------
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+        with:
+          path: salesforce-metadata-visualizer
+      
+      - name: Checkout plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: forcedotcom/salesforce-metadata-plugins
+          path: salesforce-metadata-plugins
+          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
+      
+      # -----------------------------------------------------------------------
+      # Setup Node.js
+      # -----------------------------------------------------------------------
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      # -----------------------------------------------------------------------
+      # Install dependencies and build (respecting dependency order)
+      # -----------------------------------------------------------------------
+      - name: Install plugins dependencies
+        working-directory: salesforce-metadata-plugins
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
+      
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
+      
+      - name: Build core-sdk
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:core-sdk
+      
+      - name: Build plugins
+        working-directory: salesforce-metadata-plugins
+        run: npm run build
+      
+      - name: Build framework
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:framework
+      
+      - name: Build visualizer extension
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:visualizer
+      
+      # -----------------------------------------------------------------------
+      # Package VSIX
+      # -----------------------------------------------------------------------
+      - name: Package extension as VSIX
+        working-directory: salesforce-metadata-visualizer
+        run: npm run package:visualizer
+      
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.label }}
+          path: salesforce-metadata-visualizer/packages/visualizer-vscode-ext/*.vsix
+          retention-days: 30
+          if-no-files-found: error

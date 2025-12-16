@@ -1,0 +1,103 @@
+# =============================================================================
+# E2E Tests - Reusable Workflow
+# =============================================================================
+# Runs end-to-end automation tests for the VS Code extension.
+# This workflow is designed to be called by other workflows.
+#
+# Prerequisites: Extension must be built before running E2E tests.
+# =============================================================================
+
+name: E2E Tests
+
+on:
+  workflow_call:
+
+jobs:
+  e2e-tests:
+    name: E2E Tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      # -----------------------------------------------------------------------
+      # Checkout repositories
+      # -----------------------------------------------------------------------
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+        with:
+          path: salesforce-metadata-visualizer
+      
+      - name: Checkout plugins repository
+        uses: actions/checkout@v4
+        with:
+          repository: forcedotcom/salesforce-metadata-plugins
+          path: salesforce-metadata-plugins
+          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
+      
+      # -----------------------------------------------------------------------
+      # Setup Node.js
+      # -----------------------------------------------------------------------
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      # -----------------------------------------------------------------------
+      # Install display server for E2E tests
+      # -----------------------------------------------------------------------
+      - name: Install xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      
+      # -----------------------------------------------------------------------
+      # Install dependencies and build (respecting dependency order)
+      # -----------------------------------------------------------------------
+      - name: Install plugins dependencies
+        working-directory: salesforce-metadata-plugins
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
+      
+      - name: Install visualizer dependencies
+        working-directory: salesforce-metadata-visualizer
+        run: |
+          rm -rf package-lock.json node_modules
+          npm install --legacy-peer-deps
+      
+      - name: Build core-sdk
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:core-sdk
+      
+      - name: Build plugins
+        working-directory: salesforce-metadata-plugins
+        run: npm run build
+      
+      - name: Build framework
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:framework
+      
+      - name: Build visualizer extension
+        working-directory: salesforce-metadata-visualizer
+        run: npm run build:visualizer
+      
+      # -----------------------------------------------------------------------
+      # Run E2E tests
+      # -----------------------------------------------------------------------
+      - name: Run E2E automation tests
+        working-directory: salesforce-metadata-visualizer
+        run: xvfb-run -a npm run automation-test
+        env:
+          DISPLAY: ':99'
+      
+      # -----------------------------------------------------------------------
+      # Upload test artifacts on failure
+      # -----------------------------------------------------------------------
+      - name: Upload E2E test screenshots on failure
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots-${{ github.sha }}
+          path: |
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/screenshots
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/.vscode-test
+          retention-days: 7
+          if-no-files-found: ignore

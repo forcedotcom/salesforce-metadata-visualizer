@@ -6,20 +6,20 @@
  **/
 
 /**
- * Version information resolved by framework
+ * Version information collected by framework
  *
- * This type represents the resolved API version information that the framework
- * passes to parsers. The framework resolves the version using a priority-based
- * strategy (File → Package → Project) before calling parser.parse().
+ * This type represents API version sources that the framework collects
+ * from project-level configuration files. Individual parsers decide which
+ * version to use and can also extract file-level versions themselves.
  */
 export interface VersionInfo {
   /**
-   * Resolved API version (e.g., "58.0")
+   * API version from package.xml <version> tag (if present)
    */
-  apiVersion: string;
+  packageVersion?: string;
 
   /**
-   * Source of the version (file, package, or project)
+   * API version from sfdx-project.json sourceApiVersion (if present)
    */
-  source: 'file' | 'package' | 'project';
+  sourceApiVersion?: string;
 }

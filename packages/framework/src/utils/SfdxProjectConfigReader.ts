@@ -16,7 +16,7 @@ import * as path from 'path';
  *
  * This utility is part of the framework layer because it:
  * - Maintains state (cache)
- * - Is used by framework services (VersionResolutionService)
+ * - Is used by framework services (VersionInfoService)
  * - Provides orchestration logic (finding root + reading config)
  */
 export class SfdxProjectConfigReader {

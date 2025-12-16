@@ -17,7 +17,7 @@ import {
   VersionInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager';
-import { VersionResolutionService } from './VersionResolutionService';
+import { VersionInfoService } from './VersionInfoService';
 
 /**
  * Rendered content
@@ -53,15 +53,15 @@ export class VisualizationEngine {
   private context: IPlatformContext;
   protected pluginManager: PluginManager;
   private logger: ILogger;
-  private versionResolver: VersionResolutionService;
+  private versionInfoService: VersionInfoService;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
     this.pluginManager = pluginManager;
     this.logger = this.context.logger.createChild('VisualizationEngine');
 
-    // Initialize version resolver
-    this.versionResolver = new VersionResolutionService(context.fileSystem);
+    // Initialize version info service
+    this.versionInfoService = new VersionInfoService(context.fileSystem);
 
     this.logger.info('VisualizationEngine initialized');
   }
@@ -92,18 +92,9 @@ export class VisualizationEngine {
     this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
 
     try {
-      // 2. Resolve API version
-      // Version resolution is required - if it fails, we throw error (fail fast)
-      this.logger.debug('Resolving API version...');
-      const versionResult = await this.versionResolver.resolveVersion(filePath);
-      const versionInfo: VersionInfo = {
-        apiVersion: versionResult.apiVersion,
-        source: versionResult.source,
-      };
-
-      this.logger.info(
-        `Resolved API version: ${versionInfo.apiVersion} (source: ${versionInfo.source})`
-      );
+      // 2. Collect version information from project configuration
+      this.logger.debug('Collecting version information...');
+      const versionInfo = await this.versionInfoService.collectVersionInfo(filePath);
 
       // 3. Parse the metadata file (version info always provided)
       this.logger.debug('Parsing metadata...');

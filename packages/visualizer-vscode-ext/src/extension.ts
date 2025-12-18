@@ -61,6 +61,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // Register event handlers (using VSCodeVisualizationEngine)
     registerListeners(context, visualizationEngine);
 
+    // Autoload viz on startup if enabled and active metadata file in editor is visualizable
+    const isAutoLoadEnabled = visualizationEngine
+      .getConfig()
+      .get<boolean>('autoLoadVisualization', false);
+    if (isAutoLoadEnabled) {
+      const activeEditor = vscode.window.activeTextEditor;
+      if (activeEditor && visualizationEngine.canVisualize(activeEditor.document.fileName)) {
+        // Queuing callback to trigger after extension is fully activated
+        setTimeout(async () => {
+          try {
+            await visualizationEngine.visualizeAndRender(
+              activeEditor.document.uri,
+              context.extensionUri
+            );
+          } catch (error) {
+            console.error('Failed to autoload visualization on startup:', error);
+          }
+        }, 100);
+      }
+    }
+
     console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
 
     // Log plugin details

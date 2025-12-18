@@ -79,7 +79,10 @@ export class WebviewHost {
 
     // If we already have a panel, reveal it and reuse it
     if (WebviewHost.currentInstance) {
-      WebviewHost.currentInstance.panel.reveal(viewColumn, true);
+      WebviewHost.currentInstance.panel.reveal(viewColumn, false);
+
+      // This is to prevent webview from loading as preview mode.
+      vscode.commands.executeCommand('workbench.action.keepEditor');
       return WebviewHost.currentInstance;
     }
 
@@ -199,6 +202,20 @@ export class WebviewHost {
    */
   public getPanel(): vscode.WebviewPanel {
     return this.panel;
+  }
+
+  /**
+   * Get the view column of the webview panel
+   */
+  public getViewColumn(): vscode.ViewColumn | undefined {
+    return this.panel.viewColumn;
+  }
+
+  /**
+   * Check if the webview is currently visible and active
+   */
+  public isVisible(): boolean {
+    return this.panel.visible;
   }
 
   /**

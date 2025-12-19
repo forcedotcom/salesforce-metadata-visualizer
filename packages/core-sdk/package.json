@@ -26,9 +26,11 @@
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
   },
   "scripts": {
-    "build": "npm run clean && tsc && npm run copy-css",
+    "build": "npm run clean && tsc && npm run build:css",
+    "build:css": "node scripts/build-css.js",
+    "build:dev": "npm run clean && tsc && npm run build:css:dev",
+    "build:css:dev": "node scripts/build-css.js --dev",
     "clean": "rm -rf dist",
-    "copy-css": "mkdir -p dist/design-system && cp src/design-system/vscode-design-system.css dist/design-system/ && cp src/design-system/README.md dist/design-system/",
     "test": "echo \"No tests yet for core-sdk\" && exit 0",
     "lint": "eslint src"
   },
@@ -39,6 +41,7 @@
     "@types/node": "^20.0.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
+    "esbuild": "^0.27.2",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "typescript": "^5.0.0"

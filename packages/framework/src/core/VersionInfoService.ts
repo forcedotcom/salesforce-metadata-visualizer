@@ -7,7 +7,6 @@
 
 import { IFileSystem, VersionInfo } from '@salesforce/metadata-core-sdk';
 import * as path from 'path';
-import { SfdxProjectConfigReader } from '../utils/SfdxProjectConfigReader';
 
 /**
  * Version Info Service
@@ -15,8 +14,21 @@ import { SfdxProjectConfigReader } from '../utils/SfdxProjectConfigReader';
  * Collects API version information from project-level configuration files
  * (package.xml and sfdx-project.json). Plugins can extract file-level
  * versions themselves if needed.
+ *
+ * Optimizations:
+ * - Caches project root lookups to avoid repeated directory walks
+ * - Caches version lookups to avoid re-reading files
+ * - Finds project root once and reuses it for both version sources
+ * - Parallelizes version collection when possible
  */
 export class VersionInfoService {
+  // Cache for project root lookups (filePath -> projectRoot)
+  private static projectRootCache: Map<string, string | undefined> = new Map();
+  // Cache for sfdx-project.json sourceApiVersion lookups (projectRoot -> version)
+  private static sourceApiVersionCache: Map<string, string | undefined> = new Map();
+  // Cache for package.xml version lookups (filePath -> version)
+  private static packageVersionCache: Map<string, string | undefined> = new Map();
+
   constructor(private fileSystem: IFileSystem) {}
 
   /**
@@ -26,86 +38,158 @@ export class VersionInfoService {
    * @returns Version information with package and project versions (if available)
    */
   async collectVersionInfo(filePath: string): Promise<VersionInfo> {
+    // Find project root once and reuse for both version sources
+    const projectRoot = await this.findProjectRoot(filePath);
+
+    // Collect both versions in parallel if project root exists
+    const [packageVersion, sourceApiVersion] = await Promise.all([
+      this.findPackageXmlVersion(filePath, projectRoot),
+      projectRoot ? this.readSourceApiVersion(projectRoot) : Promise.resolve(undefined),
+    ]);
+
     const versionInfo: VersionInfo = {};
-
-    // Collect package.xml version
-    const packageVersion = await this.findPackageXmlVersion(filePath);
-    versionInfo.packageVersion = packageVersion || undefined;
-
-    // Collect project sourceApiVersion
-    const sourceApiVersion = await this.getSourceApiVersion(filePath);
-    versionInfo.sourceApiVersion = sourceApiVersion || undefined;
+    if (packageVersion) {
+      versionInfo.packageVersion = packageVersion;
+    }
+    if (sourceApiVersion) {
+      versionInfo.sourceApiVersion = sourceApiVersion;
+    }
 
     return versionInfo;
   }
 
   /**
-   * Get sourceApiVersion from sfdx-project.json
+   * Find SFDX project root by walking up directory tree
+   * Results are cached to avoid repeated directory walks for the same file path.
+   *
+   * @param filePath - Path to a file within the project
+   * @returns Project root path or undefined if not found
    */
-  private async getSourceApiVersion(filePath: string): Promise<string | undefined> {
-    const projectRoot = await SfdxProjectConfigReader.findProjectRoot(filePath, this.fileSystem);
-    if (!projectRoot) {
+  private async findProjectRoot(filePath: string): Promise<string | undefined> {
+    // Check cache first
+    if (VersionInfoService.projectRootCache.has(filePath)) {
+      return VersionInfoService.projectRootCache.get(filePath);
+    }
+
+    let currentPath = path.dirname(filePath);
+    const root = path.parse(currentPath).root;
+
+    while (currentPath !== root) {
+      const sfdxProjectPath = path.join(currentPath, 'sfdx-project.json');
+      const exists = await this.fileSystem.exists(sfdxProjectPath);
+
+      if (exists) {
+        VersionInfoService.projectRootCache.set(filePath, currentPath);
+        return currentPath;
+      }
+
+      currentPath = path.dirname(currentPath);
+    }
+
+    // Cache undefined to avoid re-walking directories
+    VersionInfoService.projectRootCache.set(filePath, undefined);
+    return undefined;
+  }
+
+  /**
+   * Read sourceApiVersion from sfdx-project.json
+   *
+   * @param projectPath - Path to project root (directory containing sfdx-project.json)
+   * @returns sourceApiVersion string or undefined if not found/invalid
+   */
+  private async readSourceApiVersion(projectPath: string): Promise<string | undefined> {
+    // Check cache first (caches undefined values to avoid re-reading files without version)
+    if (VersionInfoService.sourceApiVersionCache.has(projectPath)) {
+      return VersionInfoService.sourceApiVersionCache.get(projectPath);
+    }
+
+    const sfdxProjectPath = path.join(projectPath, 'sfdx-project.json');
+    const result = await this.fileSystem.readFile(sfdxProjectPath);
+
+    if (!result.success || !result.data) {
+      // Cache undefined to avoid re-reading missing files
+      VersionInfoService.sourceApiVersionCache.set(projectPath, undefined);
       return undefined;
     }
-    return SfdxProjectConfigReader.readSourceApiVersion(projectRoot, this.fileSystem);
+
+    try {
+      const config = JSON.parse(result.data);
+      const sourceApiVersion = config.sourceApiVersion as string | undefined;
+      VersionInfoService.sourceApiVersionCache.set(projectPath, sourceApiVersion);
+      return sourceApiVersion;
+    } catch {
+      // Cache undefined for invalid JSON to avoid re-parsing
+      VersionInfoService.sourceApiVersionCache.set(projectPath, undefined);
+      return undefined;
+    }
   }
 
   /**
    * Find package.xml version
    * Checks common locations: manifest/package.xml, project root package.xml, and parent directories
+   *
+   * @param filePath - Path to the metadata file
+   * @param projectRoot - Project root path (if already known, avoids re-finding)
+   * @returns Package version string or undefined if not found
    */
-  private async findPackageXmlVersion(filePath: string): Promise<string | null> {
-    const projectRoot = await SfdxProjectConfigReader.findProjectRoot(filePath, this.fileSystem);
+  private async findPackageXmlVersion(
+    filePath: string,
+    projectRoot: string | undefined
+  ): Promise<string | undefined> {
+    // Check cache first
+    if (VersionInfoService.packageVersionCache.has(filePath)) {
+      return VersionInfoService.packageVersionCache.get(filePath);
+    }
+
     if (!projectRoot) {
-      return null;
+      VersionInfoService.packageVersionCache.set(filePath, undefined);
+      return undefined;
     }
 
-    // Check manifest/package.xml
-    const manifestPath = path.join(projectRoot, 'manifest', 'package.xml');
-    if (await this.fileSystem.exists(manifestPath)) {
-      const version = await this.readPackageVersion(manifestPath);
-      if (version) {
-        return version;
-      }
-    }
+    // Check common locations in order of likelihood
+    const commonLocations = [
+      path.join(projectRoot, 'manifest', 'package.xml'), // Most common location
+      path.join(projectRoot, 'package.xml'), // Project root
+    ];
 
-    // Check project root package.xml
-    const rootPath = path.join(projectRoot, 'package.xml');
-    if (await this.fileSystem.exists(rootPath)) {
-      const version = await this.readPackageVersion(rootPath);
-      if (version) {
-        return version;
-      }
-    }
-
-    // Check parent directories (walk up from file location)
+    // Also check parent directories from file location (may be closer to file)
     let currentPath = path.dirname(filePath);
     const root = path.parse(currentPath).root;
-
     while (currentPath !== root && currentPath !== projectRoot) {
-      const packageXmlPath = path.join(currentPath, 'package.xml');
-      if (await this.fileSystem.exists(packageXmlPath)) {
-        const version = await this.readPackageVersion(packageXmlPath);
-        if (version) {
-          return version;
-        }
-      }
+      commonLocations.push(path.join(currentPath, 'package.xml'));
       currentPath = path.dirname(currentPath);
     }
 
-    return null;
+    // Check common locations
+    for (const packageXmlPath of commonLocations) {
+      if (await this.fileSystem.exists(packageXmlPath)) {
+        const version = await this.readPackageVersion(packageXmlPath);
+        if (version) {
+          VersionInfoService.packageVersionCache.set(filePath, version);
+          return version;
+        }
+      }
+    }
+
+    // Cache undefined to avoid re-searching
+    VersionInfoService.packageVersionCache.set(filePath, undefined);
+    return undefined;
   }
 
   /**
    * Read and extract version from package.xml file
+   *
+   * @param packageXmlPath - Path to package.xml file
+   * @returns Version string or undefined if not found/invalid
    */
-  private async readPackageVersion(packageXmlPath: string): Promise<string | null> {
+  private async readPackageVersion(packageXmlPath: string): Promise<string | undefined> {
     const result = await this.fileSystem.readFile(packageXmlPath);
     if (!result.success || !result.data) {
-      return null;
+      return undefined;
     }
 
+    // Extract version using regex (more efficient than full XML parsing for this use case)
     const match = result.data.match(/<version>([\d.]+)<\/version>/);
-    return match ? match[1] : null;
+    return match ? match[1] : undefined;
   }
 }

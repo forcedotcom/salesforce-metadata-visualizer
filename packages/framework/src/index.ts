@@ -22,5 +22,4 @@ export type { RenderedContent } from './core/VisualizationEngine.js';
 export { HtmlVizGenerator } from './core/HtmlVizGenerator.js';
 export type { HtmlVizConfig } from './core/HtmlVizGenerator.js';
 
-// Export framework utilities
-export { SfdxProjectConfigReader } from './utils/SfdxProjectConfigReader.js';
+// Framework utilities are internal - no exports needed

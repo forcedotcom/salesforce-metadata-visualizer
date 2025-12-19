@@ -11,13 +11,12 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  HtmlVizGenerator,
   REACT_UI_DIR_NAME,
   ILogger,
-  VersionInfo,
 } from '@salesforce/metadata-core-sdk';
-import { PluginManager } from './PluginManager';
-import { VersionInfoService } from './VersionInfoService';
+import { PluginManager } from './PluginManager.js';
+import { VersionInfoService } from './VersionInfoService.js';
+import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 
 /**
  * Rendered content

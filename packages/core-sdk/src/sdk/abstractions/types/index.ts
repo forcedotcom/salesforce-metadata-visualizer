@@ -5,5 +5,5 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-export * from './FileMetadata';
-export * from './Result';
+export * from './FileMetadata.js';
+export * from './Result.js';

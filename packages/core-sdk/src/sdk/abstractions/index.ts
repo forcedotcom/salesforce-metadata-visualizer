@@ -14,10 +14,10 @@
  */
 
 // Core platform context
-export * from './core';
+export * from './core/index.js';
 
 // Platform service interfaces
-export * from './services';
+export * from './services/index.js';
 
 // Shared types
-export * from './types';
+export * from './types/index.js';

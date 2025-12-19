@@ -15,8 +15,12 @@
  */
 
 // Export core framework classes (platform-agnostic only)
-export { PluginManager } from './core/PluginManager';
-export { VisualizationEngine, VisualizationResult } from './core/VisualizationEngine';
+export { PluginManager } from './core/PluginManager.js';
+export { VisualizationEngine } from './core/VisualizationEngine.js';
+export type { VisualizationResult } from './core/VisualizationEngine.js';
+export type { RenderedContent } from './core/VisualizationEngine.js';
+export { HtmlVizGenerator } from './core/HtmlVizGenerator.js';
+export type { HtmlVizConfig } from './core/HtmlVizGenerator.js';
 
 // Export framework utilities
-export { SfdxProjectConfigReader } from './utils/SfdxProjectConfigReader';
+export { SfdxProjectConfigReader } from './utils/SfdxProjectConfigReader.js';

@@ -8,3 +8,4 @@
 export * from './MetadataPluginInfo';
 export * from './ValidationResult';
 export * from './PluginContext';
+export * from './VersionInfo';

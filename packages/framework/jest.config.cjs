@@ -37,6 +37,7 @@ module.exports = {
   coverageProvider: 'v8', // Use V8 coverage instead of Babel to avoid test-exclude issues
   moduleNameMapper: {
     '^vscode$': '<rootDir>/src/__mocks__/vscode.ts',
+    '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: {
     '^.+\\.ts$': [

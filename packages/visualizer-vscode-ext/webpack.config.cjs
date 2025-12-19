@@ -1,7 +1,15 @@
 const path = require('path');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const fs = require('fs');
-const { PLUGINS_DIST_DIR, PLUGINS_DIR } = require('@salesforce/metadata-core-sdk');
+
+// Import ESM SDK constants - using dynamic import in async function
+async function getSdkConstants() {
+  const sdk = await import('@salesforce/metadata-core-sdk');
+  return {
+    PLUGINS_DIST_DIR: sdk.PLUGINS_DIST_DIR,
+    PLUGINS_DIR: sdk.PLUGINS_DIR,
+  };
+}
 
 /**
  * Custom webpack plugin to clean the plugins directory before copying
@@ -69,8 +77,9 @@ function resolvePluginsPackagePath() {
  * @returns {string} Absolute path to plugins/dist/plugins directory
  * @throws {Error} If plugins dist directory cannot be found
  */
-function resolvePluginsDistPath() {
+async function resolvePluginsDistPath() {
   const pluginsPackagePath = resolvePluginsPackagePath();
+  const { PLUGINS_DIST_DIR, PLUGINS_DIR } = await getSdkConstants();
   const distPath = path.join(pluginsPackagePath, PLUGINS_DIST_DIR, PLUGINS_DIR);
 
   if (!fs.existsSync(distPath)) {
@@ -88,11 +97,14 @@ function resolvePluginsDistPath() {
   return distPath;
 }
 
-const pluginsDistPath = resolvePluginsDistPath();
-const distPath = path.resolve(__dirname, 'dist');
-const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
+// Make webpack config async to support ESM imports
+module.exports = async () => {
+  const { PLUGINS_DIST_DIR, PLUGINS_DIR } = await getSdkConstants();
+  const pluginsDistPath = await resolvePluginsDistPath();
+  const distPath = path.resolve(__dirname, 'dist');
+  const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
-module.exports = {
+  return {
   target: 'node',
   mode: 'none',
   entry: './src/extension.ts',
@@ -196,4 +208,5 @@ module.exports = {
     level: 'log',
   },
   ignoreWarnings: [/require\.extensions/],
+  };
 };

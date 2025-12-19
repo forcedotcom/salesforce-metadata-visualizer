@@ -6,6 +6,7 @@
  **/
 
 import { ValidationResult } from '../types/ValidationResult';
+import { VersionInfo } from '../types/VersionInfo';
 
 /**
  * Contract for parsing metadata files
@@ -18,9 +19,10 @@ export interface IMetadataParser<TData> {
    * Parse a single metadata file
    *
    * @param filePath - Path to the metadata file
+   * @param versionInfo - Version information resolved by framework
    * @returns Parsed data structure
    */
-  parse(filePath: string): Promise<TData>;
+  parse(filePath: string, versionInfo: VersionInfo): Promise<TData>;
 
   /**
    * Validate the parsed data

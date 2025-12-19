@@ -16,24 +16,26 @@
  */
 
 // SDK Contracts (minimal, visualization only)
-export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin';
-export { IMetadataParser } from './sdk/contracts/core/IMetadataParser';
-export { IVersionedParser } from './sdk/contracts/core/IVersionedParser';
+export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin.js';
+export { IMetadataParser } from './sdk/contracts/core/IMetadataParser.js';
 
 // Types
-export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo';
-export type { ValidationResult } from './sdk/contracts/types/ValidationResult';
-export type { PluginContext } from './sdk/contracts/types/PluginContext';
+export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo.js';
+export type { ValidationResult } from './sdk/contracts/types/ValidationResult.js';
+export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
 
 // Platform Abstractions
-export * from './sdk/abstractions';
+export * from './sdk/abstractions/index.js';
+export type { IPlatformContext } from './sdk/abstractions/core/IPlatformContext.js';
+export type { IFileSystem } from './sdk/abstractions/services/IFileSystem.js';
+export type { ILogger } from './sdk/abstractions/services/ILogger.js';
 
 // Utilities
-export { SalesforceXMLParser } from './sdk/utils/xmlParser';
-export { Logger } from './sdk/utils/logger';
+export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
+export { Logger } from './sdk/utils/logger.js';
+
+// Version Types
+export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';
 
 // Constants
-export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants';
-
-// React Support (optional - plugin teams can use for React apps)
-export * from './sdk/react';
+export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants.js';

@@ -11,15 +11,9 @@ import * as path from 'path';
 /**
  * Version Info Service
  *
- * Collects API version information from project-level configuration files
- * (package.xml and sfdx-project.json). Plugins can extract file-level
+ * Collects API version information from project level configuration files
+ * (package.xml and sfdx-project.json). Plugins can extract file level
  * versions themselves if needed.
- *
- * Optimizations:
- * - Caches project root lookups to avoid repeated directory walks
- * - Caches version lookups to avoid re-reading files
- * - Finds project root once and reuses it for both version sources
- * - Parallelizes version collection when possible
  */
 export class VersionInfoService {
   // Cache for project root lookups (filePath -> projectRoot)
@@ -86,7 +80,7 @@ export class VersionInfoService {
       currentPath = path.dirname(currentPath);
     }
 
-    // Cache undefined to avoid re-walking directories
+    // Cache undefined to avoid re walking directories
     VersionInfoService.projectRootCache.set(filePath, undefined);
     return undefined;
   }
@@ -107,7 +101,7 @@ export class VersionInfoService {
     const result = await this.fileSystem.readFile(sfdxProjectPath);
 
     if (!result.success || !result.data) {
-      // Cache undefined to avoid re-reading missing files
+      // Cache undefined to avoid re reading missing files
       VersionInfoService.sourceApiVersionCache.set(projectPath, undefined);
       return undefined;
     }

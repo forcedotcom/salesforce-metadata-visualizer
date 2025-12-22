@@ -5,17 +5,14 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-export { colorTokens, shadowTokens } from './tokens/colors';
-export { spacingTokens, borderRadiusTokens } from './tokens/spacing';
+export { colorTokens, shadowTokens } from './tokens/colors.js';
+export { spacingTokens, borderRadiusTokens } from './tokens/spacing.js';
 export {
   fontFamilyTokens,
   fontSizeTokens,
   fontWeightTokens,
   lineHeightTokens,
-} from './tokens/typography';
+} from './tokens/typography.js';
 
 // Runtime utilities for resolving design tokens to actual values
-export { getCSSVariableValue, getCSSVariableValues, resolveTokens, cssVar } from './utils';
-
-// CSS file should be imported in your main CSS or component files:
-// @import '../design-system/vscode-design-system.css';
+export { getCSSVariableValue, getCSSVariableValues, resolveTokens, cssVar } from './utils.js';

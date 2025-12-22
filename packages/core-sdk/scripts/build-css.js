@@ -16,8 +16,8 @@ const path = require('path');
  * Generates both minified and unminified versions with source maps
  */
 async function buildCSS() {
-  const sourceDir = path.resolve(__dirname, '../src/design-system');
-  const outputDir = path.resolve(__dirname, '../dist/design-system');
+  const sourceDir = path.resolve(__dirname, '../src/sdk/design-system');
+  const outputDir = path.resolve(__dirname, '../dist/sdk/design-system');
   const cssFile = path.join(sourceDir, 'vscode-design-system.css');
   const readmeFile = path.join(sourceDir, 'README.md');
 

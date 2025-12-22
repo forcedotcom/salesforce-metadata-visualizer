@@ -38,7 +38,7 @@ export { Logger } from './sdk/utils/logger.js';
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';
 
 // Constants
-export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants';
+export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants.js';
 
 // Design System
-export * from './design-system';
+export * from './sdk/design-system/index.js';

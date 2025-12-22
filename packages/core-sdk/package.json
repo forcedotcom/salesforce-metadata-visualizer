@@ -6,18 +6,36 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     },
     "./react": {
-      "types": "./dist/sdk/react/index.d.ts",
-      "default": "./dist/sdk/react/index.js"
+      "import": {
+        "types": "./dist/esm/sdk/react/index.d.ts",
+        "default": "./dist/esm/sdk/react/index.js"
+      },
+      "require": {
+        "types": "./dist/sdk/react/index.d.ts",
+        "default": "./dist/sdk/react/index.js"
+      }
     },
     "./design-system": {
-      "types": "./dist/design-system/index.d.ts",
-      "default": "./dist/design-system/index.js"
+      "import": {
+        "types": "./dist/esm/sdk/design-system/index.d.ts",
+        "default": "./dist/esm/sdk/design-system/index.js"
+      },
+      "require": {
+        "types": "./dist/sdk/design-system/index.d.ts",
+        "default": "./dist/sdk/design-system/index.js"
+      }
     },
-    "./design-system/styles": "./dist/design-system/vscode-design-system.css"
+    "./design-system/styles": "./dist/sdk/design-system/vscode-design-system.css"
   },
   "author": "salesforce",
   "license": "BSD-3-Clause",
@@ -26,9 +44,11 @@
     "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
   },
   "scripts": {
-    "build": "npm run clean && tsc && npm run build:css",
+    "build": "npm run clean && npm run build:cjs && npm run build:esm && npm run build:css",
+    "build:cjs": "tsc",
+    "build:esm": "tsc -p tsconfig.esm.json",
     "build:css": "node scripts/build-css.js",
-    "build:dev": "npm run clean && tsc && npm run build:css:dev",
+    "build:dev": "npm run clean && npm run build:cjs && npm run build:esm && npm run build:css:dev",
     "build:css:dev": "node scripts/build-css.js --dev",
     "clean": "rm -rf dist",
     "test": "echo \"No tests yet for core-sdk\" && exit 0",

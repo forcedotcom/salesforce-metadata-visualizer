@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design System Demo</title>
+  <link rel="stylesheet" href="vscode-design-system.css">
+  <style>
+    /* Demo specific styles */
+    .demo-section {
+      margin-bottom: var(--mv-spacing-2xl);
+      padding: var(--mv-spacing-lg);
+      border: 1px solid var(--mv-border-default);
+      border-radius: var(--mv-radius-lg);
+      background: var(--mv-bg-surface);
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--mv-spacing-md);
+      margin-top: var(--mv-spacing-md);
+    }
+
+    .color-swatch {
+      padding: var(--mv-spacing-md);
+      border-radius: var(--mv-radius-md);
+      text-align: center;
+      font-size: var(--mv-font-size-sm);
+      font-weight: var(--mv-font-weight-medium);
+    }
+
+    .theme-toggle {
+      position: fixed;
+      top: var(--mv-spacing-md);
+      right: var(--mv-spacing-md);
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <div class="theme-toggle">
+    <button class="mv-button mv-button-primary" onclick="toggleTheme()">
+      Toggle Theme
+    </button>
+  </div>
+
+  <div class="mv-container">
+    <header class="mv-header">
+      <h1 class="mv-header-title">
+        🎨 Design System Demo
+      </h1>
+    </header>
+
+    <!-- Color Palette -->
+    <section class="demo-section">
+      <h2 class="mv-text-xl mv-font-semibold mb-md">Color Palette</h2>
+      <div class="demo-grid">
+        <div class="color-swatch" style="background: var(--mv-bg-primary); color: var(--mv-text-primary); border: 1px solid var(--mv-border-default);">
+          Primary Background
+        </div>
+        <div class="color-swatch" style="background: var(--mv-bg-secondary); color: var(--mv-text-primary);">
+          Secondary Background
+        </div>
+        <div class="color-swatch" style="background: var(--mv-bg-elevated); color: var(--mv-text-primary);">
+          Elevated Background
+        </div>
+        <div class="color-swatch" style="background: var(--mv-accent-cyan); color: var(--mv-text-inverse);">
+          Accent Cyan
+        </div>
+        <div class="color-swatch" style="background: var(--mv-interactive-primary); color: var(--mv-text-inverse);">
+          Interactive Primary
+        </div>
+        <div class="color-swatch" style="background: var(--mv-status-success); color: var(--mv-text-inverse);">
+          Success
+        </div>
+        <div class="color-swatch" style="background: var(--mv-status-error); color: var(--mv-text-inverse);">
+          Error
+        </div>
+        <div class="color-swatch" style="background: var(--mv-status-warning); color: var(--mv-text-inverse);">
+          Warning
+        </div>
+      </div>
+    </section>
+
+    <!-- Typography -->
+    <section class="demo-section">
+      <h2 class="mv-text-xl mv-font-semibold mb-md">Typography</h2>
+      <div class="mv-text-3xl mv-font-bold mv-text-primary mb-sm">Heading XL</div>
+      <div class="mv-text-2xl mv-font-semibold mv-text-primary mb-sm">Heading Large</div>
+      <div class="mv-text-xl mv-font-medium mv-text-primary mb-sm">Heading Medium</div>
+      <div class="mv-text-base mv-text-primary mb-sm">Body text with primary color</div>
+      <div class="mv-text-sm mv-text-secondary mb-sm">Secondary text</div>
+      <div class="mv-text-xs mv-text-muted">Muted text</div>
+    </section>
+
+    <!-- Components -->
+    <section class="demo-section">
+      <h2 class="mv-text-xl mv-font-semibold mb-md">Components</h2>
+
+      <!-- Buttons -->
+      <div class="mb-lg">
+        <h3 class="mv-text-lg mv-font-medium mb-sm">Buttons</h3>
+        <div class="mv-flex mv-gap-md">
+          <button class="mv-button mv-button-primary">Primary</button>
+          <button class="mv-button mv-button-secondary">Secondary</button>
+          <button class="mv-button mv-button-outline">Outline</button>
+          <button class="mv-button mv-button-sm">Small</button>
+        </div>
+      </div>
+
+      <!-- Cards -->
+      <div class="mb-lg">
+        <h3 class="mv-text-lg mv-font-medium mb-sm">Cards</h3>
+        <div class="demo-grid">
+          <div class="mv-card">
+            <h4 class="mv-text-lg mv-font-semibold mv-text-primary mb-sm">Standard Card</h4>
+            <p class="mv-text-sm mv-text-secondary">This is a standard card component with default styling.</p>
+          </div>
+          <div class="mv-card mv-card-elevated">
+            <h4 class="mv-text-lg mv-font-semibold mv-text-primary mb-sm">Elevated Card</h4>
+            <p class="mv-text-sm mv-text-secondary">This is an elevated card with increased shadow.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Badges -->
+      <div class="mb-lg">
+        <h3 class="mv-text-lg mv-font-medium mb-sm">Badges</h3>
+        <div class="mv-flex mv-gap-sm">
+          <span class="mv-badge">Default</span>
+          <span class="mv-badge mv-badge-primary">Primary</span>
+          <span class="mv-badge mv-badge-success">Success</span>
+          <span class="mv-badge mv-badge-warning">Warning</span>
+          <span class="mv-badge mv-badge-error">Error</span>
+          <span class="mv-badge mv-badge-info">Info</span>
+        </div>
+      </div>
+
+      <!-- Form Elements -->
+      <div class="mb-lg">
+        <h3 class="mv-text-lg mv-font-medium mb-sm">Form Elements</h3>
+        <input type="text" class="mv-input" placeholder="Enter text here..." />
+      </div>
+
+      <!-- Status Dots -->
+      <div class="mb-lg">
+        <h3 class="mv-text-lg mv-font-medium mb-sm">Status Indicators</h3>
+        <div class="mv-flex mv-gap-md mv-items-center">
+          <div class="mv-flex mv-items-center mv-gap-xs">
+            <span class="mv-status-dot mv-status-dot-success"></span>
+            <span class="mv-text-sm">Success</span>
+          </div>
+          <div class="mv-flex mv-items-center mv-gap-xs">
+            <span class="mv-status-dot mv-status-dot-warning"></span>
+            <span class="mv-text-sm">Warning</span>
+          </div>
+          <div class="mv-flex mv-items-center mv-gap-xs">
+            <span class="mv-status-dot mv-status-dot-error"></span>
+            <span class="mv-text-sm">Error</span>
+          </div>
+          <div class="mv-flex mv-items-center mv-gap-xs">
+            <span class="mv-status-dot mv-status-dot-info"></span>
+            <span class="mv-text-sm">Info</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VSCode Integration -->
+    <section class="demo-section">
+      <h2 class="mv-text-xl mv-font-semibold mb-md">VSCode Integration</h2>
+      <p class="mv-text-base mv-text-secondary mb-md">
+        This design system automatically adapts to VSCode's active theme. Colors update in real-time when the theme changes.
+      </p>
+
+      <div class="mv-card mv-card-elevated">
+        <h4 class="mv-text-lg mv-font-semibold mv-text-primary mb-sm">Current Theme Values</h4>
+        <div class="mv-text-sm mv-font-family-mono">
+          <div>Background: <span style="color: var(--mv-accent-cyan);">var(--mv-bg-primary)</span></div>
+          <div>Text: <span style="color: var(--mv-accent-cyan);">var(--mv-text-primary)</span></div>
+          <div>Border: <span style="color: var(--mv-accent-cyan);">var(--mv-border-default)</span></div>
+          <div>Accent: <span style="color: var(--mv-accent-cyan);">var(--mv-accent-cyan)</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Simple theme simulation for demo purposes
+    let isDark = true;
+
+    function toggleTheme() {
+      const root = document.documentElement;
+
+      if (isDark) {
+        // Light theme simulation
+        root.style.setProperty('--vscode-editor-background', '#ffffff');
+        root.style.setProperty('--vscode-editor-foreground', '#000000');
+        root.style.setProperty('--vscode-panel-border', '#e0e0e0');
+        root.style.setProperty('--vscode-sideBar-background', '#f5f5f5');
+        root.style.setProperty('--vscode-dropdown-background', '#ffffff');
+        root.style.setProperty('--vscode-input-background', '#ffffff');
+        root.style.setProperty('--vscode-button-background', '#0066cc');
+        root.style.setProperty('--vscode-textLink-foreground', '#0066cc');
+        root.style.setProperty('--vscode-terminal-ansiCyan', '#0099cc');
+        isDark = false;
+      } else {
+        // Dark theme (reset to defaults)
+        root.style.removeProperty('--vscode-editor-background');
+        root.style.removeProperty('--vscode-editor-foreground');
+        root.style.removeProperty('--vscode-panel-border');
+        root.style.removeProperty('--vscode-sideBar-background');
+        root.style.removeProperty('--vscode-dropdown-background');
+        root.style.removeProperty('--vscode-input-background');
+        root.style.removeProperty('--vscode-button-background');
+        root.style.removeProperty('--vscode-textLink-foreground');
+        root.style.removeProperty('--vscode-terminal-ansiCyan');
+        isDark = true;
+      }
+    }
+  </script>
+</body>
+</html>

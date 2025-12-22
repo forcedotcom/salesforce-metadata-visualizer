@@ -39,3 +39,6 @@ export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';
 
 // Constants
 export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constants.js';
+
+// Design System
+export * from './sdk/design-system/index.js';

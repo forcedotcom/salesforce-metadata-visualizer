@@ -68,17 +68,15 @@ The default mode shows your **text editor on the left** and **visualization on t
 - **Color-Coded Display**: Elements styled with meaningful colors for better comprehension
 - **Detailed Panels**: View comprehensive information in side panels when clicking elements
 
-### Easy Mode (Full-Screen)
+### Full-Screen Visualization
 
-Switch to full-screen custom editors:
+To maximize the visualization panel:
 
-1. Open Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`)
-2. Run: **"Salesforce: Switch to Easy Mode"**
-3. Open metadata files to see full-screen visualizations
+1. Open a visualization using the **Show Visualizer** command or button
+2. Click the **Full Screen Visualization** icon in the editor toolbar, or
+3. Run the **Full Screen Visualization** command from the Command Palette
 
-Switch back:
-
-- Run: **"Salesforce: Switch to Pro Mode"**
+This toggles the visualization panel to full-screen mode. Click again to restore the split view.
 
 ## ⚙️ Configuration
 
@@ -110,15 +108,11 @@ You can also configure per-workspace:
 
 Access via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
 
-| Command                                   | Description                                  |
-| ----------------------------------------- | -------------------------------------------- |
-| `Salesforce: Show Metadata Visualizer`    | Manually open visualization for current file |
-| `Salesforce: Refresh Metadata Visualizer` | Refresh the current visualization            |
-| `Salesforce: List Visualizer Plugins`     | Show all available visualizer plugins        |
-| `Salesforce: Switch to Easy Mode`         | Enable full-screen custom editors            |
-| `Salesforce: Switch to Pro Mode`          | Enable text + side panel mode                |
-| `Salesforce: Reload Visualizer Plugins`   | Reload all plugins (development)             |
-| `Salesforce: Open as Text Editor`         | Open metadata file in text editor            |
+| Command                     | Description                                          |
+| --------------------------- | ---------------------------------------------------- |
+| `Show Visualizer`           | Open visualization for the current or selected file  |
+| `Full Screen Visualization` | Toggle full-screen mode for the active visualization |
+| `List Visualizer Plugins`   | Show all available visualizer plugins                |
 
 ## 🔌 Supported Metadata Types
 
@@ -132,7 +126,7 @@ The extension automatically displays visualizations for **all registered Salesfo
 
 - Data Models, Business Logic, Page Layouts, Security Configurations, and more
 
-Run the command **"Salesforce: List Visualizer Plugins"** to see all available visualizers.
+Run the command **"List Visualizer Plugins"** to see all available visualizers.
 
 ## 🎨 Visualization Capabilities
 
@@ -192,16 +186,46 @@ visualizer-vscode-ext/
 ├── src/
 │   ├── extension.ts              # Extension entry point
 │   ├── activation/               # Initialization logic
-│   ├── adapters/                 # VS Code adapters
-│   ├── core/                     # Core functionality
-│   │   ├── GenericEditorProvider.ts
-│   │   ├── PreviewManager.ts
-│   │   └── WebviewHost.ts
+│   │   ├── initializeFramework.ts    # Framework initialization
+│   │   ├── registerCommands.ts      # Command registration
+│   │   └── registerListeners.ts     # Event listener registration
+│   ├── adapters/                 # VS Code platform adapters
+│   │   ├── VisualizerPlatformContext.ts  # Implements IPlatformContext
+│   │   ├── VisualizerFileSystem.ts       # Implements IFileSystem
+│   │   └── VisualizerLogger.ts          # Implements ILogger
+│   ├── visualization/            # VS Code-specific visualization logic
+│   │   ├── VSCodeVisualizationEngine.ts  # Extends VisualizationEngine
+│   │   ├── VisualizationModeResolver.ts  # Mode resolution
+│   │   ├── webview/                      # Webview management
+│   │   └── modes/                         # Visualization modes
+│   ├── utils/                    # Utility functions
 │   └── types/                    # TypeScript types
-├── dist/                         # Webpack output
+├── dist/                         # Webpack output (includes bundled plugins)
 ├── webpack.config.js             # Webpack configuration
 └── package.json                  # Extension manifest
 ```
+
+### Platform Adapters
+
+The extension implements platform abstractions from `@salesforce/metadata-core-sdk`:
+
+- **`VisualizerPlatformContext`** - Implements `IPlatformContext`
+  - Provides VS Code file system, logger, and React builds path
+- **`VisualizerFileSystem`** - Implements `IFileSystem`
+  - Wraps VS Code workspace file operations
+- **`VisualizerLogger`** - Implements `ILogger`
+  - Uses VS Code OutputChannel for logging
+
+### Dependencies
+
+The extension has direct dependencies on:
+
+- **`@salesforce/metadata-visualizer-core`** (framework) - Core visualization engine
+  - Provides `PluginManager` and `VisualizationEngine`
+- **`@salesforce/metadata-core-sdk`** (direct) - Platform abstractions and types
+  - Used to implement platform adapters (`IPlatformContext`, `IFileSystem`, `ILogger`)
+  - Provides type definitions (`IVisualizationPlugin`, `MetadataPluginInfo`, etc.)
+  - Framework also depends on SDK (transitive), but npm deduplicates automatically
 
 ## 🐛 Troubleshooting
 
@@ -222,7 +246,7 @@ visualizer-vscode-ext/
 
 - Verify file pattern: File must end with `-meta.xml`
 - Check file content: Must be valid XML
-- Run command manually: "Salesforce: Show Metadata Visualizer"
+- Run command manually: "Show Visualizer"
 - Check console for errors: `Help` → `Toggle Developer Tools`
 
 ### Performance Issues
@@ -253,7 +277,7 @@ visualizer-vscode-ext/
 - Run "List Visualizer Plugins" command
 - Verify plugin installation
 - Check `enabledPlugins` setting
-- Reload plugins: "Reload Visualizer Plugins"
+- Reload VS Code window: `Cmd+Shift+P` → "Developer: Reload Window"
 
 ---
 

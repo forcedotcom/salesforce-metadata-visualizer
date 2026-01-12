@@ -11,11 +11,12 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   ValidationResult,
-  HtmlVizGenerator,
   REACT_UI_DIR_NAME,
   ILogger,
 } from '@salesforce/metadata-core-sdk';
-import { PluginManager } from './PluginManager';
+import { PluginManager } from './PluginManager.js';
+import { VersionInfoService } from './VersionInfoService.js';
+import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 
 /**
  * Rendered content
@@ -51,11 +52,16 @@ export class VisualizationEngine {
   private context: IPlatformContext;
   protected pluginManager: PluginManager;
   private logger: ILogger;
+  private versionInfoService: VersionInfoService;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
     this.pluginManager = pluginManager;
     this.logger = this.context.logger.createChild('VisualizationEngine');
+
+    // Initialize version info service
+    this.versionInfoService = new VersionInfoService(context.fileSystem);
+
     this.logger.info('VisualizationEngine initialized');
   }
 
@@ -85,11 +91,15 @@ export class VisualizationEngine {
     this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
 
     try {
-      // 2. Parse the metadata file
-      this.logger.debug('Parsing metadata...');
-      const data = await plugin.parser.parse(filePath);
+      // 2. Collect version information from project configuration
+      this.logger.debug('Collecting version information...');
+      const versionInfo = await this.versionInfoService.collectVersionInfo(filePath);
 
-      // 3. Validate if validator is provided
+      // 3. Parse the metadata file (version info always provided)
+      this.logger.debug('Parsing metadata...');
+      const data = await plugin.parser.parse(filePath, versionInfo);
+
+      // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
         this.logger.debug('Validating parsed data...');
@@ -103,7 +113,7 @@ export class VisualizationEngine {
         }
       }
 
-      // 4. Render visualization
+      // 5. Render visualization
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(
         plugin as unknown as IVisualizationPlugin<T>,

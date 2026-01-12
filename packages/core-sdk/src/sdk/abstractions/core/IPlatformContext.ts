@@ -5,8 +5,8 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { IFileSystem } from '../services/IFileSystem';
-import { ILogger } from '../services/ILogger';
+import { IFileSystem } from '../services/IFileSystem.js';
+import { ILogger } from '../services/ILogger.js';
 
 /**
  * Platform context provides all platform specific services

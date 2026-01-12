@@ -6,9 +6,14 @@ Core SDK with shared contracts and platform abstractions for visualization plugi
 
 This package provides the foundational contracts used by visualization plugins. It contains:
 
-- ✅ Plugin contracts (visualization only)
-- ✅ Shared types for plugin contracts
-- ✅ Common utilities (XML parsing, logging)
+- ✅ Plugin contracts (`IVisualizationPlugin`, `IMetadataParser`)
+- ✅ Platform abstractions (`IPlatformContext`, `IFileSystem`, `ILogger`)
+- ✅ Shared types (`MetadataPluginInfo`, `ValidationResult`, `PluginContext`)
+- ✅ React utilities (`HtmlVizGenerator` for React-based visualizations)
+- ✅ Common utilities (`SalesforceXMLParser`, `Logger`)
+- ✅ Constants (`PLUGINS_DIR`, `PLUGINS_DIST_DIR`, `REACT_UI_DIR_NAME`)
+
+**Note**: Rendering is handled automatically by the framework. Instead, the framework auto-detects React builds by checking for `ui/` directory in plugin builds.
 
 ## Installation
 
@@ -23,34 +28,81 @@ npm install @salesforce/metadata-core-sdk
 ```typescript
 import {
   IVisualizationPlugin,
+  MetadataPluginInfo,
   IMetadataParser,
-  IMetadataRenderer,
+  IPlatformContext,
 } from '@salesforce/metadata-core-sdk';
 
 export class MyVisualizer implements IVisualizationPlugin<MyData> {
-  readonly metadata = {
-    id: 'my.visualizer',
+  // 1. Cache metadata for efficiency (return same instance)
+  private readonly pluginMetadata: MetadataPluginInfo = {
+    id: 'myplugin', // Must match folder name!
     name: 'My Visualizer',
+    description: 'Visualizes my metadata type',
     author: 'My Team',
-    filePatterns: ['**/*.my-meta.xml'],
+    filePatterns: ['.my-meta.xml'],
   };
 
-  parser: IMetadataParser<MyData>;
-  readonly renderer: IMetadataRenderer<MyData>;
+  // 2. Required: Parser instance
+  readonly parser: IMetadataParser<MyData>;
 
+  constructor() {
+    this.parser = new MyParser();
+  }
+
+  // 3. Required: Return metadata (mandatory hook)
+  getMetadataPluginInfo(): MetadataPluginInfo {
+    return this.pluginMetadata; // Return cached instance
+  }
+
+  // 4. Required: Check if plugin can handle file
   canHandle(filePath: string): boolean {
     return filePath.endsWith('.my-meta.xml');
   }
 
+  // 5. Required: Initialize with platform context
   async initialize(context: IPlatformContext): Promise<void> {
-    // Initialize parser and renderer
+    // Initialize parser, logger, etc.
+  }
+
+  // 6. Optional: Cleanup resources
+  dispose?(): void {
+    // Cleanup
   }
 }
 ```
 
 ### Platform Abstractions
 
-Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`) are provided by the framework package (`@salesforce/metadata-visualizer-core`), not the core-sdk. Plugins receive these at runtime through the `initialize()` method.
+Platform abstractions are provided by **core-sdk** (not framework). Plugins receive these at runtime through the `initialize()` method:
+
+```typescript
+import { IPlatformContext, IFileSystem, ILogger } from '@salesforce/metadata-core-sdk';
+
+interface IPlatformContext {
+  readonly fileSystem: IFileSystem; // Platform-agnostic file operations
+  readonly logger: ILogger; // Platform-agnostic logging
+  readonly reactBuildsBasePath: string; // Base path for React builds
+}
+```
+
+Platforms (like VS Code extension) implement these interfaces to provide platform-specific functionality.
+
+### React Utilities
+
+For plugins building React UIs, use `HtmlVizGenerator`:
+
+```typescript
+import { HtmlVizGenerator } from '@salesforce/metadata-core-sdk/react';
+
+// Generate HTML from React build output
+const html = HtmlVizGenerator.generate({
+  buildDir: '/path/to/react/build',
+  pluginId: 'myplugin',
+  data: parsedMetadata,
+  filePath: '/path/to/file.xml',
+});
+```
 
 ## API
 
@@ -58,20 +110,54 @@ Platform abstractions (`IPlatformContext`, `ILogger`, `IFileSystem`) are provide
 
 - `IVisualizationPlugin<TData>` - Main plugin interface
 - `IMetadataParser<TData>` - Parser contract
-- `IMetadataRenderer<TData>` - Renderer contract (hybrid approach)
-- `IVersionedParser<TData>` - Optional versioned parser interface
 
 ### Types
 
-- `MetadataPluginInfo` - Plugin metadata structure
+- `MetadataPluginInfo` - Plugin metadata structure (id, name, author, filePatterns)
 - `PluginContext` - Context passed to renderers
 - `ValidationResult` - Validation result structure
-- `VisualizerAction` - Visualizer action configuration
+- `FileMetadata` - File metadata structure
+- `Result<T>` - Result type for operations
+
+### Platform Abstractions
+
+- `IPlatformContext` - Core platform context interface
+- `IFileSystem` - Platform-agnostic file operations
+- `ILogger` - Platform-agnostic logging interface
 
 ### Utilities
 
 - `SalesforceXMLParser` - Utility class for parsing Salesforce XML files with sensible defaults
 - `Logger` - Simple console-based logger utility (plugins can also use platform logger from `IPlatformContext`)
+- `HtmlVizGenerator` - Generate HTML from React build output (exported from `@salesforce/metadata-core-sdk/react`)
+
+### Constants
+
+- `PLUGINS_DIR` - Directory name for plugins (`'plugins'`)
+- `PLUGINS_DIST_DIR` - Build output directory name (`'dist'`)
+- `REACT_UI_DIR_NAME` - React UI directory name (`'ui'`)
+
+## Package Exports
+
+```typescript
+// Main exports
+import {
+  IVisualizationPlugin,
+  IMetadataParser,
+  MetadataPluginInfo,
+  IPlatformContext,
+  IFileSystem,
+  ILogger,
+  SalesforceXMLParser,
+  Logger,
+  PLUGINS_DIR,
+  PLUGINS_DIST_DIR,
+  REACT_UI_DIR_NAME,
+} from '@salesforce/metadata-core-sdk';
+
+// React utilities (separate export)
+import { HtmlVizGenerator } from '@salesforce/metadata-core-sdk/react';
+```
 
 ## License
 

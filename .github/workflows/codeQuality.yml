@@ -18,13 +18,31 @@ jobs:
     
     steps:
       # -----------------------------------------------------------------------
+      # Debug: Check token availability
+      # -----------------------------------------------------------------------
+      - name: Debug - Check IDEE_GH_TOKEN availability
+        run: |
+          if [ -z "${{ secrets.IDEE_GH_TOKEN }}" ]; then
+            echo "❌ ERROR: IDEE_GH_TOKEN is empty or not accessible"
+            echo "Repository: ${{ github.repository }}"
+            echo "Event: ${{ github.event_name }}"
+            echo "PR from fork: ${{ github.event.pull_request.head.repo.full_name != github.repository }}"
+            exit 1
+          else
+            echo "✅ IDEE_GH_TOKEN is accessible"
+            echo "Token length: ${#TOKEN}"
+          fi
+        env:
+          TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+
+      # -----------------------------------------------------------------------
       # Checkout repositories
       # -----------------------------------------------------------------------
       - name: Checkout visualizer repository
         uses: actions/checkout@v4
         with:
           path: salesforce-metadata-visualizer
-      
+
       - name: Checkout plugins repository
         uses: actions/checkout@v4
         with:

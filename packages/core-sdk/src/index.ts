@@ -42,3 +42,6 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 
 // Design System
 export * from './sdk/design-system/index.js';
+
+// E2E Testing SDK
+export * from './sdk/e2e-testing/index.js';

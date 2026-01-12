@@ -47,12 +47,14 @@ coverage
 .jest
 test-results
 .cache
+test-resources
 
 # Temporary files
 *.tmp
 *.temp
 .tmp
 .temp
+tmp
 
 # Environment files
 .env

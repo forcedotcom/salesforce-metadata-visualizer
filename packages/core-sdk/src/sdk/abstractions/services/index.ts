@@ -7,3 +7,4 @@
 
 export * from './IFileSystem.js';
 export * from './ILogger.js';
+export * from './ITelemetry.js';

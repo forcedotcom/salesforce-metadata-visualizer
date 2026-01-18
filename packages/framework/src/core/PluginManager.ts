@@ -44,6 +44,8 @@ export class PluginManager {
    */
   async loadPlugins(): Promise<number> {
     const logger = this.context.logger.createChild('PluginManager');
+    const telemetry = this.context.telemetry.createChild({ component: 'PluginManager' });
+    const loadStart = Date.now();
 
     try {
       logger.info('Loading plugins...');
@@ -64,6 +66,7 @@ export class PluginManager {
 
       // Register visualizer plugins
       for (const plugin of visualizerPlugins) {
+        const pluginStart = Date.now();
         try {
           // Framework calls getMetadataPluginInfo() hook to get plugin metadata
           const pluginMetadata = plugin.getMetadataPluginInfo();
@@ -98,6 +101,16 @@ export class PluginManager {
           logger.success(
             `✅ Loaded visualizer: ${(plugin as any).metadata.name} (${(plugin as any).metadata.id})`
           );
+
+          telemetry.sendEvent(
+            'plugin.loaded',
+            {
+              pluginId: String((plugin as any).metadata.id ?? 'unknown'),
+              pluginName: String((plugin as any).metadata.name ?? 'unknown'),
+              pluginType: 'visualizer',
+            },
+            { loadTimeMs: Date.now() - pluginStart }
+          );
         } catch (error) {
           const pluginId =
             (plugin as any)?.metadata?.id ||
@@ -106,6 +119,16 @@ export class PluginManager {
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg });
+
+          telemetry.sendEvent('plugin.error', {
+            pluginId: String(pluginId),
+            errorPhase: 'load',
+            errorType: error instanceof Error ? error.name : typeof error,
+          });
+          telemetry.sendException('plugin.error', error, {
+            pluginId: String(pluginId),
+            errorPhase: 'load',
+          });
         }
       }
 
@@ -120,12 +143,23 @@ export class PluginManager {
         `✅ Successfully loaded ${loadedVisualizers} visualizer plugin(s) (${loadedVisualizers}/${totalPlugins} total)`
       );
 
+      telemetry.sendEvent(
+        'plugins.loaded.summary',
+        { pluginCount: String(loadedVisualizers), errorCount: String(errors.length) },
+        { totalLoadTimeMs: Date.now() - loadStart }
+      );
+
       return loadedVisualizers;
     } catch (error) {
       this.context.logger.error(
         'Fatal error loading plugins:',
         error instanceof Error ? error : new Error(String(error))
       );
+      telemetry.sendEvent('plugins.loaded.summary', {
+        pluginCount: '0',
+        errorCount: '1',
+      });
+      telemetry.sendException('plugins.load_fatal', error, { errorPhase: 'loadPlugins' });
       throw error;
     }
   }

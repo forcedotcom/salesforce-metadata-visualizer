@@ -1,0 +1,96 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+import { extensions, type ExtensionContext } from 'vscode';
+
+type TelemetryProperties = Record<string, string>;
+type TelemetryMeasurements = Record<string, number>;
+
+/**
+ * Minimal shape of the Core extension telemetry service we rely on.
+ */
+export type CoreTelemetryService = {
+  initializeService: (context: ExtensionContext) => Promise<void>;
+  sendCommandEvent: (
+    commandName?: string,
+    hrstart?: unknown,
+    properties?: TelemetryProperties,
+    measurements?: TelemetryMeasurements
+  ) => void;
+  sendException: (exceptionName: string, exceptionMessage: string) => void;
+  isTelemetryExtensionConfigurationEnabled: () => boolean;
+};
+
+type CoreExtensionApi = {
+  services?: {
+    TelemetryService?: {
+      getInstance: (extensionName?: string) => CoreTelemetryService;
+    };
+  };
+};
+
+/**
+ * Core Extension Service
+ *
+ * Manages integration with the Salesforce Core Extension (salesforcedx-vscode-core).
+ * Provides access to shared services like TelemetryService.
+ */
+export class CoreExtensionService {
+  private static readonly CORE_EXTENSION_ID = 'salesforce.salesforcedx-vscode-core';
+
+  private static telemetryService: CoreTelemetryService | undefined;
+  private static initialized = false;
+
+  /**
+   * Load and initialize Core Extension dependencies (best-effort).
+   *
+   * Must be called during activation before using getTelemetryService().
+   */
+  public static async loadDependencies(context: ExtensionContext): Promise<void> {
+    if (this.initialized) {
+      return;
+    }
+
+    const coreExtension = extensions.getExtension<CoreExtensionApi>(this.CORE_EXTENSION_ID);
+    if (!coreExtension) {
+      throw new Error(
+        `Core Extension '${this.CORE_EXTENSION_ID}' not found. Make sure it's listed in extensionDependencies.`
+      );
+    }
+
+    if (!coreExtension.isActive) {
+      await coreExtension.activate();
+    }
+
+    const coreApi = coreExtension.exports;
+    const telemetryFactory = coreApi?.services?.TelemetryService;
+    if (!telemetryFactory?.getInstance) {
+      throw new Error(
+        `Core Extension API is missing services.TelemetryService.getInstance(). Core Extension may be outdated or incompatible.`
+      );
+    }
+
+    const extensionName = context.extension.packageJSON?.name as string | undefined;
+    this.telemetryService = telemetryFactory.getInstance(extensionName);
+    await this.telemetryService.initializeService(context);
+
+    this.initialized = true;
+  }
+
+  public static getTelemetryService(): CoreTelemetryService {
+    if (!this.initialized || !this.telemetryService) {
+      throw new Error(
+        'CoreExtensionService not initialized. Call loadDependencies() during activation.'
+      );
+    }
+    return this.telemetryService;
+  }
+
+  public static isInitialized(): boolean {
+    return this.initialized;
+  }
+}

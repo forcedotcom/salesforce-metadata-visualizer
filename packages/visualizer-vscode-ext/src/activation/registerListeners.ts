@@ -6,6 +6,8 @@
  **/
 
 import * as vscode from 'vscode';
+import * as path from 'path';
+import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { WebviewHost } from '../visualization/webview/WebviewHost';
 
@@ -22,7 +24,8 @@ let lastProcessedFile: string | undefined;
  */
 export function registerListeners(
   context: vscode.ExtensionContext,
-  engine: VSCodeVisualizationEngine
+  engine: VSCodeVisualizationEngine,
+  telemetry?: ITelemetry
 ): void {
   /**
    * Check if autoLoadVisualization is enabled
@@ -77,7 +80,35 @@ export function registerListeners(
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
-          await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+          const start = Date.now();
+          try {
+            await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+            telemetry?.sendEvent(
+              'command.executed',
+              {
+                commandId: 'sf.metadata.viz.autoload',
+                status: 'success',
+                trigger: 'onDidChangeActiveTextEditor',
+                fileExtension: path.extname(filePath) || 'unknown',
+              },
+              { executionTimeMs: Date.now() - start }
+            );
+          } catch (error) {
+            telemetry?.sendEvent(
+              'command.error',
+              {
+                commandId: 'sf.metadata.viz.autoload',
+                status: 'error',
+                trigger: 'onDidChangeActiveTextEditor',
+                fileExtension: path.extname(filePath) || 'unknown',
+              },
+              { executionTimeMs: Date.now() - start }
+            );
+            telemetry?.sendException('command.error', error, {
+              commandId: 'sf.metadata.viz.autoload',
+              trigger: 'onDidChangeActiveTextEditor',
+            });
+          }
         }, 50);
       } else {
         lastProcessedFile = undefined;

@@ -7,7 +7,13 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { IPlatformContext, PLUGINS_DIR, PLUGINS_DIST_DIR } from '@salesforce/metadata-core-sdk';
+import {
+  IPlatformContext,
+  ITelemetry,
+  NoOpTelemetry,
+  PLUGINS_DIR,
+  PLUGINS_DIST_DIR,
+} from '@salesforce/metadata-core-sdk';
 import { VisualizerFileSystem } from './VisualizerFileSystem';
 import { VisualizerLogger } from './VisualizerLogger';
 
@@ -17,6 +23,7 @@ import { VisualizerLogger } from './VisualizerLogger';
 export interface VisualizerPlatformContextOptions {
   debug?: boolean;
   extensionUri: vscode.Uri;
+  telemetry?: ITelemetry;
 }
 
 /**
@@ -28,14 +35,16 @@ export interface VisualizerPlatformContextOptions {
 export class VisualizerPlatformContext implements IPlatformContext {
   public readonly fileSystem: VisualizerFileSystem;
   public readonly logger: VisualizerLogger;
+  public readonly telemetry: ITelemetry;
   public readonly reactBuildsBasePath: string;
 
   constructor(options: VisualizerPlatformContextOptions) {
-    const { debug = false, extensionUri } = options;
+    const { debug = false, extensionUri, telemetry } = options;
 
     // Initialize platform specific implementations
     this.fileSystem = new VisualizerFileSystem();
     this.logger = new VisualizerLogger(debug);
+    this.telemetry = telemetry ?? new NoOpTelemetry();
 
     // React builds base path follows the structure from build-react-apps.mjs:
     // Build script outputs to: {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/

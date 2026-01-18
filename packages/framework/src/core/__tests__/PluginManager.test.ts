@@ -79,10 +79,20 @@ describe('PluginManager', () => {
       normalizePath: jest.fn((p: string) => p),
     };
 
+    // Create mock telemetry
+    const mockTelemetry = {
+      sendEvent: jest.fn(),
+      sendException: jest.fn(),
+      createChild: jest.fn().mockReturnThis(),
+      isTelemetryEnabled: jest.fn().mockReturnValue(true),
+      dispose: jest.fn().mockResolvedValue(undefined),
+    };
+
     // Create mock platform context
     mockContext = {
       fileSystem: mockFileSystem,
       logger: mockLogger,
+      telemetry: mockTelemetry,
       reactBuildsBasePath: '/test/react-builds',
     } as any;
 

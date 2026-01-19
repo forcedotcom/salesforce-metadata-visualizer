@@ -83,29 +83,29 @@ export class VisualizationEngine {
 
     // Use span for the entire visualization operation
     const span = telemetry.startSpan('visualization', { fileExtension });
-
-    this.logger.info(`Visualizing: ${filePath}`);
-
-    // 1. Find plugin
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-    if (!plugin) {
-      this.logger.warn(`No visualizer plugin found to handle: ${filePath}`);
-      span.setAttribute('errorPhase', 'pluginDiscovery');
-      span.recordError(new Error('No plugin found'));
-      span.end();
-      throw new Error(`No visualizer plugin available for file: ${filePath}`);
-    }
-
-    const metadata = (plugin as any).metadata;
-    const pluginId = String(metadata?.id ?? 'unknown');
-    const pluginName = String(metadata?.name ?? 'unknown');
-
-    span.setAttribute('pluginId', pluginId);
-    span.setAttribute('pluginName', pluginName);
-
-    this.logger.info(`Using plugin: ${pluginName} (${pluginId})`);
+    let pluginId = 'unknown';
 
     try {
+      this.logger.info(`Visualizing: ${filePath}`);
+
+      // 1. Find plugin
+      const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+      if (!plugin) {
+        this.logger.warn(`No visualizer plugin found to handle: ${filePath}`);
+        span.setAttribute('errorPhase', 'pluginDiscovery');
+        span.recordError(new Error('No plugin found'));
+        throw new Error(`No visualizer plugin available for file: ${filePath}`);
+      }
+
+      const metadata = (plugin as any).metadata;
+      pluginId = String(metadata?.id ?? 'unknown');
+      const pluginName = String(metadata?.name ?? 'unknown');
+
+      span.setAttribute('pluginId', pluginId);
+      span.setAttribute('pluginName', pluginName);
+
+      this.logger.info(`Using plugin: ${pluginName} (${pluginId})`);
+
       // 2. Collect version information from project configuration
       this.logger.debug('Collecting version information...');
       const versionInfo = await this.versionInfoService.collectVersionInfo(filePath);
@@ -130,7 +130,6 @@ export class VisualizationEngine {
           this.logger.error('Validation errors found:', validation.errors);
           span.setAttribute('hasValidationErrors', 'true');
           span.recordError(new Error(`Validation failed: ${validation.errors.join(', ')}`));
-          span.end();
           throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
         }
         if (validation.warnings && validation.warnings.length > 0) {
@@ -148,9 +147,7 @@ export class VisualizationEngine {
       );
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
-
       span.setAttribute('hasValidationErrors', 'false');
-      span.end();
 
       // 6. Return complete result
       return {
@@ -163,8 +160,7 @@ export class VisualizationEngine {
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);
       span.setAttribute('errorPhase', 'visualize');
-      span.recordError(error as Error);
-      span.end();
+      span.recordError(error instanceof Error ? error : new Error(String(error)));
 
       // Also send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {
@@ -173,6 +169,8 @@ export class VisualizationEngine {
       });
 
       throw error;
+    } finally {
+      span.end();
     }
   }
 

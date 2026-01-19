@@ -299,11 +299,8 @@ describe('PluginManager', () => {
         throw new Error('Fatal error');
       });
 
+      // Error from getAllVisualizers() propagates directly
       await expect(pluginManager.loadPlugins()).rejects.toThrow('Fatal error');
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Fatal error loading plugins:',
-        expect.any(Error)
-      );
     });
 
     it('should validate plugin metadata - invalid id (empty string)', async () => {

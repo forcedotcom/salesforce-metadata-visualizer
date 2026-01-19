@@ -31,19 +31,41 @@ let telemetry: ITelemetry | undefined;
  * Extension activation entry point
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
-  const activationStart = Date.now();
   console.log('🚀 Salesforce Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
 
+  // Track loadDependencies time separately (telemetry not available yet)
+  const loadDepsStart = Date.now();
+
   try {
-    // Initialize Core extension dependencies (telemetry transport)
+    // Initialize Core extension dependencies first (needed for telemetry)
     await CoreExtensionService.loadDependencies(context);
-    telemetry = new VSCodeTelemetryProvider({
-      extensionName: context.extension.packageJSON?.name ?? 'unknown',
-    });
+  } catch (error) {
+    console.error('❌ Failed to load Core Extension dependencies:', error);
+    vscode.window.showErrorMessage(
+      `Failed to activate Salesforce Metadata Visualizer: Core Extension not available. ${error}`
+    );
+    throw error;
+  }
+
+  const loadDepsTimeMs = Date.now() - loadDepsStart;
+
+  telemetry = new VSCodeTelemetryProvider({
+    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+  });
+
+  // Use span for activation timing
+  const activationSpan = telemetry.startSpan('extension.activate', {
+    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+  });
+
+  try {
+    // Record loadDependencies time as an attribute (captured before span started)
+    activationSpan.setAttribute('loadDepsTimeMs', loadDepsTimeMs);
 
     // Initialize the framework with VS Code visualization engine
     const { engine, pluginCount } = await initializeFramework(context, telemetry);
+    activationSpan.setAttribute('pluginCount', pluginCount);
 
     // Store references for use throughout extension
     visualizationEngine = engine;
@@ -101,12 +123,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     });
 
     // Return API for external extensions (like Einstein GPT)
-    telemetry.sendEvent(
-      'extension.activated',
-      { pluginCount: String(pluginCount) },
-      { activationTimeMs: Date.now() - activationStart }
-    );
-
     return {
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
@@ -121,10 +137,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   } catch (error) {
     console.error('❌ Failed to activate extension:', error);
     vscode.window.showErrorMessage(`Failed to activate Salesforce Metadata Visualizer: ${error}`);
+    activationSpan.recordError(error instanceof Error ? error : new Error(String(error)));
     telemetry?.sendException('extension.activation_failed', error, {
       phase: 'activate',
     });
     throw error;
+  } finally {
+    activationSpan.end();
   }
 }
 

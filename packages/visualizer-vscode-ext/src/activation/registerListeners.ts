@@ -80,34 +80,23 @@ export function registerListeners(
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
-          const start = Date.now();
           try {
-            await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
-            telemetry?.sendEvent(
-              'command.executed',
-              {
-                commandId: 'sf.metadata.viz.autoload',
-                status: 'success',
-                trigger: 'onDidChangeActiveTextEditor',
-                fileExtension: path.extname(filePath) || 'unknown',
-              },
-              { executionTimeMs: Date.now() - start }
-            );
-          } catch (error) {
-            telemetry?.sendEvent(
-              'command.error',
-              {
-                commandId: 'sf.metadata.viz.autoload',
-                status: 'error',
-                trigger: 'onDidChangeActiveTextEditor',
-                fileExtension: path.extname(filePath) || 'unknown',
-              },
-              { executionTimeMs: Date.now() - start }
-            );
-            telemetry?.sendException('command.error', error, {
-              commandId: 'sf.metadata.viz.autoload',
-              trigger: 'onDidChangeActiveTextEditor',
-            });
+            if (telemetry) {
+              await telemetry.withSpan(
+                'command.autoload',
+                async (span) => {
+                  span.setAttribute('trigger', 'onDidChangeActiveTextEditor');
+                  span.setAttribute('fileExtension', path.extname(filePath) || 'unknown');
+                  await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+                },
+                { commandId: 'sf.metadata.viz.autoload' }
+              );
+            } else {
+              // Fallback when telemetry is not available
+              await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+            }
+          } catch {
+            // Error already recorded by withSpan (status: 'error', errorType, errorMessage)
           }
         }, 50);
       } else {

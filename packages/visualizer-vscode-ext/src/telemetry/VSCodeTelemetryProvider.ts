@@ -7,6 +7,8 @@
 
 import {
   ITelemetry,
+  ITelemetrySpan,
+  TelemetrySpan,
   TelemetryMeasurements,
   TelemetryProperties,
 } from '@salesforce/metadata-core-sdk';
@@ -22,7 +24,7 @@ function coerceErrorMessage(error: unknown): string {
 function sanitizeMessage(message: string): string {
   // Best-effort path scrubbing. Keep it simple and low-risk.
   return message
-    .replace(/([A-Za-z]:)?[\\/][^\\s]+/g, '[path]')
+    .replace(/([A-Za-z]:)?[\\/][^\s]+/g, '[path]')
     .replace(/\s+/g, ' ')
     .slice(0, 500);
 }
@@ -47,13 +49,15 @@ export class VSCodeTelemetryProvider implements ITelemetry {
   ): void {
     try {
       const telemetryService = CoreExtensionService.getTelemetryService();
-      telemetryService.sendCommandEvent(
-        eventName,
-        undefined,
-        { ...this.defaultProps, ...properties },
-        measurements
-      );
-    } catch {
+      const mergedProps = { ...this.defaultProps, ...properties };
+
+      // Debug logging - check Developer Tools Console (Cmd+Shift+I)
+      console.log('[Telemetry] sendEvent:', eventName, mergedProps, measurements);
+
+      telemetryService.sendCommandEvent(eventName, undefined, mergedProps, measurements);
+    } catch (error) {
+      // Debug: log errors
+      console.error('[Telemetry] sendEvent error:', error);
       // Telemetry must never break functionality.
     }
   }
@@ -83,6 +87,29 @@ export class VSCodeTelemetryProvider implements ITelemetry {
     }
   }
 
+  public startSpan(name: string, properties?: TelemetryProperties): ITelemetrySpan {
+    // Merge default properties with span-specific properties
+    const mergedProperties = { ...this.defaultProps, ...properties };
+    return new TelemetrySpan(name, this, mergedProperties);
+  }
+
+  public async withSpan<T>(
+    name: string,
+    fn: (span: ITelemetrySpan) => Promise<T>,
+    properties?: TelemetryProperties
+  ): Promise<T> {
+    const span = this.startSpan(name, properties);
+    try {
+      const result = await fn(span);
+      span.end();
+      return result;
+    } catch (error) {
+      span.recordError(error);
+      span.end();
+      throw error;
+    }
+  }
+
   public createChild(defaultProperties: TelemetryProperties): ITelemetry {
     return new VSCodeTelemetryProvider({ ...this.defaultProps, ...defaultProperties });
   }
@@ -90,8 +117,11 @@ export class VSCodeTelemetryProvider implements ITelemetry {
   public isTelemetryEnabled(): boolean {
     try {
       const telemetryService = CoreExtensionService.getTelemetryService();
-      return telemetryService.isTelemetryExtensionConfigurationEnabled();
-    } catch {
+      const enabled = telemetryService.isTelemetryExtensionConfigurationEnabled();
+      console.log('[Telemetry] isTelemetryEnabled:', enabled);
+      return enabled;
+    } catch (error) {
+      console.error('[Telemetry] isTelemetryEnabled error:', error);
       return false;
     }
   }

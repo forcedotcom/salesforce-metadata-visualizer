@@ -75,8 +75,13 @@ export class CoreExtensionService {
     }
 
     const extensionName = context.extension.packageJSON?.name as string | undefined;
+    console.log('[CoreExtensionService] Initializing telemetry for extension:', extensionName);
+
     this.telemetryService = telemetryFactory.getInstance(extensionName);
     await this.telemetryService.initializeService(context);
+
+    const isEnabled = this.telemetryService.isTelemetryExtensionConfigurationEnabled();
+    console.log('[CoreExtensionService] Telemetry initialized. Enabled:', isEnabled);
 
     this.initialized = true;
   }

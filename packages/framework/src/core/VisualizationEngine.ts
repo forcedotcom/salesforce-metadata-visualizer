@@ -18,13 +18,6 @@ import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
 import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 
-function sanitizeMessage(message: string): string {
-  return message
-    .replace(/([A-Za-z]:)?[\\/][^\\s]+/g, '[path]')
-    .replace(/\s+/g, ' ')
-    .slice(0, 500);
-}
-
 /**
  * Rendered content
  */
@@ -86,31 +79,31 @@ export class VisualizationEngine {
    */
   async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
-    const totalStart = Date.now();
-    telemetry.sendEvent('visualization.requested', {
-      fileExtension: path.extname(filePath) || 'unknown',
-    });
+    const fileExtension = path.extname(filePath) || 'unknown';
+
+    // Use span for the entire visualization operation
+    const span = telemetry.startSpan('visualization', { fileExtension });
+
     this.logger.info(`Visualizing: ${filePath}`);
 
     // 1. Find plugin
     const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
     if (!plugin) {
       this.logger.warn(`No visualizer plugin found to handle: ${filePath}`);
-      telemetry.sendEvent('visualization.error', {
-        status: 'error',
-        errorPhase: 'pluginDiscovery',
-        fileExtension: path.extname(filePath) || 'unknown',
-      });
+      span.setAttribute('errorPhase', 'pluginDiscovery');
+      span.recordError(new Error('No plugin found'));
+      span.end();
       throw new Error(`No visualizer plugin available for file: ${filePath}`);
     }
 
     const metadata = (plugin as any).metadata;
-    this.logger.info(`Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`);
-    telemetry.sendEvent('visualization.started', {
-      pluginId: String(metadata?.id ?? 'unknown'),
-      pluginName: String(metadata?.name ?? 'unknown'),
-      fileExtension: path.extname(filePath) || 'unknown',
-    });
+    const pluginId = String(metadata?.id ?? 'unknown');
+    const pluginName = String(metadata?.name ?? 'unknown');
+
+    span.setAttribute('pluginId', pluginId);
+    span.setAttribute('pluginName', pluginName);
+
+    this.logger.info(`Using plugin: ${pluginName} (${pluginId})`);
 
     try {
       // 2. Collect version information from project configuration
@@ -119,9 +112,14 @@ export class VisualizationEngine {
 
       // 3. Parse the metadata file (version info always provided)
       this.logger.debug('Parsing metadata...');
-      const parseStart = Date.now();
-      const data = await plugin.parser.parse(filePath, versionInfo);
-      const parseTimeMs = Date.now() - parseStart;
+      const data = await telemetry.withSpan(
+        'visualization.parse',
+        async (parseSpan) => {
+          parseSpan.setAttribute('pluginId', pluginId);
+          return plugin.parser.parse(filePath, versionInfo);
+        },
+        { pluginId }
+      );
 
       // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
@@ -130,24 +128,14 @@ export class VisualizationEngine {
         validation = plugin.parser.validate(data);
         if (!validation.valid && validation.errors.length > 0) {
           this.logger.error('Validation errors found:', validation.errors);
-          telemetry.sendEvent(
-            'visualization.rendered',
-            {
-              pluginId: String(metadata?.id ?? 'unknown'),
-              pluginName: String(metadata?.name ?? 'unknown'),
-              status: 'error',
-              hasValidationErrors: 'true',
-              hasValidationWarnings: String(
-                Boolean(validation.warnings && validation.warnings.length > 0)
-              ),
-              fileExtension: path.extname(filePath) || 'unknown',
-            },
-            { parseTimeMs, totalTimeMs: Date.now() - totalStart }
-          );
+          span.setAttribute('hasValidationErrors', 'true');
+          span.recordError(new Error(`Validation failed: ${validation.errors.join(', ')}`));
+          span.end();
           throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
         }
         if (validation.warnings && validation.warnings.length > 0) {
           this.logger.debug('Validation warnings:', validation.warnings);
+          span.setAttribute('hasValidationWarnings', 'true');
         }
       }
 
@@ -161,20 +149,8 @@ export class VisualizationEngine {
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
 
-      telemetry.sendEvent(
-        'visualization.rendered',
-        {
-          pluginId: String(metadata?.id ?? 'unknown'),
-          pluginName: String(metadata?.name ?? 'unknown'),
-          status: 'success',
-          hasValidationErrors: 'false',
-          hasValidationWarnings: String(
-            Boolean(validation?.warnings && validation.warnings.length > 0)
-          ),
-          fileExtension: path.extname(filePath) || 'unknown',
-        },
-        { parseTimeMs, totalTimeMs: Date.now() - totalStart }
-      );
+      span.setAttribute('hasValidationErrors', 'false');
+      span.end();
 
       // 6. Return complete result
       return {
@@ -186,23 +162,16 @@ export class VisualizationEngine {
       };
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);
-      const msg = sanitizeMessage(error instanceof Error ? error.message : String(error));
-      telemetry.sendEvent(
-        'visualization.error',
-        {
-          pluginId: String(metadata?.id ?? 'unknown'),
-          pluginName: String(metadata?.name ?? 'unknown'),
-          errorPhase: 'visualize',
-          errorType: error instanceof Error ? error.name : typeof error,
-          errorMessage: msg,
-          fileExtension: path.extname(filePath) || 'unknown',
-        },
-        { totalTimeMs: Date.now() - totalStart }
-      );
+      span.setAttribute('errorPhase', 'visualize');
+      span.recordError(error as Error);
+      span.end();
+
+      // Also send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {
-        pluginId: String(metadata?.id ?? 'unknown'),
+        pluginId,
         errorPhase: 'visualize',
       });
+
       throw error;
     }
   }

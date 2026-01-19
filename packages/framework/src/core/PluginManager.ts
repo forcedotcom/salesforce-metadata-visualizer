@@ -45,7 +45,9 @@ export class PluginManager {
   async loadPlugins(): Promise<number> {
     const logger = this.context.logger.createChild('PluginManager');
     const telemetry = this.context.telemetry.createChild({ component: 'PluginManager' });
-    const loadStart = Date.now();
+
+    // Use span for the entire plugin loading operation
+    const loadSpan = telemetry.startSpan('plugins.load');
 
     try {
       logger.info('Loading plugins...');
@@ -54,9 +56,12 @@ export class PluginManager {
       const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers();
 
       const totalPlugins = visualizerPlugins.length;
+      loadSpan.setAttribute('totalPlugins', totalPlugins);
 
       if (totalPlugins === 0) {
         logger.warn('No plugins provided by platform');
+        loadSpan.setAttribute('pluginCount', 0);
+        loadSpan.end();
         return 0;
       }
 
@@ -66,7 +71,9 @@ export class PluginManager {
 
       // Register visualizer plugins
       for (const plugin of visualizerPlugins) {
-        const pluginStart = Date.now();
+        // Use span for each plugin load
+        const pluginSpan = telemetry.startSpan('plugin.load', { pluginType: 'visualizer' });
+
         try {
           // Framework calls getMetadataPluginInfo() hook to get plugin metadata
           const pluginMetadata = plugin.getMetadataPluginInfo();
@@ -77,11 +84,18 @@ export class PluginManager {
           // Set validated metadata on plugin
           (plugin as any).metadata = validatedMetadata;
 
+          const pluginId = validatedMetadata.id || 'unknown';
+          const pluginName = validatedMetadata.name || 'unknown';
+
+          pluginSpan.setAttribute('pluginId', pluginId);
+          pluginSpan.setAttribute('pluginName', pluginName);
+
           // Continue with existing validation
           if (!this.validateVisualizerPlugin(plugin)) {
-            const id = validatedMetadata.id || 'unknown';
-            logger.warn(`Invalid visualizer plugin structure: ${id}`);
-            errors.push({ pluginId: id, error: 'Invalid plugin structure' });
+            logger.warn(`Invalid visualizer plugin structure: ${pluginId}`);
+            errors.push({ pluginId, error: 'Invalid plugin structure' });
+            pluginSpan.recordError(new Error('Invalid plugin structure'));
+            pluginSpan.end();
             continue;
           }
 
@@ -89,6 +103,8 @@ export class PluginManager {
             logger.warn(
               `Visualizer plugin ${(plugin as any).metadata.id} is already registered, skipping`
             );
+            pluginSpan.setAttribute('skipped', 'duplicate');
+            pluginSpan.end();
             continue;
           }
 
@@ -102,15 +118,7 @@ export class PluginManager {
             `✅ Loaded visualizer: ${(plugin as any).metadata.name} (${(plugin as any).metadata.id})`
           );
 
-          telemetry.sendEvent(
-            'plugin.loaded',
-            {
-              pluginId: String((plugin as any).metadata.id ?? 'unknown'),
-              pluginName: String((plugin as any).metadata.name ?? 'unknown'),
-              pluginType: 'visualizer',
-            },
-            { loadTimeMs: Date.now() - pluginStart }
-          );
+          pluginSpan.end();
         } catch (error) {
           const pluginId =
             (plugin as any)?.metadata?.id ||
@@ -120,14 +128,12 @@ export class PluginManager {
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg });
 
-          telemetry.sendEvent('plugin.error', {
+          pluginSpan.setAttribute('pluginId', pluginId);
+          pluginSpan.recordError(error as Error);
+          pluginSpan.end();
+
+          telemetry.sendException('plugin.load_error', error, {
             pluginId: String(pluginId),
-            errorPhase: 'load',
-            errorType: error instanceof Error ? error.name : typeof error,
-          });
-          telemetry.sendException('plugin.error', error, {
-            pluginId: String(pluginId),
-            errorPhase: 'load',
           });
         }
       }
@@ -143,11 +149,9 @@ export class PluginManager {
         `✅ Successfully loaded ${loadedVisualizers} visualizer plugin(s) (${loadedVisualizers}/${totalPlugins} total)`
       );
 
-      telemetry.sendEvent(
-        'plugins.loaded.summary',
-        { pluginCount: String(loadedVisualizers), errorCount: String(errors.length) },
-        { totalLoadTimeMs: Date.now() - loadStart }
-      );
+      loadSpan.setAttribute('pluginCount', loadedVisualizers);
+      loadSpan.setAttribute('errorCount', errors.length);
+      loadSpan.end();
 
       return loadedVisualizers;
     } catch (error) {
@@ -155,10 +159,12 @@ export class PluginManager {
         'Fatal error loading plugins:',
         error instanceof Error ? error : new Error(String(error))
       );
-      telemetry.sendEvent('plugins.loaded.summary', {
-        pluginCount: '0',
-        errorCount: '1',
-      });
+
+      loadSpan.setAttribute('pluginCount', 0);
+      loadSpan.setAttribute('errorCount', 1);
+      loadSpan.recordError(error as Error);
+      loadSpan.end();
+
       telemetry.sendException('plugins.load_fatal', error, { errorPhase: 'loadPlugins' });
       throw error;
     }

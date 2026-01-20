@@ -35,7 +35,7 @@ jobs:
         with:
           repository: forcedotcom/salesforce-metadata-plugins
           path: salesforce-metadata-plugins
-          token: ${{ secrets.PLUGINS_REPO_TOKEN }}
+          token: ${{ secrets.IDEE_GH_TOKEN }}
       
       # -----------------------------------------------------------------------
       # Setup Node.js

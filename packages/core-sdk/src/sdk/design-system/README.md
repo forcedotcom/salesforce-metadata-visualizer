@@ -2,13 +2,77 @@
 
 The Metadata Visualizer Design System provides consistent, VSCode theme-aware styling for all metadata plugins. It uses CSS variables that automatically update when the VSCode theme changes, ensuring a cohesive visual experience.
 
+## The 3 Golden Rules
+
+1. **NO Hardcoded Hex Codes**: Never use `#ffffff`, `#000000`, or `rgb(...)` for UI elements. Always use `var(--vscode-...)` or `var(--mv-...)`.
+2. **Respect High Contrast**: Borders often disappear in High Contrast mode. You **must** implement the outline fallback using `--mv-hc-border`.
+3. **Dynamic Graph Colors**: If your visualization library (e.g., Mermaid, ReactFlow, D3) requires JS strings for colors, do not hardcode them. Use `resolveTokens()` to read computed CSS variable values at runtime.
+
 ## Features
 
-- **VSCode Theme Integration**: Automatically adapts to VSCode's active theme
-- **Semantic Tokens**: Meaningful variable names that reflect purpose, not appearance
+- **VSCode Theme Integration**: Automatically adapts to VSCode's active theme (Light, Dark, and High Contrast)
+- **Semantic Token System**: Framework API for consistent metadata visualization
 - **No JavaScript Required**: Pure CSS solution with no runtime dependencies
 - **Utility Classes**: Ready-to-use classes for common patterns
 - **Component System**: Base styles for common UI components
+- **Accessibility First**: Built-in High Contrast mode support
+
+## Token System Philosophy
+
+The design system provides two complementary approaches to styling:
+
+### 1. **Semantic Tokens** (Recommended for Metadata Visualizations)
+
+A contract-based system specifically designed for metadata visualizations:
+
+- **Native VS Code Integration**: Ensures visualizations look native to VS Code
+- **Theme Consistency**: Automatic support for Light, Dark, and High Contrast themes
+- **Clear Categorization**: The "Four Pillars" (Data, Logic, UI, System) provide semantic meaning
+- **Consistent Node Styling**: Standardized appearance for entity cards and connections
+
+### 2. **General Purpose Tokens**
+
+Flexible tokens for general UI components and custom styling needs:
+
+- **Backgrounds, Text, Borders**: Standard UI element styling
+- **Interactive Elements**: Buttons, links, focus states
+- **Status Colors**: Error, warning, success, info indicators
+- **Accent Colors**: Cyan, yellow for highlights and emphasis
+
+**Both approaches are fully supported.** Choose semantic tokens for metadata-specific visualizations, and general purpose tokens for other UI needs. You can mix and match as needed.
+
+### The Token Hierarchy
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ 1. Canvas & Shell (Platform-Controlled)                 │
+│    - Canvas background, grid, minimap                   │
+│    - Panel backgrounds, borders, shadows                │
+└─────────────────────────────────────────────────────────┘
+                          ↓
+┌─────────────────────────────────────────────────────────┐
+│ 2. Node Contract (All Teams Must Use)                   │
+│    - Base node styling (bg, border, hover, selected)    │
+│    - Node content (primary/secondary text)              │
+│    - Edge connections (neutral, active)                 │
+└─────────────────────────────────────────────────────────┘
+                          ↓
+┌─────────────────────────────────────────────────────────┐
+│ 3. Semantic Variants (Team Mapping Required)            │
+│    A. Four Pillars: Data, Logic, UI, System             │
+│    B. State Indicators: Positive, Negative, etc.        │
+└─────────────────────────────────────────────────────────┘
+                          ↓
+┌─────────────────────────────────────────────────────────┐
+│ 4. Internal Components (Within Nodes)                   │
+│    - Markers, separators, regions                       │
+└─────────────────────────────────────────────────────────┘
+                          ↓
+┌─────────────────────────────────────────────────────────┐
+│ 5. Accessibility (Platform-Enforced)                    │
+│    - High Contrast borders and selection                │
+└─────────────────────────────────────────────────────────┘
+```
 
 ## Getting Started
 
@@ -44,7 +108,95 @@ Replace hardcoded colors with semantic tokens:
 
 ## Design Tokens
 
-### Color Tokens
+The design system follows a **Semantic Token System** that ensures all visualizations look native to VS Code. Tokens are organized into five categories:
+
+### 1. Canvas & Shell (Global Environment)
+
+_The immutable stage. These tokens ensure every visualization looks native to VS Code._
+
+#### Canvas Tokens
+
+- `--mv-canvas-bg`: The infinite workspace background (maps to `editor.background`)
+- `--mv-canvas-grid`: Mandatory grid reference for consistency (maps to `editorRuler.foreground`)
+- `--mv-minimap-bg`: Viewport context (maps to `minimap.background`)
+
+#### Panel/Chrome Tokens
+
+- `--mv-panel-bg`: Background for ALL property panels/inspectors (maps to `editorWidget.background`)
+- `--mv-panel-border`: Standard border for floating UI (maps to `widget.border`)
+- `--mv-panel-shadow`: Standard elevation depth (maps to `widget.shadow`)
+
+### 2. Core Entities (The "Node Contract")
+
+_All teams must derive their nodes from these base tokens. This ensures all cards have the same elevation, padding, and interactive behavior._
+
+#### Node Base Tokens
+
+- `--mv-node-bg`: Base surface - the background of any entity card
+- `--mv-node-border`: Base stroke - the boundary of the card
+- `--mv-node-bg-hover`: Interaction - mouse-over state
+- `--mv-node-bg-selected`: State - the currently inspected item
+- `--mv-node-fg`: Content - primary text (Header/Title)
+- `--mv-node-fg-secondary`: Meta - secondary text (Types, API Names)
+
+#### Connection Tokens
+
+- `--mv-edge-neutral`: Default - standard structural relationships
+- `--mv-edge-active`: Interaction - highlighted/traced path
+
+### 3. Semantic Variants (The Framework API)
+
+_This is the API exposed to metadata teams. They must map their specific metadata concepts to these categories._
+
+#### A. Functional Accents (The "Four Pillars")
+
+Every metadata type must categorize itself into one of these four families:
+
+- `--mv-accent-data`: **Persistence** - Anything related to DB, Storage, or Schema
+  - Examples: SObjects, Fields, Custom Settings, Big Objects
+  - Maps to `charts.purple`
+
+- `--mv-accent-logic`: **Processing** - Anything that executes code or logic
+  - Examples: Apex, Flow, Triggers, Einstein Bots
+  - Maps to `charts.blue`
+
+- `--mv-accent-ui`: **Presentation** - Anything visible to the end-user
+  - Examples: Flexipages, LWC, Layouts, Tabs, Apps
+  - Maps to `charts.yellow`
+
+- `--mv-accent-system`: **Configuration** - Security, Settings, or Meta-config
+  - Examples: Profiles, Permission Sets, Connected Apps
+  - Maps to `charts.orange`
+
+#### B. State Indicators (Universal Status)
+
+Teams must use these tokens to indicate state. Custom "Red" or "Green" is forbidden.
+
+- `--mv-status-positive`: Valid, Active, Granted, Success, Start (maps to `charts.green`)
+- `--mv-status-negative`: Invalid, Error, Blocked, Denied, Stop (maps to `charts.red`)
+- `--mv-status-warning`: Deprecated, Draft, Inactive, Decision (maps to `charts.orange`)
+- `--mv-status-info`: Reference, Annotation, Note (maps to `charts.blue`)
+- `--mv-status-neutral`: Inactive, Null, Skipped, Unknown, Deactivated (maps to `disabledForeground`)
+
+### 4. Internal Component Tokens
+
+_Standardized internal elements for within the nodes._
+
+- `--mv-marker-primary`: Key Icons (PK), Primary Actions
+- `--mv-marker-muted`: Ghost text, Hidden elements
+- `--mv-separator`: Dividers between node sections
+- `--mv-region-zone`: (Low Opacity) Drop targets or grouping zones
+
+### 5. Accessibility (High Contrast)
+
+_The Platform Team enforces these overrides. Metadata teams do not need to implement this; the Framework handles it._
+
+- `--mv-hc-border`: Safety Net - replaces subtle borders with stark lines in HC Mode
+- `--mv-hc-selection`: Focus - replaces color-based selection with border-based selection
+
+### General Purpose Tokens
+
+The following tokens provide general-purpose styling options that can be used alongside the semantic tokens:
 
 #### Background Colors
 
@@ -68,19 +220,6 @@ Replace hardcoded colors with semantic tokens:
 - `--mv-interactive-primary-hover`: Hover state for interactive elements
 - `--mv-interactive-focus`: Focus indicators
 - `--mv-interactive-focus-border`: Focus border color
-
-#### Status Colors
-
-- `--mv-status-error`: Error messages and indicators
-- `--mv-status-warning`: Warning messages and indicators
-- `--mv-status-success`: Success messages and indicators
-- `--mv-status-info`: Info messages and indicators
-
-#### Accent Colors
-
-- `--mv-accent-cyan`: Primary accent color (cyan/teal)
-- `--mv-accent-cyan-light`: Light variant of cyan
-- `--mv-accent-yellow`: Secondary accent color
 
 #### Border Colors
 
@@ -241,14 +380,33 @@ import {
   colorTokens,
   spacingTokens,
   fontSizeTokens,
+  resolveTokens,
 } from '@salesforce/metadata-core-sdk/design-system';
 
-// Use in inline styles
+// Use token names directly in CSS-in-JS
 const myStyle = {
-  backgroundColor: colorTokens.backgrounds.primary,
-  padding: spacingTokens.md,
-  fontSize: fontSizeTokens.lg,
+  backgroundColor: colorTokens.canvas.bg, // Returns '--mv-canvas-bg'
+  padding: spacingTokens.md, // Returns 'var(--mv-spacing-md)'
+  fontSize: fontSizeTokens.lg, // Returns 'var(--mv-font-size-lg)'
 };
+
+// For visualization libraries that need actual computed color values
+// Use resolveTokens() to convert token names to actual values
+const resolvedColors = resolveTokens(colorTokens);
+
+// Example: Mermaid diagram configuration
+const mermaidConfig = {
+  theme: 'base',
+  themeVariables: {
+    primaryColor: resolvedColors.functionalAccents.data, // Actual color value
+    primaryBorderColor: resolvedColors.node.border, // Actual color value
+    lineColor: resolvedColors.edge.neutral, // Actual color value
+  },
+};
+
+// Or resolve specific token groups
+const resolvedAccents = resolveTokens(colorTokens.functionalAccents);
+// Now you can use: resolvedAccents.data, resolvedAccents.logic, etc.
 ```
 
 ## Migration Guide
@@ -262,7 +420,7 @@ const myStyle = {
 background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
 
 /* After */
-background: var(--mv-bg-primary);
+background: var(--mv-canvas-bg);
 ```
 
 2. **Text colors**: Use semantic color tokens
@@ -272,17 +430,60 @@ background: var(--mv-bg-primary);
 color: #e0e0e0;
 
 /* After */
-color: var(--mv-text-primary);
+color: var(--mv-node-fg);
 ```
 
-3. **Accent colors**: Use design system accent colors
+3. **Accent colors**: Map to the Four Pillars
+
+```css
+/* Before - Generic accent */
+color: #22d3ee;
+
+/* After - Semantic mapping */
+/* For data/schema elements */
+color: var(--mv-accent-data);
+
+/* For logic/processing elements */
+color: var(--mv-accent-logic);
+
+/* For UI/presentation elements */
+color: var(--mv-accent-ui);
+
+/* For system/config elements */
+color: var(--mv-accent-system);
+```
+
+4. **Status colors**: Use state indicators
 
 ```css
 /* Before */
-color: #22d3ee;
+.error {
+  color: #ff0000;
+}
+.success {
+  color: #00ff00;
+}
 
 /* After */
-color: var(--mv-accent-cyan);
+.error {
+  color: var(--mv-status-negative);
+}
+.success {
+  color: var(--mv-status-positive);
+}
+```
+
+5. **High Contrast support**: Always add HC border fallback
+
+```css
+/* Correct pattern for nodes/cards */
+.my-node {
+  background: var(--mv-node-bg);
+  border: 1px solid var(--mv-node-border);
+  /* High Contrast fallback */
+  outline: 1px solid var(--mv-hc-border);
+  outline-offset: -1px;
+}
 ```
 
 ### Using Spacing Consistently
@@ -318,10 +519,102 @@ The design system includes responsive utilities:
 ## Best Practices
 
 1. **Always use semantic tokens**: Choose tokens based on purpose, not appearance
-2. **Prefer utility classes**: Use utility classes for common patterns
-3. **Be consistent**: Stick to the design system values for spacing and typography
-4. **Test themes**: Verify your components work in both light and dark VSCode themes
-5. **Avoid hardcoded values**: Let the design system handle all color and spacing values
+2. **Map to the Four Pillars**: Categorize your metadata type into Data, Logic, UI, or System
+3. **Use state indicators**: Never create custom status colors - use the provided state tokens
+4. **Prefer utility classes**: Use utility classes for common patterns
+5. **Be consistent**: Stick to the design system values for spacing and typography
+6. **Test all themes**: Verify your components work in Light, Dark, **and High Contrast** VSCode themes
+7. **Avoid hardcoded values**: Let the design system handle all color and spacing values
+8. **Resolve tokens at runtime**: For visualization libraries, use `resolveTokens()` to convert token names to actual computed values
+
+## How to Categorize Your Metadata Type
+
+When building a new metadata visualizer, you must map your metadata type to one of the **Four Pillars**:
+
+### Decision Tree
+
+```
+Is your metadata type related to...
+
+├─ Data Storage/Schema?
+│  └─ Use --mv-accent-data (Purple)
+│     Examples: SObjects, Custom Fields, Custom Settings, Big Objects,
+│                External Objects, Platform Events
+│
+├─ Code Execution/Logic?
+│  └─ Use --mv-accent-logic (Blue)
+│     Examples: Apex Classes, Triggers, Flows, Process Builder,
+│                Workflow Rules, Einstein Bots, Functions
+│
+├─ User Interface/Presentation?
+│  └─ Use --mv-accent-ui (Yellow)
+│     Examples: Flexipages, Lightning Web Components, Aura Components,
+│                Page Layouts, Record Types, Tabs, Apps, Themes
+│
+└─ System Configuration/Security?
+   └─ Use --mv-accent-system (Orange)
+      Examples: Permission Sets, Profiles, Roles, Sharing Rules,
+                 Connected Apps, Auth Providers, Custom Metadata Types
+```
+
+### Example: Object Visualizer
+
+```css
+/* Object definition nodes use Data accent (purple) */
+.object-node {
+  background: var(--mv-node-bg);
+  border-left: 4px solid var(--mv-accent-data);
+}
+
+/* Fields also use Data accent */
+.field-item {
+  color: var(--mv-accent-data);
+}
+
+/* Required fields use positive state */
+.field-required {
+  color: var(--mv-status-positive);
+}
+
+/* Deprecated fields use warning state */
+.field-deprecated {
+  color: var(--mv-status-warning);
+}
+```
+
+### Example: Flow Visualizer
+
+```typescript
+import { colorTokens, resolveTokens } from '@salesforce/metadata-core-sdk/design-system';
+
+// Resolve tokens to actual color values for Mermaid
+const colors = resolveTokens(colorTokens);
+
+// Flow nodes use Logic accent (blue)
+const mermaidConfig = {
+  themeVariables: {
+    primaryColor: colors.node.bg,
+    primaryBorderColor: colors.functionalAccents.logic,
+    // Decision nodes use warning state (orange)
+    decisionColor: colors.stateIndicators.warning,
+    // Start nodes use positive state (green)
+    startColor: colors.stateIndicators.positive,
+  },
+};
+```
+
+## QA Checklist
+
+Before merging any visualization changes, verify the following:
+
+- [ ] **Light Theme**: Does the card stand out against the background?
+- [ ] **Dark Theme**: Are the shadows subtle but visible?
+- [ ] **High Contrast Theme**: Are the borders visible? (If not, `--mv-hc-border` is missing)
+- [ ] **Theme Switching**: Does the graph update colors immediately when toggling themes?
+- [ ] **No Hardcoded Colors**: Are all colors using `var(--mv-*)` or `var(--vscode-*)`?
+- [ ] **Semantic Mapping**: Is your metadata type correctly mapped to one of the Four Pillars?
+- [ ] **State Indicators**: Are you using the standard state tokens (not custom colors)?
+- [ ] **Runtime Token Resolution**: If using a graph library, are colors resolved at runtime with `resolveTokens()`?
 
 ## VSCode Theme Integration
 

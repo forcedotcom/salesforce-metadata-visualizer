@@ -93,6 +93,65 @@ a:hover {
 /* ===== DESIGN TOKENS ===== */
 
 :root {
+  /* ===== 1. CANVAS & SHELL (Global Environment) ===== */
+  /* The immutable stage - ensures every visualization looks native to VS Code */
+  
+  /* Canvas */
+  --mv-canvas-bg: var(--vscode-editor-background, #1e1e1e);
+  --mv-canvas-grid: var(--vscode-editorRuler-foreground, #e5e5e5);
+  --mv-minimap-bg: var(--vscode-minimap-background, #f0f0f0);
+  
+  /* Chrome / Shell */
+  --mv-panel-bg: var(--vscode-editorWidget-background, #f3f3f3);
+  --mv-panel-border: var(--vscode-widget-border, #d4d4d4);
+  --mv-panel-shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.1));
+
+  /* ===== 2. CORE ENTITIES (Node Contract) ===== */
+  /* Base tokens for all entity cards - ensures consistent elevation and behavior */
+  
+  /* Node Base */
+  --mv-node-bg: var(--vscode-editorWidget-background, #f3f3f3);
+  --mv-node-border: var(--vscode-widget-border, #d4d4d4);
+  --mv-node-bg-hover: var(--vscode-list-hoverBackground, #2a2d2e);
+  --mv-node-bg-selected: var(--vscode-list-activeSelectionBackground, #094771);
+  --mv-node-fg: var(--vscode-editor-foreground, #cccccc);
+  --mv-node-fg-secondary: var(--vscode-descriptionForeground, #cccccc99);
+  
+  /* Connections */
+  --mv-edge-neutral: var(--vscode-charts-lines, #cccccc);
+  --mv-edge-active: var(--vscode-textLink-activeForeground, #3794ff);
+
+  /* ===== 3. SEMANTIC VARIANTS (Framework API) ===== */
+  
+  /* 3A. Functional Accents - The "Four Pillars" */
+  /* Teams must map their metadata concepts to these four categories */
+  --mv-accent-data: var(--vscode-charts-purple, #b180d7);      /* Persistence: SObjects, Fields, Custom Settings */
+  --mv-accent-logic: var(--vscode-charts-blue, #3794ff);       /* Processing: Apex, Flow, Triggers, Bots */
+  --mv-accent-ui: var(--vscode-charts-yellow, #ffb454);        /* Presentation: Flexipages, LWC, Layouts, Tabs */
+  --mv-accent-system: var(--vscode-charts-orange, #d18616);    /* Configuration: Profiles, Perm Sets, Connected Apps */
+  
+  /* 3B. State Indicators - Universal Status */
+  /* Teams must use these for state indication - custom colors forbidden */
+  --mv-status-positive: var(--vscode-charts-green, #23d18b);   /* Valid, Active, Granted, Success, Start */
+  --mv-status-negative: var(--vscode-charts-red, #f14c4c);     /* Invalid, Error, Blocked, Denied, Stop */
+  --mv-status-warning: var(--vscode-charts-orange, #d18616);   /* Deprecated, Draft, Inactive, Decision */
+  --mv-status-info: var(--vscode-charts-blue, #3794ff);        /* Reference, Annotation, Note */
+  --mv-status-neutral: var(--vscode-disabledForeground, #656565); /* Inactive, Null, Skipped, Unknown */
+
+  /* ===== 4. INTERNAL COMPONENT TOKENS ===== */
+  /* Standardized internal elements for within nodes */
+  --mv-marker-primary: var(--vscode-editor-foreground, #cccccc);
+  --mv-marker-muted: var(--vscode-disabledForeground, #656565);
+  --mv-separator: var(--vscode-editorRuler-foreground, #e5e5e5);
+  --mv-region-zone: var(--vscode-editor-selectionBackground, rgba(38, 79, 120, 0.4));
+
+  /* ===== 5. ACCESSIBILITY (High Contrast) ===== */
+  /* Platform-enforced overrides for High Contrast mode */
+  --mv-hc-border: var(--vscode-contrastBorder, transparent);
+  --mv-hc-selection: var(--vscode-focusBorder, #007fd4);
+
+  /* ===== GENERAL PURPOSE TOKENS ===== */
+  
   /* Background Colors */
   --mv-bg-primary: var(--vscode-editor-background, #1e1e1e);
   --mv-bg-secondary: var(--vscode-sideBar-background, #252526);
@@ -130,13 +189,7 @@ a:hover {
   --mv-status-error: var(--vscode-errorForeground, #f14c4c);
   --mv-status-error-bg: var(--vscode-inputValidation-errorBackground, #5a1d1d);
   --mv-status-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
-  --mv-status-warning: var(--vscode-editorWarning-foreground, #ffb454);
-  --mv-status-warning-bg: var(--vscode-inputValidation-warningBackground, #352a05);
-  --mv-status-warning-border: var(--vscode-inputValidation-warningBorder, #b89500);
   --mv-status-success: var(--vscode-terminal-ansiGreen, #23d18b);
-  --mv-status-info: var(--vscode-editorInfo-foreground, #3794ff);
-  --mv-status-info-bg: var(--vscode-inputValidation-infoBackground, #063b49);
-  --mv-status-info-border: var(--vscode-inputValidation-infoBorder, #007acc);
 
   /* Accent Colors */
   --mv-accent-cyan: var(--vscode-terminal-ansiCyan, #11b7ee);

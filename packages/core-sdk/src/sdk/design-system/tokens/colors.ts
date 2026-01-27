@@ -6,6 +6,75 @@
  **/
 
 export const colorTokens = {
+  // ===== SEMANTIC TOKEN SYSTEM =====
+  // Based on Viz. & Preview Guidelines for native VS Code integration
+
+  // 1. Canvas & Shell (Global Environment)
+  canvas: {
+    bg: '--mv-canvas-bg',
+    grid: '--mv-canvas-grid',
+    minimapBg: '--mv-minimap-bg',
+  },
+
+  panel: {
+    bg: '--mv-panel-bg',
+    border: '--mv-panel-border',
+    shadow: '--mv-panel-shadow',
+  },
+
+  // 2. Core Entities (Node Contract)
+  node: {
+    bg: '--mv-node-bg',
+    border: '--mv-node-border',
+    bgHover: '--mv-node-bg-hover',
+    bgSelected: '--mv-node-bg-selected',
+    fg: '--mv-node-fg',
+    fgSecondary: '--mv-node-fg-secondary',
+  },
+
+  edge: {
+    neutral: '--mv-edge-neutral',
+    active: '--mv-edge-active',
+  },
+
+  // 3. Semantic Variants (Framework API)
+
+  // 3A. Functional Accents - The "Four Pillars"
+  // Teams must map their metadata concepts to these four categories
+  functionalAccents: {
+    data: '--mv-accent-data', // Persistence: SObjects, Fields, Custom Settings
+    logic: '--mv-accent-logic', // Processing: Apex, Flow, Triggers, Bots
+    ui: '--mv-accent-ui', // Presentation: Flexipages, LWC, Layouts, Tabs
+    system: '--mv-accent-system', // Configuration: Profiles, Perm Sets, Connected Apps
+  },
+
+  // 3B. State Indicators - Universal Status
+  // Teams must use these for state indication
+  stateIndicators: {
+    positive: '--mv-status-positive', // Valid, Active, Granted, Success, Start
+    negative: '--mv-status-negative', // Invalid, Error, Blocked, Denied, Stop
+    warning: '--mv-status-warning', // Deprecated, Draft, Inactive, Decision
+    info: '--mv-status-info', // Reference, Annotation, Note
+    neutral: '--mv-status-neutral', // Inactive, Null, Skipped, Unknown
+  },
+
+  // 4. Internal Component Tokens
+  marker: {
+    primary: '--mv-marker-primary',
+    muted: '--mv-marker-muted',
+  },
+
+  separator: '--mv-separator',
+  regionZone: '--mv-region-zone',
+
+  // 5. Accessibility (High Contrast)
+  highContrast: {
+    border: '--mv-hc-border',
+    selection: '--mv-hc-selection',
+  },
+
+  // ===== GENERAL PURPOSE TOKENS =====
+
   // Background colors
   backgrounds: {
     primary: '--mv-bg-primary',

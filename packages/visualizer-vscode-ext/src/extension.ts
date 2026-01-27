@@ -8,13 +8,26 @@
 import * as vscode from 'vscode';
 import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { VisualizationInfo } from './types/VisualizationInfo';
+
+// Re-export for external consumers
+export { VisualizationInfo } from './types/VisualizationInfo';
 
 /**
- * Metadata API for external extensions (like Einstein GPT)
+ * Metadata API for external extensions (like Agentforce Vibes / Einstein GPT)
  */
 export interface IMetadataApi {
+  // Plugin registration
   register(visualizer: IVisualizationPlugin): Promise<void>;
   unregister(pluginId: string): void;
+
+  // A4D Integration: Visualization capability queries
+  /** Check if a file can be visualized */
+  canVisualize(filePath: string): boolean;
+  /** Get all supported file patterns (e.g., ".object-meta.xml", ".flow-meta.xml") */
+  getSupportedFilePatterns(): string[];
+  /** Get detailed visualization info for a file */
+  getVisualizationInfo(filePath: string): VisualizationInfo | null;
 }
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
@@ -90,8 +103,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
 
-    // Return API for external extensions (like Einstein GPT)
+    // Return API for external extensions (like Agentforce Vibes / Einstein GPT)
     return {
+      // Plugin registration
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
         const metadata = (visualizer as any).metadata;
@@ -100,6 +114,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       unregister: (pluginId: string) => {
         pluginManager.unregisterVisualizer(pluginId);
         console.log(`✅ External visualizer unregistered: ${pluginId}`);
+      },
+
+      // A4D Integration: Visualization capability queries
+      canVisualize: (filePath: string): boolean => {
+        return visualizationEngine.canVisualize(filePath);
+      },
+      getSupportedFilePatterns: (): string[] => {
+        return visualizationEngine.getSupportedFilePatterns();
+      },
+      getVisualizationInfo: (filePath: string): VisualizationInfo | null => {
+        if (!visualizationEngine.canVisualize(filePath)) {
+          return null;
+        }
+        const plugin = pluginManager.findVisualizerPluginForFile(filePath);
+        if (!plugin) {
+          return null;
+        }
+        const metadata = (plugin as any).metadata;
+        return {
+          available: true,
+          pluginId: metadata?.id,
+          pluginName: metadata?.name,
+        };
       },
     } as IMetadataApi;
   } catch (error) {

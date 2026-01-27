@@ -5,9 +5,11 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { VisualizationInfo } from '../types/VisualizationInfo';
 
 /**
  * Register all VS Code commands
@@ -19,9 +21,21 @@ export function registerCommands(
   engine: VSCodeVisualizationEngine
 ): void {
   // Visualize command - mode-agnostic, opens in rightmost column
+  // Accepts either a vscode.Uri (from context menus) or a string path (from external extensions)
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.showVisualizer', (uri?: vscode.Uri) =>
-      visualizeHandler(uri, context, engine)
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.showVisualizer',
+      (uriOrPath?: vscode.Uri | string) => {
+        // Convert string path to vscode.Uri if needed
+        let uri: vscode.Uri | undefined;
+        if (typeof uriOrPath === 'string') {
+          // Handle both absolute and relative paths
+          uri = resolvePathToUri(uriOrPath);
+        } else {
+          uri = uriOrPath;
+        }
+        return visualizeHandler(uri, context, engine);
+      }
     )
   );
 
@@ -57,6 +71,93 @@ export function registerCommands(
       });
     })
   );
+
+  // *** A4D Integration Commands Start ***
+  // These commands expose visualization capabilities for cross-extension communication
+  // with Agentforce Vibes (cline-fork). They are hidden from the command palette.
+
+  // Check if a file can be visualized
+  context.subscriptions.push(
+    vscode.commands.registerCommand('sf.metadata.viz.canVisualize', (filePath: string): boolean => {
+      if (!filePath) {
+        return false;
+      }
+      return engine.canVisualize(filePath);
+    })
+  );
+
+  // Get supported file patterns
+  context.subscriptions.push(
+    vscode.commands.registerCommand('sf.metadata.viz.getSupportedPatterns', (): string[] => {
+      return engine.getSupportedFilePatterns();
+    })
+  );
+
+  // Get visualization info for a file (combined query for efficiency)
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.getVisualizationInfo',
+      (filePath: string): VisualizationInfo | null => {
+        if (!filePath || !engine.canVisualize(filePath)) {
+          return null;
+        }
+        const plugin = engine['pluginManager'].findVisualizerPluginForFile(filePath);
+        if (!plugin) {
+          return null;
+        }
+        const metadata = (plugin as any).metadata;
+        return {
+          available: true,
+          pluginId: metadata?.id,
+          pluginName: metadata?.name,
+          autoLoadEnabled: engine.getConfig().get<boolean>('autoLoadVisualization', false),
+        };
+      }
+    )
+  );
+
+  // Set the autoLoadVisualization setting
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.setAutoLoadSetting',
+      async (enabled: boolean): Promise<void> => {
+        const config = vscode.workspace.getConfiguration('salesforce.metadataVisualizer');
+        await config.update('autoLoadVisualization', enabled, vscode.ConfigurationTarget.Global);
+      }
+    )
+  );
+  // *** A4D Integration Commands End ***
+}
+
+/**
+ * Resolves a file path (absolute or relative) to a vscode.Uri.
+ * Relative paths are resolved against the first workspace folder.
+ *
+ * @param filePath - The file path to resolve (can be absolute or relative)
+ * @returns A vscode.Uri, or undefined if the path cannot be resolved
+ */
+function resolvePathToUri(filePath: string): vscode.Uri | undefined {
+  if (!filePath) {
+    return undefined;
+  }
+
+  // Check if it's already an absolute path
+  if (path.isAbsolute(filePath)) {
+    return vscode.Uri.file(filePath);
+  }
+
+  // Resolve relative path against workspace folder
+  const workspaceFolders = vscode.workspace.workspaceFolders;
+  if (!workspaceFolders || workspaceFolders.length === 0) {
+    console.warn(
+      '[registerCommands] No workspace folder found to resolve relative path:',
+      filePath
+    );
+    return undefined;
+  }
+
+  const absolutePath = path.join(workspaceFolders[0].uri.fsPath, filePath);
+  return vscode.Uri.file(absolutePath);
 }
 
 /**

@@ -112,6 +112,26 @@
           "light": "assets/visualization-fullscreen-icon.svg",
           "dark": "assets/visualization-fullscreen-icon_dark.svg"
         }
+      },
+      {
+        "command": "sf.metadata.viz.canVisualize",
+        "title": "Check if file can be visualized",
+        "category": "Visualization"
+      },
+      {
+        "command": "sf.metadata.viz.getSupportedPatterns",
+        "title": "Get supported file patterns",
+        "category": "Visualization"
+      },
+      {
+        "command": "sf.metadata.viz.getVisualizationInfo",
+        "title": "Get visualization info for file",
+        "category": "Visualization"
+      },
+      {
+        "command": "sf.metadata.viz.setAutoLoadSetting",
+        "title": "Set auto-load visualization setting",
+        "category": "Visualization"
       }
     ],
     "menus": {
@@ -123,6 +143,22 @@
         {
           "command": "sf.metadata.viz.showVisualizer",
           "when": "sf.metadata.viz.ctx.showVisualizationButton"
+        },
+        {
+          "command": "sf.metadata.viz.canVisualize",
+          "when": "false"
+        },
+        {
+          "command": "sf.metadata.viz.getSupportedPatterns",
+          "when": "false"
+        },
+        {
+          "command": "sf.metadata.viz.getVisualizationInfo",
+          "when": "false"
+        },
+        {
+          "command": "sf.metadata.viz.setAutoLoadSetting",
+          "when": "false"
         }
       ],
       "editor/title": [

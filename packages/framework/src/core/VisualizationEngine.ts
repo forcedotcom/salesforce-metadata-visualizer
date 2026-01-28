@@ -160,7 +160,7 @@ export class VisualizationEngine {
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);
       span.setAttribute('errorPhase', 'visualize');
-      span.recordError(error instanceof Error ? error : new Error(String(error)));
+      span.recordError(error);
 
       // Also send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {

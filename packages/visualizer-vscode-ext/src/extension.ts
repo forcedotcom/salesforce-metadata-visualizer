@@ -137,7 +137,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   } catch (error) {
     console.error('❌ Failed to activate extension:', error);
     vscode.window.showErrorMessage(`Failed to activate Salesforce Metadata Visualizer: ${error}`);
-    activationSpan.recordError(error instanceof Error ? error : new Error(String(error)));
+    activationSpan.recordError(error);
     telemetry?.sendException('extension.activation_failed', error, {
       phase: 'activate',
     });

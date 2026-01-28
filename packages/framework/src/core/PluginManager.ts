@@ -133,7 +133,7 @@ export class PluginManager {
           errors.push({ pluginId, error: errorMsg });
 
           pluginSpan.setAttribute('pluginId', pluginId);
-          pluginSpan.recordError(error instanceof Error ? error : new Error(errorMsg));
+          pluginSpan.recordError(error);
 
           telemetry.sendException('plugin.load_error', error, {
             pluginId: String(pluginId),
@@ -163,7 +163,7 @@ export class PluginManager {
         'Fatal error loading plugins:',
         error instanceof Error ? error : new Error(String(error))
       );
-      loadSpan.recordError(error instanceof Error ? error : new Error(String(error)));
+      loadSpan.recordError(error);
       telemetry.sendException('plugins.load_fatal', error, { errorPhase: 'loadPlugins' });
       throw error;
     } finally {

@@ -79,10 +79,29 @@ describe('PluginManager', () => {
       normalizePath: jest.fn((p: string) => p),
     };
 
+    // Create mock telemetry span
+    const mockSpan = {
+      setAttribute: jest.fn(),
+      recordError: jest.fn(),
+      end: jest.fn(),
+    };
+
+    // Create mock telemetry
+    const mockTelemetry: any = {
+      sendEvent: jest.fn(),
+      sendException: jest.fn(),
+      createChild: jest.fn().mockReturnThis(),
+      startSpan: jest.fn().mockReturnValue(mockSpan),
+      withSpan: jest.fn().mockImplementation(async (_name: string, fn: any) => fn(mockSpan)),
+      isTelemetryEnabled: jest.fn().mockReturnValue(true),
+      dispose: jest.fn().mockResolvedValue(undefined),
+    };
+
     // Create mock platform context
     mockContext = {
       fileSystem: mockFileSystem,
       logger: mockLogger,
+      telemetry: mockTelemetry,
       reactBuildsBasePath: '/test/react-builds',
     } as any;
 
@@ -280,11 +299,8 @@ describe('PluginManager', () => {
         throw new Error('Fatal error');
       });
 
+      // Error from getAllVisualizers() propagates directly
       await expect(pluginManager.loadPlugins()).rejects.toThrow('Fatal error');
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Fatal error loading plugins:',
-        expect.any(Error)
-      );
     });
 
     it('should validate plugin metadata - invalid id (empty string)', async () => {

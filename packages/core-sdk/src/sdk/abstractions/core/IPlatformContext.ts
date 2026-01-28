@@ -7,6 +7,7 @@
 
 import { IFileSystem } from '../services/IFileSystem.js';
 import { ILogger } from '../services/ILogger.js';
+import { ITelemetry } from '../services/ITelemetry.js';
 
 /**
  * Platform context provides all platform specific services
@@ -24,6 +25,11 @@ export interface IPlatformContext {
    * Logging
    */
   readonly logger: ILogger;
+
+  /**
+   * Telemetry (metrics/events)
+   */
+  readonly telemetry: ITelemetry;
 
   /**
    * Base path for React builds

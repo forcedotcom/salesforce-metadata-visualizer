@@ -6,6 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
+import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
@@ -16,12 +17,15 @@ import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationE
  */
 export function registerCommands(
   context: vscode.ExtensionContext,
-  engine: VSCodeVisualizationEngine
+  engine: VSCodeVisualizationEngine,
+  telemetry: ITelemetry
 ): void {
   // Visualize command - mode-agnostic, opens in rightmost column
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.showVisualizer', (uri?: vscode.Uri) =>
-      visualizeHandler(uri, context, engine)
+      commandWrapper('sf.metadata.viz.showVisualizer', telemetry, () =>
+        visualizeHandler(uri, context, engine)
+      )
     )
   );
 
@@ -37,26 +41,61 @@ export function registerCommands(
 
   // List plugins
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () => {
-      const plugins = engine['pluginManager'].getAllVisualizerPlugins();
+    vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () =>
+      commandWrapper('sf.metadata.viz.listPlugins', telemetry, () => {
+        const plugins = engine['pluginManager'].getAllVisualizerPlugins();
 
-      if (plugins.length === 0) {
-        vscode.window.showInformationMessage('No visualizer plugins loaded.');
-        return;
-      }
+        if (plugins.length === 0) {
+          vscode.window.showInformationMessage('No visualizer plugins loaded.');
+          return;
+        }
 
-      const pluginInfo = plugins
-        .map((p: IVisualizationPlugin) => {
-          const metadata = (p as any).metadata;
-          return `• ${metadata?.name || 'unknown'}\n  ID: ${metadata?.id || 'unknown'}\n  Author: ${metadata?.author || 'unknown'}\n  Supports: ${metadata?.filePatterns?.join(', ') || 'none'}`;
-        })
-        .join('\n\n');
+        const pluginInfo = plugins
+          .map((p: IVisualizationPlugin) => {
+            const metadata = (p as any).metadata;
+            return (
+              `• ${metadata?.name || 'unknown'}\n` +
+              `  ID: ${metadata?.id || 'unknown'}\n` +
+              `  Author: ${metadata?.author || 'unknown'}\n` +
+              `  Supports: ${metadata?.filePatterns?.join(', ') || 'none'}`
+            );
+          })
+          .join('\n\n');
 
-      vscode.window.showInformationMessage(`Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`, {
-        modal: true,
-      });
-    })
+        vscode.window.showInformationMessage(
+          `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
+          {
+            modal: true,
+          }
+        );
+      })
+    )
   );
+}
+
+async function commandWrapper(
+  commandId: string,
+  telemetry: ITelemetry,
+  fn: () => Promise<void> | void,
+  properties: Record<string, string> = {}
+): Promise<void> {
+  const start = Date.now();
+  try {
+    await fn();
+    telemetry.sendEvent(
+      'command.executed',
+      { commandId, status: 'success', ...properties },
+      { executionTimeMs: Date.now() - start }
+    );
+  } catch (error) {
+    telemetry.sendEvent(
+      'command.error',
+      { commandId, status: 'error', ...properties },
+      { executionTimeMs: Date.now() - start }
+    );
+    telemetry.sendException('command.error', error, { commandId, ...properties });
+    throw error;
+  }
 }
 
 /**

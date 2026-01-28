@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import { PluginManager } from '@salesforce/metadata-visualizer-core';
-import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { IVisualizationPlugin, ITelemetry } from '@salesforce/metadata-core-sdk';
 
 /**
  * Metadata API for external extensions (like Einstein GPT)
@@ -19,10 +19,13 @@ export interface IMetadataApi {
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
+import { CoreExtensionService } from './services/CoreExtensionService';
+import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
 let genericEditorDisposable: vscode.Disposable | undefined;
+let telemetry: ITelemetry | undefined;
 
 /**
  * Extension activation entry point
@@ -31,9 +34,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   console.log('🚀 Salesforce Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
 
+  // Track loadDependencies time separately (telemetry not available yet)
+  const loadDepsStart = Date.now();
+
   try {
+    // Initialize Core extension dependencies first (needed for telemetry)
+    await CoreExtensionService.loadDependencies(context);
+  } catch (error) {
+    console.error('❌ Failed to load Core Extension dependencies:', error);
+    vscode.window.showErrorMessage(
+      `Failed to activate Salesforce Metadata Visualizer: Core Extension not available. ${error}`
+    );
+    throw error;
+  }
+
+  const loadDepsTimeMs = Date.now() - loadDepsStart;
+
+  telemetry = new VSCodeTelemetryProvider({
+    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+  });
+
+  // Use span for activation timing
+  const activationSpan = telemetry.startSpan('extension.activate', {
+    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+  });
+
+  try {
+    // Record loadDependencies time as an attribute (captured before span started)
+    activationSpan.setAttribute('loadDepsTimeMs', loadDepsTimeMs);
+
     // Initialize the framework with VS Code visualization engine
-    const { engine, pluginCount } = await initializeFramework(context);
+    const { engine, pluginCount } = await initializeFramework(context, telemetry);
+    activationSpan.setAttribute('pluginCount', pluginCount);
 
     // Store references for use throughout extension
     visualizationEngine = engine;
@@ -56,10 +88,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     }
 
     // Register commands (using VSCodeVisualizationEngine)
-    registerCommands(context, visualizationEngine);
+    registerCommands(context, visualizationEngine, telemetry);
 
     // Register event handlers (using VSCodeVisualizationEngine)
-    registerListeners(context, visualizationEngine);
+    registerListeners(context, visualizationEngine, telemetry);
 
     // Autoload viz on startup if enabled and active metadata file in editor is visualizable
     const isAutoLoadEnabled = visualizationEngine
@@ -105,7 +137,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   } catch (error) {
     console.error('❌ Failed to activate extension:', error);
     vscode.window.showErrorMessage(`Failed to activate Salesforce Metadata Visualizer: ${error}`);
+    activationSpan.recordError(error);
+    telemetry?.sendException('extension.activation_failed', error, {
+      phase: 'activate',
+    });
     throw error;
+  } finally {
+    activationSpan.end();
   }
 }
 
@@ -114,4 +152,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  */
 export function deactivate() {
   console.log('Salesforce Metadata Visualizer extension is now deactivated');
+  telemetry?.sendEvent('extension.deactivated');
+  void telemetry?.dispose();
 }

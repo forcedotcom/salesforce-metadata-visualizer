@@ -36,6 +36,12 @@
   "activationEvents": [
     "onLanguage:xml"
   ],
+  "extensionDependencies": [
+    "salesforce.salesforcedx-vscode-core"
+  ],
+  "aiKey": "ec3632a4-df47-47a4-98dc-8134cacbaf7e",
+  "o11yUploadEndpoint": "https://orgfarm-5e1c5ad45e.test1.my.pc-rnd.site.com/testLWRbyo/webruntime/log/metrics",
+  "enableO11y": "true",
   "main": "./dist/extension.js",
   "scripts": {
     "vscode:prepublish": "npm run package",

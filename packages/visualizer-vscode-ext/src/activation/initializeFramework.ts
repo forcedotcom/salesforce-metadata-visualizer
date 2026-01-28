@@ -7,6 +7,7 @@
 
 import * as vscode from 'vscode';
 import { PluginManager } from '@salesforce/metadata-visualizer-core';
+import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 
@@ -24,12 +25,14 @@ export interface FrameworkContext {
  * @param extensionContext - VS Code extension context (provides extensionUri)
  */
 export async function initializeFramework(
-  extensionContext: vscode.ExtensionContext
+  extensionContext: vscode.ExtensionContext,
+  telemetry?: ITelemetry
 ): Promise<FrameworkContext> {
   // 1. Create platform context with VS Code resolver
   const platformContext = new VisualizerPlatformContext({
     debug: false,
     extensionUri: extensionContext.extensionUri,
+    telemetry,
   });
 
   // 2. Initialize framework with VS Code engine

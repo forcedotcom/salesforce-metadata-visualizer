@@ -6,6 +6,8 @@
  **/
 
 import * as vscode from 'vscode';
+import * as path from 'path';
+import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { WebviewHost } from '../visualization/webview/WebviewHost';
 
@@ -22,7 +24,8 @@ let lastProcessedFile: string | undefined;
  */
 export function registerListeners(
   context: vscode.ExtensionContext,
-  engine: VSCodeVisualizationEngine
+  engine: VSCodeVisualizationEngine,
+  telemetry?: ITelemetry
 ): void {
   /**
    * Check if autoLoadVisualization is enabled
@@ -77,7 +80,24 @@ export function registerListeners(
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
           lastProcessedFile = filePath;
-          await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+          try {
+            if (telemetry) {
+              await telemetry.withSpan(
+                'command.autoload',
+                async (span) => {
+                  span.setAttribute('trigger', 'onDidChangeActiveTextEditor');
+                  span.setAttribute('fileExtension', path.extname(filePath) || 'unknown');
+                  await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+                },
+                { commandId: 'sf.metadata.viz.autoload' }
+              );
+            } else {
+              // Fallback when telemetry is not available
+              await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+            }
+          } catch {
+            // Error already recorded by withSpan (status: 'error', errorType, errorMessage)
+          }
         }, 50);
       } else {
         lastProcessedFile = undefined;

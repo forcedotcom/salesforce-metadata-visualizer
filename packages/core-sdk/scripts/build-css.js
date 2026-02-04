@@ -22,7 +22,6 @@ export async function buildCSS() {
   const sourceDir = path.resolve(__dirname, '../src/sdk/design-system');
   const outputDir = path.resolve(__dirname, '../dist/sdk/design-system');
   const cssFile = path.join(sourceDir, 'vscode-design-system.css');
-  const readmeFile = path.join(sourceDir, 'README.md');
 
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
@@ -57,15 +56,12 @@ export async function buildCSS() {
       logLevel: 'info'
     });
 
-    fs.copyFileSync(readmeFile, path.join(outputDir, 'README.md'));
-
     const unminifiedStats = fs.statSync(path.join(outputDir, 'vscode-design-system.css'));
     const minifiedStats = fs.statSync(path.join(outputDir, 'vscode-design-system.min.css'));
 
     console.log('✅ CSS build completed successfully!');
     console.log(`   📄 Unminified: ${formatBytes(unminifiedStats.size)}`);
     console.log(`   🗜️  Minified:   ${formatBytes(minifiedStats.size)} (${Math.round((1 - minifiedStats.size / unminifiedStats.size) * 100)}% reduction)`);
-    console.log(`   📋 README.md copied`);
 
   } catch (error) {
     console.error('❌ CSS build failed:', error);

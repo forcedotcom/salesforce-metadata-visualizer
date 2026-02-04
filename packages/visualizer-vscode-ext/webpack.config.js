@@ -1,19 +1,15 @@
-const path = require('path');
-const CopyWebpackPlugin = require('copy-webpack-plugin');
-const fs = require('fs');
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+import CopyWebpackPlugin from 'copy-webpack-plugin';
+import fs from 'fs';
+import { PLUGINS_DIST_DIR, PLUGINS_DIR } from '@salesforce/metadata-core-sdk';
 
-// Import ESM SDK constants - using dynamic import in async function
-async function getSdkConstants() {
-  const sdk = await import('@salesforce/metadata-core-sdk');
-  return {
-    PLUGINS_DIST_DIR: sdk.PLUGINS_DIST_DIR,
-    PLUGINS_DIR: sdk.PLUGINS_DIR,
-  };
-}
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
 
 /**
  * Custom webpack plugin to clean the plugins directory before copying
- * This ensures old React artifacts are removed and don't accumulate
  */
 class CleanPluginsPlugin {
   constructor(destinationPath) {
@@ -30,35 +26,20 @@ class CleanPluginsPlugin {
   }
 }
 
-/**
- * Resolves the path to the plugins package using Node.js require.resolve.
- * This uses Node's built-in module resolution which handles workspace hoisting automatically.
- *
- * @returns {string} Absolute path to plugins package directory
- * @throws {Error} If plugins package cannot be found
- */
 function resolvePluginsPackagePath() {
-  const webpackConfigDir = __dirname;
-
   try {
-    // Use require.resolve to find the package.json of @salesforce/metadata-plugins
-    // Node.js will automatically search parent node_modules (workspace hoisting)
     const packageJsonPath = require.resolve('@salesforce/metadata-plugins/package.json', {
-      paths: [webpackConfigDir, path.resolve(webpackConfigDir, '../../..')],
+      paths: [__dirname, path.resolve(__dirname, '../../..')],
     });
     const pluginsPackagePath = path.dirname(packageJsonPath);
-
-    // Verify it's the right package
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
     if (packageJson.name !== '@salesforce/metadata-plugins') {
       throw new Error(
         `Package name mismatch: expected @salesforce/metadata-plugins, got ${packageJson.name}`
       );
     }
-
     return pluginsPackagePath;
   } catch (error) {
-    // If require.resolve fails, provide helpful error message
     throw new Error(
       `Cannot find @salesforce/metadata-plugins package.\n\n` +
         `Error: ${error.message}\n\n` +
@@ -70,18 +51,9 @@ function resolvePluginsPackagePath() {
   }
 }
 
-/**
- * Resolves the path to the plugins package dist directory.
- * Uses resolvePluginsPackagePath() and appends dist/plugins.
- *
- * @returns {string} Absolute path to plugins/dist/plugins directory
- * @throws {Error} If plugins dist directory cannot be found
- */
-async function resolvePluginsDistPath() {
+function resolvePluginsDistPath() {
   const pluginsPackagePath = resolvePluginsPackagePath();
-  const { PLUGINS_DIST_DIR, PLUGINS_DIR } = await getSdkConstants();
   const distPath = path.join(pluginsPackagePath, PLUGINS_DIST_DIR, PLUGINS_DIR);
-
   if (!fs.existsSync(distPath)) {
     throw new Error(
       `Plugins package found but dist directory does not exist.\n\n` +
@@ -92,93 +64,73 @@ async function resolvePluginsDistPath() {
         `Note: Plugins must be built independently before building the extension.`
     );
   }
-
   console.log(`[webpack] Found plugins dist: ${distPath}`);
   return distPath;
 }
 
-// Make webpack config async to support ESM imports
-module.exports = async () => {
-  const { PLUGINS_DIST_DIR, PLUGINS_DIR } = await getSdkConstants();
-  const pluginsDistPath = await resolvePluginsDistPath();
-  const distPath = path.resolve(__dirname, 'dist');
-  const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
+const pluginsDistPath = resolvePluginsDistPath();
+const distPath = path.resolve(__dirname, 'dist');
+const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
-  return {
+export default {
   target: 'node',
   mode: 'none',
   entry: './src/extension.ts',
   output: {
     path: distPath,
-    filename: 'extension.js',
+    filename: 'extension.cjs',
     libraryTarget: 'commonjs2',
   },
   externals: {
     vscode: 'commonjs vscode',
   },
   plugins: [
-    // Clean plugins directory before copying to prevent accumulation of old artifacts
     new CleanPluginsPlugin(pluginsDestinationPath),
-    // Copy React builds from plugins package to extension package
     new CopyWebpackPlugin({
       patterns: [
         {
           from: pluginsDistPath,
           to: PLUGINS_DIR,
-          // Copy only React builds: directories that contain ui/ subdirectory
-          // Use glob pattern to match only plugin directories with ui/ folder
           globOptions: {
-            // Only copy directories that have ui/ subdirectory
-            // This matches: permissionset/ui/, flow/ui/, etc.
             ignore: [
               '**/node_modules/**',
               '**/src/**',
               '**/*.ts',
               '**/*.tsx',
               '**/__tests__/**',
-              // Exclude plugin directories that don't have ui/ folder
-              '**/!(*/ui)/**', // This doesn't work, so we'll copy all and filter
             ],
           },
-          // Filter: only copy files/directories that are part of React builds (ui/ folders)
           filter: (resourcePath, absolutePath) => {
-            // Allow all files within ui/ directories
             if (resourcePath.includes('/ui/') || resourcePath.endsWith('/ui')) {
               return true;
             }
-            // Allow plugin directories themselves (permissionset/, flow/, etc.)
             const stat = fs.statSync(absolutePath);
             if (stat.isDirectory()) {
-              // Check if this directory contains a ui/ subdirectory
               const uiPath = path.join(absolutePath, 'ui');
               return fs.existsSync(uiPath);
             }
             return false;
           },
-          // Don't fail if source doesn't exist (for development flexibility)
           noErrorOnMissing: true,
         },
       ],
     }),
   ],
   resolve: {
-    extensions: ['.js', '.ts'], // Prioritize .js to avoid loading .d.ts files
-    conditionNames: ['require', 'node', 'default'],
+    extensions: ['.js', '.ts'],
+    conditionNames: ['import', 'node', 'require', 'default'],
     mainFields: ['main', 'module'],
-    symlinks: true, // Enable symlink resolution for npm linked packages
+    symlinks: true,
     modules: [
       path.resolve(__dirname, 'node_modules'),
-      path.resolve(__dirname, '../../node_modules'), // Root node_modules for workspace hoisting
+      path.resolve(__dirname, '../../node_modules'),
     ],
   },
   module: {
     rules: [
       {
         test: /\.ts$/,
-        exclude: [
-          /node_modules/,
-          /\.d\.ts$/, // Exclude TypeScript declaration files
-        ],
+        exclude: [/node_modules/, /\.d\.ts$/],
         use: [
           {
             loader: 'ts-loader',
@@ -202,11 +154,9 @@ module.exports = async () => {
       },
     ],
   },
-  // Use full source maps in development for accurate breakpoint mapping
   devtool: process.env.NODE_ENV === 'production' ? 'hidden-source-map' : 'source-map',
   infrastructureLogging: {
     level: 'log',
   },
   ignoreWarnings: [/require\.extensions/],
-  };
 };

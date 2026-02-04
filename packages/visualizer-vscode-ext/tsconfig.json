@@ -1,6 +1,8 @@
 {
   "extends": "../framework/tsconfig.json",
   "compilerOptions": {
+    "module": "ES2022",
+    "moduleResolution": "bundler",
     "outDir": "./dist",
     "rootDir": "./src",
     "types": ["node", "vscode", "jest", "mocha"],

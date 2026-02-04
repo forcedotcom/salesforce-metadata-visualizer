@@ -16,8 +16,6 @@ export default tseslint.config(
       'dist/**',
       'node_modules/**',
       '**/*.config.js',
-      '**/*.config.cjs',
-      '**/*.config.mjs',
       'coverage/**',
       '**/__mocks__/**',
     ],

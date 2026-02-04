@@ -11,7 +11,7 @@
  * Single source of truth for directory names used across the build pipeline.
  * These constants ensure consistency across:
  * - Framework: Constructing React build paths
- * - Plugins: Build scripts (build-react-apps.mjs, vite.config.ts)
+ * - Plugins: Build scripts (build-react-apps.js, vite.config.ts)
  * - Extension: Path resolution (webpack.config.js, VSCodeVisualizationEngine)
  *
  * Path structure: {PLUGINS_DIST_DIR}/{PLUGINS_DIR}/{pluginId}/{REACT_UI_DIR_NAME}/

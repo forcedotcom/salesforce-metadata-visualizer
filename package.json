@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "Monorepo for Salesforce Metadata Visualizer framework",
+  "type": "module",
   "author": "salesforce",
   "license": "BSD-3-Clause",
   "repository": {

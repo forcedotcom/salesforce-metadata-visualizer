@@ -14,7 +14,33 @@ import * as vscode from 'vscode';
  * without directly using VS Code APIs throughout the extension code.
  */
 export class VisualizerConfigStore {
+  /** Configuration section prefix for all visualizer settings */
   private static readonly CONFIG_SECTION = 'salesforce.metadataVisualizer';
+
+  /** Extension ID derived from package.json via extension context (set during initialization) */
+  private static extensionId: string = '';
+
+  /**
+   * Initialize the config store with extension context.
+   * Must be called during extension activation to set up extension ID from package.json.
+   *
+   * @param context VS Code extension context
+   */
+  static initialize(context: vscode.ExtensionContext): void {
+    VisualizerConfigStore.extensionId = context.extension.id;
+  }
+
+  /**
+   * Get the extension ID (derived from package.json publisher.name)
+   */
+  static get EXTENSION_ID(): string {
+    if (!VisualizerConfigStore.extensionId) {
+      console.warn(
+        '[VisualizerConfigStore] Extension ID not initialized. Call initialize() during activation.'
+      );
+    }
+    return VisualizerConfigStore.extensionId;
+  }
 
   /**
    * Get configuration value
@@ -22,5 +48,15 @@ export class VisualizerConfigStore {
   get<T = any>(key: string, defaultValue?: T): T | undefined {
     const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
     return config.get<T>(key, defaultValue as T);
+  }
+
+  /**
+   * Get the settings filter query for opening VS Code settings
+   * filtered to this extension's settings.
+   *
+   * @returns The filter query string for workbench.action.openSettings
+   */
+  static getSettingsFilterQuery(): string {
+    return `@ext:${VisualizerConfigStore.EXTENSION_ID}`;
   }
 }

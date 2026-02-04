@@ -2,6 +2,7 @@
   "name": "@salesforce/metadata-visualizer-core",
   "version": "1.0.0",
   "description": "Platform agnostic framework for visualizing Salesforce metadata with extensible plugin system",
+  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "author": "salesforce",

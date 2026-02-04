@@ -46,7 +46,7 @@ export class VisualizerPlatformContext implements IPlatformContext {
     this.logger = new VisualizerLogger(debug);
     this.telemetry = telemetry ?? new NoOpTelemetry();
 
-    // React builds base path follows the structure from build-react-apps.mjs:
+    // React builds base path follows the structure from build-react-apps.js:
     // Build script outputs to: {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
     // CopyWebpackPlugin copies to: {extensionUri}/{PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
     // Framework will construct: {reactBuildsBasePath}/{pluginId}/ui

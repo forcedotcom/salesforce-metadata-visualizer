@@ -246,7 +246,7 @@ npm run verify         # Run lint + typecheck + compile (pre-commit check)
 
 The project uses **ESLint 9** with flat config system, TypeScript support, and Prettier integration.
 
-**Configuration:** `eslint.config.mjs` (ESLint 9 flat config format)
+**Configuration:** `eslint.config.js` (ESLint 9 flat config format)
 
 **Run linting:**
 
@@ -314,7 +314,7 @@ git push --no-verify
 
 Unit tests use Jest and run in a Node.js environment with VSCode API mocked.
 
-**Configuration:** `jest.config.js`
+**Configuration:** `jest.config.js` (root); package-level `jest.config.js` in framework and visualizer-vscode-ext
 
 **Run tests:**
 

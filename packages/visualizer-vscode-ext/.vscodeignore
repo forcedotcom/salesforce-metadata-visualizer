@@ -1,7 +1,7 @@
 # Source files (we have compiled dist/)
 src/**
 **/*.ts
-!dist/**/*.d.ts
+**/*.d.ts
 
 # Test files
 **/test/**
@@ -18,7 +18,8 @@ scripts/**
 coverage/**
 .nyc_output/**
 
-# Build artifacts
+# Build artifacts (out/ = tsc output for tests; dist/ = webpack only)
+out/**
 tsconfig.tsbuildinfo
 *.tsbuildinfo
 .eslintcache

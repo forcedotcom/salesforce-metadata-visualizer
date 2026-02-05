@@ -24,7 +24,7 @@ describe('Metadata Visualizer E2E', function () {
   this.timeout(60000); // Increased timeout for E2E operations
 
   // The test file - use __dirname to construct path relative to compiled test file
-  // Assets are copied to dist/test/e2e/assets/ during test-compile (same level as specs/)
+  // Assets are copied to out/test/e2e/assets/ during test-compile (same level as specs/)
   const testFileName = 'TestObject.object-meta.xml';
   const testFilePath = path.resolve(__dirname, '..', 'assets', testFileName);
 

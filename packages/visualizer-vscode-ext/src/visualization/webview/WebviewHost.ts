@@ -24,6 +24,7 @@ export class WebviewHost {
   private panel: vscode.WebviewPanel;
   private logger: Logger;
   private disposables: vscode.Disposable[] = [];
+  private lastHtml: string = '';
 
   private constructor(panel: vscode.WebviewPanel) {
     this.panel = panel;
@@ -49,6 +50,13 @@ export class WebviewHost {
 
     // Set initial context state
     vscode.commands.executeCommand('setContext', 'sf.metadata.viz.ctx.webviewActive', panel.active);
+
+    // Listen for theme changes and reload webview
+    const themeChangeDisposable = vscode.window.onDidChangeActiveColorTheme(() => {
+      this.logger.info('Theme changed, reloading webview content');
+      this.reloadWebview();
+    });
+    this.disposables.push(themeChangeDisposable);
 
     this.logger.info('WebviewHost created');
   }
@@ -79,7 +87,9 @@ export class WebviewHost {
 
     // If we already have a panel, reveal it and reuse it
     if (WebviewHost.currentInstance) {
-      WebviewHost.currentInstance.panel.reveal(viewColumn, false);
+      // Reveal without changing the view column to maintain consistent width
+      // preserveFocus: true prevents stealing focus from the editor
+      WebviewHost.currentInstance.panel.reveal(undefined, true);
 
       // This is to prevent webview from loading as preview mode.
       vscode.commands.executeCommand('workbench.action.keepEditor');
@@ -147,7 +157,22 @@ export class WebviewHost {
    * Show HTML content from a plugin
    */
   public showContent(html: string): void {
+    this.lastHtml = html;
     this.panel.webview.html = html;
+  }
+
+  /**
+   * Reload the webview with the last rendered HTML
+   * This is used when the theme changes to refresh the content
+   * @private
+   */
+  private reloadWebview(): void {
+    if (this.lastHtml) {
+      // Force reload by clearing HTML first, then setting it
+      // VS Code webview skips reload if HTML is identical, so we clear it first
+      this.panel.webview.html = '';
+      this.panel.webview.html = this.lastHtml;
+    }
   }
 
   /**

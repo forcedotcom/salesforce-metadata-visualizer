@@ -390,7 +390,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   /**
    * Load settings gear icon SVG from assets folder
-   * Modifies the SVG for theming (currentColor) and resizes to 16x16
    * @private
    */
   private loadSettingsIconSvg(): string {
@@ -400,12 +399,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     const svgPath = path.join(this.extensionUriVSCode.fsPath, 'assets', 'settings-gear-icon.svg');
     try {
-      const rawSvg = fs.readFileSync(svgPath, 'utf-8');
-      return rawSvg
-        .replace(/fill="#[0-9A-Fa-f]{6}"/g, 'fill="currentColor"') // Use currentColor for theming
-        .replace(/width="22"/, 'width="16"') // Resize to 16px
-        .replace(/height="22"/, 'height="16"')
-        .replace(/<rect[^>]*\/>/, ''); // Remove background rect
+      return fs.readFileSync(svgPath, 'utf-8');
     } catch {
       this.vsCodeLogger.warn('Could not load settings gear icon SVG');
       return '';

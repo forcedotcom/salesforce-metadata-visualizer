@@ -226,7 +226,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Register message handler for settings icon click
     host.onDidReceiveMessage(async (message) => {
       if (message.command === 'openSettings') {
-        this.vsCodeLogger.debug('Opening Auto Load Visualization settings...');
+        this.vsCodeLogger.debug('Opening Salesforce Metadata Visualizer settings...');
         // Focus on the first (left) editor group so settings opens there,
         // keeping the visualization panel visible on the right
         await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');

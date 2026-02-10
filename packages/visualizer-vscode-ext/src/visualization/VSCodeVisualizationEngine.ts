@@ -26,6 +26,7 @@ import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
+import { HeaderBarTemplate } from './webview/templates/HeaderBarTemplate';
 
 /**
  * VS Code specific visualization engine
@@ -212,12 +213,29 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Process React app HTML (all plugins now use React)
     const pluginId = (plugin as any).metadata?.id;
     const html = rendered.html;
-    const processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
+    let processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
+
+    // Wrap with header bar showing filename and settings icon
+    processedHtml = this.wrapWithHeaderBar(processedHtml, filePath);
 
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
 
     host.showContent(processedHtml);
+
+    // Register message handler for settings icon click
+    host.onDidReceiveMessage(async (message) => {
+      if (message.command === 'openSettings') {
+        this.vsCodeLogger.debug('Opening Salesforce Metadata Visualizer settings...');
+        // Focus on the first (left) editor group so settings opens there,
+        // keeping the visualization panel visible on the right
+        await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
+        await vscode.commands.executeCommand(
+          'workbench.action.openSettings',
+          VisualizerConfigStore.getSettingsFilterQuery()
+        );
+      }
+    });
 
     this.activeVizPaths = [filePath];
 
@@ -350,6 +368,44 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
     return undefined;
   }
+  /**
+   * Wrap React plugin HTML with a header bar showing filename and settings icon
+   *
+   * @param html Processed React plugin HTML
+   * @param filePath Path to the file being visualized
+   * @returns HTML wrapped with header bar
+   * @private
+   */
+  private wrapWithHeaderBar(html: string, filePath: string): string {
+    const fileName = path.basename(filePath);
+
+    // Load and process settings gear icon SVG
+    const settingsIconSvg = this.loadSettingsIconSvg();
+
+    return HeaderBarTemplate.wrapContent(html, {
+      fileName,
+      settingsIconSvg,
+    });
+  }
+
+  /**
+   * Load settings gear icon SVG from assets folder
+   * @private
+   */
+  private loadSettingsIconSvg(): string {
+    if (!this.extensionUriVSCode) {
+      return '';
+    }
+
+    const svgPath = path.join(this.extensionUriVSCode.fsPath, 'assets', 'settings-gear-icon.svg');
+    try {
+      return fs.readFileSync(svgPath, 'utf-8');
+    } catch {
+      this.vsCodeLogger.warn('Could not load settings gear icon SVG');
+      return '';
+    }
+  }
+
   /**
    * Handle unsupported files by displaying the unsupported template
    * @private

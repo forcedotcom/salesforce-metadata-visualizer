@@ -21,6 +21,7 @@ import { VisualizationModeResolver } from './visualization/VisualizationModeReso
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
 import { CoreExtensionService } from './services/CoreExtensionService';
 import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
+import { VisualizerConfigStore } from './utils/VisualizerConfigStore';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
@@ -33,6 +34,9 @@ let telemetry: ITelemetry | undefined;
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   console.log('🚀 Salesforce Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
+
+  // Initialize config store with extension context
+  VisualizerConfigStore.initialize(context);
 
   // Track loadDependencies time separately (telemetry not available yet)
   const loadDepsStart = Date.now();

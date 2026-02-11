@@ -327,24 +327,67 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Convert relative path to absolute file path
       // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.css")
       // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
-      const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
-      const uiPath = path.isAbsolute(normalizedPath)
-        ? normalizedPath
-        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+      // Special case: platform-styles chunk should be replaced with actual platform CSS
+      const isPlatformStyles = assetPath.endsWith('platform-styles.css');
+      const uiPath = isPlatformStyles
+        ? this.getDesignSystemPlatformPath(pluginsBasePath)
+        : this.resolveAssetPath(assetPath, pluginsBasePath, pluginId);
 
       // Check if file exists
       if (!fs.existsSync(uiPath)) {
-        this.vsCodeLogger.warn(`React ${assetType} asset file not found: ${uiPath}`);
+        if (isPlatformStyles) {
+          this.vsCodeLogger.error(`Platform CSS file not found: ${uiPath}`);
+          this.vsCodeLogger.error(
+            'This may indicate a webpack configuration issue with platform CSS copying'
+          );
+        } else {
+          this.vsCodeLogger.warn(`React ${assetType} asset file not found: ${uiPath}`);
+        }
         return match;
       }
 
       // Convert to webview URI
       const webviewUri = webview.asWebviewUri(vscode.Uri.file(uiPath));
-      this.vsCodeLogger.debug(
-        `Converted React ${assetType}: ${assetPath} -> ${webviewUri.toString()}`
-      );
+
+      if (isPlatformStyles) {
+        this.vsCodeLogger.debug(
+          `Platform-styles replaced: ${assetPath} -> ${webviewUri.toString()}`
+        );
+      } else {
+        this.vsCodeLogger.debug(
+          `Converted React ${assetType}: ${assetPath} -> ${webviewUri.toString()}`
+        );
+      }
+
       return match.replace(assetPath, webviewUri.toString());
     });
+  }
+
+  /**
+   * Get platform CSS path from design-system folder
+   * @param pluginsBasePath - Base path to plugins directory
+   * @returns Path to platform.css in design-system folder
+   * @private
+   */
+  private getDesignSystemPlatformPath(pluginsBasePath: string): string {
+    // Go up one level from plugins to dist, then into design-system
+    const extensionBasePath = path.dirname(pluginsBasePath);
+    return path.join(extensionBasePath, 'design-system', 'platform.css');
+  }
+
+  /**
+   * Resolve asset path for non-platform-styles assets
+   * @param assetPath - Relative or absolute asset path
+   * @param pluginsBasePath - Base path to plugins directory
+   * @param pluginId - ID of the plugin
+   * @returns Resolved absolute file path
+   * @private
+   */
+  private resolveAssetPath(assetPath: string, pluginsBasePath: string, pluginId: string): string {
+    const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
+    return path.isAbsolute(normalizedPath)
+      ? normalizedPath
+      : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
   }
 
   /**

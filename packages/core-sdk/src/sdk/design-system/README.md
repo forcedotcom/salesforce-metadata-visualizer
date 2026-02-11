@@ -76,15 +76,17 @@ Flexible tokens for general UI components and custom styling needs:
 
 ## Getting Started
 
-### 1. Import the Design System
+### 1. Import Platform Styles
 
-Add the following import to the top of your CSS files:
+Add the following import to your main plugin entry file (e.g., `main.tsx`):
 
-```css
-@import '@salesforce/metadata-core-sdk/design-system/styles';
+```typescript
+import '@platform-styles.css';
 ```
 
-**Note**: This import works for both internal plugins and third-party plugins that have the core SDK as a dependency.
+**Important**: This virtual import provides platform-specific styling (VSCode, IntelliJ, etc.) that adapts automatically to your runtime environment. The VSCode extension or other platforms will inject the appropriate styles for their theme system.
+
+**Note**: This replaces the old generic `@import` approach and ensures your plugin gets platform-optimized styling.
 
 ### 2. Use Design Tokens
 
@@ -411,6 +413,31 @@ const resolvedAccents = resolveTokens(colorTokens.functionalAccents);
 
 ## Migration Guide
 
+### Migrating from Legacy Import System
+
+If you're upgrading from the old design system import:
+
+#### Before (Legacy)
+
+```css
+/* style.css */
+@import '@salesforce/metadata-core-sdk/design-system/styles';
+```
+
+#### After (New Platform-Aware System)
+
+```typescript
+// main.tsx or main.js
+import '@platform-styles.css';
+```
+
+**Benefits of the new system:**
+
+- ✅ **Platform-specific styling**: Gets VSCode-optimized CSS in VSCode, IntelliJ-optimized CSS in IntelliJ, etc.
+- ✅ **Better theme integration**: Automatically matches the platform's native theme system
+- ✅ **No build configuration**: Works out-of-the-box with Vite and other modern bundlers
+- ✅ **Smaller bundles**: Only includes the CSS needed for your target platform
+
 ### Replacing Hardcoded Colors
 
 1. **Background gradients**: Replace with solid colors from the design system
@@ -640,17 +667,17 @@ For external plugin developers:
 npm install @salesforce/metadata-core-sdk
 ```
 
-### 2. Import the Design System
-
-```css
-/* In your CSS files */
-@import '@salesforce/metadata-core-sdk/design-system/styles';
-```
+### 2. Import Platform Styles and Tokens
 
 ```typescript
-// In your TypeScript files
+// In your main plugin entry file (e.g., main.tsx)
+import '@platform-styles.css';
+
+// Import design tokens for JavaScript/TypeScript usage
 import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design-system';
 ```
+
+**Note**: The `@platform-styles.css` import is a virtual module that will be resolved by the platform's build system to provide appropriate platform-specific styling.
 
 ### 3. Use the Tokens
 
@@ -665,17 +692,21 @@ import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design
 
 ## Troubleshooting
 
-### Import Path Issues
+### Virtual Module Issues
 
-If you encounter import path issues, ensure you have the `@salesforce/metadata-core-sdk` package installed:
+If you encounter issues with `@platform-styles.css` import:
 
-```bash
-npm install @salesforce/metadata-core-sdk
-```
+1. Ensure your build system supports virtual modules (Vite does by default)
+2. Verify the platform-styles virtual module plugin is configured correctly
+3. Check that the platform's extension/build system provides the virtual module
 
-### Build Issues
+### Legacy Import Issues
 
-Ensure your build configuration can resolve CSS imports from node_modules. Vite and most modern bundlers support this by default.
+If migrating from the old `@import '@salesforce/metadata-core-sdk/design-system/styles'` approach:
+
+1. Remove the CSS `@import` statement
+2. Add `import '@platform-styles.css';` to your TypeScript/JavaScript entry file
+3. Ensure the `@salesforce/metadata-core-sdk` package is still installed for design token exports
 
 ### Theme Not Updating
 
@@ -685,9 +716,12 @@ If colors don't update with VSCode themes, check that you're using CSS variables
 
 The design system is distributed as part of the `@salesforce/metadata-core-sdk` package:
 
-- **CSS Files**: Available at `@salesforce/metadata-core-sdk/design-system/styles`
-- **TypeScript Tokens**: Available at `@salesforce/metadata-core-sdk/design-system`
+- **Platform CSS**: Provided via `@platform-styles.css` virtual module (platform-specific)
+- **Design Tokens**: Available at `@salesforce/metadata-core-sdk/design-system` (TypeScript/JavaScript exports)
+- **CSS Chunks**: Platform-specific CSS files built in `chunks/` directory (vscode.min.css, default.min.css, etc.)
 - **Version**: Synchronized with core SDK releases
+
+**Note**: The design system no longer provides a single generic CSS file. Instead, it uses a platform-aware system that delivers the correct styling for each runtime environment (VSCode, IntelliJ, etc.).
 
 ## Contributing
 

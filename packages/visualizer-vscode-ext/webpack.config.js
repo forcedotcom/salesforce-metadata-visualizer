@@ -68,7 +68,59 @@ function resolvePluginsDistPath() {
   return distPath;
 }
 
+/**
+ * Resolve platform CSS path from @salesforce/metadata-core-sdk
+ *
+ * Looks for platform CSS files in this order:
+ * 1. vscode.min.css (VSCode-specific styling)
+ * 2. default.min.css (fallback styling)
+ *
+ * @returns {string} Path to platform CSS file
+ * @throws {Error} If no platform CSS files are found
+ */
+function resolvePlatformCSSPath() {
+  try {
+    const require = createRequire(import.meta.url);
+    const designSystemPath = require.resolve('@salesforce/metadata-core-sdk/design-system');
+    const chunksDir = path.join(path.dirname(designSystemPath), 'chunks');
+    const vscodeCSS = path.join(chunksDir, 'vscode.min.css');
+    const defaultCSS = path.join(chunksDir, 'default.min.css');
+
+    console.log(`[webpack] Searching for platform CSS in: ${chunksDir}`);
+
+    if (fs.existsSync(vscodeCSS)) {
+      console.log(`[webpack] ✅ Using VSCode platform CSS: ${vscodeCSS}`);
+      return vscodeCSS;
+    } else if (fs.existsSync(defaultCSS)) {
+      console.log(`[webpack] ⚠️  VSCode CSS not found, using default platform CSS: ${defaultCSS}`);
+      return defaultCSS;
+    }
+
+    // Provide detailed error information
+    console.error(`[webpack] ❌ No platform CSS found in ${chunksDir}`);
+    console.error(`[webpack]    Expected files:`);
+    console.error(`[webpack]      - ${vscodeCSS}`);
+    console.error(`[webpack]      - ${defaultCSS}`);
+
+    // List what files actually exist in chunks directory
+    try {
+      const existingFiles = fs.readdirSync(chunksDir);
+      console.error(`[webpack]    Found files: ${existingFiles.join(', ')}`);
+    } catch (dirError) {
+      console.error(`[webpack]    Chunks directory does not exist or is not accessible`);
+    }
+
+    throw new Error(`No platform CSS found in ${chunksDir}. Expected vscode.min.css or default.min.css.`);
+  } catch (error) {
+    if (error.code === 'MODULE_NOT_FOUND') {
+      throw new Error('Failed to resolve @salesforce/metadata-core-sdk/design-system. Ensure the package is installed.');
+    }
+    throw error;
+  }
+}
+
 const pluginsDistPath = resolvePluginsDistPath();
+const platformCSSPath = resolvePlatformCSSPath();
 const distPath = path.resolve(__dirname, 'dist');
 const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
@@ -88,6 +140,7 @@ export default {
     new CleanPluginsPlugin(pluginsDestinationPath),
     new CopyWebpackPlugin({
       patterns: [
+        // Copy plugin UI builds to extension
         {
           from: pluginsDistPath,
           to: PLUGINS_DIR,
@@ -112,6 +165,17 @@ export default {
             return false;
           },
           noErrorOnMissing: true,
+        },
+        // Copy platform-specific CSS from design-system package
+        // This provides the actual styling that replaces virtual platform-styles.css
+        {
+          from: platformCSSPath,
+          to: path.join('design-system', 'platform.css'),
+          noErrorOnMissing: false, // Fail build if platform CSS is missing
+          info: {
+            // Add informative logging for platform CSS copying
+            minimized: false,
+          },
         },
       ],
     }),

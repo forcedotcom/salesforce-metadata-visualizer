@@ -17,8 +17,7 @@
     "./design-system": {
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
-    },
-    "./design-system/styles": "./dist/sdk/design-system/vscode-design-system.css"
+    }
   },
   "author": "salesforce",
   "license": "BSD-3-Clause",

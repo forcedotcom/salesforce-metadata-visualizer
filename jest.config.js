@@ -25,6 +25,8 @@ const sharedJestConfig = {
 };
 
 export default {
+  coverageProvider: 'v8',
+  coverageReporters: ['text', 'lcov', 'html', 'json-summary'],
   projects: [
     {
       displayName: 'framework',
@@ -71,6 +73,14 @@ export default {
       rootDir: '<rootDir>/packages/core-sdk',
       ...sharedJestConfig,
       roots: ['<rootDir>/src'],
+      collectCoverageFrom: [
+        'src/**/*.ts',
+        '!src/**/*.d.ts',
+        '!src/**/__tests__/**',
+        '!src/**/__mocks__/**',
+        '!src/index.ts',
+        '!src/**/types/**',
+      ],
       moduleNameMapper: {
         '^(\\.{1,2}/.*)\\.js$': '$1',
       },

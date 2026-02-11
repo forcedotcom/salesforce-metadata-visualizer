@@ -197,6 +197,38 @@ describe('VizDependentPathsHelper', () => {
       expect(result).toBeNull();
     });
 
+    it('should handle non-existent directory during search', () => {
+      // Create a nested structure where a directory in the path doesn't exist
+      const level1 = path.join(tempDir, 'level1');
+      const level2 = path.join(level1, 'level2');
+      const level3 = path.join(level2, 'level3');
+      const objectFile = path.join(level1, 'MyObject__c.object-meta.xml');
+      const deepFile = path.join(level3, 'deep-file.xml');
+
+      fs.mkdirSync(level3, { recursive: true });
+      fs.writeFileSync(objectFile, '<CustomObject/>');
+      fs.writeFileSync(deepFile, '<Content/>');
+
+      // Remove level2 directory to simulate non-existent directory
+      fs.rmSync(level2, { recursive: true, force: true });
+
+      const result = VizDependentPathsHelper.findParentFile(deepFile, '*.object-meta.xml');
+
+      // Should handle gracefully and return null since path is broken
+      expect(result).toBeNull();
+    });
+
+    it('should handle root directory check correctly', () => {
+      // Test with a file at the root of temp directory (closest we can get to root)
+      const rootFile = path.join(tempDir, 'root-file.xml');
+      fs.writeFileSync(rootFile, '<Content/>');
+
+      // Try to find parent - should return null since we're already at temp root
+      const result = VizDependentPathsHelper.findParentFile(rootFile, '*.object-meta.xml');
+
+      expect(result).toBeNull();
+    });
+
     it('should return first matching file if multiple files match pattern', () => {
       const objectDir = path.join(tempDir, 'MyObject__c');
       const fieldsDir = path.join(objectDir, 'fields');

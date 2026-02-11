@@ -22,17 +22,4 @@ export class HtmlUtils {
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
   }
-
-  /**
-   * Get VS Code CSS variables for consistent theming
-   */
-  public static getVSCodeCssVariables(): string {
-    return `
-      --vscode-editor-background
-      --vscode-editor-foreground
-      --vscode-font-family
-      --vscode-button-background
-      --vscode-errorForeground
-    `;
-  }
 }

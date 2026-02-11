@@ -1,4 +1,4 @@
-/** Single Jest config for visualizer monorepo (framework + visualizer-vscode-ext) */
+/** Single Jest config for visualizer monorepo (framework + visualizer-vscode-ext + core-sdk) */
 const sharedJestConfig = {
   preset: 'ts-jest/presets/default',
   testEnvironment: 'node',
@@ -8,8 +8,6 @@ const sharedJestConfig = {
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
-  coverageProvider: 'v8',
-  coverageReporters: ['text', 'lcov', 'html', 'json'],
   transform: {
     '^.+\\.ts$': [
       'ts-jest',
@@ -33,8 +31,6 @@ export default {
       rootDir: '<rootDir>/packages/framework',
       ...sharedJestConfig,
       roots: ['<rootDir>/src'],
-      verbose: true,
-      testTimeout: 10000,
       collectCoverageFrom: [
         'src/**/*.ts',
         '!src/**/*.d.ts',
@@ -65,9 +61,17 @@ export default {
         '!src/test/**',
         '!src/**/*.test.ts',
       ],
-      coverageReporters: ['text', 'lcov', 'html'],
       moduleNameMapper: {
         '^vscode$': '<rootDir>/../framework/src/__mocks__/vscode.ts',
+        '^(\\.{1,2}/.*)\\.js$': '$1',
+      },
+    },
+    {
+      displayName: 'core-sdk',
+      rootDir: '<rootDir>/packages/core-sdk',
+      ...sharedJestConfig,
+      roots: ['<rootDir>/src'],
+      moduleNameMapper: {
         '^(\\.{1,2}/.*)\\.js$': '$1',
       },
     },

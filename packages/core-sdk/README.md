@@ -129,6 +129,7 @@ const html = HtmlVizGenerator.generate({
 
 - `SalesforceXMLParser` - Utility class for parsing Salesforce XML files with sensible defaults
 - `Logger` - Simple console-based logger utility (plugins can also use platform logger from `IPlatformContext`)
+- `VizDependentPathsHelper` - Helper utilities for implementing `getVizDependentFilePaths` (finding files in sibling directories, parent files, etc.)
 - `HtmlVizGenerator` - Generate HTML from React build output (exported from `@salesforce/metadata-core-sdk/react`)
 
 ### Constants
@@ -150,6 +151,7 @@ import {
   ILogger,
   SalesforceXMLParser,
   Logger,
+  VizDependentPathsHelper,
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,

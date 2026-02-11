@@ -23,6 +23,7 @@
     "test:unit": "jest",
     "test:framework": "jest --selectProjects framework",
     "test:visualizer": "jest --selectProjects visualizer-vscode-ext",
+    "test:core-sdk": "jest --selectProjects core-sdk",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "clean": "npm run clean --workspaces --if-present",

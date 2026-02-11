@@ -33,6 +33,7 @@ export type { ILogger } from './sdk/abstractions/services/ILogger.js';
 // Utilities
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
 export { Logger } from './sdk/utils/logger.js';
+export { VizDependentPathsHelper } from './sdk/utils/vizDependentPathsHelper.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

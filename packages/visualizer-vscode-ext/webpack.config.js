@@ -71,12 +71,10 @@ function resolvePluginsDistPath() {
 /**
  * Resolve platform CSS path from @salesforce/metadata-core-sdk
  *
- * Looks for platform CSS files in this order:
- * 1. vscode.min.css (VSCode-specific styling)
- * 2. default.min.css (fallback styling)
+ * Looks for vscode.min.css in the chunks directory.
  *
  * @returns {string} Path to platform CSS file
- * @throws {Error} If no platform CSS files are found
+ * @throws {Error} If platform CSS file is not found
  */
 function resolvePlatformCSSPath() {
   try {
@@ -84,23 +82,16 @@ function resolvePlatformCSSPath() {
     const designSystemPath = require.resolve('@salesforce/metadata-core-sdk/design-system');
     const chunksDir = path.join(path.dirname(designSystemPath), 'chunks');
     const vscodeCSS = path.join(chunksDir, 'vscode.min.css');
-    const defaultCSS = path.join(chunksDir, 'default.min.css');
 
     console.log(`[webpack] Searching for platform CSS in: ${chunksDir}`);
 
     if (fs.existsSync(vscodeCSS)) {
-      console.log(`[webpack] ✅ Using VSCode platform CSS: ${vscodeCSS}`);
+      console.log(`[webpack] ✅ Using platform CSS: ${vscodeCSS}`);
       return vscodeCSS;
-    } else if (fs.existsSync(defaultCSS)) {
-      console.log(`[webpack] ⚠️  VSCode CSS not found, using default platform CSS: ${defaultCSS}`);
-      return defaultCSS;
     }
 
     // Provide detailed error information
-    console.error(`[webpack] ❌ No platform CSS found in ${chunksDir}`);
-    console.error(`[webpack]    Expected files:`);
-    console.error(`[webpack]      - ${vscodeCSS}`);
-    console.error(`[webpack]      - ${defaultCSS}`);
+    console.error(`[webpack] ❌ Platform CSS file not found: ${vscodeCSS}`);
 
     // List what files actually exist in chunks directory
     try {
@@ -110,7 +101,7 @@ function resolvePlatformCSSPath() {
       console.error(`[webpack]    Chunks directory does not exist or is not accessible`);
     }
 
-    throw new Error(`No platform CSS found in ${chunksDir}. Expected vscode.min.css or default.min.css.`);
+    throw new Error(`Platform CSS file not found: ${vscodeCSS}`);
   } catch (error) {
     if (error.code === 'MODULE_NOT_FOUND') {
       throw new Error('Failed to resolve @salesforce/metadata-core-sdk/design-system. Ensure the package is installed.');

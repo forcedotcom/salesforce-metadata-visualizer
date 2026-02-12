@@ -19,7 +19,7 @@
  *   node build-css.js --dev --platform vscode  # Alternative syntax for dev builds
  *
  * Output:
- *   Default: chunks/vscode.css, chunks/vscode.min.css, chunks/default.css, chunks/default.min.css
+ *   Default: chunks/vscode.css, chunks/vscode.min.css
  *   Dev mode: Single platform CSS file in main directory
  */
 
@@ -34,18 +34,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Available platform targets
  */
 const PLATFORMS = {
-  vscode: 'vscode-design-system.css',
-  default: 'default-design-system.css'
+  vscode: 'vscode-design-system.css'
 };
 
 /**
  * Build CSS files for the design system with platform-specific targeting
  * Generates both minified and unminified versions with source maps
  *
- * @param {string} [targetPlatform] - Target platform ('vscode', 'default')
+ * @param {string} [targetPlatform] - Target platform ('vscode')
  * @param {string} [outputFileName] - Custom output filename (optional)
  */
-export async function buildCSS(targetPlatform = 'default', outputFileName = null) {
+export async function buildCSS(targetPlatform = 'vscode', outputFileName = null) {
   const sourceDir = path.resolve(__dirname, '../src/sdk/design-system');
   const outputDir = path.resolve(__dirname, '../dist/sdk/design-system');
 
@@ -174,7 +173,7 @@ if (isMain) {
 
   // Default to building all platform chunks (new default behavior)
   let buildChunks = true;
-  let targetPlatform = 'default';
+  let targetPlatform = null;
 
   // Look for --dev flag (development mode - single platform build)
   if (args.includes('--dev')) {

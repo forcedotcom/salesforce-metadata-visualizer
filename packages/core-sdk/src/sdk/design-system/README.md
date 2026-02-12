@@ -411,32 +411,7 @@ const resolvedAccents = resolveTokens(colorTokens.functionalAccents);
 // Now you can use: resolvedAccents.data, resolvedAccents.logic, etc.
 ```
 
-## Migration Guide
-
-### Migrating from Legacy Import System
-
-If you're upgrading from the old design system import:
-
-#### Before (Legacy)
-
-```css
-/* style.css */
-@import '@salesforce/metadata-core-sdk/design-system/styles';
-```
-
-#### After (New Platform-Aware System)
-
-```typescript
-// main.tsx or main.js
-import '@platform-styles.css';
-```
-
-**Benefits of the new system:**
-
-- ✅ **Platform-specific styling**: Gets VSCode-optimized CSS in VSCode, IntelliJ-optimized CSS in IntelliJ, etc.
-- ✅ **Better theme integration**: Automatically matches the platform's native theme system
-- ✅ **No build configuration**: Works out-of-the-box with Vite and other modern bundlers
-- ✅ **Smaller bundles**: Only includes the CSS needed for your target platform
+## Usage Guide
 
 ### Replacing Hardcoded Colors
 
@@ -700,14 +675,6 @@ If you encounter issues with `@platform-styles.css` import:
 2. Verify the platform-styles virtual module plugin is configured correctly
 3. Check that the platform's extension/build system provides the virtual module
 
-### Legacy Import Issues
-
-If migrating from the old `@import '@salesforce/metadata-core-sdk/design-system/styles'` approach:
-
-1. Remove the CSS `@import` statement
-2. Add `import '@platform-styles.css';` to your TypeScript/JavaScript entry file
-3. Ensure the `@salesforce/metadata-core-sdk` package is still installed for design token exports
-
 ### Theme Not Updating
 
 If colors don't update with VSCode themes, check that you're using CSS variables (`var(--mv-*)`) instead of hardcoded values.
@@ -718,10 +685,10 @@ The design system is distributed as part of the `@salesforce/metadata-core-sdk` 
 
 - **Platform CSS**: Provided via `@platform-styles.css` virtual module (platform-specific)
 - **Design Tokens**: Available at `@salesforce/metadata-core-sdk/design-system` (TypeScript/JavaScript exports)
-- **CSS Chunks**: Platform-specific CSS files built in `chunks/` directory (vscode.min.css, default.min.css, etc.)
+- **CSS Chunks**: Platform-specific CSS files built in `chunks/` directory (vscode.min.css)
 - **Version**: Synchronized with core SDK releases
 
-**Note**: The design system no longer provides a single generic CSS file. Instead, it uses a platform-aware system that delivers the correct styling for each runtime environment (VSCode, IntelliJ, etc.).
+**Note**: The design system uses a platform-aware system. Currently supports VSCode with the ability to add support for additional platforms in the future.
 
 ## Contributing
 

@@ -71,7 +71,7 @@ function resolvePluginsDistPath() {
 /**
  * Resolve platform CSS path from @salesforce/metadata-core-sdk
  *
- * Looks for vscode.min.css in the chunks directory.
+ * Looks for vscode-design-system.css in the design-system directory.
  *
  * @returns {string} Path to platform CSS file
  * @throws {Error} If platform CSS file is not found
@@ -80,10 +80,10 @@ function resolvePlatformCSSPath() {
   try {
     const require = createRequire(import.meta.url);
     const designSystemPath = require.resolve('@salesforce/metadata-core-sdk/design-system');
-    const chunksDir = path.join(path.dirname(designSystemPath), 'chunks');
-    const vscodeCSS = path.join(chunksDir, 'vscode.min.css');
+    const designSystemDir = path.dirname(designSystemPath);
+    const vscodeCSS = path.join(designSystemDir, 'vscode-design-system.css');
 
-    console.log(`[webpack] Searching for platform CSS in: ${chunksDir}`);
+    console.log(`[webpack] Searching for platform CSS in: ${designSystemDir}`);
 
     if (fs.existsSync(vscodeCSS)) {
       console.log(`[webpack] ✅ Using platform CSS: ${vscodeCSS}`);
@@ -93,12 +93,12 @@ function resolvePlatformCSSPath() {
     // Provide detailed error information
     console.error(`[webpack] ❌ Platform CSS file not found: ${vscodeCSS}`);
 
-    // List what files actually exist in chunks directory
+    // List what files actually exist in design-system directory
     try {
-      const existingFiles = fs.readdirSync(chunksDir);
+      const existingFiles = fs.readdirSync(designSystemDir);
       console.error(`[webpack]    Found files: ${existingFiles.join(', ')}`);
     } catch (dirError) {
-      console.error(`[webpack]    Chunks directory does not exist or is not accessible`);
+      console.error(`[webpack]    Design-system directory does not exist or is not accessible`);
     }
 
     throw new Error(`Platform CSS file not found: ${vscodeCSS}`);

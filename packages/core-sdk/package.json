@@ -28,9 +28,7 @@
   "scripts": {
     "build": "npm run clean && npm run build:js && npm run build:css",
     "build:js": "tsc",
-    "build:css": "node scripts/build-css.js",
-    "build:dev": "npm run clean && npm run build:js && npm run build:css:dev",
-    "build:css:dev": "node scripts/build-css.js --dev",
+    "build:css": "mkdir -p dist/sdk/design-system && cp src/sdk/design-system/*-design-system.css dist/sdk/design-system/",
     "clean": "rm -rf dist",
     "test": "jest --config ../../jest.config.js",
     "test:watch": "jest --config ../../jest.config.js --watch",

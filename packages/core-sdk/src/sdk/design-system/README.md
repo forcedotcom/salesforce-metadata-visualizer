@@ -685,7 +685,7 @@ The design system is distributed as part of the `@salesforce/metadata-core-sdk` 
 
 - **Platform CSS**: Provided via `@platform-styles.css` virtual module (platform-specific)
 - **Design Tokens**: Available at `@salesforce/metadata-core-sdk/design-system` (TypeScript/JavaScript exports)
-- **CSS Chunks**: Platform-specific CSS files built in `chunks/` directory (vscode.min.css)
+- **CSS Files**: Platform-specific CSS files in design-system directory (vscode-design-system.css)
 - **Version**: Synchronized with core SDK releases
 
 **Note**: The design system uses a platform-aware system. Currently supports VSCode with the ability to add support for additional platforms in the future.

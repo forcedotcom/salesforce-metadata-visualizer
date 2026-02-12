@@ -93,8 +93,6 @@ The build system automatically adds the platform-specific CSS link to your plugi
 - ✅ **Minified CSS**: Platform CSS is automatically minified during webpack build (22% size reduction)
 - ✅ **Platform-specific**: VS Code extension serves the appropriate CSS for VSCode themes
 
-**Note**: This replaces the old `@platform-styles.css` virtual module approach with a cleaner, more secure build-time solution.
-
 ### 2. Use Design Tokens
 
 Replace hardcoded colors with semantic tokens:

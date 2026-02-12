@@ -159,7 +159,6 @@ export default {
           noErrorOnMissing: true,
         },
         // Copy platform-specific CSS from design-system package
-        // This provides the actual styling that replaces virtual platform-styles.css
         {
           from: platformCSSPath,
           to: path.join('design-system', 'platform.css'),

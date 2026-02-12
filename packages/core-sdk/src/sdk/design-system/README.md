@@ -89,7 +89,6 @@ The build system automatically adds the platform-specific CSS link to your plugi
 **How it works:**
 
 - ✅ **Build-time injection**: Vite's `transformIndexHtml` hook automatically adds the platform CSS link
-- ✅ **No JavaScript overhead**: Pure HTML link tags, no virtual modules or runtime path resolution
 - ✅ **Minified CSS**: Platform CSS is automatically minified during webpack build (22% size reduction)
 - ✅ **Platform-specific**: VS Code extension serves the appropriate CSS for VSCode themes
 
@@ -650,14 +649,9 @@ npm install @salesforce/metadata-core-sdk
 ### 2. Import Platform Styles and Tokens
 
 ```typescript
-// In your main plugin entry file (e.g., main.tsx)
-import '@platform-styles.css';
-
 // Import design tokens for JavaScript/TypeScript usage
 import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design-system';
 ```
-
-**Note**: The `@platform-styles.css` import is a virtual module that will be resolved by the platform's build system to provide appropriate platform-specific styling.
 
 ### 3. Use the Tokens
 
@@ -672,14 +666,6 @@ import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design
 
 ## Troubleshooting
 
-### Virtual Module Issues
-
-If you encounter issues with `@platform-styles.css` import:
-
-1. Ensure your build system supports virtual modules (Vite does by default)
-2. Verify the platform-styles virtual module plugin is configured correctly
-3. Check that the platform's extension/build system provides the virtual module
-
 ### Theme Not Updating
 
 If colors don't update with VSCode themes, check that you're using CSS variables (`var(--mv-*)`) instead of hardcoded values.
@@ -688,7 +674,6 @@ If colors don't update with VSCode themes, check that you're using CSS variables
 
 The design system is distributed as part of the `@salesforce/metadata-core-sdk` package:
 
-- **Platform CSS**: Provided via `@platform-styles.css` virtual module (platform-specific)
 - **Design Tokens**: Available at `@salesforce/metadata-core-sdk/design-system` (TypeScript/JavaScript exports)
 - **CSS Files**: Platform-specific CSS files in design-system directory (vscode-design-system.css)
 - **Version**: Synchronized with core SDK releases

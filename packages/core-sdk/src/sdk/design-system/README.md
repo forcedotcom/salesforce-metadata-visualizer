@@ -83,7 +83,7 @@ Platform styles are automatically injected during the build process. **No manual
 The build system automatically adds the platform-specific CSS link to your plugin's HTML:
 
 ```html
-<link rel="stylesheet" href="../../../design-system/platform.css" data-platform-styles="true" />
+<link rel="stylesheet" href="@dist/design-system/platform.css" data-platform-styles="true" />
 ```
 
 **How it works:**

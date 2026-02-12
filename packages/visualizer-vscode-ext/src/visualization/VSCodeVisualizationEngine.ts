@@ -301,6 +301,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       'JS'
     );
 
+    // Resolve @dist/ prefixed paths (simpler, maintainable approach)
+    convertedHtml = await this.resolveDistPaths(convertedHtml, webview);
+
     return convertedHtml;
   }
 
@@ -360,6 +363,35 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     return result;
+  }
+
+  /**
+   * Resolve @dist/ paths to webview URIs
+   *
+   * Simple string replacement - replaces @dist/ with extension dist path.
+   * Works for any file in the dist folder.
+   *
+   * @param html HTML content to process
+   * @param webview VS Code webview instance
+   * @returns HTML with converted @dist/ paths
+   * @private
+   */
+  private async resolveDistPaths(html: string, webview: vscode.Webview): Promise<string> {
+    if (!html.includes('@dist/')) {
+      return html;
+    }
+
+    if (!this.extensionUriVSCode) {
+      this.vsCodeLogger.warn('Extension URI not available, skipping @dist/ resolution');
+      return html;
+    }
+
+    const distBasePath = path.join(this.extensionUriVSCode.fsPath, 'dist');
+    const distBaseWebviewUri = webview.asWebviewUri(vscode.Uri.file(distBasePath));
+
+    this.vsCodeLogger.debug(`Resolving @dist/ paths to: ${distBaseWebviewUri.toString()}`);
+
+    return html.replace(/@dist\//g, `${distBaseWebviewUri.toString()}/`);
   }
 
   /**

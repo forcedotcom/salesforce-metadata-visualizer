@@ -7,7 +7,6 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import * as fs from 'fs';
 import {
   VisualizationEngine,
   VisualizationResult,
@@ -27,6 +26,7 @@ import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
 import { HeaderBarTemplate } from './webview/templates/HeaderBarTemplate';
+import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
 
 /**
  * VS Code specific visualization engine
@@ -40,6 +40,7 @@ import { HeaderBarTemplate } from './webview/templates/HeaderBarTemplate';
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private configStore: VisualizerConfigStore;
+  private fileSystem: VisualizerFileSystem;
   activeVizPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
@@ -48,6 +49,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     super(context, pluginManager);
     this.vsCodeLogger = context.logger.createChild('VSCodeVisualizationEngine');
     this.configStore = new VisualizerConfigStore();
+    this.fileSystem = new VisualizerFileSystem();
   }
 
   /**
@@ -90,7 +92,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // 2. localResourceRoots specifies which directories the webview can access
     // 3. React apps have CSS/JS assets that need to be loaded from {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/assets/
     // 4. Without adding this directory to localResourceRoots, the webview will block loading those assets
-    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+    const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
 
     if (pluginsReactBuildUri) {
       console.log(
@@ -213,10 +215,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Process React app HTML (all plugins now use React)
     const pluginId = (plugin as any).metadata?.id;
     const html = rendered.html;
-    let processedHtml = this.processReactAppHtml(html, host.getPanel().webview, pluginId);
+    let processedHtml = await this.processReactAppHtml(html, host.getPanel().webview, pluginId);
 
     // Wrap with header bar showing filename and settings icon
-    processedHtml = this.wrapWithHeaderBar(processedHtml, filePath);
+    processedHtml = await this.wrapWithHeaderBar(processedHtml, filePath);
 
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
@@ -261,10 +263,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @returns HTML with converted asset paths
    * @private
    */
-  private processReactAppHtml(html: string, webview: vscode.Webview, pluginId: string): string {
+  private async processReactAppHtml(
+    html: string,
+    webview: vscode.Webview,
+    pluginId: string
+  ): Promise<string> {
     this.vsCodeLogger.debug(`Processing React app HTML for plugin: ${pluginId}`);
 
-    const pluginsReactBuildUri = this.findPluginsReactBuildUri();
+    const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
     if (!pluginsReactBuildUri) {
       this.vsCodeLogger.warn(
         `Could not find React builds directory for plugin ${pluginId}, skipping asset conversion`
@@ -278,7 +284,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Convert CSS and JS asset paths using shared logic
     let convertedHtml = html;
-    convertedHtml = this.convertReactAssetPaths(
+    convertedHtml = await this.convertReactAssetPaths(
       convertedHtml,
       webview,
       pluginsBasePath,
@@ -286,7 +292,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       /<link[^>]*href=["']([^"']+\.css[^"']*)["'][^>]*>/gi,
       'CSS'
     );
-    convertedHtml = this.convertReactAssetPaths(
+    convertedHtml = await this.convertReactAssetPaths(
       convertedHtml,
       webview,
       pluginsBasePath,
@@ -294,6 +300,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       /<script[^>]*src=["']([^"']+\.js[^"']*)["'][^>]*><\/script>/gi,
       'JS'
     );
+
+    // Resolve @dist/ prefixed paths (simpler, maintainable approach)
+    convertedHtml = await this.resolveDistPaths(convertedHtml, webview);
 
     return convertedHtml;
   }
@@ -310,41 +319,94 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @returns HTML with converted asset paths
    * @private
    */
-  private convertReactAssetPaths(
+  private async convertReactAssetPaths(
     html: string,
     webview: vscode.Webview,
     pluginsBasePath: string,
     pluginId: string,
     regex: RegExp,
     assetType: 'CSS' | 'JS'
-  ): string {
-    return html.replace(regex, (match, assetPath) => {
+  ): Promise<string> {
+    // Find all matches first
+    const matches = Array.from(html.matchAll(regex));
+    let result = html;
+
+    for (const match of matches) {
+      const [fullMatch, assetPath] = match;
+
       // Skip if already a webview URI or absolute URL
       if (assetPath.startsWith('vscode-webview:') || assetPath.startsWith('http')) {
-        return match;
+        continue;
       }
 
       // Convert relative path to absolute file path
       // Asset paths in React builds are relative to the ui directory (e.g., "./assets/index.css")
       // Assets are in extension/plugins/{pluginId}/ui/ (copied by CopyWebpackPlugin)
-      const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
-      const uiPath = path.isAbsolute(normalizedPath)
-        ? normalizedPath
-        : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+      const uiPath = this.resolveAssetPath(assetPath, pluginsBasePath, pluginId);
 
       // Check if file exists
-      if (!fs.existsSync(uiPath)) {
+      const fileExists = await this.fileSystem.exists(uiPath);
+      if (!fileExists) {
         this.vsCodeLogger.warn(`React ${assetType} asset file not found: ${uiPath}`);
-        return match;
+        continue;
       }
 
       // Convert to webview URI
       const webviewUri = webview.asWebviewUri(vscode.Uri.file(uiPath));
+
       this.vsCodeLogger.debug(
         `Converted React ${assetType}: ${assetPath} -> ${webviewUri.toString()}`
       );
-      return match.replace(assetPath, webviewUri.toString());
-    });
+
+      // Replace the asset path in the result
+      result = result.replace(fullMatch, fullMatch.replace(assetPath, webviewUri.toString()));
+    }
+
+    return result;
+  }
+
+  /**
+   * Resolve @dist/ paths to webview URIs
+   *
+   * Simple string replacement - replaces @dist/ with extension dist path.
+   * Works for any file in the dist folder.
+   *
+   * @param html HTML content to process
+   * @param webview VS Code webview instance
+   * @returns HTML with converted @dist/ paths
+   * @private
+   */
+  private async resolveDistPaths(html: string, webview: vscode.Webview): Promise<string> {
+    if (!html.includes('@dist/')) {
+      return html;
+    }
+
+    if (!this.extensionUriVSCode) {
+      this.vsCodeLogger.warn('Extension URI not available, skipping @dist/ resolution');
+      return html;
+    }
+
+    const distBasePath = path.join(this.extensionUriVSCode.fsPath, 'dist');
+    const distBaseWebviewUri = webview.asWebviewUri(vscode.Uri.file(distBasePath));
+
+    this.vsCodeLogger.debug(`Resolving @dist/ paths to: ${distBaseWebviewUri.toString()}`);
+
+    return html.replace(/@dist\//g, `${distBaseWebviewUri.toString()}/`);
+  }
+
+  /**
+   * Resolve asset path to absolute file system path
+   * @param assetPath - Relative or absolute asset path
+   * @param pluginsBasePath - Base path to plugins directory
+   * @param pluginId - ID of the plugin
+   * @returns Resolved absolute file path
+   * @private
+   */
+  private resolveAssetPath(assetPath: string, pluginsBasePath: string, pluginId: string): string {
+    const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
+    return path.isAbsolute(normalizedPath)
+      ? normalizedPath
+      : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
   }
 
   /**
@@ -356,10 +418,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @returns URI to extension/{PLUGINS_DIST_DIR}/plugins/ directory (React builds location), or undefined if not found
    * @private
    */
-  private findPluginsReactBuildUri(): vscode.Uri | undefined {
+  private async findPluginsReactBuildUri(): Promise<vscode.Uri | undefined> {
     if (this.extensionUriVSCode) {
       const pluginsPath = path.join(this.extensionUriVSCode.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
-      if (fs.existsSync(pluginsPath)) {
+      const pathExists = await this.fileSystem.exists(pluginsPath);
+      if (pathExists) {
         console.log(
           `[VSCodeVisualizationEngine] Found React builds in extension/${PLUGINS_DIST_DIR}/${PLUGINS_DIR}/: ${pluginsPath}`
         );
@@ -376,11 +439,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @returns HTML wrapped with header bar
    * @private
    */
-  private wrapWithHeaderBar(html: string, filePath: string): string {
+  private async wrapWithHeaderBar(html: string, filePath: string): Promise<string> {
     const fileName = path.basename(filePath);
 
     // Load and process settings gear icon SVG
-    const settingsIconSvg = this.loadSettingsIconSvg();
+    const settingsIconSvg = await this.loadSettingsIconSvg();
 
     return HeaderBarTemplate.wrapContent(html, {
       fileName,
@@ -392,16 +455,22 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Load settings gear icon SVG from assets folder
    * @private
    */
-  private loadSettingsIconSvg(): string {
+  private async loadSettingsIconSvg(): Promise<string> {
     if (!this.extensionUriVSCode) {
       return '';
     }
 
     const svgPath = path.join(this.extensionUriVSCode.fsPath, 'assets', 'settings-gear-icon.svg');
     try {
-      return fs.readFileSync(svgPath, 'utf-8');
-    } catch {
-      this.vsCodeLogger.warn('Could not load settings gear icon SVG');
+      const result = await this.fileSystem.readFile(svgPath);
+      if (result.success && result.data) {
+        return result.data;
+      } else {
+        this.vsCodeLogger.warn('Could not load settings gear icon SVG:', result.error?.message);
+        return '';
+      }
+    } catch (error) {
+      this.vsCodeLogger.warn('Could not load settings gear icon SVG:', error);
       return '';
     }
   }

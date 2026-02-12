@@ -76,15 +76,21 @@ Flexible tokens for general UI components and custom styling needs:
 
 ## Getting Started
 
-### 1. Import the Design System
+### 1. Platform Styles (Auto-Injected)
 
-Add the following import to the top of your CSS files:
+Platform styles are automatically injected during the build process. **No manual imports are required.**
 
-```css
-@import '@salesforce/metadata-core-sdk/design-system/styles';
+The build system automatically adds the platform-specific CSS link to your plugin's HTML:
+
+```html
+<link rel="stylesheet" href="@dist/design-system/platform.css" data-platform-styles="true" />
 ```
 
-**Note**: This import works for both internal plugins and third-party plugins that have the core SDK as a dependency.
+**How it works:**
+
+- ✅ **Build-time injection**: Vite's `transformIndexHtml` hook automatically adds the platform CSS link
+- ✅ **Minified CSS**: Platform CSS is automatically minified during webpack build (22% size reduction)
+- ✅ **Platform-specific**: VS Code extension serves the appropriate CSS for VSCode themes
 
 ### 2. Use Design Tokens
 
@@ -409,7 +415,7 @@ const resolvedAccents = resolveTokens(colorTokens.functionalAccents);
 // Now you can use: resolvedAccents.data, resolvedAccents.logic, etc.
 ```
 
-## Migration Guide
+## Usage Guide
 
 ### Replacing Hardcoded Colors
 
@@ -640,15 +646,10 @@ For external plugin developers:
 npm install @salesforce/metadata-core-sdk
 ```
 
-### 2. Import the Design System
-
-```css
-/* In your CSS files */
-@import '@salesforce/metadata-core-sdk/design-system/styles';
-```
+### 2. Import Platform Styles and Tokens
 
 ```typescript
-// In your TypeScript files
+// Import design tokens for JavaScript/TypeScript usage
 import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design-system';
 ```
 
@@ -665,18 +666,6 @@ import { colorTokens, spacingTokens } from '@salesforce/metadata-core-sdk/design
 
 ## Troubleshooting
 
-### Import Path Issues
-
-If you encounter import path issues, ensure you have the `@salesforce/metadata-core-sdk` package installed:
-
-```bash
-npm install @salesforce/metadata-core-sdk
-```
-
-### Build Issues
-
-Ensure your build configuration can resolve CSS imports from node_modules. Vite and most modern bundlers support this by default.
-
 ### Theme Not Updating
 
 If colors don't update with VSCode themes, check that you're using CSS variables (`var(--mv-*)`) instead of hardcoded values.
@@ -685,9 +674,11 @@ If colors don't update with VSCode themes, check that you're using CSS variables
 
 The design system is distributed as part of the `@salesforce/metadata-core-sdk` package:
 
-- **CSS Files**: Available at `@salesforce/metadata-core-sdk/design-system/styles`
-- **TypeScript Tokens**: Available at `@salesforce/metadata-core-sdk/design-system`
+- **Design Tokens**: Available at `@salesforce/metadata-core-sdk/design-system` (TypeScript/JavaScript exports)
+- **CSS Files**: Platform-specific CSS files in design-system directory (vscode-design-system.css)
 - **Version**: Synchronized with core SDK releases
+
+**Note**: The design system uses a platform-aware system. Currently supports VSCode with the ability to add support for additional platforms in the future.
 
 ## Contributing
 

@@ -118,7 +118,7 @@ const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
 export default {
   target: 'node',
-  mode: 'development', // Will be overridden by --mode flag
+  mode: 'none',
   entry: './src/extension.ts',
   output: {
     path: distPath,

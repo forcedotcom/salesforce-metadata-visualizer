@@ -2,6 +2,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
+import CleanCSS from 'clean-css';
 import fs from 'fs';
 import { PLUGINS_DIST_DIR, PLUGINS_DIR } from '@salesforce/metadata-core-sdk';
 
@@ -117,7 +118,7 @@ const pluginsDestinationPath = path.join(distPath, PLUGINS_DIR);
 
 export default {
   target: 'node',
-  mode: 'none',
+  mode: 'development', // Will be overridden by --mode flag
   entry: './src/extension.ts',
   output: {
     path: distPath,
@@ -163,9 +164,24 @@ export default {
           from: platformCSSPath,
           to: path.join('design-system', 'platform.css'),
           noErrorOnMissing: false, // Fail build if platform CSS is missing
+          transform(content) {
+            // Minify CSS using CleanCSS
+            const minified = new CleanCSS({
+              level: 2, // Advanced optimizations
+              compatibility: 'ie9', // IE9+ compatibility
+            }).minify(content.toString());
+
+            if (minified.errors?.length) {
+              throw new Error(`CSS minification errors: ${minified.errors.join(', ')}`);
+            }
+
+            console.log(`[webpack] Minified platform.css: ${content.length} → ${minified.styles.length} bytes (${Math.round((1 - minified.styles.length / content.length) * 100)}% reduction)`);
+
+            return minified.styles;
+          },
           info: {
             // Add informative logging for platform CSS copying
-            minimized: false,
+            minimized: true,
           },
         },
       ],

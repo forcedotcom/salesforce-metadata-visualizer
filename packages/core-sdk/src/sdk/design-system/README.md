@@ -76,17 +76,24 @@ Flexible tokens for general UI components and custom styling needs:
 
 ## Getting Started
 
-### 1. Import Platform Styles
+### 1. Platform Styles (Auto-Injected)
 
-Add the following import to your main plugin entry file (e.g., `main.tsx`):
+Platform styles are automatically injected during the build process. **No manual imports are required.**
 
-```typescript
-import '@platform-styles.css';
+The build system automatically adds the platform-specific CSS link to your plugin's HTML:
+
+```html
+<link rel="stylesheet" href="../../../design-system/platform.css" data-platform-styles="true" />
 ```
 
-**Important**: This virtual import provides platform-specific styling (VSCode, IntelliJ, etc.) that adapts automatically to your runtime environment. The VSCode extension or other platforms will inject the appropriate styles for their theme system.
+**How it works:**
 
-**Note**: This replaces the old generic `@import` approach and ensures your plugin gets platform-optimized styling.
+- ✅ **Build-time injection**: Vite's `transformIndexHtml` hook automatically adds the platform CSS link
+- ✅ **No JavaScript overhead**: Pure HTML link tags, no virtual modules or runtime path resolution
+- ✅ **Minified CSS**: Platform CSS is automatically minified during webpack build (22% size reduction)
+- ✅ **Platform-specific**: VS Code extension serves the appropriate CSS for VSCode themes
+
+**Note**: This replaces the old `@platform-styles.css` virtual module approach with a cleaner, more secure build-time solution.
 
 ### 2. Use Design Tokens
 

@@ -239,12 +239,20 @@ Plugins provide metadata via `getMetadataPluginInfo()` hook:
 
 ### React-Based Visualizations
 
-Plugins can build React UIs:
+Plugins can build React UIs with automatic platform integration:
 
 1. Create React app in `src/plugins/<id>/ui/`
 2. Build with Vite (configured in `vite.config.ts`)
 3. Framework auto-detects React builds in `dist/plugins/<id>/ui/`
 4. Use `HtmlVizGenerator` from SDK to inject plugin data
+
+#### Platform Styles & Theme Integration
+
+Framework provides VS Code theme integration:
+
+- **Automatic CSS injection**: Platform CSS links injected into plugin HTML during build
+- **Theme synchronization**: React UIs adapt to VS Code Light, Dark, and High Contrast themes
+- **Design system**: Design tokens available via `@salesforce/metadata-core-sdk/design-system`
 
 ### Platform Abstractions
 

@@ -1,30 +1,24 @@
 {
   "name": "salesforce-metadata-visualizer-vscode",
   "displayName": "Salesforce Metadata Visualizer",
-  "description": "VS Code Extension to visualize Salesforce metadata (Objects, Flows, Pages, Permissions) with interactive diagrams",
+  "description": "VS Code Extension to visualize Salesforce metadata with interactive diagrams",
   "type": "module",
   "version": "1.0.0",
   "publisher": "salesforce",
   "icon": "icon.png",
   "author": "salesforce",
   "license": "BSD-3-Clause",
+  "qna": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues",
   "repository": {
-    "type": "git",
-    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
   },
-  "homepage": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer#readme",
   "bugs": {
-    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues"
   },
   "keywords": [
     "salesforce",
     "metadata",
-    "visualizer",
-    "erd",
-    "flow",
-    "diagram",
-    "sfdx",
-    "vscode"
+    "visualizer"
   ],
   "engines": {
     "vscode": "^1.86.0",

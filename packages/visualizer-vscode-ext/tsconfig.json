@@ -6,7 +6,9 @@
     "outDir": "./out",
     "rootDir": "./src",
     "types": ["node", "vscode", "jest", "mocha"],
-    "composite": false
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false
   },
   "references": [{ "path": "../framework" }],
   "include": ["src/**/*"],

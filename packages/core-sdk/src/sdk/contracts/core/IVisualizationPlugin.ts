@@ -5,9 +5,9 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { MetadataPluginInfo } from '../types/MetadataPluginInfo';
-import { IMetadataParser } from './IMetadataParser';
-import { IPlatformContext } from '../../abstractions/core/IPlatformContext';
+import { MetadataPluginInfo } from '../types/MetadataPluginInfo.js';
+import { IMetadataParser } from './IMetadataParser.js';
+import { IPlatformContext } from '../../abstractions/core/IPlatformContext.js';
 
 /**
  * Visualization plugin contract

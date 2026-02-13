@@ -5,8 +5,8 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { ValidationResult } from '../types/ValidationResult';
-import { VersionInfo } from '../types/VersionInfo';
+import { ValidationResult } from '../types/ValidationResult.js';
+import { VersionInfo } from '../types/VersionInfo.js';
 
 /**
  * Contract for parsing metadata files

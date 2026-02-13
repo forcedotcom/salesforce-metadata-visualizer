@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { VersionInfoService } from '../VersionInfoService';
+import { VersionInfoService } from '../VersionInfoService.js';
 import type { IFileSystem, Result } from '@salesforce/metadata-core-sdk';
 import * as path from 'path';
 

@@ -5,8 +5,8 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { Result } from '../types/Result';
-import { FileMetadata } from '../types/FileMetadata';
+import { Result } from '../types/Result.js';
+import { FileMetadata } from '../types/FileMetadata.js';
 
 /**
  * Platform-agnostic file system interface

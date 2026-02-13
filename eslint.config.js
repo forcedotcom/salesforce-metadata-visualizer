@@ -30,17 +30,16 @@ export default tseslint.config(
 
   {
     ignores: [
-      'out/**',
-      'dist/**',
+      '**/out/**',
       '**/dist/**',
-      'node_modules/**',
       '**/node_modules/**',
       '**/*.config.js',
-      'coverage/**',
+      '**/*.config.mjs',
       '**/coverage/**',
       '**/__mocks__/**',
-      'packages/visualizer-vscode-ext/scripts/**',
-      '**/scripts/**/*.js',
+      '**/scripts/**',
+      'packages/visualizer-vscode-ext/out/**',
+      'packages/visualizer-vscode-ext/dist/**',
     ],
   },
 

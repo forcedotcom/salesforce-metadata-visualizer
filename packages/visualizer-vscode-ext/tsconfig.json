@@ -1,13 +1,12 @@
 {
-  "extends": "../framework/tsconfig.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "module": "CommonJS",
     "moduleResolution": "node",
     "outDir": "./out",
     "rootDir": "./src",
     "types": ["node", "vscode", "jest", "mocha"],
-    "composite": false,
-    "sourceMap": true
+    "composite": false
   },
   "references": [{ "path": "../framework" }],
   "include": ["src/**/*"],

@@ -12,12 +12,12 @@ import type {
   MetadataPluginInfo,
   VersionInfo,
 } from '@salesforce/metadata-core-sdk';
-import { PluginManager } from '../PluginManager';
+import { PluginManager } from '../PluginManager.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
 // Mock dependencies before imports
-jest.mock('../HtmlVizGenerator', () => ({
+jest.mock('../HtmlVizGenerator.js', () => ({
   HtmlVizGenerator: {
     generate: jest.fn(),
   },
@@ -28,9 +28,9 @@ jest.mock('fs', () => ({
 }));
 // Don't mock fs - use jest.spyOn instead
 
-import { VisualizationEngine } from '../VisualizationEngine';
-import { VersionInfoService } from '../VersionInfoService';
-import { HtmlVizGenerator } from '../HtmlVizGenerator';
+import { VisualizationEngine } from '../VisualizationEngine.js';
+import { VersionInfoService } from '../VersionInfoService.js';
+import { HtmlVizGenerator } from '../HtmlVizGenerator.js';
 
 // Don't spy here - will be done in beforeEach
 

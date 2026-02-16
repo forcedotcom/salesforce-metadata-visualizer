@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-export * from './MetadataPluginInfo';
-export * from './ValidationResult';
-export * from './PluginContext';
-export * from './VersionInfo';
+export * from './MetadataPluginInfo.js';
+export * from './ValidationResult.js';
+export * from './PluginContext.js';
+export * from './VersionInfo.js';

@@ -2,7 +2,6 @@
   "name": "salesforce-metadata-visualizer-vscode",
   "displayName": "Salesforce Metadata Visualizer",
   "description": "VS Code Extension to visualize Salesforce metadata with interactive diagrams",
-  "type": "module",
   "version": "1.0.0",
   "publisher": "salesforce",
   "icon": "icon.png",

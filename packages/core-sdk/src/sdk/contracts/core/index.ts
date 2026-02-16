@@ -5,5 +5,5 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-export * from './IVisualizationPlugin';
-export * from './IMetadataParser';
+export * from './IVisualizationPlugin.js';
+export * from './IMetadataParser.js';

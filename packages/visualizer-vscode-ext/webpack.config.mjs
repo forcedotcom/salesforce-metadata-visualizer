@@ -204,12 +204,6 @@ export default {
         use: [
           {
             loader: 'ts-loader',
-            options: {
-              compilerOptions: {
-                declaration: false,
-                declarationMap: false,
-              },
-            },
           },
         ],
       },

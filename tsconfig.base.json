@@ -12,6 +12,12 @@
     "resolveJsonModule": true,
     "declaration": true,
     "declarationMap": true,
-    "types": ["node", "jest"]
+    "types": ["node", "jest"],
+    "baseUrl": ".",
+    "paths": {
+      "@salesforce/metadata-core-sdk/test-helpers": [
+        "packages/core-sdk/src/sdk/utils/test-helpers/index.ts"
+      ]
+    }
   }
 }

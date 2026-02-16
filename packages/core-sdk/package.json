@@ -17,6 +17,10 @@
     "./design-system": {
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
+    },
+    "./test-helpers": {
+      "types": "./dist/sdk/utils/test-helpers/index.d.ts",
+      "default": "./dist/sdk/utils/test-helpers/index.js"
     }
   },
   "author": "salesforce",
@@ -32,10 +36,12 @@
     "clean": "rm -rf dist",
     "test": "jest --config ../../jest.config.js",
     "test:watch": "jest --config ../../jest.config.js --watch",
+    "test:architecture": "jest --config ../../jest.config.js architecture.test",
     "lint": "eslint src"
   },
   "dependencies": {
-    "fast-xml-parser": "^5.3.4"
+    "fast-xml-parser": "^5.3.4",
+    "glob": "^11.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.0",
@@ -49,6 +55,7 @@
   },
   "files": [
     "dist/**/*",
+    "src/sdk/utils/test-helpers/**/*.ts",
     "README.md",
     "LICENSE.txt"
   ],

@@ -51,6 +51,13 @@ export default tseslint.config(
       parserOptions: {
         projectService: {
           tsconfigRootDir: import.meta.dirname,
+          allowDefaultProject: [
+            'packages/core-sdk/src/__tests__/*.ts',
+            'packages/core-sdk/src/*/*/__tests__/*.ts',
+            'packages/framework/src/__tests__/*.ts',
+            'packages/framework/src/core/__tests__/*.ts',
+            'packages/visualizer-vscode-ext/src/__tests__/*.ts',
+          ],
         },
         ecmaVersion: 2020,
         sourceType: 'module',

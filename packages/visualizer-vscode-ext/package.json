@@ -114,6 +114,11 @@
           "light": "assets/visualization-fullscreen-icon.svg",
           "dark": "assets/visualization-fullscreen-icon_dark.svg"
         }
+      },
+      {
+        "command": "sf.metadata.viz.getVisualizationInfo",
+        "title": "Get visualization info for file",
+        "category": "Visualization"
       }
     ],
     "menus": {
@@ -125,6 +130,10 @@
         {
           "command": "sf.metadata.viz.showVisualizer",
           "when": "sf.metadata.viz.ctx.showVisualizationButton"
+        },
+        {
+          "command": "sf.metadata.viz.getVisualizationInfo",
+          "when": "false"
         }
       ],
       "editor/title": [

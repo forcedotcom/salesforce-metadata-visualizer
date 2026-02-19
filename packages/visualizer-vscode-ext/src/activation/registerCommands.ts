@@ -5,10 +5,12 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { VisualizationInfo } from '../types/VisualizationInfo';
 
 /**
  * Register all VS Code commands
@@ -21,11 +23,21 @@ export function registerCommands(
   telemetry: ITelemetry
 ): void {
   // Visualize command - mode-agnostic, opens in rightmost column
+  // Accepts either a vscode.Uri (from context menus) or a string path (from external extensions)
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.showVisualizer', (uri?: vscode.Uri) =>
-      commandWrapper('sf.metadata.viz.showVisualizer', telemetry, () =>
-        visualizeHandler(uri, context, engine)
-      )
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.showVisualizer',
+      (uriOrPath?: vscode.Uri | string) => {
+        let uri: vscode.Uri | undefined;
+        if (typeof uriOrPath === 'string') {
+          uri = resolvePathToUri(uriOrPath);
+        } else {
+          uri = uriOrPath;
+        }
+        return commandWrapper('sf.metadata.viz.showVisualizer', telemetry, () =>
+          visualizeHandler(uri, context, engine)
+        );
+      }
     )
   );
 
@@ -71,6 +83,58 @@ export function registerCommands(
       })
     )
   );
+
+  // *** A4D Integration Command ***
+  // These commands expose visualization capabilities for cross-extension communication
+  // with Agentforce Vibes (cline-fork). They are hidden from the command palette.
+
+  // Get visualization info for a file
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.getVisualizationInfo',
+      (filePath: string): VisualizationInfo | null => {
+        if (!filePath || !engine.canVisualize(filePath)) {
+          return null;
+        }
+        const plugin = engine['pluginManager'].findVisualizerPluginForFile(filePath);
+        if (!plugin) {
+          return null;
+        }
+        const metadata = (plugin as any).metadata;
+        return {
+          available: true,
+          pluginId: metadata?.id,
+          pluginName: metadata?.name,
+        };
+      }
+    )
+  );
+}
+
+/**
+ * Resolves a file path (absolute or relative) to a vscode.Uri.
+ * Relative paths are resolved against the first workspace folder.
+ */
+function resolvePathToUri(filePath: string): vscode.Uri | undefined {
+  if (!filePath) {
+    return undefined;
+  }
+
+  if (path.isAbsolute(filePath)) {
+    return vscode.Uri.file(filePath);
+  }
+
+  const workspaceFolders = vscode.workspace.workspaceFolders;
+  if (!workspaceFolders || workspaceFolders.length === 0) {
+    console.warn(
+      '[registerCommands] No workspace folder found to resolve relative path:',
+      filePath
+    );
+    return undefined;
+  }
+
+  const absolutePath = path.join(workspaceFolders[0].uri.fsPath, filePath);
+  return vscode.Uri.file(absolutePath);
 }
 
 async function commandWrapper(

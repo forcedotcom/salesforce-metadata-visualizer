@@ -116,8 +116,8 @@
         }
       },
       {
-        "command": "sf.metadata.viz.getVisualizationInfo",
-        "title": "Get visualization info for file",
+        "command": "sf.metadata.viz.getVisualizerInfo",
+        "title": "Get visualizer info for file",
         "category": "Visualization"
       }
     ],
@@ -132,7 +132,7 @@
           "when": "sf.metadata.viz.ctx.showVisualizationButton"
         },
         {
-          "command": "sf.metadata.viz.getVisualizationInfo",
+          "command": "sf.metadata.viz.getVisualizerInfo",
           "when": "false"
         }
       ],

@@ -6,12 +6,11 @@
  **/
 
 /**
- * Information about visualization availability for a file.
+ * Information about the visualizer plugin for a file.
  * Used for cross-extension communication with Agentforce Vibes (A4D).
+ * A non-null return value indicates the file can be visualized.
  */
-export interface VisualizationInfo {
-  /** Whether visualization is available for the file */
-  available: boolean;
+export interface VisualizerInfo {
   /** ID of the plugin that can visualize the file (e.g., "object", "flow") */
   pluginId?: string;
   /** Display name of the plugin */

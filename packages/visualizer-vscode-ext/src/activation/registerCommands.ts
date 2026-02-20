@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
-import { VisualizationInfo } from '../types/VisualizationInfo';
+import { VisualizerInfo } from '../types/VisualizerInfo';
 
 /**
  * Register all VS Code commands
@@ -88,11 +88,11 @@ export function registerCommands(
   // These commands expose visualization capabilities for cross-extension communication
   // with Agentforce Vibes (cline-fork). They are hidden from the command palette.
 
-  // Get visualization info for a file
+  // Get visualizer info for a file (null = not visualizable)
   context.subscriptions.push(
     vscode.commands.registerCommand(
-      'sf.metadata.viz.getVisualizationInfo',
-      (filePath: string): VisualizationInfo | null => {
+      'sf.metadata.viz.getVisualizerInfo',
+      (filePath: string): VisualizerInfo | null => {
         if (!filePath || !engine.canVisualize(filePath)) {
           return null;
         }
@@ -102,7 +102,6 @@ export function registerCommands(
         }
         const metadata = (plugin as any).metadata;
         return {
-          available: true,
           pluginId: metadata?.id,
           pluginName: metadata?.name,
         };

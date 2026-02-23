@@ -9,15 +9,26 @@ import * as vscode from 'vscode';
 import { ILogger, LogLevel } from '@salesforce/metadata-core-sdk';
 
 /**
- * VS Code implementation of ILogger using OutputChannel
+ * VS Code implementation of ILogger using OutputChannel.
+ *
+ * Uses a static singleton OutputChannel so that only one "Salesforce Metadata Visualizer"
+ * entry appears in the VS Code Output dropdown, regardless of how many logger instances
+ * (root or child) are created.
  */
 export class VisualizerLogger implements ILogger {
+  private static sharedChannel: vscode.OutputChannel | undefined;
+
   private outputChannel: vscode.OutputChannel;
   private currentLevel: LogLevel = LogLevel.Info;
   private prefix: string = '';
 
   constructor(debug: boolean = false) {
-    this.outputChannel = vscode.window.createOutputChannel('Salesforce Metadata Visualizer');
+    if (!VisualizerLogger.sharedChannel) {
+      VisualizerLogger.sharedChannel = vscode.window.createOutputChannel(
+        'Salesforce Metadata Visualizer'
+      );
+    }
+    this.outputChannel = VisualizerLogger.sharedChannel;
     this.currentLevel = debug ? LogLevel.Debug : LogLevel.Info;
   }
 
@@ -79,7 +90,6 @@ export class VisualizerLogger implements ILogger {
 
   createChild(prefix: string): ILogger {
     const child = new VisualizerLogger(this.currentLevel === LogLevel.Debug);
-    child.outputChannel = this.outputChannel;
     child.currentLevel = this.currentLevel;
     child.prefix = this.prefix ? `${this.prefix}:${prefix}` : prefix;
     return child;

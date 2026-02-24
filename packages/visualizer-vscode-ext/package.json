@@ -28,7 +28,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:xml"
+    "workspaceContains:sfdx-project.json"
   ],
   "extensionDependencies": [
     "salesforce.salesforcedx-vscode-core"

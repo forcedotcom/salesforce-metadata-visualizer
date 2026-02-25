@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
@@ -118,7 +119,7 @@ function resolvePathToUri(filePath: string): vscode.Uri | undefined {
     return undefined;
   }
 
-  if (filePath.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(filePath)) {
+  if (path.isAbsolute(filePath)) {
     return vscode.Uri.file(filePath);
   }
 
@@ -131,7 +132,8 @@ function resolvePathToUri(filePath: string): vscode.Uri | undefined {
     return undefined;
   }
 
-  return vscode.Uri.joinPath(workspaceFolders[0].uri, filePath);
+  const absolutePath = path.join(workspaceFolders[0].uri.fsPath, filePath);
+  return vscode.Uri.file(absolutePath);
 }
 
 async function commandWrapper(

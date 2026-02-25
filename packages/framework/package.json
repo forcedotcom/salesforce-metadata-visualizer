@@ -48,6 +48,7 @@
     "watch": "tsc --watch",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
+    "test:architecture": "jest architecture.test",
     "lint": "eslint src",
     "lint:fix": "eslint src --ext .ts --fix",
     "format": "prettier --write \"src/**/*.ts\" --ignore-path ../../.prettierignore",

@@ -44,6 +44,7 @@
     "package": "webpack --mode production --devtool hidden-source-map",
     "test": "echo \"Use 'npm run test:integration' for VS Code integration tests\" && exit 0",
     "test:watch": "jest --watch",
+    "test:architecture": "jest architecture.test",
     "test:integration": "npm run test-compile && node ./out/test/runTest.js",
     "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js",
     "test-compile": "tsc -p ./ && npm run copy:e2e-assets",
@@ -54,7 +55,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" --ignore-path ../../.prettierignore",
     "typecheck": "tsc --noEmit",
     "build": "npm run compile",
-    "clean": "rm -rf dist",
+    "clean": "rm -rf dist out",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
     "prepublishOnly": "npm run package"
   },

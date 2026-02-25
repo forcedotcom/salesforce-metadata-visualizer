@@ -14,6 +14,7 @@ import {
   Duration,
   pause,
   openFile,
+  openFolder,
 } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/core/index.js';
 import {
   executeQuickPick,
@@ -21,12 +22,17 @@ import {
 } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/ui-interaction/index.js';
 
 describe('Metadata Visualizer E2E', function () {
-  this.timeout(60000); // Increased timeout for E2E operations
+  this.timeout(120000); // Increased timeout for E2E operations
 
-  // The test file - use __dirname to construct path relative to compiled test file
-  // Assets are copied to out/test/e2e/assets/ during test-compile (same level as specs/)
   const testFileName = 'TestObject.object-meta.xml';
   const testFilePath = path.resolve(__dirname, '..', 'assets', testFileName);
+  const workspacePath = path.resolve(__dirname, '..', 'assets');
+
+  before(async function () {
+    this.timeout(120000);
+    await openFolder(workspacePath);
+    await pause(Duration.seconds(10));
+  });
 
   after(async () => {
     // Cleanup: Close all editors using getWorkbench() helper

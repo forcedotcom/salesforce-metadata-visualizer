@@ -45,7 +45,7 @@
     "test": "echo \"Use 'npm run test:integration' for VS Code integration tests\" && exit 0",
     "test:watch": "jest --watch",
     "test:integration": "npm run test-compile && node ./out/test/runTest.js",
-    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js -r $PWD/out/test/e2e/assets",
+    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js",
     "test-compile": "tsc -p ./ && npm run copy:e2e-assets",
     "copy:e2e-assets": "mkdir -p out/test/e2e/assets && cp -r src/test/e2e/assets/* out/test/e2e/assets/",
     "lint": "eslint src",

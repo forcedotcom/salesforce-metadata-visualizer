@@ -91,6 +91,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       context.subscriptions.push(genericEditorDisposable);
     }
 
+    // Send settings snapshot (captures user's current configuration)
+    sendSettingsSnapshot(telemetry, visualizationEngine);
+
     // Register commands (using VSCodeVisualizationEngine)
     registerCommands(context, visualizationEngine, telemetry);
 
@@ -158,4 +161,20 @@ export function deactivate() {
   console.log('Salesforce Metadata Visualizer extension is now deactivated');
   telemetry?.sendEvent('extension.deactivated');
   void telemetry?.dispose();
+}
+
+/**
+ * Send a one-time snapshot of all visualizer settings on activation.
+ * Allows product to measure adoption rates of features like auto-open (sync vs decoupled mode).
+ */
+function sendSettingsSnapshot(telemetry: ITelemetry, engine: VSCodeVisualizationEngine): void {
+  try {
+    const autoLoadVisualization = engine.getConfig().get<boolean>('autoLoadVisualization', false);
+
+    telemetry.sendEvent('settings.snapshot', {
+      autoLoadVisualization: String(autoLoadVisualization ?? false),
+    });
+  } catch (error) {
+    console.error('[Telemetry] Failed to send settings snapshot:', error);
+  }
 }

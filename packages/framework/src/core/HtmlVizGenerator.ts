@@ -153,7 +153,7 @@ export class HtmlVizGenerator {
             
             // Dispatch custom event to notify React app of data change
             // Some plugins (object, flexipage, permissionset) listen for this event
-            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId } }));
+            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId: "${fileId}" } }));
           } catch (error) {
             console.error('[HtmlVizGenerator] Error injecting plugin data:', error);
           }

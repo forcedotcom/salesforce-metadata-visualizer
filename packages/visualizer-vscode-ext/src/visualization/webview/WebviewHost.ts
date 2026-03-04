@@ -7,8 +7,29 @@
 import * as vscode from 'vscode';
 import { Logger } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
-import { ErrorTemplate } from './templates/ErrorTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
+import { HeaderBarTemplate } from './templates/HeaderBarTemplate';
+import type { HeaderBarConfig } from './templates/HeaderBarTemplate';
+import { injectWebviewSetup } from './vscodeHostApiBootstrap';
+
+export interface WebviewLayoutOptions {
+  showHeader?: boolean;
+  headerConfig?: HeaderBarConfig;
+}
+
+/**
+ * Apply the single layout step: optionally wrap content with header bar, then inject webview setup.
+ * Use showHeader: false only for loading; for error, unsupported, and plugin pass headerConfig.
+ */
+function applyWebviewLayout(html: string, options?: WebviewLayoutOptions): string {
+  if (options?.showHeader === false) {
+    return injectWebviewSetup(html);
+  }
+  if (options?.headerConfig) {
+    return injectWebviewSetup(HeaderBarTemplate.wrapContent(html, options.headerConfig));
+  }
+  return injectWebviewSetup(html);
+}
 
 /**
  * Generic webview container for plugin visualizations
@@ -154,11 +175,15 @@ export class WebviewHost {
   }
 
   /**
-   * Show HTML content from a plugin
+   * Show HTML content from a plugin (or error/unsupported templates).
+   * When headerConfig is provided, layout is applied in one place (header + inject).
    */
-  public showContent(html: string): void {
-    this.lastHtml = html;
-    this.panel.webview.html = html;
+  public showContent(html: string, options?: { headerConfig?: HeaderBarConfig }): void {
+    this.lastHtml = applyWebviewLayout(html, {
+      showHeader: true,
+      headerConfig: options?.headerConfig,
+    });
+    this.panel.webview.html = this.lastHtml;
   }
 
   /**
@@ -176,25 +201,25 @@ export class WebviewHost {
   }
 
   /**
-   * Show loading state with spinner
+   * Show loading state with spinner.
+   * Header is not shown for loading (layout applied with showHeader: false).
    */
   public showLoading(message: string = 'Loading visualization...'): void {
-    this.panel.webview.html = LoadingTemplate.generate(message);
+    this.panel.webview.html = applyWebviewLayout(LoadingTemplate.generate(message), {
+      showHeader: false,
+    });
   }
 
   /**
-   * Show error message
+   * Show unsupported file type message.
+   * When headerConfig is provided, layout adds the header.
    */
-  public showError(error: string): void {
-    this.logger.error('Showing error:', error);
-    this.panel.webview.html = ErrorTemplate.generate(error);
-  }
-
-  /**
-   * Show unsupported file type message
-   */
-  public showUnsupported(fileName?: string): void {
-    this.panel.webview.html = UnsupportedTemplate.generate(fileName);
+  public showUnsupported(fileName?: string, options?: { headerConfig?: HeaderBarConfig }): void {
+    const html = UnsupportedTemplate.generate(fileName);
+    this.panel.webview.html = applyWebviewLayout(html, {
+      showHeader: true,
+      headerConfig: options?.headerConfig,
+    });
   }
 
   /**

@@ -12,8 +12,9 @@ This package provides the foundational contracts used by visualization plugins. 
 - ✅ React utilities (`HtmlVizGenerator` for React-based visualizations)
 - ✅ Common utilities (`SalesforceXMLParser`, `Logger`)
 - ✅ Constants (`PLUGINS_DIR`, `PLUGINS_DIST_DIR`, `REACT_UI_DIR_NAME`)
+- ✅ Error handling (`ErrorBuilder`, `setupErrorHandlers`, `ErrorBoundary`)
 
-**Note**: Rendering is handled automatically by the framework. Instead, the framework auto-detects React builds by checking for `ui/` directory in plugin builds.
+**Note**: Rendering is handled automatically by the framework. See [Error Handling Guide](../../docs/ERROR_HANDLING.md) for plugin developers. Instead, the framework auto-detects React builds by checking for `ui/` directory in plugin builds.
 
 ## Installation
 
@@ -127,6 +128,9 @@ const html = HtmlVizGenerator.generate({
 
 ### Utilities
 
+- `ErrorBuilder` - Fluent API for constructing and reporting errors; `send()` posts to extension via postMessage
+- `setupErrorHandlers` - Global handlers for uncaught errors and unhandled promise rejections (call at app start)
+- `ErrorBoundary` - React error boundary for catching rendering errors
 - `SalesforceXMLParser` - Utility class for parsing Salesforce XML files with sensible defaults
 - `Logger` - Simple console-based logger utility (plugins can also use platform logger from `IPlatformContext`)
 - `VizDependentPathsHelper` - Helper utilities for implementing `getVizDependentFilePaths` (finding files in sibling directories, parent files, etc.)
@@ -152,6 +156,10 @@ import {
   SalesforceXMLParser,
   Logger,
   VizDependentPathsHelper,
+  ErrorBuilder,
+  ErrorCategory,
+  setupErrorHandlers,
+  ErrorBoundary,
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,

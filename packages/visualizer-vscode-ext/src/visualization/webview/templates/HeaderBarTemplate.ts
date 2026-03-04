@@ -28,9 +28,21 @@ export class HeaderBarTemplate {
   private static getStyles(): string {
     return `
       <style>
+        /* When header bar is present: body must not scroll (avoids scrollbar flicker when switching loading/error) */
+        body:has(> .viz-wrapper) {
+          display: block;
+          padding: 0;
+          margin: 0;
+          justify-content: flex-start;
+          align-items: stretch;
+          min-height: 0;
+          overflow: hidden;
+        }
+        /* Fill viewport so only .viz-content scrolls; avoids body scrollbar appearing/disappearing on content change */
         .viz-wrapper {
           display: flex;
           flex-direction: column;
+          width: 100%;
           height: 100vh;
           overflow: hidden;
         }
@@ -83,8 +95,16 @@ export class HeaderBarTemplate {
           flex: 1;
           overflow: auto;
         }
-        /* Ensure the original body content displays properly inside viz-content */
-        .viz-content > * {
+        /* Center the main content block horizontally inside viz-content (loading/error templates) */
+        .viz-content:has(> .container) {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+        }
+        /* Ensure plugin iframe/content fills viz-content; .container uses its natural height */
+        .viz-content > *:not(.container) {
           height: 100%;
         }
       </style>
@@ -93,24 +113,18 @@ export class HeaderBarTemplate {
 
   /**
    * JavaScript for handling settings button click.
-   * Sends 'openSettings' message to the extension.
+   * Sends message with type 'openSettings' to the extension.
    */
   private static getScript(): string {
     return `
       <script>
         (function() {
-          // Get or create VS Code API
-          const vscode = (function() {
-            if (typeof acquireVsCodeApi === 'function') {
-              return acquireVsCodeApi();
-            }
-            return window.vscode || null;
-          })();
+          const vscode = window.getHostApi();
 
           // Make openSettings available globally
           window.openVizSettings = function() {
             if (vscode) {
-              vscode.postMessage({ command: 'openSettings' });
+              vscode.postMessage({ type: 'openSettings' });
             } else {
               console.warn('[Visualizer] VS Code API not available');
             }
@@ -118,6 +132,23 @@ export class HeaderBarTemplate {
         })();
       </script>
     `;
+  }
+
+  /**
+   * Fragment for embedding header bar into another document (e.g. loading/error templates).
+   * Returns opening wrapper + header; caller must append main content then close with </div></div>.
+   */
+  public static getHeaderBarFragment(config: HeaderBarConfig): {
+    headerHtml: string;
+    styles: string;
+    script: string;
+  } {
+    const headerHtml = this.generateHeaderHtml(config);
+    return {
+      headerHtml: `<div class="viz-wrapper">${headerHtml}<div class="viz-content">`,
+      styles: this.getStyles(),
+      script: this.getScript(),
+    };
   }
 
   /**

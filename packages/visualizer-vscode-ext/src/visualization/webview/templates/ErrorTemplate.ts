@@ -5,67 +5,158 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { PluginError, ErrorCategory } from '@salesforce/metadata-core-sdk';
 import { HtmlUtils } from '../utils/HtmlUtils';
+import { BaseTemplate, TemplateConfig } from './BaseTemplate';
+import { IllustrationLibrary } from './IllustrationLibrary';
+import { IconLibrary } from './IconLibrary';
+import errorPanelScript from './scripts/errorPanel.js?raw';
 
 /**
- * Generates error state HTML for webview
+ * Generates error HTML for displaying the current plugin error
+ * Uses BaseTemplate for consistent structure and styling
  */
 export class ErrorTemplate {
   /**
-   * Generate error HTML with icon and message
+   * Generate error panel HTML.
+   * Header bar is applied by the extension via layout when showing this content.
+   *
+   * @param error - The current plugin error to display, or null for empty state
+   * @returns HTML string for the error panel
    */
-  public static generate(error: string): string {
-    const escapedError = HtmlUtils.escapeHtml(error);
+  public static generate(error: PluginError | null): string {
+    if (!error) {
+      return this.generateEmptyState();
+    }
+
+    const hasStackTrace = Boolean(error.stackTrace);
+    const headingText = this.getHeadingFromCategory(error.category);
+
+    const config: TemplateConfig = {
+      title: headingText,
+      illustration: {
+        type: 'svg',
+        content: IllustrationLibrary.getErrorIllustration(),
+      },
+      heading: {
+        text: headingText,
+        icon: IconLibrary.getErrorIcon(),
+        className: 'title error-title',
+      },
+      content: {
+        type: 'structured',
+        customHtml: this.buildErrorContent(error),
+      },
+      actions: [
+        ...(hasStackTrace
+          ? [
+              {
+                label: 'Copy Error',
+                icon: IconLibrary.getCopyIcon(),
+                type: 'secondary' as const,
+                onClick: 'copyError',
+                ariaLabel: 'Copy error details to clipboard',
+              },
+            ]
+          : []),
+        {
+          label: 'Retry',
+          icon: IconLibrary.getRetryIcon(),
+          type: 'primary',
+          onClick: 'retryVisualization',
+          ariaLabel: 'Retry visualization',
+        },
+      ],
+      scripts: errorPanelScript,
+    };
+
+    return BaseTemplate.generate(config);
+  }
+
+  /**
+   * Build error content HTML for the single current error.
+   */
+  private static buildErrorContent(error: PluginError): string {
+    return this.renderErrorItem(error);
+  }
+
+  /**
+   * Render a single error item (file, error message, optional stack trace).
+   */
+  private static renderErrorItem(error: PluginError): string {
+    const escapedMessage = HtmlUtils.escapeHtml(error.message);
+    const escapedStackTrace = error.stackTrace ? HtmlUtils.escapeHtml(error.stackTrace) : '';
+    const fileName = ErrorTemplate.getDisplayFileName(error.filePath);
+    const stackTraceSection = escapedStackTrace
+      ? ErrorTemplate.renderStackTraceSection(escapedStackTrace)
+      : '';
 
     return `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Error</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            background: var(--vscode-editor-background);
-            color: var(--vscode-editor-foreground);
-            font-family: var(--vscode-font-family);
-            padding: 20px;
-          }
-          .error-container {
-            max-width: 600px;
-            text-align: center;
-          }
-          .error-icon {
-            font-size: 48px;
-            margin-bottom: 20px;
-          }
-          .error-title {
-            font-size: 18px;
-            font-weight: 600;
-            margin-bottom: 10px;
-            color: var(--vscode-errorForeground);
-          }
-          .error-message {
-            font-size: 14px;
-            line-height: 1.5;
-            opacity: 0.9;
-            word-wrap: break-word;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="error-container">
-          <div class="error-icon">❌</div>
-          <div class="error-title">Visualization Error</div>
-          <div class="error-message">${escapedError}</div>
+      <div class="error-item">
+        <div class="section">
+          <div class="section-label">File</div>
+          <div class="info-box">
+            ${IconLibrary.getFileIcon()}
+            ${fileName}
+          </div>
         </div>
-      </body>
-      </html>
+        <div class="section">
+          <div class="section-label">Error</div>
+          <div class="error-box">
+            ${IconLibrary.getSmallErrorIcon()}
+            ${escapedMessage}
+          </div>
+        </div>
+        ${stackTraceSection}
+      </div>
     `;
+  }
+
+  private static getDisplayFileName(filePath?: string): string {
+    if (!filePath) {
+      return 'Unknown';
+    }
+    const basename = filePath.split('/').pop() || filePath;
+    return HtmlUtils.escapeHtml(basename);
+  }
+
+  private static renderStackTraceSection(escapedStackTrace: string): string {
+    return `
+        <div class="section">
+          <div class="section-label">Stack Trace</div>
+          <div class="stack-trace-box">
+            <pre>${escapedStackTrace}</pre>
+          </div>
+        </div>
+        `;
+  }
+
+  /**
+   * Generate empty state HTML when there are no errors
+   */
+  private static generateEmptyState(): string {
+    const config: TemplateConfig = {
+      title: 'No Errors',
+      illustration: {
+        type: 'svg',
+        content: IllustrationLibrary.getErrorIllustration(),
+      },
+      heading: {
+        text: 'No Errors',
+      },
+      content: {
+        type: 'simple',
+        message: 'All visualizations are running smoothly.',
+      },
+    };
+
+    return BaseTemplate.generate(config);
+  }
+
+  /**
+   * Get heading text from error category
+   */
+  private static getHeadingFromCategory(category: ErrorCategory): string {
+    return `${category} Error`;
   }
 }

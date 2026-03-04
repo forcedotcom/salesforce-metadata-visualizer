@@ -21,5 +21,7 @@ export type { VisualizationResult } from './core/VisualizationEngine.js';
 export type { RenderedContent } from './core/VisualizationEngine.js';
 export { HtmlVizGenerator } from './core/HtmlVizGenerator.js';
 export type { HtmlVizConfig } from './core/HtmlVizGenerator.js';
+export { ErrorManager } from './core/ErrorManager.js';
+export type { ErrorListener } from './core/ErrorManager.js';
 
 // Framework utilities are internal - no exports needed

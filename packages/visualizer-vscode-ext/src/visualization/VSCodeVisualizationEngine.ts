@@ -18,15 +18,17 @@ import {
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,
+  PluginError,
+  WebviewMessageType,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
-import { UnsupportedTemplate } from './webview/templates/UnsupportedTemplate';
-import { HeaderBarTemplate } from './webview/templates/HeaderBarTemplate';
+import type { HeaderBarConfig } from './webview/templates/HeaderBarTemplate';
 import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
+import { ErrorTemplate } from './webview/templates/ErrorTemplate';
 
 /**
  * VS Code specific visualization engine
@@ -44,12 +46,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   activeVizPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
+  private errorUnsubscribe?: () => void; // Error manager subscription cleanup
+  private currentHost?: WebviewHost; // Track current webview host for error panel display
+  private currentHeaderBarConfig?: HeaderBarConfig; // Header bar for loading/error screens
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
     this.vsCodeLogger = context.logger.createChild('VSCodeVisualizationEngine');
     this.configStore = new VisualizerConfigStore();
     this.fileSystem = new VisualizerFileSystem();
+
+    // Subscribe to error events from the framework
+    this.setupErrorHandling();
   }
 
   /**
@@ -113,33 +121,47 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
     }
 
+    // Track current host for error panel display
+    this.currentHost = host;
+
+    // Setup postMessage handlers for error actions
+    this.setupPostMessageHandlers(host, filePath);
+
     // Handle unsupported files by showing the template
     if (!this.canVisualize(filePath)) {
-      this.handleUnsupportedFile(host, filePath);
+      await this.handleUnsupportedFile(host, filePath);
       return;
     }
 
-    host.showLoading();
+    const settingsIconSvg = await this.loadSettingsIconSvg();
+    this.currentHeaderBarConfig = {
+      fileName: path.basename(filePath),
+      settingsIconSvg,
+    };
+    host.showLoading('Loading visualization...');
+
     if (this.isDocumentDirty(filePath)) {
       return;
     }
 
-    try {
-      this.vsCodeLogger.debug(
-        'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
-      );
+    this.vsCodeLogger.debug(
+      'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
+    );
 
-      const result = await this.visualize(filePath);
+    // Call framework's visualize method (handles errors internally)
+    const result = await this.visualize(filePath);
 
-      await this.displayVisualization(result, host);
-
-      this.vsCodeLogger.success('Visualization displayed successfully');
-    } catch (error) {
-      this.handleRenderError(error, host);
-      if (existingPanel) {
-        throw error;
-      }
+    // Check if visualization succeeded
+    if (result === null) {
+      // Error occurred - already reported to ErrorManager
+      // ErrorManager listener will trigger showErrorPanel()
+      this.vsCodeLogger.warn('Visualization failed - errors reported to ErrorManager');
+      return;
     }
+
+    // Display the successful visualization
+    await this.displayVisualization(result, host);
+    this.vsCodeLogger.success('Visualization displayed successfully');
   }
 
   /**
@@ -215,29 +237,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Process React app HTML (all plugins now use React)
     const pluginId = (plugin as any).metadata?.id;
     const html = rendered.html;
-    let processedHtml = await this.processReactAppHtml(html, host.getPanel().webview, pluginId);
-
-    // Wrap with header bar showing filename and settings icon
-    processedHtml = await this.wrapWithHeaderBar(processedHtml, filePath);
+    const processedHtml = await this.processReactAppHtml(html, host.getPanel().webview, pluginId);
 
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
 
-    host.showContent(processedHtml);
-
-    // Register message handler for settings icon click
-    host.onDidReceiveMessage(async (message) => {
-      if (message.command === 'openSettings') {
-        this.vsCodeLogger.debug('Opening Salesforce Metadata Visualizer settings...');
-        // Focus on the first (left) editor group so settings opens there,
-        // keeping the visualization panel visible on the right
-        await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
-        await vscode.commands.executeCommand(
-          'workbench.action.openSettings',
-          VisualizerConfigStore.getSettingsFilterQuery()
-        );
-      }
-    });
+    host.showContent(processedHtml, { headerConfig: this.currentHeaderBarConfig });
 
     this.activeVizPaths = [filePath];
 
@@ -281,19 +286,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const pluginsBasePath = pluginsReactBuildUri.fsPath; // {PATH_TO_EXTENSION}}/dist/plugins
     // Use pluginId directly (metadata.id matches folder name)
     this.vsCodeLogger.debug(`Converting React asset paths for plugin: ${pluginId}`);
-
-    // Convert CSS and JS asset paths using shared logic
-    let convertedHtml = html;
-    convertedHtml = await this.convertReactAssetPaths(
-      convertedHtml,
+    html = await this.convertReactAssetPaths(
+      html,
       webview,
       pluginsBasePath,
       pluginId,
       /<link[^>]*href=["']([^"']+\.css[^"']*)["'][^>]*>/gi,
       'CSS'
     );
-    convertedHtml = await this.convertReactAssetPaths(
-      convertedHtml,
+    html = await this.convertReactAssetPaths(
+      html,
       webview,
       pluginsBasePath,
       pluginId,
@@ -302,9 +304,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     );
 
     // Resolve @dist/ prefixed paths (simpler, maintainable approach)
-    convertedHtml = await this.resolveDistPaths(convertedHtml, webview);
+    html = await this.resolveDistPaths(html, webview);
 
-    return convertedHtml;
+    return html;
   }
 
   /**
@@ -432,26 +434,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return undefined;
   }
   /**
-   * Wrap React plugin HTML with a header bar showing filename and settings icon
-   *
-   * @param html Processed React plugin HTML
-   * @param filePath Path to the file being visualized
-   * @returns HTML wrapped with header bar
-   * @private
-   */
-  private async wrapWithHeaderBar(html: string, filePath: string): Promise<string> {
-    const fileName = path.basename(filePath);
-
-    // Load and process settings gear icon SVG
-    const settingsIconSvg = await this.loadSettingsIconSvg();
-
-    return HeaderBarTemplate.wrapContent(html, {
-      fileName,
-      settingsIconSvg,
-    });
-  }
-
-  /**
    * Load settings gear icon SVG from assets folder
    * @private
    */
@@ -479,31 +461,140 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Handle unsupported files by displaying the unsupported template
    * @private
    */
-  private handleUnsupportedFile(host: WebviewHost, filePath: string): void {
-    const html = UnsupportedTemplate.generate(path.basename(filePath));
-    host.showContent(html);
+  private async handleUnsupportedFile(host: WebviewHost, filePath: string): Promise<void> {
+    const settingsIconSvg = await this.loadSettingsIconSvg();
+    this.currentHeaderBarConfig = {
+      fileName: path.basename(filePath),
+      settingsIconSvg,
+    };
+    host.showUnsupported(path.basename(filePath), {
+      headerConfig: this.currentHeaderBarConfig,
+    });
     this.vsCodeLogger.info('Shown unsupported template for file: ' + filePath);
   }
 
   /**
-   * Handle rendering errors
+   * Setup error handling subscription and postMessage handlers
    * @private
    */
-  private handleRenderError(error: unknown, host: WebviewHost): void {
-    this.vsCodeLogger.error('Error rendering visualization:', error);
+  private setupErrorHandling(): void {
+    // Subscribe to errors from the error manager
+    this.errorUnsubscribe = this.getErrorManager().onError((error) => {
+      this.handlePluginError(error);
+    });
+  }
 
-    // Check if no plugin found
-    if (error instanceof Error && error.message.includes('No visualizer plugin available')) {
-      this.vsCodeLogger.warn('No plugin found for file type');
-      host.showUnsupported();
+  /**
+   * Handle plugin errors reported by the framework or plugins
+   * Automatically shows error panel in webview
+   * @private
+   */
+  private handlePluginError(error: PluginError): void {
+    this.vsCodeLogger.error(`Plugin error [${error.category}]:`, error.message);
+
+    // Automatically show error panel when error is reported
+    this.showErrorPanel();
+  }
+
+  /**
+   * Show error panel with the current error
+   */
+  private showErrorPanel(): void {
+    if (!this.currentHost) {
+      this.vsCodeLogger.warn('Cannot show error panel: no active visualization');
       return;
     }
 
-    // Other errors
-    VSCodeHelpers.showError(
-      `Failed to visualize: ${error instanceof Error ? error.message : String(error)}`
-    );
-    host.showError(error instanceof Error ? error.message : String(error));
+    const error = this.getErrorManager().getError();
+
+    if (!error) {
+      this.vsCodeLogger.warn('No error found in ErrorManager');
+      return;
+    }
+
+    const html = ErrorTemplate.generate(error);
+    this.currentHost.showContent(html, { headerConfig: this.currentHeaderBarConfig });
+  }
+
+  /**
+   * Setup postMessage handlers for error-related actions
+   * @private
+   */
+  private setupPostMessageHandlers(host: WebviewHost, filePath: string): void {
+    host.onDidReceiveMessage(async (message) => {
+      switch (message.type) {
+        case WebviewMessageType.PLUGIN_ERROR:
+          // Error from plugin webview (postMessage from iframe)
+          this.handleIframeError(message.payload, filePath);
+          break;
+
+        case 'RETRY_VISUALIZATION':
+          // Retry visualization
+          await this.retryVisualization(host, filePath);
+          break;
+
+        case 'COPY_STACK_TRACE':
+          // Copy stack trace to clipboard
+          await vscode.env.clipboard.writeText(message.payload);
+          vscode.window.showInformationMessage('Stack trace copied to clipboard');
+          break;
+
+        case 'openSettings':
+          // Header bar settings gear (loading, error, or success view)
+          this.vsCodeLogger.debug('Opening Salesforce Metadata Visualizer settings...');
+          await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
+          await vscode.commands.executeCommand(
+            'workbench.action.openSettings',
+            VisualizerConfigStore.getSettingsFilterQuery()
+          );
+          break;
+      }
+    });
+  }
+
+  /**
+   * Handle error from plugin webview
+   * Enriches error with filePath and pluginId from current visualization context.
+   * @private
+   */
+  private handleIframeError(error: PluginError, filePath: string): void {
+    error.filePath = filePath;
+    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+    if (plugin) {
+      error.pluginId = (plugin as any).metadata?.id;
+    }
+    error.context = {
+      ...error.context,
+      fileId: filePath,
+    };
+
+    this.getErrorManager().reportError(error);
+  }
+
+  /**
+   * Retry visualization after error
+   * @private
+   */
+  private async retryVisualization(host: WebviewHost, filePath: string): Promise<void> {
+    this.vsCodeLogger.info('Retrying visualization...');
+
+    // Clear all errors
+    this.clearErrors();
+
+    // Re-visualize
+    const documentUri = vscode.Uri.file(filePath);
+    if (this.extensionUriVSCode) {
+      await this.visualizeAndRender(documentUri, this.extensionUriVSCode);
+    }
+  }
+
+  /**
+   * Clear all errors
+   * @private
+   */
+  private clearErrors(): void {
+    this.getErrorManager().clearErrors();
+    this.vsCodeLogger.info('Cleared all errors');
   }
 
   /**
@@ -514,5 +605,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     if (host) {
       host.dispose();
     }
+  }
+
+  /**
+   * Dispose resources
+   */
+  dispose(): void {
+    // Unsubscribe from error events
+    if (this.errorUnsubscribe) {
+      this.errorUnsubscribe();
+    }
+
+    super.dispose();
   }
 }

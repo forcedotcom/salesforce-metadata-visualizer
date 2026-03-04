@@ -208,7 +208,7 @@ export default {
         ],
       },
       {
-        test: /\.(hbs|css)$/,
+        test: /\.(hbs|css|svg)$/,
         type: 'asset/source',
       },
       {

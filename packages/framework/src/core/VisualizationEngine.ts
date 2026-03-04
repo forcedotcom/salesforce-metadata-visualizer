@@ -13,10 +13,21 @@ import {
   ValidationResult,
   REACT_UI_DIR_NAME,
   ILogger,
+  PluginError,
+  ErrorCategory,
+  ErrorBuilder,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
 import { HtmlVizGenerator } from './HtmlVizGenerator.js';
+import { ErrorManager } from './ErrorManager.js';
+
+/** Cached set of valid ErrorCategory values for O(1) lookup. */
+const ERROR_CATEGORY_VALUES = new Set<string>(Object.values(ErrorCategory));
+
+function isPlainObject(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
 
 /**
  * Rendered content
@@ -53,6 +64,7 @@ export class VisualizationEngine {
   protected pluginManager: PluginManager;
   private logger: ILogger;
   private versionInfoService: VersionInfoService;
+  private errorManager: ErrorManager;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
@@ -61,6 +73,9 @@ export class VisualizationEngine {
 
     // Initialize version info service
     this.versionInfoService = new VersionInfoService(context.fileSystem);
+
+    // Initialize error manager
+    this.errorManager = new ErrorManager();
 
     this.logger.info('VisualizationEngine initialized');
   }
@@ -72,20 +87,25 @@ export class VisualizationEngine {
    * 1. Plugin discovery
    * 2. Parsing
    * 3. Validation
-   * 5. Rendering
+   * 4. Rendering
+   *
+   * Errors are reported to ErrorManager and handled via the platform-registered callback.
+   * Does not throw errors - returns result with success flag.
    *
    * @param filePath - Path to metadata file
-   * @returns Complete visualization result with rendered content
+   * @returns Complete visualization result (success or failure)
    */
-  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T>> {
+  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
     const fileExtension = path.extname(filePath) || 'unknown';
 
-    // Use span for the entire visualization operation
     const span = telemetry.startSpan('visualization', { fileExtension });
     let pluginId = 'unknown';
 
     try {
+      // Clear previous error
+      this.errorManager.clearError();
+
       this.logger.info(`Visualizing: ${filePath}`);
 
       // 1. Find plugin
@@ -94,7 +114,15 @@ export class VisualizationEngine {
         this.logger.warn(`No visualizer plugin found to handle: ${filePath}`);
         span.setAttribute('errorPhase', 'pluginDiscovery');
         span.recordError(new Error('No plugin found'));
-        throw new Error(`No visualizer plugin available for file: ${filePath}`);
+
+        // Report to error manager but don't throw
+        this.reportVisualizationError(
+          new Error(`No visualizer plugin available for file: ${filePath}`),
+          ErrorCategory.Configuration,
+          pluginId,
+          filePath
+        );
+        return null;
       }
 
       const metadata = (plugin as any).metadata;
@@ -130,7 +158,15 @@ export class VisualizationEngine {
           this.logger.error('Validation errors found:', validation.errors);
           span.setAttribute('hasValidationErrors', 'true');
           span.recordError(new Error(`Validation failed: ${validation.errors.join(', ')}`));
-          throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+
+          // Report to error manager but don't throw
+          this.reportVisualizationError(
+            new Error(`Validation failed: ${validation.errors.join(', ')}`),
+            ErrorCategory.Validation,
+            pluginId,
+            filePath
+          );
+          return null;
         }
         if (validation.warnings && validation.warnings.length > 0) {
           this.logger.debug('Validation warnings:', validation.warnings);
@@ -162,13 +198,17 @@ export class VisualizationEngine {
       span.setAttribute('errorPhase', 'visualize');
       span.recordError(error);
 
-      // Also send exception telemetry for error aggregation
+      // Report error to error manager (don't re-throw)
+      // Use Rendering category for catch-all errors during visualization
+      this.reportVisualizationError(error, ErrorCategory.Rendering, pluginId, filePath);
+
+      // Send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {
         pluginId,
         errorPhase: 'visualize',
       });
 
-      throw error;
+      return null;
     } finally {
       span.end();
     }
@@ -263,9 +303,85 @@ export class VisualizationEngine {
   }
 
   /**
+   * Get the error manager instance
+   *
+   * Allows platform-specific implementations to access and subscribe to errors.
+   *
+   * @returns The ErrorManager instance
+   */
+  getErrorManager(): ErrorManager {
+    return this.errorManager;
+  }
+
+  /**
+   * Report a visualization error to the error manager
+   *
+   * Converts caught exceptions into structured PluginError objects.
+   * If the error is already a PluginError, enriches it with additional context.
+   *
+   * @private
+   */
+  private reportVisualizationError(
+    error: unknown,
+    category: ErrorCategory,
+    pluginId: string,
+    filePath: string
+  ): void {
+    let pluginError: PluginError;
+
+    // Check if error is already a PluginError (thrown by plugin parser)
+    if (this.isPluginError(error)) {
+      // Use the existing PluginError and enrich with framework context
+      pluginError = {
+        ...error,
+        pluginId: error.pluginId || pluginId,
+        filePath: error.filePath || filePath,
+      };
+    } else {
+      // Create new PluginError using ErrorBuilder with explicit category
+      pluginError = ErrorBuilder.fromError(category, error).build();
+
+      // Enrich with framework context
+      pluginError.pluginId = pluginId;
+      pluginError.filePath = filePath;
+    }
+
+    this.errorManager.reportError(pluginError);
+  }
+
+  /**
+   * Check if an error is a PluginError with valid shape and constrained category.
+   * Category must be a defined ErrorCategory; message must be a string.
+   * Optional stackTrace (string) and context (plain object) are validated only when present.
+   *
+   * @private
+   */
+  private isPluginError(error: unknown): error is PluginError {
+    if (!isPlainObject(error)) {
+      return false;
+    }
+    const { category, message, stackTrace, context } = error;
+    if (typeof category !== 'string' || !ERROR_CATEGORY_VALUES.has(category)) {
+      return false;
+    }
+    if (typeof message !== 'string') {
+      return false;
+    }
+    if (stackTrace !== undefined && typeof stackTrace !== 'string') {
+      return false;
+    }
+    // context is optional; when present it must be a plain object
+    if (context !== undefined && !isPlainObject(context)) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * Dispose resources
    */
   dispose(): void {
+    this.errorManager.dispose();
     this.logger.info('VisualizationEngine disposed');
   }
 }

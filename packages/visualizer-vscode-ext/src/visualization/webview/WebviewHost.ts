@@ -7,8 +7,30 @@
 import * as vscode from 'vscode';
 import { Logger } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
-import { ErrorTemplate } from './templates/ErrorTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
+import { HeaderBarTemplate } from './templates/HeaderBarTemplate';
+import { injectWebviewSetup } from './vscodeHostApiBootstrap';
+
+export interface WebviewLayoutOptions {
+  /** When false, no header (e.g. loading). When true or omitted, header with current file name is shown. */
+  showHeader?: boolean;
+}
+
+/**
+ * Apply layout: when showHeader is true, wrap with header using host's current file name; then inject webview setup.
+ */
+function applyWebviewLayout(
+  html: string,
+  options: WebviewLayoutOptions,
+  currentFileName: string
+): string {
+  if (options?.showHeader === false) {
+    return injectWebviewSetup(html);
+  }
+  return injectWebviewSetup(
+    HeaderBarTemplate.wrapContent(html, { fileName: currentFileName || '' })
+  );
+}
 
 /**
  * Generic webview container for plugin visualizations
@@ -25,6 +47,8 @@ export class WebviewHost {
   private logger: Logger;
   private disposables: vscode.Disposable[] = [];
   private lastHtml: string = '';
+  /** File name for header; set once per file via setCurrentFile(). */
+  private currentFileName: string = '';
 
   private constructor(panel: vscode.WebviewPanel) {
     this.panel = panel;
@@ -154,11 +178,18 @@ export class WebviewHost {
   }
 
   /**
-   * Show HTML content from a plugin
+   * Set the current file name for the header. Call once when opening a file; header uses this for all views (error, plugin, unsupported).
+   */
+  public setCurrentFile(fileName: string): void {
+    this.currentFileName = fileName;
+  }
+
+  /**
+   * Show HTML content from a plugin (or error/unsupported templates). Header is shown using current file name.
    */
   public showContent(html: string): void {
-    this.lastHtml = html;
-    this.panel.webview.html = html;
+    this.lastHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    this.panel.webview.html = this.lastHtml;
   }
 
   /**
@@ -176,25 +207,22 @@ export class WebviewHost {
   }
 
   /**
-   * Show loading state with spinner
+   * Show loading state with spinner. Header is not shown for loading.
    */
   public showLoading(message: string = 'Loading visualization...'): void {
-    this.panel.webview.html = LoadingTemplate.generate(message);
+    this.panel.webview.html = applyWebviewLayout(
+      LoadingTemplate.generate(message),
+      { showHeader: false },
+      this.currentFileName
+    );
   }
 
   /**
-   * Show error message
-   */
-  public showError(error: string): void {
-    this.logger.error('Showing error:', error);
-    this.panel.webview.html = ErrorTemplate.generate(error);
-  }
-
-  /**
-   * Show unsupported file type message
+   * Show unsupported file type message. Header uses current file name.
    */
   public showUnsupported(fileName?: string): void {
-    this.panel.webview.html = UnsupportedTemplate.generate(fileName);
+    const html = UnsupportedTemplate.generate(fileName);
+    this.panel.webview.html = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
   }
 
   /**

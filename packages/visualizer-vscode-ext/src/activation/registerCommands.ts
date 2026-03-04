@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
@@ -113,14 +112,11 @@ export function registerCommands(
 /**
  * Resolves a file path (absolute or relative) to a vscode.Uri.
  * Relative paths are resolved against the first workspace folder.
+ * Uses the standard URL API for resolution (no custom path logic).
  */
 function resolvePathToUri(filePath: string): vscode.Uri | undefined {
   if (!filePath) {
     return undefined;
-  }
-
-  if (path.isAbsolute(filePath)) {
-    return vscode.Uri.file(filePath);
   }
 
   const workspaceFolders = vscode.workspace.workspaceFolders;
@@ -132,8 +128,11 @@ function resolvePathToUri(filePath: string): vscode.Uri | undefined {
     return undefined;
   }
 
-  const absolutePath = path.join(workspaceFolders[0].uri.fsPath, filePath);
-  return vscode.Uri.file(absolutePath);
+  const base = workspaceFolders[0].uri.toString();
+  const baseWithSlash = base.endsWith('/') ? base : `${base}/`;
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  const resolved = new URL(normalizedPath, baseWithSlash);
+  return vscode.Uri.parse(resolved.toString());
 }
 
 async function commandWrapper(

@@ -131,9 +131,7 @@
     {{/if}}
 
     <script>
-      const vscode = (function() {
-        return typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
-      })();
+      const vscode = window.getHostApi();
     </script>
     <script>
       function switchMode(mode) {

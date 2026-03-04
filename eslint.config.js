@@ -49,16 +49,12 @@ export default tseslint.config(
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: {
-          tsconfigRootDir: import.meta.dirname,
-          allowDefaultProject: [
-            'packages/core-sdk/src/__tests__/*.ts',
-            'packages/core-sdk/src/*/*/__tests__/*.ts',
-            'packages/framework/src/__tests__/*.ts',
-            'packages/framework/src/core/__tests__/*.ts',
-            'packages/visualizer-vscode-ext/src/__tests__/*.ts',
-          ],
-        },
+        project: [
+          'packages/core-sdk/tsconfig.lint.json',
+          'packages/framework/tsconfig.lint.json',
+          'packages/visualizer-vscode-ext/tsconfig.lint.json',
+        ],
+        tsconfigRootDir: import.meta.dirname,
         ecmaVersion: 2020,
         sourceType: 'module',
       },

@@ -26,7 +26,6 @@ import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
-import type { HeaderBarConfig } from './webview/templates/HeaderBarTemplate';
 import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
 import { ErrorTemplate } from './webview/templates/ErrorTemplate';
 
@@ -47,7 +46,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
   private currentHost?: WebviewHost; // Track current webview host for error panel display
-  private currentHeaderBarConfig?: HeaderBarConfig; // Header bar for loading/error screens
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -120,8 +118,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
     }
 
-    // Track current host for error panel display
+    // Track current host for error panel display; set file name once for header (error, plugin, unsupported)
     this.currentHost = host;
+    host.setCurrentFile(path.basename(filePath));
 
     // Setup postMessage handlers for error actions
     this.setupPostMessageHandlers(host, filePath);
@@ -132,11 +131,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
-    const settingsIconSvg = await this.loadSettingsIconSvg();
-    this.currentHeaderBarConfig = {
-      fileName: path.basename(filePath),
-      settingsIconSvg,
-    };
     host.showLoading('Loading visualization...');
 
     if (this.isDocumentDirty(filePath)) {
@@ -241,7 +235,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
 
-    host.showContent(processedHtml, { headerConfig: this.currentHeaderBarConfig });
+    host.showContent(processedHtml);
 
     this.activeVizPaths = [filePath];
 
@@ -433,42 +427,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return undefined;
   }
   /**
-   * Load settings gear icon SVG from assets folder
-   * @private
-   */
-  private async loadSettingsIconSvg(): Promise<string> {
-    if (!this.extensionUriVSCode) {
-      return '';
-    }
-
-    const svgPath = path.join(this.extensionUriVSCode.fsPath, 'assets', 'settings-gear-icon.svg');
-    try {
-      const result = await this.fileSystem.readFile(svgPath);
-      if (result.success && result.data) {
-        return result.data;
-      } else {
-        this.vsCodeLogger.warn('Could not load settings gear icon SVG:', result.error?.message);
-        return '';
-      }
-    } catch (error) {
-      this.vsCodeLogger.warn('Could not load settings gear icon SVG:', error);
-      return '';
-    }
-  }
-
-  /**
    * Handle unsupported files by displaying the unsupported template
    * @private
    */
   private async handleUnsupportedFile(host: WebviewHost, filePath: string): Promise<void> {
-    const settingsIconSvg = await this.loadSettingsIconSvg();
-    this.currentHeaderBarConfig = {
-      fileName: path.basename(filePath),
-      settingsIconSvg,
-    };
-    host.showUnsupported(path.basename(filePath), {
-      headerConfig: this.currentHeaderBarConfig,
-    });
+    host.showUnsupported(path.basename(filePath));
     this.vsCodeLogger.info('Shown unsupported template for file: ' + filePath);
   }
 
@@ -511,7 +474,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     const html = ErrorTemplate.generate(error);
-    this.currentHost.showContent(html, { headerConfig: this.currentHeaderBarConfig });
+    this.currentHost.showContent(html);
   }
 
   /**

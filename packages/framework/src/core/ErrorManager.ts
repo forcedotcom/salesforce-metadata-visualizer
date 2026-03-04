@@ -28,24 +28,28 @@ export class ErrorManager {
   /** Current error (one at a time; new report overwrites) */
   private error: PluginError | null = null;
 
-  /** Set of error event listeners */
-  private listeners: Set<ErrorListener> = new Set();
+  /** Optional single callback invoked when an error is reported */
+  private onErrorReported?: (error: PluginError) => void;
 
   /**
    * Report a new error to the error manager.
-   * Overwrites any previous error and notifies listeners.
+   * Overwrites any previous error and notifies the registered callback.
    *
    * @param error - The structured error object to report
    */
   reportError(error: PluginError): void {
     this.error = error;
-    this.notifyListeners(error);
+    try {
+      this.onErrorReported?.(error);
+    } catch (err) {
+      console.error('[ErrorManager] Error in callback:', err);
+    }
   }
 
   /**
    * Clear the current error
    */
-  clearErrors(): void {
+  clearError(): void {
     this.error = null;
   }
 
@@ -59,63 +63,22 @@ export class ErrorManager {
   }
 
   /**
-   * Check if there is an error
+   * Set the single callback invoked when an error is reported.
+   * Pass undefined to clear the callback (e.g. on dispose).
    *
-   * @returns True if there is an error, false otherwise
+   * @param callback - Callback to invoke on reportError, or undefined to clear
    */
-  hasErrors(): boolean {
-    return this.error !== null;
-  }
-
-  /**
-   * Register a listener for error events
-   *
-   * The listener will be called whenever a new error is reported.
-   *
-   * @param listener - Callback function to be called when an error is reported
-   * @returns Unsubscribe function to remove the listener
-   *
-   * @example
-   * ```typescript
-   * const unsubscribe = errorManager.onError((error) => {
-   *   console.log('New error:', error);
-   * });
-   *
-   * // Later, to stop listening:
-   * unsubscribe();
-   * ```
-   */
-  onError(listener: ErrorListener): () => void {
-    this.listeners.add(listener);
-
-    // Return unsubscribe function
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  /**
-   * Notify all registered listeners about a new error
-   *
-   * @private
-   */
-  private notifyListeners(error: PluginError): void {
-    this.listeners.forEach((listener) => {
-      try {
-        listener(error);
-      } catch (err) {
-        console.error('[ErrorManager] Error in listener:', err);
-      }
-    });
+  setOnErrorReported(callback: ((error: PluginError) => void) | undefined): void {
+    this.onErrorReported = callback;
   }
 
   /**
    * Dispose the error manager and clean up resources
    *
-   * Clears the current error and removes all listeners.
+   * Clears the current error and the registered callback.
    */
   dispose(): void {
     this.error = null;
-    this.listeners.clear();
+    this.onErrorReported = undefined;
   }
 }

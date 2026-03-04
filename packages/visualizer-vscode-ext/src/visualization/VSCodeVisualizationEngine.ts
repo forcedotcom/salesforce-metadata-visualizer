@@ -46,7 +46,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   activeVizPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
-  private errorUnsubscribe?: () => void; // Error manager subscription cleanup
   private currentHost?: WebviewHost; // Track current webview host for error panel display
   private currentHeaderBarConfig?: HeaderBarConfig; // Header bar for loading/error screens
 
@@ -478,8 +477,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private setupErrorHandling(): void {
-    // Subscribe to errors from the error manager
-    this.errorUnsubscribe = this.getErrorManager().onError((error) => {
+    this.getErrorManager().setOnErrorReported((error) => {
       this.handlePluginError(error);
     });
   }
@@ -579,7 +577,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.info('Retrying visualization...');
 
     // Clear all errors
-    this.clearErrors();
+    this.clearError();
 
     // Re-visualize
     const documentUri = vscode.Uri.file(filePath);
@@ -592,9 +590,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Clear all errors
    * @private
    */
-  private clearErrors(): void {
-    this.getErrorManager().clearErrors();
-    this.vsCodeLogger.info('Cleared all errors');
+  private clearError(): void {
+    this.getErrorManager().clearError();
+    this.vsCodeLogger.info('Cleared error');
   }
 
   /**
@@ -611,11 +609,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Dispose resources
    */
   dispose(): void {
-    // Unsubscribe from error events
-    if (this.errorUnsubscribe) {
-      this.errorUnsubscribe();
-    }
-
     super.dispose();
   }
 }

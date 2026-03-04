@@ -89,7 +89,7 @@ export class VisualizationEngine {
    * 3. Validation
    * 4. Rendering
    *
-   * Errors are reported to ErrorManager and handled via listeners.
+   * Errors are reported to ErrorManager and handled via the platform-registered callback.
    * Does not throw errors - returns result with success flag.
    *
    * @param filePath - Path to metadata file
@@ -103,8 +103,8 @@ export class VisualizationEngine {
     let pluginId = 'unknown';
 
     try {
-      // Clear previous errors
-      this.errorManager.clearErrors();
+      // Clear previous error
+      this.errorManager.clearError();
 
       this.logger.info(`Visualizing: ${filePath}`);
 

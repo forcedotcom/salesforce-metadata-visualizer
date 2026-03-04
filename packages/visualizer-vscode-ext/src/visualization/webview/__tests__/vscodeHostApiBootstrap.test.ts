@@ -5,28 +5,32 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { getPreloadSetupScript } from '../vscodeHostApiBootstrap';
+import { getWebviewSetupScript } from '../vscodeHostApiBootstrap';
 
 /**
- * Runs the preload script with a mock window. Returns the mock window after execution.
+ * Runs the webview setup script with a mock window. Returns the mock window after execution.
+ * The script references acquireVsCodeApi (global in webview); we set it on globalThis for the test.
  */
-function runPreloadScript(): Record<string, unknown> {
-  const raw = getPreloadSetupScript();
+function runWebviewSetupScript(): Record<string, unknown> {
+  const raw = getWebviewSetupScript();
   const match = raw.match(/<script>\s*([\s\S]*?)\s*<\/script>/i);
   const scriptBody = match ? match[1].trim() : raw;
   const postMessage = jest.fn();
-  const mockWindow: Record<string, unknown> = {
-    getHostApi: () => ({ postMessage }),
-    postMessage,
-  };
-  const run = new Function('window', scriptBody);
-  run(mockWindow);
-  return mockWindow;
+  const mockWindow: Record<string, unknown> = {};
+  const acquireVsCodeApi = () => ({ postMessage });
+  (globalThis as unknown as Record<string, unknown>).acquireVsCodeApi = acquireVsCodeApi;
+  try {
+    const run = new Function('window', scriptBody);
+    run(mockWindow);
+    return mockWindow;
+  } finally {
+    delete (globalThis as unknown as Record<string, unknown>).acquireVsCodeApi;
+  }
 }
 
-describe('vscodeHostApiBootstrap preload (__hostChannel)', () => {
+describe('vscodeHostApiBootstrap (__hostChannel)', () => {
   it('sets __hostChannel as frozen object with postMessage and non-writable/non-configurable', () => {
-    const win = runPreloadScript();
+    const win = runWebviewSetupScript();
     const desc = Object.getOwnPropertyDescriptor(win, '__hostChannel');
     expect(desc).toBeDefined();
     expect(desc!.writable).toBe(false);
@@ -38,7 +42,7 @@ describe('vscodeHostApiBootstrap preload (__hostChannel)', () => {
   });
 
   it('assignment to __hostChannel does not change the value', () => {
-    const win = runPreloadScript();
+    const win = runWebviewSetupScript();
     const originalChannel = win.__hostChannel;
     const fakeChannel = { postMessage: jest.fn() };
     try {
@@ -51,7 +55,7 @@ describe('vscodeHostApiBootstrap preload (__hostChannel)', () => {
   });
 
   it('__hostChannel cannot be deleted', () => {
-    const win = runPreloadScript();
+    const win = runWebviewSetupScript();
     expect(win).toHaveProperty('__hostChannel');
     expect(() => {
       delete (win as Record<string, unknown>).__hostChannel;

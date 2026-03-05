@@ -9,3 +9,4 @@ export * from './MetadataPluginInfo.js';
 export * from './ValidationResult.js';
 export * from './PluginContext.js';
 export * from './VersionInfo.js';
+export * from './PluginError.js';

@@ -15,3 +15,6 @@ export { UnsupportedTemplate } from './templates/UnsupportedTemplate';
 
 // Utils
 export { HtmlUtils } from './utils/HtmlUtils';
+
+// VS Code host API bootstrap and webview setup (getHostApi, __hostChannel)
+export { injectWebviewSetup } from './vscodeHostApiBootstrap';

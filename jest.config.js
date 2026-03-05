@@ -9,7 +9,7 @@ const sharedJestConfig = {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   transform: {
-    '^.+\\.ts$': [
+    '^.+\\.tsx?$': [
       'ts-jest',
       {
         useESM: false,
@@ -18,6 +18,8 @@ const sharedJestConfig = {
           moduleResolution: 'node',
           esModuleInterop: true,
           allowSyntheticDefaultImports: true,
+          jsx: 'react',
+          lib: ['ES2020', 'DOM'],
         },
       },
     ],

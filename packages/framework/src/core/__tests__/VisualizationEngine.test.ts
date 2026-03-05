@@ -174,6 +174,7 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize(testFilePath);
 
+      expect(result).not.toBeNull();
       expect(result).toEqual({
         plugin: mockPlugin,
         data: mockData,
@@ -193,13 +194,12 @@ describe('VisualizationEngine', () => {
       );
     });
 
-    it('should throw error when no plugin found', async () => {
+    it('should return null when no plugin found', async () => {
       mockPluginManager.findVisualizerPluginForFile.mockReturnValue(undefined);
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow(
-        `No visualizer plugin available for file: ${testFilePath}`
-      );
+      const result = await engine.visualize(testFilePath);
 
+      expect(result).toBeNull();
       expect(mockLogger.warn).toHaveBeenCalledWith(
         `No visualizer plugin found to handle: ${testFilePath}`
       );
@@ -223,7 +223,8 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize(testFilePath);
 
-      expect(result.validation).toEqual({
+      expect(result).not.toBeNull();
+      expect(result!.validation).toEqual({
         valid: true,
         errors: [],
         warnings: ['Minor warning'],
@@ -233,7 +234,7 @@ describe('VisualizationEngine', () => {
       expect(mockLogger.debug).toHaveBeenCalledWith('Validation warnings:', ['Minor warning']);
     });
 
-    it('should throw error when validation fails', async () => {
+    it('should return null when validation fails', async () => {
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
         validate: jest.fn().mockReturnValue({
           valid: false,
@@ -249,10 +250,9 @@ describe('VisualizationEngine', () => {
         mockVersionInfo
       );
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow(
-        'Validation failed: Error 1, Error 2'
-      );
+      const result = await engine.visualize(testFilePath);
 
+      expect(result).toBeNull();
       expect(mockLogger.error).toHaveBeenCalledWith('Validation errors found:', [
         'Error 1',
         'Error 2',
@@ -277,7 +277,8 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize(testFilePath);
 
-      expect(result.validation?.warnings).toEqual(['Warning 1', 'Warning 2']);
+      expect(result).not.toBeNull();
+      expect(result!.validation?.warnings).toEqual(['Warning 1', 'Warning 2']);
       expect(mockLogger.debug).toHaveBeenCalledWith('Validation warnings:', [
         'Warning 1',
         'Warning 2',
@@ -296,13 +297,14 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize(testFilePath);
 
-      expect(result.validation).toBeUndefined();
+      expect(result).not.toBeNull();
+      expect(result!.validation).toBeUndefined();
       expect(mockLogger.debug).not.toHaveBeenCalledWith(
         expect.stringContaining('Validating parsed data')
       );
     });
 
-    it('should handle parsing errors', async () => {
+    it('should return null when parsing fails', async () => {
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
       const parseError = new Error('Parse failed');
 
@@ -312,15 +314,16 @@ describe('VisualizationEngine', () => {
         mockVersionInfo
       );
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow('Parse failed');
+      const result = await engine.visualize(testFilePath);
 
+      expect(result).toBeNull();
       expect(mockLogger.error).toHaveBeenCalledWith(
         `Failed to visualize ${testFilePath}:`,
         parseError
       );
     });
 
-    it('should handle version info collection errors', async () => {
+    it('should return null when version info collection fails', async () => {
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
       const versionError = new Error('Version info failed');
 
@@ -329,15 +332,16 @@ describe('VisualizationEngine', () => {
         versionError
       );
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow('Version info failed');
+      const result = await engine.visualize(testFilePath);
 
+      expect(result).toBeNull();
       expect(mockLogger.error).toHaveBeenCalledWith(
         `Failed to visualize ${testFilePath}:`,
         versionError
       );
     });
 
-    it('should handle rendering errors', async () => {
+    it('should return null when rendering fails', async () => {
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
       const mockData = { name: 'TestObject' };
       const renderError = new Error('Render failed');
@@ -351,8 +355,9 @@ describe('VisualizationEngine', () => {
         throw renderError;
       });
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow('Render failed');
+      const result = await engine.visualize(testFilePath);
 
+      expect(result).toBeNull();
       expect(mockLogger.error).toHaveBeenCalledWith('Error rendering visualization:', renderError);
     });
 
@@ -462,7 +467,7 @@ describe('VisualizationEngine', () => {
       );
     });
 
-    it('should throw error when React build directory does not exist', async () => {
+    it('should return null when React build directory does not exist', async () => {
       const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
       (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
         if (p === reactBuildPath) {
@@ -471,12 +476,18 @@ describe('VisualizationEngine', () => {
         return true;
       });
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow(
-        'React build directory not found for plugin "object": /test/react-builds/object/ui. Ensure React app is built and copied to the expected location.'
+      const result = await engine.visualize(testFilePath);
+
+      expect(result).toBeNull();
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        `Failed to visualize ${testFilePath}:`,
+        expect.objectContaining({
+          message: expect.stringContaining('React build directory not found'),
+        })
       );
     });
 
-    it('should throw error when index.html does not exist', async () => {
+    it('should return null when index.html does not exist', async () => {
       const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
       const indexPath = path.join(reactBuildPath, 'index.html');
 
@@ -487,8 +498,14 @@ describe('VisualizationEngine', () => {
         return true;
       });
 
-      await expect(engine.visualize(testFilePath)).rejects.toThrow(
-        'React build index.html not found: /test/react-builds/object/ui/index.html. Ensure React app build output includes index.html'
+      const result = await engine.visualize(testFilePath);
+
+      expect(result).toBeNull();
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        `Failed to visualize ${testFilePath}:`,
+        expect.objectContaining({
+          message: expect.stringContaining('React build index.html not found'),
+        })
       );
     });
 
@@ -502,7 +519,8 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize(testFilePath);
 
-      expect(result.rendered.html).toBe('<html>Test HTML</html>');
+      expect(result).not.toBeNull();
+      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
       expect(HtmlVizGenerator.generate).toHaveBeenCalledWith({
         buildDir: reactBuildPath,
         pluginId: 'object',
@@ -547,6 +565,7 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize('/test/file.xml');
 
+      expect(result).not.toBeNull();
       expect(result).toBeDefined();
       expect(mockPlugin.parser.parse).toHaveBeenCalledWith('/test/file.xml', emptyVersionInfo);
     });
@@ -575,6 +594,7 @@ describe('VisualizationEngine', () => {
       // Should not throw because errors array is empty
       const result = await engine.visualize('/test/file.xml');
 
+      expect(result).not.toBeNull();
       expect(result).toBeDefined();
     });
 
@@ -601,8 +621,9 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualize('/test/file.xml');
 
+      expect(result).not.toBeNull();
       expect(result).toBeDefined();
-      expect(result.validation?.warnings).toBeUndefined();
+      expect(result!.validation?.warnings).toBeUndefined();
     });
   });
 });

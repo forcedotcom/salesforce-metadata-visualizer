@@ -23,6 +23,8 @@ export { IMetadataParser } from './sdk/contracts/core/IMetadataParser.js';
 export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo.js';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult.js';
 export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
+export type { PluginError } from './sdk/contracts/types/PluginError.js';
+export { ErrorCategory } from './sdk/contracts/types/PluginError.js';
 
 // Platform Abstractions
 export * from './sdk/abstractions/index.js';
@@ -34,6 +36,13 @@ export type { ILogger } from './sdk/abstractions/services/ILogger.js';
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
 export { Logger } from './sdk/utils/logger.js';
 export { VizDependentPathsHelper } from './sdk/utils/vizDependentPathsHelper.js';
+export { ErrorBuilder } from './sdk/utils/errors/ErrorBuilder.js';
+export { ErrorBoundary } from './sdk/utils/errors/ErrorBoundary.js';
+export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
+
+// Webview message contract (single source of truth for postMessage types)
+export { WebviewMessageType } from './sdk/webviewMessageTypes.js';
+export type { WebviewMessageTypeValue } from './sdk/webviewMessageTypes.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

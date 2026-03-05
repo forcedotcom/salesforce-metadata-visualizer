@@ -65,6 +65,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
   private telemetry: ITelemetry;
   private session: SessionState | undefined;
+  private panelMoveTracked = false;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -145,6 +146,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Start a new session if this is a fresh panel (not reused)
       if (!hadExistingPanel) {
         this.startSession(filePath);
+        this.trackPanelLayout(host);
       }
     }
 
@@ -608,6 +610,40 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       console.error('[Telemetry] Failed to send session.ended event:', error);
     }
     this.session = undefined;
+    this.panelMoveTracked = false;
+  }
+
+  private trackPanelLayout(host: WebviewHost): void {
+    if (this.panelMoveTracked) {
+      return;
+    }
+    this.panelMoveTracked = true;
+
+    try {
+      let previousColumn = host.getPanel().viewColumn;
+
+      host.getPanel().onDidChangeViewState((e) => {
+        try {
+          const newColumn = e.webviewPanel.viewColumn;
+          if (previousColumn && newColumn && newColumn !== previousColumn) {
+            const nonEmptyGroups = vscode.window.tabGroups.all.filter(
+              (g) => g.tabs.length > 0
+            ).length;
+            this.telemetry.sendEvent('panel.moved', {
+              sessionId: this.session?.sessionId ?? 'unknown',
+              fromColumn: String(previousColumn),
+              toColumn: String(newColumn),
+              totalEditorGroups: String(nonEmptyGroups),
+            });
+            previousColumn = newColumn;
+          }
+        } catch (error) {
+          console.error('[Telemetry] Failed to send panel.moved event:', error);
+        }
+      });
+    } catch (error) {
+      console.error('[Telemetry] Failed to setup panel layout tracking:', error);
+    }
   }
 
   private trackFileVisualized(filePath: string, fileExtension: string, pluginId: string): void {

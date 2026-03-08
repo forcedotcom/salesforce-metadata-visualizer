@@ -1,3 +1,6 @@
 # Comment line immediately above ownership line is reserved for related other information. Please be careful while editing.
 #ECCN:Open Source
-#GUSINFO:Open Source,Open Source Workflow
+#GUSINFO:AI Software Construction - India, AI Software Construction
+
+# Default owners for the entire repo
+- @forcedotcom/visualizer-framework-core-team

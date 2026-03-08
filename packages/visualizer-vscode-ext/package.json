@@ -5,6 +5,10 @@
   "version": "1.0.0",
   "publisher": "salesforce",
   "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#ECECEC",
+    "theme": "light"
+  },
   "author": "salesforce",
   "license": "BSD-3-Clause",
   "qna": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues",
@@ -34,7 +38,7 @@
     "salesforce.salesforcedx-vscode-core"
   ],
   "aiKey": "ec3632a4-df47-47a4-98dc-8134cacbaf7e",
-  "o11yUploadEndpoint": "https://orgfarm-5e1c5ad45e.test1.my.pc-rnd.site.com/testLWRbyo/webruntime/log/metrics",
+  "o11yUploadEndpoint": "https://794testsite.my.site.com/byolwr/webruntime/log/metrics",
   "enableO11y": "true",
   "main": "./dist/extension.cjs",
   "scripts": {

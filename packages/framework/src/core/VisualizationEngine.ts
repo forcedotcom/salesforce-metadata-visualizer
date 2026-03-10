@@ -278,18 +278,24 @@ export class VisualizationEngine {
 
     // Validate that build directory exists
     if (!(await this.context.fileSystem.exists(reactBuildPath))) {
-      throw new Error(
-        `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
-          `Ensure React app is built and copied to the expected location.`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
+            `Ensure React app is built and copied to the expected location.`
+        )
+        .build();
     }
 
     const indexPath = this.context.fileSystem.join(reactBuildPath, 'index.html');
     if (!(await this.context.fileSystem.exists(indexPath))) {
-      throw new Error(
-        `React build index.html not found: ${indexPath}. ` +
-          `Ensure React app build output includes index.html`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build index.html not found: ${indexPath}. ` +
+            `Ensure React app build output includes index.html`
+        )
+        .build();
     }
 
     this.logger.debug(`Resolved React build path: ${reactBuildPath}`);

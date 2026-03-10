@@ -65,19 +65,19 @@ describe('HtmlVizGenerator', () => {
     it('should throw error when build directory does not exist', async () => {
       mockFileSystem.exists.mockResolvedValue(false);
 
-      await expect(generator.generate(mockConfig)).rejects.toThrow(
-        `React build directory not found: ${mockBuildDir}. ` +
-          `Ensure React app is built and output is in ${mockBuildDir}`
-      );
+      await expect(generator.generate(mockConfig)).rejects.toMatchObject({
+        message: expect.stringContaining('React build directory not found'),
+        category: 'Configuration',
+      });
     });
 
     it('should throw error when index.html does not exist', async () => {
       mockFileSystem.exists.mockImplementation((p: string) => Promise.resolve(p === mockBuildDir));
 
-      await expect(generator.generate(mockConfig)).rejects.toThrow(
-        `React build index.html not found: ${path.join(mockBuildDir, 'index.html')}. ` +
-          `Ensure React app build output includes index.html`
-      );
+      await expect(generator.generate(mockConfig)).rejects.toMatchObject({
+        message: expect.stringContaining('React build index.html not found'),
+        category: 'Configuration',
+      });
     });
 
     it('should successfully generate HTML with valid build directory', async () => {

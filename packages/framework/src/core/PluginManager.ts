@@ -8,6 +8,8 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   MetadataPluginInfo,
+  ErrorBuilder,
+  ErrorCategory,
 } from '@salesforce/metadata-core-sdk';
 import { getAllVisualizers } from '@salesforce/metadata-plugins';
 
@@ -188,23 +190,32 @@ export class PluginManager {
   private validatePluginMetadata(metadata: MetadataPluginInfo): MetadataPluginInfo {
     // Validate id
     if (!metadata.id || typeof metadata.id !== 'string' || metadata.id.trim() === '') {
-      throw new Error(
-        `Plugin metadata validation failed: 'id' must be a non-empty string. Got: ${JSON.stringify(metadata.id)}`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `Plugin metadata validation failed: 'id' must be a non-empty string. Got: ${JSON.stringify(metadata.id)}`
+        )
+        .build();
     }
 
     // Validate name
     if (!metadata.name || typeof metadata.name !== 'string' || metadata.name.trim() === '') {
-      throw new Error(
-        `Plugin metadata validation failed: 'name' must be a non-empty string. Got: ${JSON.stringify(metadata.name)}`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `Plugin metadata validation failed: 'name' must be a non-empty string. Got: ${JSON.stringify(metadata.name)}`
+        )
+        .build();
     }
 
     // Validate author
     if (!metadata.author || typeof metadata.author !== 'string' || metadata.author.trim() === '') {
-      throw new Error(
-        `Plugin metadata validation failed: 'author' must be a non-empty string. Got: ${JSON.stringify(metadata.author)}`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `Plugin metadata validation failed: 'author' must be a non-empty string. Got: ${JSON.stringify(metadata.author)}`
+        )
+        .build();
     }
 
     // Validate filePatterns
@@ -213,17 +224,23 @@ export class PluginManager {
       !Array.isArray(metadata.filePatterns) ||
       metadata.filePatterns.length === 0
     ) {
-      throw new Error(
-        `Plugin metadata validation failed: 'filePatterns' must be a non-empty array. Got: ${JSON.stringify(metadata.filePatterns)}`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `Plugin metadata validation failed: 'filePatterns' must be a non-empty array. Got: ${JSON.stringify(metadata.filePatterns)}`
+        )
+        .build();
     }
 
     // Validate each pattern
     for (const pattern of metadata.filePatterns) {
       if (!pattern || typeof pattern !== 'string' || pattern.trim() === '') {
-        throw new Error(
-          `Plugin metadata validation failed: Each pattern in 'filePatterns' must be a non-empty string. Got: ${JSON.stringify(pattern)}`
-        );
+        throw ErrorBuilder.create()
+          .category(ErrorCategory.Configuration)
+          .message(
+            `Plugin metadata validation failed: Each pattern in 'filePatterns' must be a non-empty string. Got: ${JSON.stringify(pattern)}`
+          )
+          .build();
       }
     }
 

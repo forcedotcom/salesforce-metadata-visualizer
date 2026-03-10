@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type { IFileSystem } from '@salesforce/metadata-core-sdk';
+import { type IFileSystem, ErrorBuilder, ErrorCategory } from '@salesforce/metadata-core-sdk';
 
 /**
  * Configuration for generating HTML from React build output
@@ -34,7 +34,14 @@ export class HtmlVizGenerator {
   /**
    * @param fileSystem Platform file system (e.g. from IPlatformContext.fileSystem). Required only at construction.
    */
-  constructor(private readonly fileSystem: IFileSystem) {}
+  constructor(private readonly fileSystem: IFileSystem) {
+    if (!fileSystem) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message('fileSystem is required')
+        .build();
+    }
+  }
 
   /**
    * Generate HTML from React build output
@@ -50,24 +57,32 @@ export class HtmlVizGenerator {
 
     // Validate build directory exists
     if (!(await this.fileSystem.exists(buildDir))) {
-      throw new Error(
-        `React build directory not found: ${buildDir}. ` +
-          `Ensure React app is built and output is in ${buildDir}`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build directory not found: ${buildDir}. ` +
+            `Ensure React app is built and output is in ${buildDir}`
+        )
+        .build();
     }
 
     // Read React build index.html
     const indexPath = this.fileSystem.join(buildDir, 'index.html');
     if (!(await this.fileSystem.exists(indexPath))) {
-      throw new Error(
-        `React build index.html not found: ${indexPath}. ` +
-          `Ensure React app build output includes index.html`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build index.html not found: ${indexPath}. ` +
+            `Ensure React app build output includes index.html`
+        )
+        .build();
     }
 
     const result = await this.fileSystem.readFile(indexPath);
     if (!result.success || result.data === undefined) {
-      throw result.error ?? new Error('Failed to read index.html');
+      const msg =
+        result.error instanceof Error ? result.error.message : 'Failed to read index.html';
+      throw ErrorBuilder.create().category(ErrorCategory.Configuration).message(msg).build();
     }
     let html = result.data;
 
@@ -198,12 +213,15 @@ export class HtmlVizGenerator {
     );
 
     if (rootRelative.length > 0) {
-      throw new Error(
-        `React build for plugin "${pluginId}" contains root-relative paths: ${rootRelative.join(', ')}. ` +
-          `This indicates incorrect Vite configuration. ` +
-          `Ensure vite.config.ts has \`base: './'\` for webview compatibility. ` +
-          `Root-relative paths will not work in VS Code webviews.`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build for plugin "${pluginId}" contains root-relative paths: ${rootRelative.join(', ')}. ` +
+            `This indicates incorrect Vite configuration. ` +
+            `Ensure vite.config.ts has \`base: './'\` for webview compatibility. ` +
+            `Root-relative paths will not work in VS Code webviews.`
+        )
+        .build();
     }
   }
 }

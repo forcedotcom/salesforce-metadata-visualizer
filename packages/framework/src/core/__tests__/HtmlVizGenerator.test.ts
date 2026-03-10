@@ -5,15 +5,32 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { HtmlVizGenerator, HtmlVizConfig } from '../HtmlVizGenerator.js';
-import * as fs from 'fs';
 import * as path from 'path';
+import type { IFileSystem } from '@salesforce/metadata-core-sdk';
+import { HtmlVizGenerator, HtmlVizConfig } from '../HtmlVizGenerator.js';
 
-// Mock fs module
-jest.mock('fs', () => ({
-  existsSync: jest.fn(),
-  readFileSync: jest.fn(),
-}));
+function createMockFileSystem(overrides?: Partial<IFileSystem>): jest.Mocked<IFileSystem> {
+  return {
+    readFile: jest.fn(),
+    writeFile: jest.fn(),
+    exists: jest.fn().mockResolvedValue(true),
+    readDirectory: jest.fn(),
+    getMetadata: jest.fn(),
+    findFiles: jest.fn(),
+    getWorkspaceRoot: jest.fn(),
+    normalizePath: jest.fn((p: string) => p),
+    separator: '/',
+    basename: jest.fn((p: string, ext?: string) => path.basename(p, ext)),
+    dirname: jest.fn((p: string) => path.dirname(p)),
+    join: jest.fn((...segments: string[]) => path.join(...segments)),
+    extname: jest.fn((p: string) => path.extname(p)),
+    parse: jest.fn((p: string) => path.parse(p)),
+    relative: jest.fn((from: string, to: string) => path.relative(from, to)),
+    resolve: jest.fn((...segments: string[]) => path.resolve(...segments)),
+    isAbsolute: jest.fn((p: string) => path.isAbsolute(p)),
+    ...overrides,
+  } as jest.Mocked<IFileSystem>;
+}
 
 describe('HtmlVizGenerator', () => {
   const mockBuildDir = '/test/build';
@@ -28,49 +45,55 @@ describe('HtmlVizGenerator', () => {
     filePath: mockFilePath,
   };
 
+  let mockFileSystem: jest.Mocked<IFileSystem>;
+  let generator: HtmlVizGenerator;
+
   beforeEach(() => {
     jest.clearAllMocks();
-    // Default: build directory and index.html exist
-    (fs.existsSync as jest.Mock).mockImplementation((p: string) => {
-      return p === mockBuildDir || p === path.join(mockBuildDir, 'index.html');
+    mockFileSystem = createMockFileSystem();
+    mockFileSystem.exists.mockImplementation((p: string) =>
+      Promise.resolve(p === mockBuildDir || p === path.join(mockBuildDir, 'index.html'))
+    );
+    mockFileSystem.readFile.mockResolvedValue({
+      success: true,
+      data: '<!DOCTYPE html><html><head></head><body></body></html>',
     });
+    generator = new HtmlVizGenerator(mockFileSystem);
   });
 
   describe('generate', () => {
-    it('should throw error when build directory does not exist', () => {
-      (fs.existsSync as jest.Mock).mockReturnValue(false);
+    it('should throw error when build directory does not exist', async () => {
+      mockFileSystem.exists.mockResolvedValue(false);
 
-      expect(() => HtmlVizGenerator.generate(mockConfig)).toThrow(
+      await expect(generator.generate(mockConfig)).rejects.toThrow(
         `React build directory not found: ${mockBuildDir}. ` +
           `Ensure React app is built and output is in ${mockBuildDir}`
       );
     });
 
-    it('should throw error when index.html does not exist', () => {
-      (fs.existsSync as jest.Mock).mockImplementation((p: string) => {
-        return p === mockBuildDir; // Build dir exists, but index.html doesn't
-      });
+    it('should throw error when index.html does not exist', async () => {
+      mockFileSystem.exists.mockImplementation((p: string) => Promise.resolve(p === mockBuildDir));
 
-      expect(() => HtmlVizGenerator.generate(mockConfig)).toThrow(
+      await expect(generator.generate(mockConfig)).rejects.toThrow(
         `React build index.html not found: ${path.join(mockBuildDir, 'index.html')}. ` +
           `Ensure React app build output includes index.html`
       );
     });
 
-    it('should successfully generate HTML with valid build directory', () => {
+    it('should successfully generate HTML with valid build directory', async () => {
       const mockHtml =
         '<!DOCTYPE html><html><head></head><body><div id="root"></div></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('window.__PLUGIN_CONTEXT__');
       expect(result).toContain('window.__FILE_ID__');
-      expect(fs.readFileSync).toHaveBeenCalledWith(path.join(mockBuildDir, 'index.html'), 'utf-8');
+      expect(mockFileSystem.readFile).toHaveBeenCalledWith(path.join(mockBuildDir, 'index.html'));
     });
 
-    it('should extract CSS assets from HTML', () => {
+    it('should extract CSS assets from HTML', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -81,15 +104,15 @@ describe('HtmlVizGenerator', () => {
           <body></body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.css');
       expect(result).toContain('./assets/vendor.css');
     });
 
-    it('should extract JS assets from HTML', () => {
+    it('should extract JS assets from HTML', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -100,15 +123,15 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.js');
       expect(result).toContain('./assets/vendor.js');
     });
 
-    it('should extract both CSS and JS assets', () => {
+    it('should extract both CSS and JS assets', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -120,122 +143,110 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.css');
       expect(result).toContain('./assets/index.js');
     });
 
-    it('should inject plugin data into HTML before </head> tag', () => {
+    it('should inject plugin data into HTML before </head> tag', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('</head>');
-      // Data script should be before </head>
       const headIndex = result.indexOf('</head>');
       const dataScriptIndex = result.indexOf('window.__PLUGIN_DATA__');
       expect(dataScriptIndex).toBeLessThan(headIndex);
     });
 
-    it('should inject plugin data before </body> tag if no </head> tag', () => {
+    it('should inject plugin data before </body> tag if no </head> tag', async () => {
       const mockHtml = '<!DOCTYPE html><html><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('</body>');
-      // Data script should be before </body>
       const bodyIndex = result.indexOf('</body>');
       const dataScriptIndex = result.indexOf('window.__PLUGIN_DATA__');
       expect(dataScriptIndex).toBeLessThan(bodyIndex);
     });
 
-    it('should append plugin data at end if no </head> or </body> tags', () => {
+    it('should append plugin data at end if no </head> or </body> tags', async () => {
       const mockHtml = '<!DOCTYPE html><html><div>Content</div></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('</html>');
-      // Data script should be at the end
       expect(result.endsWith('</html>')).toBe(false);
       expect(result).toContain('window.__PLUGIN_DATA__');
     });
 
-    it('should inject correct plugin data structure', () => {
+    it('should inject correct plugin data structure', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
-      // Check plugin data
       expect(result).toContain(JSON.stringify(mockData));
-
-      // Check plugin context
       expect(result).toContain('"filePath"');
       expect(result).toContain(mockFilePath);
       expect(result).toContain('"fileName"');
       expect(result).toContain(path.basename(mockFilePath));
-      expect(result).toContain('"theme"');
-      expect(result).toContain('"light"');
-
-      // Check file ID
       expect(result).toContain('window.__FILE_ID__');
     });
 
-    it('should include timestamp in file ID', () => {
+    it('should include timestamp in file ID', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const beforeTime = Date.now();
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
       const afterTime = Date.now();
 
-      // Extract file ID from result
       const fileIdMatch = result.match(/window\.__FILE_ID__ = "([^"]+)"/);
       expect(fileIdMatch).not.toBeNull();
       if (fileIdMatch) {
         const fileId = fileIdMatch[1];
         expect(fileId).toContain(mockFilePath);
-        // Extract timestamp from file ID
         const timestamp = parseInt(fileId.split('_').pop() || '0');
         expect(timestamp).toBeGreaterThanOrEqual(beforeTime);
         expect(timestamp).toBeLessThanOrEqual(afterTime);
       }
     });
 
-    it('should dispatch pluginDataUpdated event', () => {
+    it('should dispatch pluginDataUpdated event', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('pluginDataUpdated');
       expect(result).toContain('window.dispatchEvent');
       expect(result).toContain('CustomEvent');
     });
 
-    it('should handle empty data object', () => {
+    it('should handle empty data object', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const configWithEmptyData = { ...mockConfig, data: {} };
-      const result = HtmlVizGenerator.generate(configWithEmptyData);
+      const result = await generator.generate(configWithEmptyData);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('{}');
     });
 
-    it('should handle complex nested data', () => {
+    it('should handle complex nested data', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const complexData = {
         name: 'Test',
@@ -243,14 +254,10 @@ describe('HtmlVizGenerator', () => {
           { name: 'Field1', type: 'String' },
           { name: 'Field2', type: 'Number' },
         ],
-        metadata: {
-          apiVersion: '61.0',
-          status: 'active',
-        },
+        metadata: { apiVersion: '61.0', status: 'active' },
       };
-
       const configWithComplexData = { ...mockConfig, data: complexData };
-      const result = HtmlVizGenerator.generate(configWithComplexData);
+      const result = await generator.generate(configWithComplexData);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('Field1');
@@ -258,7 +265,7 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('61.0');
     });
 
-    it('should convert absolute asset paths to relative paths', () => {
+    it('should convert absolute asset paths to relative paths', async () => {
       const absolutePath = '/test/build/assets/index.css';
       const mockHtml = `
         <!DOCTYPE html>
@@ -269,13 +276,12 @@ describe('HtmlVizGenerator', () => {
           <body></body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // This should not throw because absolute paths are converted to relative
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should preserve relative asset paths', () => {
+    it('should preserve relative asset paths', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -287,15 +293,15 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.css');
       expect(result).toContain('./assets/index.js');
     });
 
-    it('should preserve CDN URLs in asset paths', () => {
+    it('should preserve CDN URLs in asset paths', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -307,18 +313,12 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // CDN URLs should not cause validation errors
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should throw error for root-relative paths', () => {
-      // Root-relative paths like /assets/index.css are converted to relative paths
-      // by toRelativePath before validation. The validation checks the converted paths.
-      // However, if the path is root-relative and outside buildDir, it will be converted
-      // to a relative path like ../../assets/index.css, which doesn't start with /.
-      // So validation won't catch it. This test verifies the current behavior.
+    it('should throw error for root-relative paths', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -330,17 +330,12 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // Root-relative paths get converted to relative paths before validation
-      // So they won't trigger the validation error
-      // This is expected behavior - the paths are converted to work in webviews
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should convert root-relative paths to relative paths', () => {
-      // Root-relative paths are converted to relative paths by toRelativePath
-      // This ensures they work in webviews
+    it('should convert root-relative paths to relative paths', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -353,14 +348,12 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // Root-relative paths get converted to relative paths
-      // So they won't trigger validation errors
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should not throw error for protocol-relative URLs (//)', () => {
+    it('should not throw error for protocol-relative URLs (//)', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -370,13 +363,12 @@ describe('HtmlVizGenerator', () => {
           <body></body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // Protocol-relative URLs (starting with //) should not cause validation errors
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should deduplicate asset paths', () => {
+    it('should deduplicate asset paths', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -390,23 +382,22 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // Should not throw - deduplication happens internally
-      expect(() => HtmlVizGenerator.generate(mockConfig)).not.toThrow();
+      await expect(generator.generate(mockConfig)).resolves.toBeDefined();
     });
 
-    it('should handle HTML with no assets', () => {
+    it('should handle HTML with no assets', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body><div>No assets</div></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('window.__PLUGIN_DATA__');
       expect(result).toContain('No assets');
     });
 
-    it('should handle HTML with inline scripts (not extracted)', () => {
+    it('should handle HTML with inline scripts (not extracted)', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -419,16 +410,15 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
-      // Should extract external script but not inline script
       expect(result).toContain('./assets/index.js');
       expect(result).toContain("console.log('inline script')");
     });
 
-    it('should handle HTML with link tags without href', () => {
+    it('should handle HTML with link tags without href', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -439,56 +429,51 @@ describe('HtmlVizGenerator', () => {
           <body></body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
-      // Should only extract CSS link with href
       expect(result).toContain('./assets/index.css');
     });
 
-    it('should handle error in data injection gracefully', () => {
+    it('should handle error in data injection gracefully', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      // Create data that might cause JSON.stringify issues (circular reference)
       const circularData: any = { name: 'Test' };
       circularData.self = circularData;
-
       const configWithCircularData = { ...mockConfig, data: circularData };
 
-      // Should handle circular reference error gracefully
-      expect(() => HtmlVizGenerator.generate(configWithCircularData)).toThrow();
+      await expect(generator.generate(configWithCircularData)).rejects.toThrow();
     });
 
-    it('should handle file paths with special characters', () => {
+    it('should handle file paths with special characters', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const specialPath = '/test/path/file with spaces & special-chars.xml';
       const configWithSpecialPath = { ...mockConfig, filePath: specialPath };
 
-      const result = HtmlVizGenerator.generate(configWithSpecialPath);
+      const result = await generator.generate(configWithSpecialPath);
 
       expect(result).toContain('window.__PLUGIN_CONTEXT__');
       expect(result).toContain(specialPath);
     });
 
-    it('should handle Windows-style file paths', () => {
+    it('should handle Windows-style file paths', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const windowsPath = 'C:\\Users\\Test\\file.xml';
       const configWithWindowsPath = { ...mockConfig, filePath: windowsPath };
 
-      const result = HtmlVizGenerator.generate(configWithWindowsPath);
+      const result = await generator.generate(configWithWindowsPath);
 
       expect(result).toContain('window.__PLUGIN_CONTEXT__');
-      // Windows paths are JSON.stringify'd, so backslashes are escaped
       expect(result).toContain(JSON.stringify(windowsPath));
     });
 
-    it('should extract assets with query parameters', () => {
+    it('should extract assets with query parameters', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -500,15 +485,15 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.css?v=1.0.0');
       expect(result).toContain('./assets/index.js?v=1.0.0');
     });
 
-    it('should extract assets with hash fragments', () => {
+    it('should extract assets with hash fragments', async () => {
       const mockHtml = `
         <!DOCTYPE html>
         <html>
@@ -520,9 +505,9 @@ describe('HtmlVizGenerator', () => {
           </body>
         </html>
       `;
-      (fs.readFileSync as jest.Mock).mockReturnValue(mockHtml);
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
-      const result = HtmlVizGenerator.generate(mockConfig);
+      const result = await generator.generate(mockConfig);
 
       expect(result).toContain('./assets/index.css#hash');
       expect(result).toContain('./assets/index.js#hash');

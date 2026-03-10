@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { IFileSystem, Result, FileMetadata } from '@salesforce/metadata-core-sdk';
+import { IFileSystem, Result, FileMetadata, ParsedPath } from '@salesforce/metadata-core-sdk';
 
 /**
  * VS Code implementation of IFileSystem
@@ -50,6 +50,23 @@ export class VisualizerFileSystem implements IFileSystem {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async readDirectory(dirPath: string): Promise<Result<Array<{ name: string; isFile: boolean }>>> {
+    try {
+      const uri = vscode.Uri.file(dirPath);
+      const entries = await vscode.workspace.fs.readDirectory(uri);
+      const data = entries.map(([name, type]) => ({
+        name,
+        isFile: type === vscode.FileType.File,
+      }));
+      return { success: true, data };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
     }
   }
 
@@ -107,5 +124,60 @@ export class VisualizerFileSystem implements IFileSystem {
 
   normalizePath(filePath: string): string {
     return path.normalize(filePath);
+  }
+
+  get separator(): string {
+    return path.sep;
+  }
+
+  basename(filePath: string, ext?: string): string {
+    return path.basename(filePath, ext);
+  }
+
+  dirname(filePath: string): string {
+    return path.dirname(filePath);
+  }
+
+  join(...segments: string[]): string {
+    // Use VS Code Uri API for better integration
+    if (segments.length === 0) {
+      return '.';
+    }
+
+    // Handle absolute paths properly
+    const firstSegment = segments[0];
+    if (this.isAbsolute(firstSegment)) {
+      const baseUri = vscode.Uri.file(firstSegment);
+      const remainingSegments = segments.slice(1).filter((s) => s.length > 0);
+      if (remainingSegments.length === 0) {
+        return baseUri.fsPath;
+      }
+      const resultUri = vscode.Uri.joinPath(baseUri, ...remainingSegments);
+      return resultUri.fsPath;
+    }
+
+    // For relative paths, use path.join as fallback
+    return path.join(...segments);
+  }
+
+  extname(filePath: string): string {
+    return path.extname(filePath);
+  }
+
+  parse(filePath: string): ParsedPath {
+    return path.parse(filePath);
+  }
+
+  relative(from: string, to: string): string {
+    return path.relative(from, to);
+  }
+
+  resolve(...segments: string[]): string {
+    // Use path.resolve for consistency and proper handling of all edge cases
+    return path.resolve(...segments);
+  }
+
+  isAbsolute(filePath: string): boolean {
+    return path.isAbsolute(filePath);
   }
 }

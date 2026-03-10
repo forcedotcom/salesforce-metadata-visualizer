@@ -33,6 +33,7 @@ export default tseslint.config(
       '**/out/**',
       '**/dist/**',
       '**/node_modules/**',
+      '**/.vscode-test/**',
       '**/*.config.js',
       '**/*.config.mjs',
       '**/coverage/**',

@@ -25,6 +25,7 @@ export type { ValidationResult } from './sdk/contracts/types/ValidationResult.js
 export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
 export type { PluginError } from './sdk/contracts/types/PluginError.js';
 export { ErrorCategory } from './sdk/contracts/types/PluginError.js';
+export type { PluginConfig } from './sdk/contracts/types/PluginConfig.js';
 
 // Platform Abstractions
 export * from './sdk/abstractions/index.js';

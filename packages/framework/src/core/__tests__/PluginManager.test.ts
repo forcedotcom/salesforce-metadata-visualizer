@@ -294,6 +294,34 @@ describe('PluginManager', () => {
       );
     });
 
+    it('should pass pluginSettings to getAllVisualizers when available', async () => {
+      const plugin = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      // Set pluginSettings on context
+      (mockContext as any).pluginSettings = { plugin1: false };
+
+      const newManager = new PluginManager(mockContext);
+      await newManager.loadPlugins();
+
+      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith({
+        pluginSettings: { plugin1: false },
+      });
+    });
+
+    it('should not pass config when no pluginSettings in context', async () => {
+      const plugin = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      // Ensure no pluginSettings on context
+      (mockContext as any).pluginSettings = undefined;
+
+      const newManager = new PluginManager(mockContext);
+      await newManager.loadPlugins();
+
+      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith(undefined);
+    });
+
     it('should handle fatal errors during loading', async () => {
       (pluginsModule.getAllVisualizers as jest.Mock).mockImplementation(() => {
         throw new Error('Fatal error');

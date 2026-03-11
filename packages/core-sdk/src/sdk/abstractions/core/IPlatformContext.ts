@@ -32,6 +32,12 @@ export interface IPlatformContext {
   readonly telemetry: ITelemetry;
 
   /**
+   * Optional plugin settings from user configuration.
+   * Used to pass feature flags (e.g., plugin enable/disable) to the plugins repo.
+   */
+  readonly pluginSettings?: Record<string, unknown>;
+
+  /**
    * Base path for React builds
    *
    * Platform provides the base path where React builds are located.

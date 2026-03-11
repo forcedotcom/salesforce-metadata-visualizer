@@ -10,6 +10,7 @@ import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 
 /**
  * Result of framework initialization
@@ -29,10 +30,22 @@ export async function initializeFramework(
   telemetry?: ITelemetry
 ): Promise<FrameworkContext> {
   // 1. Create platform context with VS Code resolver
+  const configStore = new VisualizerConfigStore();
+  // Read both config tiers
+  const enabledPlugins = configStore.get<Record<string, boolean>>('enabledPlugins', {});
+  const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {});
+
+  // Merge: enabledPlugins toggles take precedence over advanced
+  const pluginSettings: Record<string, unknown> = {
+    ...advancedSettings,
+    ...enabledPlugins,
+  };
+
   const platformContext = new VisualizerPlatformContext({
     debug: false,
     extensionUri: extensionContext.extensionUri,
     telemetry,
+    pluginSettings,
   });
 
   // 2. Initialize framework with VS Code engine

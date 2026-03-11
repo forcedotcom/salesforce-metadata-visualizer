@@ -8,6 +8,7 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   MetadataPluginInfo,
+  PluginConfig,
 } from '@salesforce/metadata-core-sdk';
 import { getAllVisualizers } from '@salesforce/metadata-plugins';
 
@@ -53,7 +54,10 @@ export class PluginManager {
       logger.info('Loading plugins...');
 
       // Load visualization plugins directly from plugin package
-      const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers();
+      const pluginConfig: PluginConfig | undefined = this.context.pluginSettings
+        ? { pluginSettings: this.context.pluginSettings }
+        : undefined;
+      const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers(pluginConfig);
 
       const totalPlugins = visualizerPlugins.length;
       loadSpan.setAttribute('totalPlugins', totalPlugins);

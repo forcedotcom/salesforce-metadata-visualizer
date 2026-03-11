@@ -24,6 +24,7 @@ export interface VisualizerPlatformContextOptions {
   debug?: boolean;
   extensionUri: vscode.Uri;
   telemetry?: ITelemetry;
+  pluginSettings?: Record<string, unknown>;
 }
 
 /**
@@ -36,15 +37,17 @@ export class VisualizerPlatformContext implements IPlatformContext {
   public readonly fileSystem: VisualizerFileSystem;
   public readonly logger: VisualizerLogger;
   public readonly telemetry: ITelemetry;
+  public readonly pluginSettings?: Record<string, unknown>;
   public readonly reactBuildsBasePath: string;
 
   constructor(options: VisualizerPlatformContextOptions) {
-    const { debug = false, extensionUri, telemetry } = options;
+    const { debug = false, extensionUri, telemetry, pluginSettings } = options;
 
     // Initialize platform specific implementations
     this.fileSystem = new VisualizerFileSystem();
     this.logger = new VisualizerLogger(debug);
     this.telemetry = telemetry ?? new NoOpTelemetry();
+    this.pluginSettings = pluginSettings;
 
     // React builds base path follows the structure from build-react-apps.js:
     // Build script outputs to: {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/

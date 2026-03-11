@@ -104,17 +104,14 @@
       },
       {
         "command": "sf.metadata.viz.showVisualizer",
-        "title": "Show Visualizer",
+        "title": "Visualize",
         "category": "Visualization"
       },
       {
         "command": "sf.metadata.viz.visualizeFullScreen",
         "title": "Full Screen Visualization",
         "category": "Visualization",
-        "icon": {
-          "light": "assets/visualization-fullscreen-icon.svg",
-          "dark": "assets/visualization-fullscreen-icon_dark.svg"
-        }
+        "icon": "$(screen-full)"
       },
       {
         "command": "sf.metadata.viz.getVisualizerInfo",

@@ -90,7 +90,7 @@ export class WebviewHost {
    * Call only when the panel's group is already active (e.g. right after create with preserveFocus: false).
    * Uses workbench.action.lockEditorGroup (VS Code 1.61+).
    */
-  private static async lockWebviewTabGroup(panel: vscode.WebviewPanel): Promise<void> {
+  private static async lockWebviewTabGroup(): Promise<void> {
     await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
   }
 
@@ -151,7 +151,7 @@ export class WebviewHost {
       dark: vscode.Uri.joinPath(extensionUri, 'assets', 'visualization-tab-icon.svg'),
     };
     WebviewHost.currentInstance = new WebviewHost(panel);
-    void WebviewHost.lockWebviewTabGroup(panel).catch(() => {
+    void WebviewHost.lockWebviewTabGroup().catch(() => {
       // Lock is best-effort; extension works without it
     });
     return WebviewHost.currentInstance;
@@ -179,7 +179,7 @@ export class WebviewHost {
 
     // Create a new instance WITHOUT setting it as currentInstance
     // This allows the custom editor to manage its own panel lifecycle
-    void WebviewHost.lockWebviewTabGroup(panel).catch(() => {
+    void WebviewHost.lockWebviewTabGroup().catch(() => {
       // Lock is best-effort; extension works without it
     });
     return new WebviewHost(panel);

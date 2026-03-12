@@ -40,7 +40,7 @@ import { ErrorTemplate } from './webview/templates/ErrorTemplate';
  */
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private configStore: VisualizerConfigStore;
-  public fileSystem: VisualizerFileSystem;
+  private fileSystem: VisualizerFileSystem;
   activeVizPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
@@ -61,6 +61,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   getConfig(): VisualizerConfigStore {
     return this.configStore;
+  }
+
+  /**
+   * Get file system abstraction (path operations, exists, etc.)
+   */
+  getFileSystem(): VisualizerFileSystem {
+    return this.fileSystem;
   }
 
   /**

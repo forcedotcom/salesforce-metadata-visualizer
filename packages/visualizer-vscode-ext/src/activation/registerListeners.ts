@@ -87,7 +87,7 @@ export function registerListeners(
                   span.setAttribute('trigger', 'onDidChangeActiveTextEditor');
                   span.setAttribute(
                     'fileExtension',
-                    engine.fileSystem.extname(filePath) || 'unknown'
+                    engine.getFileSystem().extname(filePath) || 'unknown'
                   );
                   await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
                 },

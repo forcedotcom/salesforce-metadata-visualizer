@@ -86,6 +86,15 @@ export class WebviewHost {
   }
 
   /**
+   * Lock the tab group containing the webview panel so other files cannot open there by default.
+   * Call only when the panel's group is already active (e.g. right after create with preserveFocus: false).
+   * Uses workbench.action.lockEditorGroup (VS Code 1.61+).
+   */
+  private static async lockWebviewTabGroup(panel: vscode.WebviewPanel): Promise<void> {
+    await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+  }
+
+  /**
    * Create or get existing webview host (singleton - reuses same panel)
    * Opens in rightmost column by default, or creates a new column if rightmost has non-visualizer tabs
    */
@@ -129,7 +138,7 @@ export class WebviewHost {
     const panel = vscode.window.createWebviewPanel(
       'salesforceVisualizer',
       'Visualization',
-      { viewColumn, preserveFocus: true },
+      { viewColumn, preserveFocus: false },
       {
         enableScripts: true,
         retainContextWhenHidden: panelOptions?.retainContextWhenHidden ?? true,
@@ -142,6 +151,9 @@ export class WebviewHost {
       dark: vscode.Uri.joinPath(extensionUri, 'assets', 'visualization-tab-icon.svg'),
     };
     WebviewHost.currentInstance = new WebviewHost(panel);
+    void WebviewHost.lockWebviewTabGroup(panel).catch(() => {
+      // Lock is best-effort; extension works without it
+    });
     return WebviewHost.currentInstance;
   }
 
@@ -167,6 +179,9 @@ export class WebviewHost {
 
     // Create a new instance WITHOUT setting it as currentInstance
     // This allows the custom editor to manage its own panel lifecycle
+    void WebviewHost.lockWebviewTabGroup(panel).catch(() => {
+      // Lock is best-effort; extension works without it
+    });
     return new WebviewHost(panel);
   }
 

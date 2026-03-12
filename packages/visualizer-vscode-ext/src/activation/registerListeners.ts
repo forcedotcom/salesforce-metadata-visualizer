@@ -8,7 +8,6 @@
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
-import { WebviewHost } from '../visualization/webview/WebviewHost';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -151,71 +150,9 @@ export function registerListeners(
     setShowVisualizationBtnContext(false);
   }
 
-  // Redirect files that open in webview column to first column
-  const onDidChangeVisibleTextEditors = vscode.window.onDidChangeVisibleTextEditors(
-    (editors: readonly vscode.TextEditor[]) => {
-      const webviewHost = WebviewHost.currentPanel;
-      if (!webviewHost || !webviewHost.isVisible()) {
-        return;
-      }
-
-      const webviewColumn = webviewHost.getViewColumn();
-      if (!webviewColumn) {
-        return;
-      }
-
-      // Find any text editors that opened in the webview column
-      const editorsInWebviewColumn = editors.filter(
-        (editor) =>
-          editor.viewColumn === webviewColumn &&
-          !editor.document.isUntitled &&
-          editor.document.uri.scheme === 'file'
-      );
-
-      // Redirect each editor to first column
-      editorsInWebviewColumn.forEach(async (editor) => {
-        try {
-          // Open in first column and close the one in webview column
-          await vscode.window.showTextDocument(editor.document.uri, {
-            viewColumn: vscode.ViewColumn.One,
-            preview: false,
-            preserveFocus: false,
-          });
-
-          // Close the editor in webview column after a brief delay
-          setTimeout(async () => {
-            try {
-              // Find and close the specific tab in webview column
-              const webviewTabGroup = vscode.window.tabGroups.all.find(
-                (group) => group.viewColumn === webviewColumn
-              );
-
-              if (webviewTabGroup) {
-                const targetTab = webviewTabGroup.tabs.find(
-                  (tab) =>
-                    tab.input instanceof vscode.TabInputText &&
-                    tab.input.uri.fsPath === editor.document.uri.fsPath
-                );
-
-                if (targetTab) {
-                  await vscode.window.tabGroups.close(targetTab);
-                }
-              }
-            } catch (closeError) {
-              console.error('Failed to close tab in webview column:', closeError);
-            }
-          }, 50);
-        } catch (error) {
-          console.error('Failed to redirect editor from webview column:', error);
-        }
-      });
-    }
-  );
-
   context.subscriptions.push(
     onDidChangeActiveTextEditor,
     onDidChangeTextDocument,
-    onDidSaveTextDocument,
-    onDidChangeVisibleTextEditors
+    onDidSaveTextDocument
   );
 }

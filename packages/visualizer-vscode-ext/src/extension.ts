@@ -22,6 +22,7 @@ import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEn
 import { CoreExtensionService } from './services/CoreExtensionService';
 import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
 import { VisualizerConfigStore } from './utils/VisualizerConfigStore';
+import { WebviewHost } from './visualization/webview/WebviewHost';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
@@ -34,6 +35,8 @@ let telemetry: ITelemetry | undefined;
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
   console.log('🚀 Salesforce Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
+
+  const hrstart = process.hrtime();
 
   // Initialize config store with extension context
   VisualizerConfigStore.initialize(context);
@@ -57,6 +60,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   telemetry = new VSCodeTelemetryProvider({
     extensionName: context.extension.packageJSON?.name ?? 'unknown',
   });
+  WebviewHost.setTelemetry(telemetry);
 
   // Use span for activation timing
   const activationSpan = telemetry.startSpan('extension.activate', {
@@ -107,12 +111,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     if (isAutoLoadEnabled) {
       const activeEditor = vscode.window.activeTextEditor;
       if (activeEditor && visualizationEngine.canVisualize(activeEditor.document.fileName)) {
+        const fileName = activeEditor.document.fileName;
+        const dotIndex = fileName.lastIndexOf('.');
+        const fileExtension = dotIndex >= 0 ? fileName.slice(dotIndex) : 'unknown';
         // Queuing callback to trigger after extension is fully activated
         setTimeout(async () => {
           try {
-            await visualizationEngine.visualizeAndRender(
-              activeEditor.document.uri,
-              context.extensionUri
+            await telemetry!.withSpan(
+              'command.autoload_startup',
+              async () => {
+                await visualizationEngine.visualizeAndRender(
+                  activeEditor.document.uri,
+                  context.extensionUri
+                );
+              },
+              {
+                trigger: 'startup',
+                fileExtension,
+              }
             );
           } catch (error) {
             console.error('Failed to autoload visualization on startup:', error);
@@ -128,6 +144,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       const metadata = (plugin as any).metadata;
       console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
+
+    // Send standard activation event via Core telemetry
+    CoreExtensionService.getTelemetryService().sendExtensionActivationEvent(hrstart);
 
     // Return API for external extensions (like Einstein GPT)
     return {
@@ -158,8 +177,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  * Extension deactivation
  */
 export function deactivate() {
-  console.log('Salesforce Metadata Visualizer extension is now deactivated');
-  telemetry?.sendEvent('extension.deactivated');
+  if (CoreExtensionService.isInitialized()) {
+    try {
+      CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
+    } catch {
+      // Best-effort: Core extension may already be deactivated
+    }
+  }
   void telemetry?.dispose();
 }
 

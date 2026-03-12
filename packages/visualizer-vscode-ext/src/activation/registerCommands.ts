@@ -79,10 +79,12 @@ export function registerCommands(
   // This command will invoke the native maximize group command which will expand the current active tab group to full width
   // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () => {
-      // This command is the key: it uses the built-in command.
-      vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-    })
+    vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () =>
+      commandWrapper('sf.metadata.viz.visualizeFullScreen', telemetry, () => {
+        // This command is the key: it uses the built-in command.
+        vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+      })
+    )
   );
 
   // List plugins
@@ -190,7 +192,10 @@ async function commandWrapper(
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    telemetry.sendException('command.error', error, { commandId, ...properties });
+    telemetry.sendException('command.error', error, {
+      commandId,
+      ...properties,
+    });
     throw error;
   }
 }

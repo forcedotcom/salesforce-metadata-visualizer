@@ -231,10 +231,12 @@ export function registerListeners(
               }
             } catch (closeError) {
               console.error('Failed to close tab in webview column:', closeError);
+              telemetry?.sendException('editor.redirect.closeTab.error', closeError);
             }
           }, 50);
         } catch (error) {
           console.error('Failed to redirect editor from webview column:', error);
+          telemetry?.sendException('editor.redirect.error', error);
         }
       });
     }

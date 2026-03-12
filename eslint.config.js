@@ -39,6 +39,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/__mocks__/**',
       '**/scripts/**',
+      '**/.vscode-test/**',
       'packages/visualizer-vscode-ext/out/**',
       'packages/visualizer-vscode-ext/dist/**',
     ],

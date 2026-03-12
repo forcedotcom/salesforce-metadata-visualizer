@@ -25,10 +25,7 @@ const config: ArchitectureConfig = {
         '**/*.config.{ts,js,mjs}',
       ],
       excludeFiles: [
-        'visualization/VSCodeVisualizationEngine.ts',
-        'adapters/VisualizerPlatformContext.ts',
-        'adapters/VisualizerFileSystem.ts',
-        'activation/registerListeners.ts',
+        'adapters/VisualizerFileSystem.ts', // IFileSystem adapter: only place allowed to use path (and vscode.workspace.fs, not Node fs)
       ],
       errorMessage: 'Use VSCode API (e.g. workspace.fs) or framework abstractions instead.',
     },

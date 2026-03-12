@@ -25,7 +25,7 @@ const config: ArchitectureConfig = {
         '**/scripts/**',
         '**/*.config.{ts,js,mjs}',
       ],
-      excludeFiles: ['sdk/utils/vizDependentPathsHelper.ts'],
+      excludeFiles: [],
       errorMessage: 'Use platform abstractions (e.g., IPlatformContext.fileSystem) instead.',
     },
     noPluginImports: {

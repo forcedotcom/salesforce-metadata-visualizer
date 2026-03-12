@@ -5,8 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import * as fs from 'fs';
-import * as path from 'path';
+import { type IFileSystem, ErrorBuilder, ErrorCategory } from '@salesforce/metadata-core-sdk';
 
 /**
  * Configuration for generating HTML from React build output
@@ -26,39 +25,66 @@ export interface HtmlVizConfig {
 }
 
 /**
- * Service for generating HTML from React build output
+ * Service for generating HTML from React build output.
+ *
+ * Requires IFileSystem at construction time only; all file and path operations
+ * use the injected fileSystem (no direct Node fs/path).
  */
 export class HtmlVizGenerator {
+  /**
+   * @param fileSystem Platform file system (e.g. from IPlatformContext.fileSystem). Required only at construction.
+   */
+  constructor(private readonly fileSystem: IFileSystem) {
+    if (!fileSystem) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message('fileSystem is required')
+        .build();
+    }
+  }
+
   /**
    * Generate HTML from React build output
    *
    * Reads React build index.html, extracts asset references, injects plugin data,
    * and returns HTML string with relative asset paths.
    *
-   * @param config Configuration for HTML generation
-   * @returns HTML string ready for webview rendering
+   * @param config Configuration for HTML generation (buildDir, pluginId, data, filePath)
+   * @returns Promise of HTML string ready for webview rendering
    */
-  static generate(config: HtmlVizConfig): string {
+  async generate(config: HtmlVizConfig): Promise<string> {
     const { buildDir, pluginId, data, filePath } = config;
 
     // Validate build directory exists
-    if (!fs.existsSync(buildDir)) {
-      throw new Error(
-        `React build directory not found: ${buildDir}. ` +
-          `Ensure React app is built and output is in ${buildDir}`
-      );
+    if (!(await this.fileSystem.exists(buildDir))) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build directory not found: ${buildDir}. ` +
+            `Ensure React app is built and output is in ${buildDir}`
+        )
+        .build();
     }
 
     // Read React build index.html
-    const indexPath = path.join(buildDir, 'index.html');
-    if (!fs.existsSync(indexPath)) {
-      throw new Error(
-        `React build index.html not found: ${indexPath}. ` +
-          `Ensure React app build output includes index.html`
-      );
+    const indexPath = this.fileSystem.join(buildDir, 'index.html');
+    if (!(await this.fileSystem.exists(indexPath))) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build index.html not found: ${indexPath}. ` +
+            `Ensure React app build output includes index.html`
+        )
+        .build();
     }
 
-    let html = fs.readFileSync(indexPath, 'utf-8');
+    const result = await this.fileSystem.readFile(indexPath);
+    if (!result.success || result.data === undefined) {
+      const msg =
+        result.error instanceof Error ? result.error.message : 'Failed to read index.html';
+      throw ErrorBuilder.create().category(ErrorCategory.Configuration).message(msg).build();
+    }
+    let html = result.data;
 
     // Extract asset references
     const assets = this.extractAssets(html, buildDir);
@@ -75,7 +101,7 @@ export class HtmlVizGenerator {
   /**
    * Extract asset references (CSS and JS) from HTML
    */
-  private static extractAssets(html: string, buildDir: string): { css: string[]; js: string[] } {
+  private extractAssets(html: string, buildDir: string): { css: string[]; js: string[] } {
     const assets = { css: [] as string[], js: [] as string[] };
 
     // Extract CSS links
@@ -83,7 +109,6 @@ export class HtmlVizGenerator {
     let match;
     while ((match = cssRegex.exec(html)) !== null) {
       const href = match[1];
-      // Convert to relative path if needed
       const relativePath = this.toRelativePath(href, buildDir);
       if (relativePath && !assets.css.includes(relativePath)) {
         assets.css.push(relativePath);
@@ -94,7 +119,6 @@ export class HtmlVizGenerator {
     const jsRegex = /<script[^>]*src=["']([^"']+\.js[^"']*)["'][^>]*><\/script>/gi;
     while ((match = jsRegex.exec(html)) !== null) {
       const src = match[1];
-      // Convert to relative path if needed
       const relativePath = this.toRelativePath(src, buildDir);
       if (relativePath && !assets.js.includes(relativePath)) {
         assets.js.push(relativePath);
@@ -107,18 +131,17 @@ export class HtmlVizGenerator {
   /**
    * Convert asset path to relative path from build directory
    */
-  private static toRelativePath(assetPath: string, buildDir: string): string {
+  private toRelativePath(assetPath: string, buildDir: string): string {
     // If already relative, return as-is
-    if (!path.isAbsolute(assetPath) && !assetPath.startsWith('http')) {
+    if (!this.fileSystem.isAbsolute(assetPath) && !assetPath.startsWith('http')) {
       return assetPath;
     }
 
     // If absolute path, convert to relative
-    if (path.isAbsolute(assetPath)) {
-      return path.relative(buildDir, assetPath);
+    if (this.fileSystem.isAbsolute(assetPath)) {
+      return this.fileSystem.relative(buildDir, assetPath);
     }
 
-    // If URL, return as-is (CDN assets)
     return assetPath;
   }
 
@@ -130,11 +153,11 @@ export class HtmlVizGenerator {
    *
    * Also adds a unique timestamp to force React re-initialization when switching files.
    */
-  private static injectPluginData(html: string, data: any, filePath: string): string {
+  private injectPluginData(html: string, data: any, filePath: string): string {
     // Add timestamp to force React to re-initialize when switching files
     const timestamp = Date.now();
     const fileId = `${filePath}_${timestamp}`;
-    const fileName = path.basename(filePath);
+    const fileName = this.fileSystem.basename(filePath);
 
     const dataScript = `
       <script>
@@ -146,8 +169,7 @@ export class HtmlVizGenerator {
             window.__PLUGIN_DATA__ = ${JSON.stringify(data)};
             window.__PLUGIN_CONTEXT__ = ${JSON.stringify({
               filePath,
-              fileName,
-              theme: 'light', // Default theme, can be enhanced later if needed
+              fileName, // Default theme, can be enhanced later if needed
             })};
             window.__FILE_ID__ = ${JSON.stringify(fileId)};
             
@@ -165,12 +187,12 @@ export class HtmlVizGenerator {
     // Prefer </head> so data is available before scripts execute
     if (html.includes('</head>')) {
       return html.replace('</head>', `${dataScript}</head>`);
-    } else if (html.includes('</body>')) {
-      return html.replace('</body>', `${dataScript}</body>`);
-    } else {
-      // No head or body tags, append at end
-      return html + dataScript;
     }
+    if (html.includes('</body>')) {
+      return html.replace('</body>', `${dataScript}</body>`);
+    }
+    // No head or body tags, append at end
+    return html + dataScript;
   }
 
   /**
@@ -184,20 +206,22 @@ export class HtmlVizGenerator {
    * @param pluginId Plugin identifier for error message
    * @throws Error if root-relative paths are found
    */
-  private static validateAssetPaths(
-    assets: { css: string[]; js: string[] },
-    pluginId: string
-  ): void {
+  private validateAssetPaths(assets: { css: string[]; js: string[] }, pluginId: string): void {
     const allAssets = [...assets.css, ...assets.js];
-    const rootRelative = allAssets.filter((path) => path.startsWith('/') && !path.startsWith('//'));
+    const rootRelative = allAssets.filter(
+      (assetPath) => assetPath.startsWith('/') && !assetPath.startsWith('//')
+    );
 
     if (rootRelative.length > 0) {
-      throw new Error(
-        `React build for plugin "${pluginId}" contains root-relative paths: ${rootRelative.join(', ')}. ` +
-          `This indicates incorrect Vite configuration. ` +
-          `Ensure vite.config.ts has \`base: './'\` for webview compatibility. ` +
-          `Root-relative paths will not work in VS Code webviews.`
-      );
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build for plugin "${pluginId}" contains root-relative paths: ${rootRelative.join(', ')}. ` +
+            `This indicates incorrect Vite configuration. ` +
+            `Ensure vite.config.ts has \`base: './'\` for webview compatibility. ` +
+            `Root-relative paths will not work in VS Code webviews.`
+        )
+        .build();
     }
   }
 }

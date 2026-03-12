@@ -6,7 +6,6 @@
  **/
 
 import * as vscode from 'vscode';
-import * as path from 'path';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { WebviewHost } from '../visualization/webview/WebviewHost';
@@ -86,7 +85,10 @@ export function registerListeners(
                 'command.autoload',
                 async (span) => {
                   span.setAttribute('trigger', 'onDidChangeActiveTextEditor');
-                  span.setAttribute('fileExtension', path.extname(filePath) || 'unknown');
+                  span.setAttribute(
+                    'fileExtension',
+                    engine.getFileSystem().extname(filePath) || 'unknown'
+                  );
                   await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
                 },
                 { commandId: 'sf.metadata.viz.autoload' }

@@ -119,13 +119,6 @@
         "category": "Visualization"
       }
     ],
-    "keybindings": [
-      {
-        "command": "sf.metadata.viz.showVisualizer",
-        "key": "ctrl+alt+m",
-        "mac": "cmd+alt+m"
-      }
-    ],
     "menus": {
       "commandPalette": [
         {

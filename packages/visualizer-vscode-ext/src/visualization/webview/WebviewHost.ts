@@ -86,12 +86,28 @@ export class WebviewHost {
   }
 
   /**
-   * Lock the tab group containing the webview panel so other files cannot open there by default.
-   * Call only when the panel's group is already active (e.g. right after create with preserveFocus: false).
-   * Uses workbench.action.lockEditorGroup (VS Code 1.61+).
+   * Lock the tab group containing this webview to prevent other files from opening there.
+   * This ensures the webview maintains its dedicated space in the editor layout.
+   *
+   * @returns Promise that resolves when lock attempt completes
+   *
+   * @remarks
+   * - Requires VS Code 1.61+ for lockEditorGroup command
+   * - Uses panel.reveal() to ensure correct tab group is focused before locking
    */
-  private static async lockWebviewTabGroup(): Promise<void> {
-    await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+  private async lockWebviewTabGroup(): Promise<void> {
+    try {
+      // Ensure the panel is focused first
+      this.panel.reveal(this.panel.viewColumn, false); // preserveFocus: false to grab focus
+
+      // Small delay to ensure focus has shifted
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Now lock the active group
+      await vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+    } catch (error) {
+      this.logger.error('Error locking webview:', error);
+    }
   }
 
   /**
@@ -151,9 +167,7 @@ export class WebviewHost {
       dark: vscode.Uri.joinPath(extensionUri, 'assets', 'visualization-tab-icon.svg'),
     };
     WebviewHost.currentInstance = new WebviewHost(panel);
-    void WebviewHost.lockWebviewTabGroup().catch(() => {
-      // Lock is best-effort; extension works without it
-    });
+    WebviewHost.currentInstance.lockWebviewTabGroup();
     return WebviewHost.currentInstance;
   }
 
@@ -179,10 +193,9 @@ export class WebviewHost {
 
     // Create a new instance WITHOUT setting it as currentInstance
     // This allows the custom editor to manage its own panel lifecycle
-    void WebviewHost.lockWebviewTabGroup().catch(() => {
-      // Lock is best-effort; extension works without it
-    });
-    return new WebviewHost(panel);
+    const host = new WebviewHost(panel);
+    host.lockWebviewTabGroup();
+    return host;
   }
 
   /**

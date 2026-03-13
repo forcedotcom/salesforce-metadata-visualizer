@@ -6,7 +6,6 @@
  **/
 
 import * as vscode from 'vscode';
-import * as path from 'path';
 import { randomUUID } from 'crypto';
 import {
   VisualizationEngine,
@@ -93,6 +92,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Get file system abstraction (path operations, exists, etc.)
+   */
+  getFileSystem(): VisualizerFileSystem {
+    return this.fileSystem;
+  }
+
+  /**
    * Visualize and display in VS Code webview
    *
    * This is the main entry point for VS Code visualization.
@@ -157,7 +163,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     // Track current host for error panel display; set file name once for header (error, plugin, unsupported)
     this.currentHost = host;
-    host.setCurrentFile(path.basename(filePath));
+    host.setCurrentFile(this.fileSystem.basename(filePath));
 
     // Setup postMessage handlers for error actions
     this.setupPostMessageHandlers(host, filePath);
@@ -170,7 +176,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     host.showLoading('Loading visualization...');
 
-    if (this.isDocumentDirty(filePath)) {
+    if (await this.isDocumentDirty(filePath)) {
       return;
     }
 
@@ -207,22 +213,24 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param filePath Absolute path of the file to check.
    * @returns True if the file or any dependent file has unsaved changes; false otherwise.
    */
-  private isDocumentDirty(filePath: string): boolean {
-    // Find visualizer plugin that can handle this file
+  private async isDocumentDirty(filePath: string): Promise<boolean> {
     const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
 
-    const normalizedTargetPath = path.normalize(filePath);
+    const normalizedTargetPath = this.fileSystem.normalizePath(filePath);
 
     const pathsToCheck = [normalizedTargetPath];
 
     if (plugin?.parser.getVizDependentFilePaths) {
-      pathsToCheck.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+      const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
+      if (dependentPaths) {
+        pathsToCheck.push(...dependentPaths);
+      }
     }
 
     for (const document of vscode.workspace.textDocuments) {
-      const documentPath = path.normalize(document.fileName);
+      const documentPath = this.fileSystem.normalizePath(document.fileName);
 
-      if (document.isDirty && pathsToCheck.some((path) => path === documentPath)) {
+      if (document.isDirty && pathsToCheck.some((p) => p === documentPath)) {
         return true;
       }
     }
@@ -254,7 +262,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.vsCodeLogger.warn('Validation errors found:', validation.errors);
       if (validation.errors && validation.errors.length > 0) {
         VSCodeHelpers.showWarning(
-          `Validation errors in ${path.basename(filePath)}: ${validation.errors[0]}`
+          `Validation errors in ${this.fileSystem.basename(filePath)}: ${validation.errors[0]}`
         );
       }
     }
@@ -277,11 +285,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.activeVizPaths = [filePath];
 
     if (plugin?.parser.getVizDependentFilePaths) {
-      this.activeVizPaths.push(...(plugin?.parser.getVizDependentFilePaths(filePath) || []));
+      const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
+      if (dependentPaths) {
+        this.activeVizPaths.push(...dependentPaths);
+      }
     }
 
     // Track file switch within the same session
-    this.trackFileVisualized(filePath, path.extname(filePath) || 'unknown', pluginId ?? 'unknown');
+    this.trackFileVisualized(
+      filePath,
+      this.fileSystem.extname(filePath) || 'unknown',
+      pluginId ?? 'unknown'
+    );
 
     // Clear active path and end session when the host is disposed
     host.getPanel().onDidDispose(() => {
@@ -422,7 +437,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return html;
     }
 
-    const distBasePath = path.join(this.extensionUriVSCode.fsPath, 'dist');
+    const distBasePath = this.fileSystem.join(this.extensionUriVSCode.fsPath, 'dist');
     const distBaseWebviewUri = webview.asWebviewUri(vscode.Uri.file(distBasePath));
 
     this.vsCodeLogger.debug(`Resolving @dist/ paths to: ${distBaseWebviewUri.toString()}`);
@@ -440,9 +455,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   private resolveAssetPath(assetPath: string, pluginsBasePath: string, pluginId: string): string {
     const normalizedPath = assetPath.startsWith('./') ? assetPath.substring(2) : assetPath;
-    return path.isAbsolute(normalizedPath)
+    return this.fileSystem.isAbsolute(normalizedPath)
       ? normalizedPath
-      : path.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
+      : this.fileSystem.join(pluginsBasePath, pluginId, REACT_UI_DIR_NAME, normalizedPath);
   }
 
   /**
@@ -456,7 +471,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   private async findPluginsReactBuildUri(): Promise<vscode.Uri | undefined> {
     if (this.extensionUriVSCode) {
-      const pluginsPath = path.join(this.extensionUriVSCode.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
+      const pluginsPath = this.fileSystem.join(
+        this.extensionUriVSCode.fsPath,
+        PLUGINS_DIST_DIR,
+        PLUGINS_DIR
+      );
       const pathExists = await this.fileSystem.exists(pluginsPath);
       if (pathExists) {
         console.log(
@@ -472,7 +491,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private async handleUnsupportedFile(host: WebviewHost, filePath: string): Promise<void> {
-    host.showUnsupported(path.basename(filePath));
+    host.showUnsupported(this.fileSystem.basename(filePath));
     this.vsCodeLogger.info('Shown unsupported template for file: ' + filePath);
   }
 
@@ -613,7 +632,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   private startSession(filePath: string): void {
     try {
-      const fileExtension = path.extname(filePath) || 'unknown';
+      const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
       const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
       const metadata = plugin ? (plugin as any).metadata : undefined;
       const pluginId = metadata?.id ?? 'unknown';

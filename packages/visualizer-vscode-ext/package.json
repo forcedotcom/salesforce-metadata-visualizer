@@ -61,6 +61,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",
+    "@salesforce/kit": "^3.2.4",
     "@salesforce/salesforcedx-vscode-test-tools": "^1.2.5",
     "@tony.ganchev/eslint-plugin-header": "^3.1.6",
     "fast-xml-parser": "^5.3.4",
@@ -104,17 +105,14 @@
       },
       {
         "command": "sf.metadata.viz.showVisualizer",
-        "title": "Show Visualizer",
+        "title": "Visualize",
         "category": "Visualization"
       },
       {
         "command": "sf.metadata.viz.visualizeFullScreen",
         "title": "Full Screen Visualization",
         "category": "Visualization",
-        "icon": {
-          "light": "assets/visualization-fullscreen-icon.svg",
-          "dark": "assets/visualization-fullscreen-icon_dark.svg"
-        }
+        "icon": "$(screen-full)"
       },
       {
         "command": "sf.metadata.viz.getVisualizerInfo",
@@ -123,7 +121,7 @@
       },
       {
         "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
-        "title": "Show Visualizer",
+        "title": "Visualize",
         "category": "Visualization"
       }
     ],

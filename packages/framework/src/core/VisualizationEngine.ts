@@ -5,8 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import * as path from 'path';
-import * as fs from 'fs';
 import {
   IPlatformContext,
   IVisualizationPlugin,
@@ -65,17 +63,16 @@ export class VisualizationEngine {
   private logger: ILogger;
   private versionInfoService: VersionInfoService;
   private errorManager: ErrorManager;
+  private readonly htmlVizGenerator: HtmlVizGenerator;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
     this.pluginManager = pluginManager;
     this.logger = this.context.logger.createChild('VisualizationEngine');
 
-    // Initialize version info service
     this.versionInfoService = new VersionInfoService(context.fileSystem);
-
-    // Initialize error manager
     this.errorManager = new ErrorManager();
+    this.htmlVizGenerator = new HtmlVizGenerator(context.fileSystem);
 
     this.logger.info('VisualizationEngine initialized');
   }
@@ -97,7 +94,7 @@ export class VisualizationEngine {
    */
   async visualize<T = any>(filePath: string): Promise<VisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
-    const fileExtension = path.extname(filePath) || 'unknown';
+    const fileExtension = this.context.fileSystem.extname(filePath) || 'unknown';
 
     const span = telemetry.startSpan('visualization', { fileExtension });
     let pluginId = 'unknown';
@@ -273,28 +270,37 @@ export class VisualizationEngine {
   }): Promise<string> {
     const { pluginId, data, filePath } = params;
     // Use pluginId directly (metadata.id matches folder name)
-    const reactBuildPath = path.join(this.context.reactBuildsBasePath, pluginId, REACT_UI_DIR_NAME);
+    const reactBuildPath = this.context.fileSystem.join(
+      this.context.reactBuildsBasePath,
+      pluginId,
+      REACT_UI_DIR_NAME
+    );
 
     // Validate that build directory exists
-    if (!fs.existsSync(reactBuildPath)) {
-      throw new Error(
-        `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
-          `Ensure React app is built and copied to the expected location.`
-      );
+    if (!(await this.context.fileSystem.exists(reactBuildPath))) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build directory not found for plugin "${pluginId}": ${reactBuildPath}. ` +
+            `Ensure React app is built and copied to the expected location.`
+        )
+        .build();
     }
 
-    const indexPath = path.join(reactBuildPath, 'index.html');
-    if (!fs.existsSync(indexPath)) {
-      throw new Error(
-        `React build index.html not found: ${indexPath}. ` +
-          `Ensure React app build output includes index.html`
-      );
+    const indexPath = this.context.fileSystem.join(reactBuildPath, 'index.html');
+    if (!(await this.context.fileSystem.exists(indexPath))) {
+      throw ErrorBuilder.create()
+        .category(ErrorCategory.Configuration)
+        .message(
+          `React build index.html not found: ${indexPath}. ` +
+            `Ensure React app build output includes index.html`
+        )
+        .build();
     }
 
     this.logger.debug(`Resolved React build path: ${reactBuildPath}`);
 
-    // Generate HTML using HtmlVizGenerator
-    return HtmlVizGenerator.generate({
+    return this.htmlVizGenerator.generate({
       buildDir: reactBuildPath,
       pluginId,
       data,

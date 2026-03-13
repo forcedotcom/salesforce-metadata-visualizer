@@ -6,7 +6,6 @@
  **/
 
 import { IFileSystem, VersionInfo } from '@salesforce/metadata-core-sdk';
-import * as path from 'path';
 
 /**
  * Version Info Service
@@ -65,11 +64,11 @@ export class VersionInfoService {
       return VersionInfoService.projectRootCache.get(filePath);
     }
 
-    let currentPath = path.dirname(filePath);
-    const root = path.parse(currentPath).root;
+    let currentPath = this.fileSystem.dirname(filePath);
+    const root = this.fileSystem.parse(currentPath).root;
 
     while (currentPath !== root) {
-      const sfdxProjectPath = path.join(currentPath, 'sfdx-project.json');
+      const sfdxProjectPath = this.fileSystem.join(currentPath, 'sfdx-project.json');
       const exists = await this.fileSystem.exists(sfdxProjectPath);
 
       if (exists) {
@@ -77,7 +76,7 @@ export class VersionInfoService {
         return currentPath;
       }
 
-      currentPath = path.dirname(currentPath);
+      currentPath = this.fileSystem.dirname(currentPath);
     }
 
     // Cache undefined to avoid re walking directories
@@ -97,7 +96,7 @@ export class VersionInfoService {
       return VersionInfoService.sourceApiVersionCache.get(projectPath);
     }
 
-    const sfdxProjectPath = path.join(projectPath, 'sfdx-project.json');
+    const sfdxProjectPath = this.fileSystem.join(projectPath, 'sfdx-project.json');
     const result = await this.fileSystem.readFile(sfdxProjectPath);
 
     if (!result.success || !result.data) {
@@ -142,16 +141,16 @@ export class VersionInfoService {
 
     // Check common locations in order of likelihood
     const commonLocations = [
-      path.join(projectRoot, 'manifest', 'package.xml'), // Most common location
-      path.join(projectRoot, 'package.xml'), // Project root
+      this.fileSystem.join(projectRoot, 'manifest', 'package.xml'), // Most common location
+      this.fileSystem.join(projectRoot, 'package.xml'), // Project root
     ];
 
     // Also check parent directories from file location (may be closer to file)
-    let currentPath = path.dirname(filePath);
-    const root = path.parse(currentPath).root;
+    let currentPath = this.fileSystem.dirname(filePath);
+    const root = this.fileSystem.parse(currentPath).root;
     while (currentPath !== root && currentPath !== projectRoot) {
-      commonLocations.push(path.join(currentPath, 'package.xml'));
-      currentPath = path.dirname(currentPath);
+      commonLocations.push(this.fileSystem.join(currentPath, 'package.xml'));
+      currentPath = this.fileSystem.dirname(currentPath);
     }
 
     // Check common locations

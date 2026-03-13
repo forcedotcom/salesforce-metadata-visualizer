@@ -87,9 +87,9 @@ describe('Metadata Visualizer E2E', function () {
     // Wait for editor to settle
     await pause(Duration.seconds(2));
 
-    // 2. Invoke the "Show Visualizer" command using test-tools helper
+    // 2. Invoke the "Visualize" command using test-tools helper
     // Use longer timeout to handle CI environments where UI can be slower
-    await executeQuickPick('Visualization: Show Visualizer', Duration.seconds(10));
+    await executeQuickPick('Visualization: Visualize', Duration.seconds(10));
 
     // 3. Wait for the Webview to load
     // The visualizer opens in a WebviewPanel with title 'Visualization'
@@ -132,7 +132,7 @@ describe('Metadata Visualizer E2E', function () {
     await pause(Duration.seconds(2));
 
     // 2. Click the editor title action
-    // "Show Visualizer" button should be present in the editor title area
+    // "Visualize" button should be present in the editor title area
     // Use retry loop for getAction as editor groups might be refreshing
     const driver = VSBrowser.instance.driver;
     let action;
@@ -141,14 +141,14 @@ describe('Metadata Visualizer E2E', function () {
         try {
           // Use getWorkbench() helper to get fresh EditorView
           const editorView = getWorkbench().getEditorView();
-          action = await editorView.getAction('Show Visualizer');
+          action = await editorView.getAction('Visualize');
           return action !== undefined;
         } catch {
           return false;
         }
       },
       30000,
-      'Could not find "Show Visualizer" action button'
+      'Could not find "Visualize" action button'
     );
 
     expect(action).to.not.equal(undefined);

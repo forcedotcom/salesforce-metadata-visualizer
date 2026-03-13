@@ -193,12 +193,6 @@
               "default": true
             }
           },
-          "default": {
-            "flexipage": true,
-            "flow": true,
-            "object": true,
-            "permissionset": true
-          },
           "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",
           "scope": "resource",
           "order": 2

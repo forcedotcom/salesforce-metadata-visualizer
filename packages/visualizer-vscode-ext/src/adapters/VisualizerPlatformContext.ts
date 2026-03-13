@@ -6,7 +6,6 @@
  **/
 
 import * as vscode from 'vscode';
-import * as path from 'path';
 import {
   IPlatformContext,
   ITelemetry,
@@ -51,6 +50,10 @@ export class VisualizerPlatformContext implements IPlatformContext {
     // CopyWebpackPlugin copies to: {extensionUri}/{PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/
     // Framework will construct: {reactBuildsBasePath}/{pluginId}/ui
     // Note: extensionUri points to extension root, webpack outputs to {PLUGINS_DIST_DIR}/
-    this.reactBuildsBasePath = path.join(extensionUri.fsPath, PLUGINS_DIST_DIR, PLUGINS_DIR);
+    this.reactBuildsBasePath = this.fileSystem.join(
+      extensionUri.fsPath,
+      PLUGINS_DIST_DIR,
+      PLUGINS_DIR
+    );
   }
 }

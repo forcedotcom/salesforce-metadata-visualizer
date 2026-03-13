@@ -29,7 +29,7 @@ const config: ArchitectureConfig = {
       description: 'Framework should not import Node.js fs directly',
       bannedPackages: ['fs', 'node:fs'],
       excludePatterns: ['**/__tests__/**', '__tests__/**', '**/scripts/**'],
-      excludeFiles: ['core/HtmlVizGenerator.ts', 'core/VisualizationEngine.ts'],
+      excludeFiles: [],
       errorMessage: 'Use platform abstractions or approved APIs instead of direct fs.',
     },
   },

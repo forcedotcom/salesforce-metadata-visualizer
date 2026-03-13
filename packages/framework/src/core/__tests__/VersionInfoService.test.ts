@@ -20,10 +20,32 @@ describe('VersionInfoService', () => {
       writeFile: jest.fn(),
       exists: jest.fn(),
       getMetadata: jest.fn(),
+      readDirectory: jest.fn(),
       findFiles: jest.fn(),
       getWorkspaceRoot: jest.fn(),
       normalizePath: jest.fn((p: string) => p),
-    };
+      separator: '/',
+      basename: jest.fn((p: string, ext?: string) => {
+        const base = p.split('/').pop() || '';
+        return ext ? base.replace(ext, '') : base;
+      }),
+      dirname: jest.fn((p: string) => p.split('/').slice(0, -1).join('/') || '/'),
+      join: jest.fn((...segments: string[]) => segments.join('/')),
+      extname: jest.fn((p: string) => {
+        const parts = p.split('.');
+        return parts.length > 1 ? `.${parts[parts.length - 1]}` : '';
+      }),
+      parse: jest.fn((p: string) => ({
+        root: p.startsWith('/') ? '/' : '',
+        dir: p.split('/').slice(0, -1).join('/') || '/',
+        base: p.split('/').pop() || '',
+        ext: p.includes('.') ? `.${p.split('.').pop()}` : '',
+        name: p.split('/').pop()?.split('.')[0] || '',
+      })),
+      relative: jest.fn((from: string, to: string) => to),
+      resolve: jest.fn((...segments: string[]) => segments.join('/')),
+      isAbsolute: jest.fn((p: string) => p.startsWith('/')),
+    } as jest.Mocked<IFileSystem>;
 
     service = new VersionInfoService(mockFileSystem);
 

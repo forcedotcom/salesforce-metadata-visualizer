@@ -6,10 +6,24 @@
  **/
 
 import * as vscode from 'vscode';
-import { ITelemetry } from '@salesforce/metadata-core-sdk';
-import { IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { ITelemetry, IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
+
+/**
+ * Infer the UI trigger that initiated a visualization command.
+ * VS Code doesn't expose which surface invoked a command, so we infer from the arguments.
+ * Editor title button is handled by a dedicated wrapper command for precise attribution.
+ */
+function inferVisualizationTrigger(uriOrPath: vscode.Uri | string | undefined): string {
+  if (uriOrPath instanceof vscode.Uri) {
+    return 'contextMenu';
+  }
+  if (typeof uriOrPath === 'string') {
+    return 'externalExtension';
+  }
+  return 'commandPalette';
+}
 
 /**
  * Register all VS Code commands
@@ -27,14 +41,35 @@ export function registerCommands(
     vscode.commands.registerCommand(
       'sf.metadata.viz.showVisualizer',
       (uriOrPath?: vscode.Uri | string) => {
+        const trigger = inferVisualizationTrigger(uriOrPath);
         let uri: vscode.Uri | undefined;
         if (typeof uriOrPath === 'string') {
           uri = resolvePathToUri(uriOrPath);
         } else {
           uri = uriOrPath;
         }
-        return commandWrapper('sf.metadata.viz.showVisualizer', telemetry, () =>
-          visualizeHandler(uri, context, engine)
+
+        return commandWrapper(
+          'sf.metadata.viz.showVisualizer',
+          telemetry,
+          () => visualizeHandler(uri, context, engine),
+          { entryPoint: trigger }
+        );
+      }
+    )
+  );
+
+  // Thin wrapper for editor title button — VS Code menus don't support custom args,
+  // so a dedicated command is needed to distinguish editor title from context menu clicks.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.showVisualizerFromEditorTitle',
+      (uri?: vscode.Uri) => {
+        return commandWrapper(
+          'sf.metadata.viz.showVisualizer',
+          telemetry,
+          () => visualizeHandler(uri, context, engine),
+          { entryPoint: 'editorTitle' }
         );
       }
     )
@@ -44,10 +79,12 @@ export function registerCommands(
   // This command will invoke the native maximize group command which will expand the current active tab group to full width
   // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.
   context.subscriptions.push(
-    vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () => {
-      // This command is the key: it uses the built-in command.
-      vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-    })
+    vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () =>
+      commandWrapper('sf.metadata.viz.visualizeFullScreen', telemetry, () => {
+        // This command is the key: it uses the built-in command.
+        vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+      })
+    )
   );
 
   // List plugins
@@ -155,7 +192,10 @@ async function commandWrapper(
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    telemetry.sendException('command.error', error, { commandId, ...properties });
+    telemetry.sendException('command.error', error, {
+      commandId,
+      ...properties,
+    });
     throw error;
   }
 }

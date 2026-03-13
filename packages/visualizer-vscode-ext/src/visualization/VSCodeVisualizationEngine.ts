@@ -6,6 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
+import { randomUUID } from 'crypto';
 import {
   VisualizationEngine,
   VisualizationResult,
@@ -14,6 +15,7 @@ import {
 import {
   IPlatformContext,
   ILogger,
+  ITelemetry,
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,
@@ -27,6 +29,23 @@ import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
 import { ErrorTemplate } from './webview/templates/ErrorTemplate';
+
+//Tracks the lifecycle of a single visualization session (panel open -> panel close).
+interface SessionState {
+  sessionId: string;
+  startTime: number;
+  currentFilePath: string;
+  currentFileExtension: string;
+  currentPluginId: string;
+  currentFileStartTime: number;
+  filesVisualized: Set<string>;
+}
+
+const SESSION_ID_PREFIX = 'viz';
+
+function generateSessionId(): string {
+  return `${SESSION_ID_PREFIX}_${randomUUID()}`;
+}
 
 /**
  * VS Code specific visualization engine
@@ -44,6 +63,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   activeVizPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
+  private telemetry: ITelemetry;
+  private session: SessionState | undefined;
+  private panelMoveTracked = false;
   private currentHost?: WebviewHost; // Track current webview host for error panel display
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
@@ -51,9 +73,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger = context.logger.createChild('VSCodeVisualizationEngine');
     this.configStore = new VisualizerConfigStore();
     this.fileSystem = new VisualizerFileSystem();
+    this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
 
     // Subscribe to error events from the framework
     this.setupErrorHandling();
+  }
+
+  // Get the current session state (used by registerListeners for context preservation tracking)
+  getSession(): SessionState | undefined {
+    return this.session;
   }
 
   /**
@@ -113,6 +141,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       console.log(`[VSCodeVisualizationEngine] Could not find React builds directory`);
     }
 
+    // Track whether a new panel is being created (for session tracking)
+    const hadExistingPanel = !existingPanel && WebviewHost.currentPanel !== undefined;
+
     // Create or wrap WebviewHost based on whether we have an existing panel
     let host: WebviewHost;
 
@@ -122,6 +153,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
+
+      // Start a new session if this is a fresh panel (not reused)
+      if (!hadExistingPanel) {
+        this.startSession(filePath);
+        this.trackPanelLayout(host);
+      }
     }
 
     // Track current host for error panel display; set file name once for header (error, plugin, unsupported)
@@ -254,9 +291,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
     }
 
-    // Clear active path when the host is disposed
+    // Track file switch within the same session
+    this.trackFileVisualized(
+      filePath,
+      this.fileSystem.extname(filePath) || 'unknown',
+      pluginId ?? 'unknown'
+    );
+
+    // Clear active path and end session when the host is disposed
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
+      this.endSession('panelClosed');
     });
   }
 
@@ -580,6 +625,127 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const host = WebviewHost.currentPanel;
     if (host) {
       host.dispose();
+    }
+  }
+
+  // --- Session Tracking ---
+
+  private startSession(filePath: string): void {
+    try {
+      const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
+      const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+      const metadata = plugin ? (plugin as any).metadata : undefined;
+      const pluginId = metadata?.id ?? 'unknown';
+      const metadataType = metadata?.name ?? 'unknown';
+      const autoLoad = this.configStore.get<boolean>('autoLoadVisualization', false);
+
+      this.session = {
+        sessionId: generateSessionId(),
+        startTime: Date.now(),
+        currentFilePath: filePath,
+        currentFileExtension: fileExtension,
+        currentPluginId: pluginId,
+        currentFileStartTime: Date.now(),
+        filesVisualized: new Set([filePath]),
+      };
+
+      this.telemetry.sendEvent('session.started', {
+        sessionId: this.session.sessionId,
+        fileExtension,
+        metadataType,
+        pluginId,
+        autoLoadVisualization: String(autoLoad ?? false),
+      });
+    } catch (error) {
+      console.error('[Telemetry] Failed to send session.started event:', error);
+    }
+  }
+
+  private endSession(endReason: 'panelClosed' | 'extensionDeactivated'): void {
+    if (!this.session) {
+      return;
+    }
+    try {
+      this.telemetry.sendEvent(
+        'session.ended',
+        {
+          sessionId: this.session.sessionId,
+          endReason,
+        },
+        {
+          sessionDurationMs: Date.now() - this.session.startTime,
+          filesVisualized: this.session.filesVisualized.size,
+        }
+      );
+    } catch (error) {
+      console.error('[Telemetry] Failed to send session.ended event:', error);
+    }
+    this.session = undefined;
+    this.panelMoveTracked = false;
+  }
+
+  private trackPanelLayout(host: WebviewHost): void {
+    if (this.panelMoveTracked) {
+      return;
+    }
+    this.panelMoveTracked = true;
+
+    try {
+      let previousColumn = host.getPanel().viewColumn;
+
+      host.getPanel().onDidChangeViewState((e) => {
+        try {
+          const newColumn = e.webviewPanel.viewColumn;
+          if (previousColumn && newColumn && newColumn !== previousColumn) {
+            const nonEmptyGroups = vscode.window.tabGroups.all.filter(
+              (g) => g.tabs.length > 0
+            ).length;
+            this.telemetry.sendEvent('panel.moved', {
+              sessionId: this.session?.sessionId ?? 'unknown',
+              fromColumn: String(previousColumn),
+              toColumn: String(newColumn),
+              totalEditorGroups: String(nonEmptyGroups),
+            });
+            previousColumn = newColumn;
+          }
+        } catch (error) {
+          console.error('[Telemetry] Failed to send panel.moved event:', error);
+        }
+      });
+    } catch (error) {
+      console.error('[Telemetry] Failed to setup panel layout tracking:', error);
+    }
+  }
+
+  private trackFileVisualized(filePath: string, fileExtension: string, pluginId: string): void {
+    if (!this.session) {
+      return;
+    }
+    try {
+      const isFileSwitch = this.session.currentFilePath !== filePath;
+      if (isFileSwitch) {
+        this.telemetry.sendEvent(
+          'session.fileSwitch',
+          {
+            sessionId: this.session.sessionId,
+            previousFileExtension: this.session.currentFileExtension,
+            newFileExtension: fileExtension,
+            previousPluginId: this.session.currentPluginId,
+            newPluginId: pluginId,
+          },
+          {
+            timeOnPreviousFileMs: Date.now() - this.session.currentFileStartTime,
+          }
+        );
+
+        this.session.currentFilePath = filePath;
+        this.session.currentFileExtension = fileExtension;
+        this.session.currentPluginId = pluginId;
+        this.session.currentFileStartTime = Date.now();
+      }
+      this.session.filesVisualized.add(filePath);
+    } catch (error) {
+      console.error('[Telemetry] Failed to track file visualized:', error);
     }
   }
 

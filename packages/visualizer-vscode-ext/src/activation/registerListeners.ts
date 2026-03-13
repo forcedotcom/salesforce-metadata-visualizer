@@ -8,6 +8,7 @@
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { WebviewHost } from '../visualization/webview/WebviewHost';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -70,6 +71,9 @@ export function registerListeners(
       // Only auto-load if autoLoadVisualization is enabled
       if (!isAutoLoadEnabled()) {
         lastProcessedFile = undefined;
+
+        // Track context preservation when autoload is disabled
+        sendContextPreservedEvent(engine, telemetry, filePath, 'autoloadDisabled');
         return;
       }
 
@@ -102,6 +106,9 @@ export function registerListeners(
         }, 50);
       } else {
         lastProcessedFile = undefined;
+
+        // Track context preservation when the new file has no matching plugin
+        sendContextPreservedEvent(engine, telemetry, filePath, 'fileNotVisualizable');
       }
     }
   );
@@ -142,6 +149,30 @@ export function registerListeners(
     }
   );
 
+  // Track settings changes for telemetry (Auto-Open & Decoupled Mode)
+  const SETTINGS_TO_TRACK = ['autoLoadVisualization'] as const;
+  const CONFIG_SECTION = 'salesforce.metadataVisualizer';
+
+  const onDidChangeConfiguration = vscode.workspace.onDidChangeConfiguration((event) => {
+    if (!telemetry || !event.affectsConfiguration(CONFIG_SECTION)) {
+      return;
+    }
+    try {
+      const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+      for (const key of SETTINGS_TO_TRACK) {
+        if (event.affectsConfiguration(`${CONFIG_SECTION}.${key}`)) {
+          const newValue = config.get(key);
+          telemetry.sendEvent('settings.changed', {
+            settingKey: key,
+            newValue: String(newValue ?? ''),
+          });
+        }
+      }
+    } catch (error) {
+      console.error('[Telemetry] Failed to send settings.changed event:', error);
+    }
+  });
+
   // Initialize context variable on startup
   const activeEditor = vscode.window.activeTextEditor;
   if (activeEditor) {
@@ -153,6 +184,48 @@ export function registerListeners(
   context.subscriptions.push(
     onDidChangeActiveTextEditor,
     onDidChangeTextDocument,
-    onDidSaveTextDocument
+    onDidSaveTextDocument,
+    onDidChangeConfiguration
   );
+}
+
+/**
+ * Send context preservation event when the active editor changes
+ * but the visualization panel stays on the previous file.
+ */
+function sendContextPreservedEvent(
+  engine: VSCodeVisualizationEngine,
+  telemetry: ITelemetry | undefined,
+  newEditorFilePath: string,
+  reason: 'autoloadDisabled' | 'fileNotVisualizable'
+): void {
+  if (!telemetry) {
+    return;
+  }
+  try {
+    const webviewHost = WebviewHost.currentPanel;
+    if (!webviewHost || !webviewHost.isVisible()) {
+      return;
+    }
+
+    const session = engine.getSession();
+    if (!session) {
+      return;
+    }
+
+    // Only send if the viz is showing a different file than the new editor
+    if (session.currentFilePath === newEditorFilePath) {
+      return;
+    }
+
+    telemetry.sendEvent('session.contextPreserved', {
+      sessionId: session.sessionId,
+      reason,
+      preservedPluginId: session.currentPluginId,
+      preservedFileExtension: session.currentFileExtension,
+      newEditorFileExtension: engine.getFileSystem().extname(newEditorFilePath) || 'unknown',
+    });
+  } catch (error) {
+    console.error('[Telemetry] Failed to send session.contextPreserved event:', error);
+  }
 }

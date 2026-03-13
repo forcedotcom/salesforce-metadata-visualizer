@@ -23,6 +23,8 @@ export type CoreTelemetryService = {
   ) => void;
   sendException: (exceptionName: string, exceptionMessage: string) => void;
   isTelemetryExtensionConfigurationEnabled: () => boolean;
+  sendExtensionActivationEvent: (hrstart: [number, number] | number) => void;
+  sendExtensionDeactivationEvent: () => void;
 };
 
 type CoreExtensionApi = {

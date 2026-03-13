@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
-import { Logger } from '@salesforce/metadata-core-sdk';
+import { Logger, ITelemetry } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
 import { HeaderBarTemplate } from './templates/HeaderBarTemplate';
@@ -43,6 +43,7 @@ function applyWebviewLayout(
  */
 export class WebviewHost {
   private static currentInstance: WebviewHost | undefined;
+  private static telemetry: ITelemetry | undefined;
   private panel: vscode.WebviewPanel;
   private logger: Logger;
   private disposables: vscode.Disposable[] = [];
@@ -205,6 +206,10 @@ export class WebviewHost {
     return WebviewHost.currentInstance;
   }
 
+  public static setTelemetry(telemetry: ITelemetry): void {
+    WebviewHost.telemetry = telemetry;
+  }
+
   /**
    * Set the current file name for the header. Call once when opening a file; header uses this for all views (error, plugin, unsupported).
    */
@@ -263,6 +268,9 @@ export class WebviewHost {
           await handler(message);
         } catch (error) {
           this.logger.error('Error handling message:', error);
+          WebviewHost.telemetry?.sendException('webview.messageHandler.error', error, {
+            messageType: typeof message?.type === 'string' ? message.type : 'unknown',
+          });
         }
       },
       null,

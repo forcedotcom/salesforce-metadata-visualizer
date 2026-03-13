@@ -112,8 +112,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       const activeEditor = vscode.window.activeTextEditor;
       if (activeEditor && visualizationEngine.canVisualize(activeEditor.document.fileName)) {
         const fileName = activeEditor.document.fileName;
-        const dotIndex = fileName.lastIndexOf('.');
-        const fileExtension = dotIndex >= 0 ? fileName.slice(dotIndex) : 'unknown';
+        const fileExtension = visualizationEngine.getFileSystem().extname(fileName) || 'unknown';
         // Queuing callback to trigger after extension is fully activated
         setTimeout(async () => {
           try {

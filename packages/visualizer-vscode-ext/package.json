@@ -118,11 +118,6 @@
         "command": "sf.metadata.viz.getVisualizerInfo",
         "title": "Get visualizer info for file",
         "category": "Visualization"
-      },
-      {
-        "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
-        "title": "Show Visualizer",
-        "category": "Visualization"
       }
     ],
     "menus": {
@@ -137,10 +132,6 @@
         },
         {
           "command": "sf.metadata.viz.getVisualizerInfo",
-          "when": "false"
-        },
-        {
-          "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
           "when": "false"
         }
       ],

@@ -46,7 +46,7 @@ export interface IMetadataParser<TData> {
    * engine will detect it and can refresh the visualization accordingly.
    *
    * @param filePath - Path to the primary metadata file being visualized
-   * @returns Array of absolute file paths that this visualization depends on (empty array if none)
+   * @returns Promise of array of absolute file paths that this visualization depends on (empty array if none)
    */
-  getVizDependentFilePaths?(filePath: string): string[];
+  getVizDependentFilePaths?(filePath: string): Promise<string[]>;
 }

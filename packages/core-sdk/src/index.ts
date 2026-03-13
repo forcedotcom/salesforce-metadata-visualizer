@@ -36,7 +36,6 @@ export type { ILogger } from './sdk/abstractions/services/ILogger.js';
 // Utilities
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
 export { Logger } from './sdk/utils/logger.js';
-export { VizDependentPathsHelper } from './sdk/utils/vizDependentPathsHelper.js';
 export { ErrorBuilder } from './sdk/utils/errors/ErrorBuilder.js';
 export { ErrorBoundary } from './sdk/utils/errors/ErrorBoundary.js';
 export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';

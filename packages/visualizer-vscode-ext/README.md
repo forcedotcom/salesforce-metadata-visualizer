@@ -72,7 +72,7 @@ The default mode shows your **text editor on the left** and **visualization on t
 
 To maximize the visualization panel:
 
-1. Open a visualization using the **Show Visualizer** command or button
+1. Open a visualization using the **Visualize** command or button
 2. Click the **Full Screen Visualization** icon in the editor toolbar, or
 3. Run the **Full Screen Visualization** command from the Command Palette
 
@@ -110,7 +110,7 @@ Access via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
 
 | Command                     | Description                                          |
 | --------------------------- | ---------------------------------------------------- |
-| `Show Visualizer`           | Open visualization for the current or selected file  |
+| `Visualize`                 | Open visualization for the current or selected file  |
 | `Full Screen Visualization` | Toggle full-screen mode for the active visualization |
 | `List Visualizer Plugins`   | Show all available visualizer plugins                |
 
@@ -246,7 +246,7 @@ The extension has direct dependencies on:
 
 - Verify file pattern: File must end with `-meta.xml`
 - Check file content: Must be valid XML
-- Run command manually: "Show Visualizer"
+- Run command manually: "Visualize"
 - Check console for errors: `Help` → `Toggle Developer Tools`
 
 ### Performance Issues

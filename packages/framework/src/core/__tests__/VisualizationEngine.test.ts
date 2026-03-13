@@ -13,24 +13,21 @@ import type {
   VersionInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from '../PluginManager.js';
-import * as fs from 'fs';
 import * as path from 'path';
 
-// Mock dependencies before imports
-jest.mock('../HtmlVizGenerator.js', () => ({
-  HtmlVizGenerator: {
-    generate: jest.fn(),
-  },
-}));
-jest.mock('fs', () => ({
-  ...jest.requireActual('fs'),
-  existsSync: jest.fn(),
-}));
-// Don't mock fs - use jest.spyOn instead
+// Mock HtmlVizGenerator as constructor returning instance with generate (async)
+jest.mock('../HtmlVizGenerator.js', () => {
+  const mockGenerate = jest.fn().mockResolvedValue('<html>Test HTML</html>');
+  const MockClass = jest.fn().mockImplementation(() => ({ generate: mockGenerate }));
+  (MockClass as any).__mockGenerate = mockGenerate;
+  return { HtmlVizGenerator: MockClass };
+});
 
 import { VisualizationEngine } from '../VisualizationEngine.js';
 import { VersionInfoService } from '../VersionInfoService.js';
 import { HtmlVizGenerator } from '../HtmlVizGenerator.js';
+
+const getHtmlVizGeneratorMockGenerate = () => (HtmlVizGenerator as any).__mockGenerate as jest.Mock;
 
 // Don't spy here - will be done in beforeEach
 
@@ -80,15 +77,37 @@ describe('VisualizationEngine', () => {
       createChild: jest.fn().mockReturnThis(),
     };
 
-    // Create mock file system
+    // Create mock file system (engine uses fileSystem.exists() for React build path checks)
     mockFileSystem = {
       readFile: jest.fn(),
       writeFile: jest.fn(),
-      exists: jest.fn(),
+      exists: jest.fn().mockResolvedValue(true),
+      readDirectory: jest.fn(),
       getMetadata: jest.fn(),
       findFiles: jest.fn(),
       getWorkspaceRoot: jest.fn(),
       normalizePath: jest.fn((p: string) => p),
+      separator: '/',
+      basename: jest.fn((p: string, ext?: string) => {
+        const base = p.split('/').pop() || '';
+        return ext ? base.replace(ext, '') : base;
+      }),
+      dirname: jest.fn((p: string) => p.split('/').slice(0, -1).join('/') || '/'),
+      join: jest.fn((...segments: string[]) => segments.join('/')),
+      extname: jest.fn((p: string) => {
+        const parts = p.split('.');
+        return parts.length > 1 ? `.${parts[parts.length - 1]}` : '';
+      }),
+      parse: jest.fn((p: string) => ({
+        root: p.startsWith('/') ? '/' : '',
+        dir: p.split('/').slice(0, -1).join('/') || '/',
+        base: p.split('/').pop() || '',
+        ext: p.includes('.') ? `.${p.split('.').pop()}` : '',
+        name: p.split('/').pop()?.split('.')[0] || '',
+      })),
+      relative: jest.fn((from: string, to: string) => to),
+      resolve: jest.fn((...segments: string[]) => segments.join('/')),
+      isAbsolute: jest.fn((p: string) => p.startsWith('/')),
     };
 
     // Create mock telemetry span
@@ -130,11 +149,7 @@ describe('VisualizationEngine', () => {
       sourceApiVersion: '61.0',
     });
 
-    // Mock fs.existsSync - reset to default true
-    (fs.existsSync as jest.Mock).mockReturnValue(true);
-
-    // Mock HtmlVizGenerator.generate
-    (HtmlVizGenerator.generate as jest.Mock) = jest.fn().mockReturnValue('<html>Test HTML</html>');
+    getHtmlVizGeneratorMockGenerate().mockResolvedValue('<html>Test HTML</html>');
 
     engine = new VisualizationEngine(mockContext, mockPluginManager);
 
@@ -351,9 +366,7 @@ describe('VisualizationEngine', () => {
       (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
         mockVersionInfo
       );
-      (HtmlVizGenerator.generate as jest.Mock).mockImplementation(() => {
-        throw renderError;
-      });
+      getHtmlVizGeneratorMockGenerate().mockRejectedValue(renderError);
 
       const result = await engine.visualize(testFilePath);
 
@@ -395,13 +408,6 @@ describe('VisualizationEngine', () => {
       (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
         mockVersionInfo
       );
-
-      const reactBuildPath = path.join('/test/react-builds', 'unknown', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
 
       await engine.visualize(testFilePath);
 
@@ -469,12 +475,9 @@ describe('VisualizationEngine', () => {
 
     it('should return null when React build directory does not exist', async () => {
       const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        if (p === reactBuildPath) {
-          return false;
-        }
-        return true;
-      });
+      mockFileSystem.exists.mockImplementation((p: string) =>
+        Promise.resolve(p !== reactBuildPath)
+      );
 
       const result = await engine.visualize(testFilePath);
 
@@ -491,12 +494,7 @@ describe('VisualizationEngine', () => {
       const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
       const indexPath = path.join(reactBuildPath, 'index.html');
 
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        if (p === indexPath) {
-          return false;
-        }
-        return true;
-      });
+      mockFileSystem.exists.mockImplementation((p: string) => Promise.resolve(p !== indexPath));
 
       const result = await engine.visualize(testFilePath);
 
@@ -511,17 +509,12 @@ describe('VisualizationEngine', () => {
 
     it('should successfully render when build directory and index.html exist', async () => {
       const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
 
       const result = await engine.visualize(testFilePath);
 
       expect(result).not.toBeNull();
       expect(result!.rendered.html).toBe('<html>Test HTML</html>');
-      expect(HtmlVizGenerator.generate).toHaveBeenCalledWith({
+      expect(getHtmlVizGeneratorMockGenerate()).toHaveBeenCalledWith({
         buildDir: reactBuildPath,
         pluginId: 'object',
         data: mockData,
@@ -531,13 +524,6 @@ describe('VisualizationEngine', () => {
     });
 
     it('should log debug message for React plugin detection', async () => {
-      const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
-
       await engine.visualize(testFilePath);
 
       expect(mockLogger.debug).toHaveBeenCalledWith('Auto-detecting React plugin: object');
@@ -555,13 +541,6 @@ describe('VisualizationEngine', () => {
       (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
         emptyVersionInfo
       );
-
-      const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
 
       const result = await engine.visualize('/test/file.xml');
 
@@ -584,13 +563,6 @@ describe('VisualizationEngine', () => {
       (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
       (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue({});
 
-      const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
-
       // Should not throw because errors array is empty
       const result = await engine.visualize('/test/file.xml');
 
@@ -611,13 +583,6 @@ describe('VisualizationEngine', () => {
       mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
       (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
       (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue({});
-
-      const reactBuildPath = path.join('/test/react-builds', 'object', 'ui');
-      const indexPath = path.join(reactBuildPath, 'index.html');
-
-      (fs.existsSync as jest.Mock).mockImplementation((p: fs.PathLike) => {
-        return p === reactBuildPath || p === indexPath;
-      });
 
       const result = await engine.visualize('/test/file.xml');
 

@@ -178,7 +178,40 @@
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "Automatically load visualization when switching to visualizable files. When disabled, visualization only opens on explicit button click."
+          "description": "Automatically load visualization when switching to visualizable files. When disabled, visualization only opens on explicit button click.",
+          "order": 1
+        },
+        "salesforce.metadataVisualizer.enabledPlugins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "flexipage": {
+              "type": "boolean",
+              "default": true
+            },
+            "flow": {
+              "type": "boolean",
+              "default": true
+            },
+            "object": {
+              "type": "boolean",
+              "default": true
+            },
+            "permissionset": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",
+          "scope": "resource",
+          "order": 2
+        },
+        "salesforce.metadataVisualizer.advanced": {
+          "type": "object",
+          "default": {},
+          "description": "Advanced configuration flags passed to plugins for plugin developers",
+          "scope": "resource",
+          "order": 3
         }
       }
     }

@@ -10,3 +10,4 @@ export * from './ValidationResult.js';
 export * from './PluginContext.js';
 export * from './VersionInfo.js';
 export * from './PluginError.js';
+export * from './PluginConfig.js';

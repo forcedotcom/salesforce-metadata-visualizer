@@ -87,17 +87,19 @@ jobs:
         run: xvfb-run -a npm run automation-test
         env:
           DISPLAY: ':99'
+          TEST_RESOURCES: ${{ github.workspace }}/salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources
       
       # -----------------------------------------------------------------------
       # Upload test artifacts on failure
       # -----------------------------------------------------------------------
-      - name: Upload E2E test screenshots on failure
+      - name: Upload E2E test artifacts on failure
         uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: e2e-screenshots-${{ github.sha }}
           path: |
             salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/screenshots
-            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/.vscode-test
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/settings
+            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/*.log
           retention-days: 7
           if-no-files-found: ignore

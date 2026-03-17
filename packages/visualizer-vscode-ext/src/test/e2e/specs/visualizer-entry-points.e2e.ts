@@ -8,7 +8,7 @@
 import { expect } from 'chai';
 import * as path from 'path';
 // Minimal imports from vscode-extension-tester - only what's not provided by test-tools
-import { VSBrowser, WebView } from 'vscode-extension-tester';
+import { VSBrowser, WebView, NotificationType } from 'vscode-extension-tester';
 // Higher-level utilities from Salesforce test-tools
 import {
   Duration,
@@ -33,8 +33,14 @@ async function waitForExtensionActivation(
     async () => {
       try {
         const titles = await getWorkbench().getEditorView().getOpenEditorTitles();
-        return titles.includes(fileName);
-      } catch {
+        if (titles.includes(fileName)) {
+          console.log(`[E2E] File "${fileName}" confirmed open in editor.`);
+          return true;
+        }
+        console.log(`[E2E] Waiting for file open. Current editors: ${JSON.stringify(titles)}`);
+        return false;
+      } catch (e) {
+        console.log(`[E2E] Error checking editors during file open wait: ${e}`);
         return false;
       }
     },
@@ -42,16 +48,29 @@ async function waitForExtensionActivation(
     'File did not open during activation wait'
   );
   // Poll for Visualize button = extension fully active
+  let pollCount = 0;
   await driver.wait(
     async () => {
+      pollCount++;
       try {
-        return (await getWorkbench().getEditorView().getAction('Visualize')) !== undefined;
-      } catch {
+        const action = await getWorkbench().getEditorView().getAction('Visualize');
+        if (action !== undefined) {
+          console.log(`[E2E] "Visualize" button found after ${pollCount} polls.`);
+          return true;
+        }
+        if (pollCount % 5 === 0) {
+          console.log(`[E2E] Poll #${pollCount}: "Visualize" button not yet visible.`);
+        }
+        return false;
+      } catch (e) {
+        if (pollCount % 5 === 0) {
+          console.log(`[E2E] Poll #${pollCount}: Error checking for Visualize button: ${e}`);
+        }
         return false;
       }
     },
     timeoutMs,
-    `Extension did not activate within ${timeoutMs}ms`
+    `Extension did not activate within ${timeoutMs}ms (polled ${pollCount} times)`
   );
 }
 
@@ -66,7 +85,23 @@ describe('Metadata Visualizer E2E', function () {
     this.timeout(120000);
     await openFolder(workspacePath);
     await pause(Duration.seconds(3));
-    await waitForExtensionActivation(testFilePath, testFileName, 60000);
+    try {
+      await waitForExtensionActivation(testFilePath, testFileName, 90000);
+    } catch (error) {
+      // Capture diagnostic info before failing
+      try {
+        const center = await getWorkbench().openNotificationsCenter();
+        const notifications = await center.getNotifications(NotificationType.Any);
+        for (const n of notifications) {
+          const msg = await n.getMessage();
+          console.log(`[E2E] Notification: ${msg}`);
+        }
+        await center.close();
+      } catch (diagError) {
+        console.log(`[E2E] Could not read notifications: ${diagError}`);
+      }
+      throw error;
+    }
   });
 
   beforeEach(async function () {

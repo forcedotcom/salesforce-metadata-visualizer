@@ -64,8 +64,12 @@ export class CoreExtensionService {
       );
     }
 
+    console.log(`[CoreExtensionService] Core Extension found. isActive: ${coreExtension.isActive}`);
+
     if (!coreExtension.isActive) {
+      console.log('[CoreExtensionService] Activating Core Extension...');
       await coreExtension.activate();
+      console.log('[CoreExtensionService] Core Extension activated successfully.');
     }
 
     const coreApi = coreExtension.exports;

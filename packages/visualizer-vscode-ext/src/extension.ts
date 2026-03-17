@@ -48,11 +48,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // Initialize Core extension dependencies first (needed for telemetry)
     await CoreExtensionService.loadDependencies(context);
   } catch (error) {
-    console.error('❌ Failed to load Core Extension dependencies:', error);
-    vscode.window.showErrorMessage(
-      `Failed to activate Salesforce Metadata Visualizer: Core Extension not available. ${error}`
+    console.warn(
+      '⚠️ Core Extension dependencies not available. Continuing without Core telemetry:',
+      error
     );
-    throw error;
+    // Non-fatal: extension continues without Core telemetry integration
   }
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
@@ -144,8 +144,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
 
-    // Send standard activation event via Core telemetry
-    CoreExtensionService.getTelemetryService().sendExtensionActivationEvent(hrstart);
+    // Send standard activation event via Core telemetry (if available)
+    if (CoreExtensionService.isInitialized()) {
+      CoreExtensionService.getTelemetryService().sendExtensionActivationEvent(hrstart);
+    }
 
     // Return API for external extensions (like Einstein GPT)
     return {

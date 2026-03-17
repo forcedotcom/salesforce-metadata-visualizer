@@ -21,6 +21,40 @@ import {
   getWorkbench,
 } from '@salesforce/salesforcedx-vscode-test-tools/lib/src/ui-interaction/index.js';
 
+async function waitForExtensionActivation(
+  filePath: string,
+  fileName: string,
+  timeoutMs: number = 60000
+): Promise<void> {
+  const driver = VSBrowser.instance.driver;
+  await openFile(filePath);
+  // Wait for editor to open
+  await driver.wait(
+    async () => {
+      try {
+        const titles = await getWorkbench().getEditorView().getOpenEditorTitles();
+        return titles.includes(fileName);
+      } catch {
+        return false;
+      }
+    },
+    30000,
+    'File did not open during activation wait'
+  );
+  // Poll for Visualize button = extension fully active
+  await driver.wait(
+    async () => {
+      try {
+        return (await getWorkbench().getEditorView().getAction('Visualize')) !== undefined;
+      } catch {
+        return false;
+      }
+    },
+    timeoutMs,
+    `Extension did not activate within ${timeoutMs}ms`
+  );
+}
+
 describe('Metadata Visualizer E2E', function () {
   this.timeout(120000); // Increased timeout for E2E operations
 
@@ -31,7 +65,25 @@ describe('Metadata Visualizer E2E', function () {
   before(async function () {
     this.timeout(120000);
     await openFolder(workspacePath);
-    await pause(Duration.seconds(10));
+    await pause(Duration.seconds(3));
+    await waitForExtensionActivation(testFilePath, testFileName, 60000);
+  });
+
+  beforeEach(async function () {
+    this.timeout(30000);
+    try {
+      // Use command palette to close all editor groups (including locked webview groups)
+      await executeQuickPick('View: Close All Editor Groups', Duration.seconds(5));
+      await pause(Duration.seconds(1));
+    } catch {
+      // Fallback: try standard closeAllEditors
+      try {
+        await getWorkbench().getEditorView().closeAllEditors();
+        await pause(Duration.seconds(1));
+      } catch {
+        /* non-fatal */
+      }
+    }
   });
 
   after(async () => {
@@ -84,8 +136,18 @@ describe('Metadata Visualizer E2E', function () {
     const titles = await editorView.getOpenEditorTitles();
     expect(titles).to.include(testFileName);
 
-    // Wait for editor to settle
-    await pause(Duration.seconds(2));
+    // Wait for Visualize button to confirm context variable is set
+    await driver.wait(
+      async () => {
+        try {
+          return (await getWorkbench().getEditorView().getAction('Visualize')) !== undefined;
+        } catch {
+          return false;
+        }
+      },
+      15000,
+      'Visualize button did not appear after opening file'
+    );
 
     // 2. Invoke the "Visualize" command using test-tools helper
     // Use longer timeout to handle CI environments where UI can be slower
@@ -103,7 +165,7 @@ describe('Metadata Visualizer E2E', function () {
           return false;
         }
       },
-      10000,
+      20000,
       'Visualization tab did not appear'
     );
 
@@ -128,13 +190,24 @@ describe('Metadata Visualizer E2E', function () {
     // 1. Open the test file using openFile from test-tools
     await openFile(testFilePath);
 
-    // Wait for editor to settle
-    await pause(Duration.seconds(2));
+    // Wait for editor to fully open
+    const driver = VSBrowser.instance.driver;
+    await driver.wait(
+      async () => {
+        try {
+          const titles = await getWorkbench().getEditorView().getOpenEditorTitles();
+          return titles.includes(testFileName);
+        } catch {
+          return false;
+        }
+      },
+      30000,
+      `Editor for ${testFileName} did not open in time`
+    );
 
     // 2. Click the editor title action
     // "Visualize" button should be present in the editor title area
     // Use retry loop for getAction as editor groups might be refreshing
-    const driver = VSBrowser.instance.driver;
     let action;
     await driver.wait(
       async () => {

@@ -35,8 +35,11 @@ npx extest get-vscode
 echo " Downloading ChromeDriver..."
 npx extest get-chromedriver
 
-# Step 4: Install the extension in test VS Code
+# Step 4: Install the extension and its dependencies in test VS Code
 echo ""
+echo " Installing required dependency: Salesforce Core Extension..."
+npx extest install-from-marketplace salesforce.salesforcedx-vscode-core
+
 echo " Installing extension in test VS Code..."
 npx extest install-vsix -f salesforce-metadata-visualizer-vscode-*.vsix
 

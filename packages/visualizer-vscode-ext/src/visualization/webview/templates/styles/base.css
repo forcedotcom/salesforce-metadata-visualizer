@@ -44,7 +44,7 @@ body {
 }
 
 .illustration-container {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -73,7 +73,7 @@ body {
 .title {
   font-size: 20px;
   font-weight: 600;
-  margin-bottom: 24px;
+  margin-bottom: 8px;
   color: var(--vscode-foreground);
   display: flex;
   align-items: center;
@@ -103,7 +103,7 @@ body {
   font-size: 13px;
   color: var(--vscode-descriptionForeground);
   line-height: 1.5;
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 
 .section {
@@ -215,6 +215,12 @@ body {
  * Error panel specific styles.
  * Used by ErrorTemplate - putting in base.css to since its minimal.
  */
+
+.loading-spinner-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
 
  .error-item {
   width: 100%;

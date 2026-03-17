@@ -11,6 +11,7 @@
  */
 import errorIllustrationSvg from './assets/illustrations/error.svg';
 import cloudIllustrationSvg from './assets/illustrations/cloud.svg';
+import loadingIllustrationSvg from './assets/illustrations/loading-screen.svg';
 
 export class IllustrationLibrary {
   /**
@@ -25,5 +26,12 @@ export class IllustrationLibrary {
    */
   public static getCloudIllustration(): string {
     return cloudIllustrationSvg;
+  }
+
+  /**
+   * Loading illustration (used in LoadingTemplate)
+   */
+  public static getLoadingIllustration(): string {
+    return loadingIllustrationSvg;
   }
 }

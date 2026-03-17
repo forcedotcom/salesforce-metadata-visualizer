@@ -6,6 +6,7 @@
  **/
 
 import { BaseTemplate, TemplateConfig } from './BaseTemplate';
+import { IllustrationLibrary } from './IllustrationLibrary';
 
 /**
  * Generates loading state HTML for webview
@@ -20,17 +21,20 @@ export class LoadingTemplate {
     const config: TemplateConfig = {
       title: 'Loading...',
       illustration: {
-        type: 'spinner',
-        content: '',
+        type: 'svg',
+        content: IllustrationLibrary.getLoadingIllustration(),
       },
       heading: {
-        text: message,
-        className: 'loading-subtitle',
+        text: 'Creating your Visualization',
       },
       content: {
         type: 'simple',
+        customHtml: `
+      <div class="subtitle">When Agentforce creates the visualization, you can see it here.</div>
+      <div class="loading-spinner-container"><div class="spinner" aria-label="Loading"></div></div>
+    `,
       },
-      containerMaxWidth: '400px',
+      containerMaxWidth: '640px',
     };
 
     return BaseTemplate.generate(config);

@@ -44,16 +44,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   // Track loadDependencies time separately (telemetry not available yet)
   const loadDepsStart = Date.now();
 
-  try {
-    // Initialize Core extension dependencies first (needed for telemetry)
-    await CoreExtensionService.loadDependencies(context);
-  } catch (error) {
-    console.warn(
-      '⚠️ Core Extension dependencies not available. Continuing without Core telemetry:',
-      error
-    );
-    // Non-fatal: extension continues without Core telemetry integration
-  }
+  // Initialize Core extension dependencies first (needed for telemetry)
+  await CoreExtensionService.loadDependencies(context);
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
@@ -144,10 +136,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
 
-    // Send standard activation event via Core telemetry (if available)
-    if (CoreExtensionService.isInitialized()) {
-      CoreExtensionService.getTelemetryService().sendExtensionActivationEvent(hrstart);
-    }
+    // Send standard activation event via Core telemetry
+    CoreExtensionService.getTelemetryService().sendExtensionActivationEvent(hrstart);
 
     // Return API for external extensions (like Einstein GPT)
     return {
@@ -178,12 +168,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  * Extension deactivation
  */
 export function deactivate() {
-  if (CoreExtensionService.isInitialized()) {
-    try {
-      CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
-    } catch {
-      // Best-effort: Core extension may already be deactivated
-    }
+  try {
+    CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
+  } catch {
+    // Best-effort: Core extension may already be deactivated
   }
   void telemetry?.dispose();
 }

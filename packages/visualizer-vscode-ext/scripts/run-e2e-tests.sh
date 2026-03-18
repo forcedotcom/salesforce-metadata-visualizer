@@ -40,6 +40,9 @@ echo ""
 echo " Installing required dependency: Salesforce Core Extension..."
 npx extest install-from-marketplace salesforce.salesforcedx-vscode-core
 
+echo " Installing required dependency: Salesforce Metadata Extension..."
+npx extest install-from-marketplace salesforce.salesforcedx-vscode-metadata
+
 echo " Installing extension in test VS Code..."
 npx extest install-vsix -f salesforce-metadata-visualizer-vscode-*.vsix
 

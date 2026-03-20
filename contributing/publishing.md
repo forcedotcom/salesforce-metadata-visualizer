@@ -85,7 +85,7 @@ hotfix/vscode-ext@0.5.2
 | [`releasePackage.yml`][wf-release]      | Auto (merged release/hotfix PR) or manual | Runs full pipeline: detect, validate, build, test, tag, release, notify          |
 | [`tagAndRelease.yml`][wf-tag]           | Called by `releasePackage.yml`            | Reusable: creates git tag and GitHub Release. Attaches VSIX for `vscode-ext`.    |
 | [`publishVSCode.yml`][wf-vscode]        | Called by `releasePackage.yml`            | Publishes to VS Code Marketplace. Gated by `VSCE_PERSONAL_ACCESS_TOKEN`.         |
-| [`onPluginsRelease.yml`][wf-plugins]    | `repository_dispatch` from plugins repo   | Handles notification that plugins repo has released. Phase A: active.            |
+| [`onPluginsRelease.yml`][wf-plugins]    | `repository_dispatch` from plugins repo   | Handles notification that plugins repo has released.                             |
 | [`generateChangelog.yml`][wf-changelog] | Called by `prepareRelease.yml`            | Reusable changelog generation from commit history                                |
 
 ---

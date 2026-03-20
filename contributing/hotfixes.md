@@ -3,7 +3,6 @@
 ## Contents
 
 - [When to Hotfix](#when-to-hotfix)
-- [Hotfix Flow](#hotfix-flow)
 - [Steps](#steps)
 - [Hotfix Checklist](#hotfix-checklist)
 - [Cross-Repo Hotfix](#cross-repo-hotfix)

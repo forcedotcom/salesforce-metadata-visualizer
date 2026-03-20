@@ -1,5 +1,5 @@
 # =============================================================================
-# Handle Plugins Release - Phase A (Active)
+# Handle Plugins Release
 # =============================================================================
 # Receives repository_dispatch from the plugins repo when a new version
 # is released. Creates PRs to update dependencies in this monorepo.

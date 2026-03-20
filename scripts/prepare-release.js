@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * prepare-release.js — Phase A release preparation script
+ * prepare-release.js — Release preparation script
  *
  * Usage:
  *   node scripts/prepare-release.js --package <core-sdk|framework|vscode-ext> --bump <patch|minor|major> [--version <explicit>]

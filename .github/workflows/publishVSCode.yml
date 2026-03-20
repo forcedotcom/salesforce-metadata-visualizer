@@ -1,5 +1,5 @@
 # =============================================================================
-# Publish to VS Code Marketplace - Phase C (Skipped)
+# Publish to VS Code Marketplace
 # =============================================================================
 # Publishes a VSIX to the VS Code Marketplace with CTC integration.
 # Gated by VSCE_PERSONAL_ACCESS_TOKEN secret availability.

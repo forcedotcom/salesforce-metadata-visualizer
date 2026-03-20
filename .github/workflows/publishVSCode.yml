@@ -100,7 +100,7 @@ jobs:
           if [ "${{ inputs.pre-release }}" = "true" ]; then
             PRERELEASE_FLAG="--pre-release"
           fi
-          npx vsce publish --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
+          npx vsce publish --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
         env:
           VSCE_PAT: ${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}
 

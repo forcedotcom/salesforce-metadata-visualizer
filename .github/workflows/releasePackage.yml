@@ -156,33 +156,15 @@ jobs:
     if: >
       vars.NPM_PUBLISHING_ENABLED == 'true' &&
       needs.detect.outputs.package != 'vscode-ext'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: Build package
-        run: |
-          PACKAGE="${{ needs.detect.outputs.package }}"
-          npm run build:$PACKAGE
-
-      - name: Publish to npm
-        run: |
-          cd packages/${{ needs.detect.outputs.package }}
-          npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    uses: salesforcecli/github-workflows/.github/workflows/npmPublish.yml@main
+    with:
+      githubTag: ${{ needs.detect.outputs.package }}@${{ needs.validate.outputs.version || needs.detect.outputs.version }}
+      packageManager: npm
+      nodeVersion: '20'
+      packagePath: ./packages/${{ needs.detect.outputs.package }}
+      prerelease: false
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   # ---------------------------------------------------------------------------
   # Phase 6: Notify Downstream

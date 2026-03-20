@@ -1,0 +1,130 @@
+# =============================================================================
+# Publish to VS Code Marketplace - Phase C (Skipped)
+# =============================================================================
+# Publishes a VSIX to the VS Code Marketplace with CTC integration.
+# Gated by VSCE_PERSONAL_ACCESS_TOKEN secret availability.
+# =============================================================================
+
+name: Publish to VS Code Marketplace
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: 'Release tag (e.g. vscode-ext@1.2.3)'
+        required: true
+        type: string
+      pre-release:
+        description: 'Publish as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Check if marketplace publishing is enabled
+  # ---------------------------------------------------------------------------
+  check-secret:
+    name: Check Publishing Availability
+    runs-on: ubuntu-latest
+    outputs:
+      has-secret: ${{ steps.check.outputs.has-secret }}
+
+    steps:
+      - name: Check for VSCE token
+        id: check
+        run: |
+          if [ -n "${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}" ]; then
+            echo "has-secret=true" >> $GITHUB_OUTPUT
+          else
+            echo "has-secret=false" >> $GITHUB_OUTPUT
+            echo "::warning::VSCE_PERSONAL_ACCESS_TOKEN not set. Marketplace publishing is disabled."
+          fi
+
+  # ---------------------------------------------------------------------------
+  # CTC Open
+  # ---------------------------------------------------------------------------
+  ctc-open:
+    name: CTC Open
+    needs: [check-secret]
+    if: needs.check-secret.outputs.has-secret == 'true'
+    uses: salesforcecli/github-workflows/.github/workflows/ctcOpen.yml@main
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # Publish
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish Extension
+    needs: [check-secret, ctc-open]
+    if: needs.check-secret.outputs.has-secret == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download VSIX from GitHub Release
+        run: |
+          gh release download "${{ inputs.release-tag }}" \
+            --pattern "*.vsix" \
+            --dir ./artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+
+      - name: Download SHA256 from GitHub Release
+        run: |
+          gh release download "${{ inputs.release-tag }}" \
+            --pattern "*.sha256" \
+            --dir ./artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+
+      - name: Verify SHA256
+        run: |
+          cd ./artifacts
+          for sha_file in *.sha256; do
+            echo "Verifying $sha_file..."
+            sha256sum -c "$sha_file"
+          done
+
+      - name: Publish to VS Code Marketplace
+        run: |
+          PRERELEASE_FLAG=""
+          if [ "${{ inputs.pre-release }}" = "true" ]; then
+            PRERELEASE_FLAG="--pre-release"
+          fi
+          npx vsce publish --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # CTC Close (Success)
+  # ---------------------------------------------------------------------------
+  ctc-close-success:
+    name: CTC Close (Success)
+    needs: [ctc-open, publish]
+    if: needs.ctc-open.result == 'success' && needs.publish.result == 'success' && needs.ctc-open.outputs.changeCaseId
+    uses: salesforcecli/github-workflows/.github/workflows/ctcClose.yml@main
+    secrets: inherit
+    with:
+      changeCaseId: ${{ needs.ctc-open.outputs.changeCaseId }}
+
+  # ---------------------------------------------------------------------------
+  # CTC Close (Failure)
+  # ---------------------------------------------------------------------------
+  ctc-close-fail:
+    name: CTC Close (Failure)
+    needs: [ctc-open, publish]
+    if: always() && needs.ctc-open.outputs.changeCaseId && (needs.ctc-open.result != 'success' || needs.publish.result != 'success')
+    uses: salesforcecli/github-workflows/.github/workflows/ctcClose.yml@main
+    secrets: inherit
+    with:
+      changeCaseId: ${{ needs.ctc-open.outputs.changeCaseId }}
+      status: Not Implemented

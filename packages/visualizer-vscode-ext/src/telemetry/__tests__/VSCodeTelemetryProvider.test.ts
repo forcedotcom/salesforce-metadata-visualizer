@@ -164,10 +164,23 @@ describe('VSCodeTelemetryProvider', () => {
   });
 
   describe('withSpan', () => {
+    const MockedSpan = jest.mocked(TelemetrySpan);
+
+    beforeEach(() => MockedSpan.mockClear());
+
     it('returns result on success', async () => {
       const provider = new VSCodeTelemetryProvider();
       const result = await provider.withSpan('op', async () => 'ok');
       expect(result).toBe('ok');
+    });
+
+    it('calls span.end() and does not record error on success', async () => {
+      const provider = new VSCodeTelemetryProvider();
+      await provider.withSpan('op', async () => 'ok');
+
+      const spanInstance = MockedSpan.mock.results[0].value;
+      expect(spanInstance.end).toHaveBeenCalledTimes(1);
+      expect(spanInstance.recordError).not.toHaveBeenCalled();
     });
 
     it('re-throws error on failure', async () => {
@@ -177,6 +190,21 @@ describe('VSCodeTelemetryProvider', () => {
           throw new Error('fail');
         })
       ).rejects.toThrow('fail');
+    });
+
+    it('calls span.recordError() then span.end() on failure', async () => {
+      const provider = new VSCodeTelemetryProvider();
+      const error = new Error('boom');
+
+      await expect(
+        provider.withSpan('op', async () => {
+          throw error;
+        })
+      ).rejects.toThrow('boom');
+
+      const spanInstance = MockedSpan.mock.results[0].value;
+      expect(spanInstance.recordError).toHaveBeenCalledWith(error);
+      expect(spanInstance.end).toHaveBeenCalledTimes(1);
     });
   });
 

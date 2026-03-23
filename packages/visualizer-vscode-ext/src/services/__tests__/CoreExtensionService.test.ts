@@ -92,6 +92,26 @@ describe('CoreExtensionService', () => {
       await CoreExtensionService.loadDependencies(mockContext);
       expect(mockGetExtension).not.toHaveBeenCalled();
     });
+
+    it('throws when getInstance() returns an invalid object', async () => {
+      mockCoreExtension.exports.services.TelemetryService.getInstance.mockReturnValueOnce(
+        undefined as any
+      );
+
+      await expect(CoreExtensionService.loadDependencies(mockContext)).rejects.toThrow();
+      expect(CoreExtensionService.isInitialized()).toBe(false);
+    });
+
+    it('throws when initializeService() rejects', async () => {
+      mockTelemetryService.initializeService.mockRejectedValueOnce(
+        new Error('telemetry init failed')
+      );
+
+      await expect(CoreExtensionService.loadDependencies(mockContext)).rejects.toThrow(
+        'telemetry init failed'
+      );
+      expect(CoreExtensionService.isInitialized()).toBe(false);
+    });
   });
 
   describe('getTelemetryService', () => {

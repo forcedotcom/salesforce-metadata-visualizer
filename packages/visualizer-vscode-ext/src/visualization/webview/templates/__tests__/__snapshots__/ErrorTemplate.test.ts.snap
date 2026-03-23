@@ -1,0 +1,225 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`ErrorTemplate snapshots should match snapshot for error without stack trace 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Validation Error</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title error-title" role="alert" aria-live="assertive" style="">
+        
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
+        <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M6 6L14 14M14 6L6 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    
+        <span>Validation Error</span>
+      </div>
+    
+          
+      <div class="error-item">
+        <div class="section">
+          <div class="section-label">File</div>
+          <div class="info-box">
+            
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle; margin-right: 6px;">
+        <path d="M9 1H3C2.44772 1 2 1.44772 2 2V14C2 14.5523 2.44772 15 3 15H13C13.5523 15 14 14.5523 14 14V6L9 1Z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M9 1V6H14" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      </svg>
+    
+            Name.field-meta.xml
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-label">Error</div>
+          <div class="error-box">
+            
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle; margin-right: 6px;">
+        <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M5 5L11 11M11 5L5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    
+            Missing required field
+          </div>
+        </div>
+        
+      </div>
+    
+          
+      <div class="actions">
+        
+          <button class="btn btn-primary" onclick="retryVisualization()" aria-label="Retry visualization">
+            
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
+        <path d="M2 7C2 4.23858 4.23858 2 7 2C9.76142 2 12 4.23858 12 7C12 9.76142 9.76142 12 7 12C5.5 12 4.2 11.3 3.3 10.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <path d="M3 12L3 9L6 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    
+            Retry
+          </button>
+        
+      </div>
+    
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;
+
+exports[`ErrorTemplate snapshots should match snapshot for full error with stack trace 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Parsing Error</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title error-title" role="alert" aria-live="assertive" style="">
+        
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
+        <circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+        <path d="M6 6L14 14M14 6L6 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    
+        <span>Parsing Error</span>
+      </div>
+    
+          
+      <div class="error-item">
+        <div class="section">
+          <div class="section-label">File</div>
+          <div class="info-box">
+            
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle; margin-right: 6px;">
+        <path d="M9 1H3C2.44772 1 2 1.44772 2 2V14C2 14.5523 2.44772 15 3 15H13C13.5523 15 14 14.5523 14 14V6L9 1Z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M9 1V6H14" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      </svg>
+    
+            Account.object-meta.xml
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-label">Error</div>
+          <div class="error-box">
+            
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle; margin-right: 6px;">
+        <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M5 5L11 11M11 5L5 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    
+            Invalid XML at line 5
+          </div>
+        </div>
+        
+        <div class="section">
+          <div class="section-label">Stack Trace</div>
+          <div class="stack-trace-box">
+            <pre>Error: Invalid XML
+  at Parser.parse (parser.ts:42)</pre>
+          </div>
+        </div>
+        
+      </div>
+    
+          
+      <div class="actions">
+        
+          <button class="btn btn-secondary" onclick="copyError()" aria-label="Copy error details to clipboard">
+            
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
+        <rect x="4" y="4" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/>
+        <path d="M2 10V3C2 2.44772 2.44772 2 3 2H10" stroke="currentColor" stroke-width="1.5" fill="none"/>
+      </svg>
+    
+            Copy Error
+          </button>
+        
+
+          <button class="btn btn-primary" onclick="retryVisualization()" aria-label="Retry visualization">
+            
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
+        <path d="M2 7C2 4.23858 4.23858 2 7 2C9.76142 2 12 4.23858 12 7C12 9.76142 9.76142 12 7 12C5.5 12 4.2 11.3 3.3 10.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <path d="M3 12L3 9L6 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    
+            Retry
+          </button>
+        
+      </div>
+    
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;
+
+exports[`ErrorTemplate snapshots should match snapshot for null error (empty state) 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>No Errors</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>No Errors</span>
+      </div>
+    
+          <div class="subtitle">All visualizations are running smoothly.</div>
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;

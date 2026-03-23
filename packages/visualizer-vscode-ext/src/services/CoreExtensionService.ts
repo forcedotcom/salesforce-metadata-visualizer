@@ -118,4 +118,10 @@ export class CoreExtensionService {
   public static isInitialized(): boolean {
     return this.initialized;
   }
+
+  /** @internal Reset static state for test isolation. */
+  static resetForTesting(): void {
+    CoreExtensionService.initialized = false;
+    CoreExtensionService.telemetryService = undefined;
+  }
 }

@@ -1,0 +1,81 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`LoadingTemplate snapshots should match snapshot for default loading state 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Loading...</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Creating your Visualization</span>
+      </div>
+    
+          
+      <div class="subtitle">When Agentforce creates the visualization, you can see it here.</div>
+      <div class="loading-spinner-container"><div class="spinner" aria-label="Loading"></div></div>
+    
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;
+
+exports[`LoadingTemplate snapshots should match snapshot with custom message 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Loading...</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Processing metadata...</span>
+      </div>
+    
+          
+      <div class="subtitle">When Agentforce creates the visualization, you can see it here.</div>
+      <div class="loading-spinner-container"><div class="spinner" aria-label="Loading"></div></div>
+    
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;

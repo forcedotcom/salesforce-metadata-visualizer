@@ -207,4 +207,26 @@ describe('BaseTemplate', () => {
       expect(html).not.toContain('<script>');
     });
   });
+
+  describe('snapshots', () => {
+    it('should match snapshot for minimal config', () => {
+      expect(BaseTemplate.generate(minimalConfig)).toMatchSnapshot();
+    });
+
+    it('should match snapshot with all features enabled', () => {
+      const fullConfig: TemplateConfig = {
+        title: 'Full Test',
+        illustration: { type: 'spinner', content: '' },
+        heading: { text: 'Heading', icon: '<svg/>', className: 'title custom', color: 'red' },
+        content: { type: 'simple', message: 'A message' },
+        actions: [
+          { label: 'Primary', type: 'primary', onClick: 'doAction' },
+          { label: 'Secondary', type: 'secondary', onClick: 'other', ariaLabel: 'Other action' },
+        ],
+        scripts: 'init();',
+        containerMaxWidth: '800px',
+      };
+      expect(BaseTemplate.generate(fullConfig)).toMatchSnapshot();
+    });
+  });
 });

@@ -13,8 +13,7 @@ describe('VisualizerLogger', () => {
   let mockAppendLine: jest.Mock;
 
   beforeEach(() => {
-    // Reset the static singleton between tests
-    (VisualizerLogger as any).sharedChannel = undefined;
+    VisualizerLogger.resetForTesting();
 
     // Get reference to the mock appendLine after construction
     mockAppendLine = jest.fn();

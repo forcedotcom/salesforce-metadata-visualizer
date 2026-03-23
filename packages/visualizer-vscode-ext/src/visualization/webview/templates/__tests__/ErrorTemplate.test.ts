@@ -131,4 +131,23 @@ describe('ErrorTemplate', () => {
       expect(html).toContain('Account.object-meta.xml');
     });
   });
+
+  describe('snapshots', () => {
+    it('should match snapshot for full error with stack trace', () => {
+      expect(ErrorTemplate.generate(fullError)).toMatchSnapshot();
+    });
+
+    it('should match snapshot for null error (empty state)', () => {
+      expect(ErrorTemplate.generate(null)).toMatchSnapshot();
+    });
+
+    it('should match snapshot for error without stack trace', () => {
+      const error: PluginError = {
+        category: ErrorCategory.Validation,
+        message: 'Missing required field',
+        filePath: '/src/fields/Name.field-meta.xml',
+      };
+      expect(ErrorTemplate.generate(error)).toMatchSnapshot();
+    });
+  });
 });

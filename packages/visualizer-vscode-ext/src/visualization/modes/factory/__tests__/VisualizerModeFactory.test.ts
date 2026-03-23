@@ -58,13 +58,14 @@ describe('VisualizerModeFactory', () => {
   });
 
   describe('registerMode', () => {
+    afterEach(() => {
+      VisualizerModeFactory.registerMode(VisualizationMode.PRO_CODE, new ProCodeVisualizerMode());
+    });
+
     it('overwrites an existing mode', () => {
       const custom = new EasyVisualizerMode();
       VisualizerModeFactory.registerMode(VisualizationMode.PRO_CODE, custom);
       expect(VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE)).toBe(custom);
-
-      // Restore original
-      VisualizerModeFactory.registerMode(VisualizationMode.PRO_CODE, new ProCodeVisualizerMode());
     });
   });
 });

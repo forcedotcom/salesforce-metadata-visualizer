@@ -1,0 +1,75 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`UnsupportedTemplate snapshots should match snapshot for default (no filename) 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Visualisation not supported</title>
+        <style>
+          :root { --template-container-max-width: 400px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Visualisation not supported</span>
+      </div>
+    
+          <div class="subtitle">The selected file type doesn&#039;t support visualisation</div>
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;
+
+exports[`UnsupportedTemplate snapshots should match snapshot with specific filename 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Visualisation not supported</title>
+        <style>
+          :root { --template-container-max-width: 400px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Visualisation not supported</span>
+      </div>
+    
+          <div class="subtitle">&quot;Account.cls&quot; doesn&#039;t support visualisation.</div>
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;

@@ -68,4 +68,9 @@ export class VisualizerConfigStore {
   static getSettingsFilterQuery(): string {
     return `@ext:${VisualizerConfigStore.EXTENSION_ID}`;
   }
+
+  /** @internal Reset static state for test isolation. */
+  static resetForTesting(): void {
+    VisualizerConfigStore.extensionId = '';
+  }
 }

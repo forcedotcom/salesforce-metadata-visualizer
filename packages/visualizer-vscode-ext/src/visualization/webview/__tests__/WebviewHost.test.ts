@@ -58,8 +58,7 @@ const extensionUri = vscode.Uri.file('/mock/ext');
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (WebviewHost as any).currentInstance = undefined;
-  (WebviewHost as any).telemetry = undefined;
+  WebviewHost.resetForTesting();
   (vscode.window.createWebviewPanel as jest.Mock).mockReturnValue(createMockPanel());
 });
 
@@ -160,6 +159,92 @@ describe('WebviewHost', () => {
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
       host.postMessage({ type: 'test' });
       expect(panel.webview.postMessage).toHaveBeenCalledWith({ type: 'test' });
+    });
+  });
+
+  describe('onDidReceiveMessage', () => {
+    it('invokes handler with received message', async () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      const handler = jest.fn();
+      host.onDidReceiveMessage(handler);
+
+      const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
+      await registeredCallback({ type: 'test-msg' });
+
+      expect(handler).toHaveBeenCalledWith({ type: 'test-msg' });
+    });
+
+    it('catches handler errors and sends telemetry', async () => {
+      const mockTelemetry = { sendException: jest.fn() };
+      WebviewHost.setTelemetry(mockTelemetry as any);
+
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      const error = new Error('handler boom');
+      host.onDidReceiveMessage(() => {
+        throw error;
+      });
+
+      const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
+      await registeredCallback({ type: 'bad-msg' });
+
+      expect(mockTelemetry.sendException).toHaveBeenCalledWith(
+        'webview.messageHandler.error',
+        error,
+        { messageType: 'bad-msg' }
+      );
+    });
+
+    it('uses "unknown" messageType when message has no string type', async () => {
+      const mockTelemetry = { sendException: jest.fn() };
+      WebviewHost.setTelemetry(mockTelemetry as any);
+
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      host.onDidReceiveMessage(() => {
+        throw new Error('fail');
+      });
+
+      const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
+      await registeredCallback({ noType: true });
+
+      expect(mockTelemetry.sendException).toHaveBeenCalledWith(
+        'webview.messageHandler.error',
+        expect.any(Error),
+        { messageType: 'unknown' }
+      );
+    });
+  });
+
+  describe('reloadWebview (theme change)', () => {
+    it('reloads content when theme changes and lastHtml is set', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      host.showContent('<div>themed content</div>');
+      const htmlAfterShow = panel.webview.html;
+
+      const themeCallback = (vscode.window.onDidChangeActiveColorTheme as jest.Mock).mock
+        .calls[0][0];
+      themeCallback();
+
+      expect(panel.webview.html).toBe(htmlAfterShow);
+    });
+
+    it('does not reload when no content has been shown', () => {
+      WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      panel.webview.html = '';
+      const themeCallback = (vscode.window.onDidChangeActiveColorTheme as jest.Mock).mock
+        .calls[0][0];
+      themeCallback();
+
+      expect(panel.webview.html).toBe('');
     });
   });
 });

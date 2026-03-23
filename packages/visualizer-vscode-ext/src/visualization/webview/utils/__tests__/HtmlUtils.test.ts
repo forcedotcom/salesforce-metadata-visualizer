@@ -42,5 +42,19 @@ describe('HtmlUtils', () => {
     it('should return empty string for empty input', () => {
       expect(HtmlUtils.escapeHtml('')).toBe('');
     });
+
+    it('should handle strings with only special characters', () => {
+      expect(HtmlUtils.escapeHtml('<>&"\'')).toBe('&lt;&gt;&amp;&quot;&#039;');
+    });
+
+    it('should handle multiline strings', () => {
+      const input = 'line1 <b>\nline2 & "test"';
+      const expected = 'line1 &lt;b&gt;\nline2 &amp; &quot;test&quot;';
+      expect(HtmlUtils.escapeHtml(input)).toBe(expected);
+    });
+
+    it('should handle unicode characters without escaping them', () => {
+      expect(HtmlUtils.escapeHtml('hello 世界 🌍')).toBe('hello 世界 🌍');
+    });
   });
 });

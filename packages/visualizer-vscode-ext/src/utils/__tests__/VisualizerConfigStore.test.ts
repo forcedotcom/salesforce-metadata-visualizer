@@ -10,8 +10,7 @@ import { VisualizerConfigStore } from '../VisualizerConfigStore';
 
 describe('VisualizerConfigStore', () => {
   beforeEach(() => {
-    // Reset static extensionId between tests
-    (VisualizerConfigStore as any).extensionId = '';
+    VisualizerConfigStore.resetForTesting();
     jest.clearAllMocks();
   });
 

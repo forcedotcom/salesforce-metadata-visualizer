@@ -40,4 +40,14 @@ describe('LoadingTemplate', () => {
       expect(html).toContain('<title>Loading...</title>');
     });
   });
+
+  describe('snapshots', () => {
+    it('should match snapshot for default loading state', () => {
+      expect(LoadingTemplate.generate()).toMatchSnapshot();
+    });
+
+    it('should match snapshot with custom message', () => {
+      expect(LoadingTemplate.generate('Processing metadata...')).toMatchSnapshot();
+    });
+  });
 });

@@ -41,4 +41,14 @@ describe('UnsupportedTemplate', () => {
       expect(html).toContain('--template-container-max-width: 400px');
     });
   });
+
+  describe('snapshots', () => {
+    it('should match snapshot for default (no filename)', () => {
+      expect(UnsupportedTemplate.generate()).toMatchSnapshot();
+    });
+
+    it('should match snapshot with specific filename', () => {
+      expect(UnsupportedTemplate.generate('Account.cls')).toMatchSnapshot();
+    });
+  });
 });

@@ -1,0 +1,86 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`BaseTemplate snapshots should match snapshot for minimal config 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Test Title</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Test Heading</span>
+      </div>
+    
+          
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;
+
+exports[`BaseTemplate snapshots should match snapshot with all features enabled 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Full Test</title>
+        <style>
+          :root { --template-container-max-width: 800px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+        <div class="illustration-container">
+          <div class="spinner" aria-label="Loading"></div>
+        </div>
+      
+          
+      <div class="title custom" role="alert" aria-live="assertive" style="color: red;">
+        <svg/>
+        <span>Heading</span>
+      </div>
+    
+          <div class="subtitle">A message</div>
+          
+      <div class="actions">
+        
+          <button class="btn btn-primary" onclick="doAction()" aria-label="Primary">
+            
+            Primary
+          </button>
+        
+
+          <button class="btn btn-secondary" onclick="other()" aria-label="Other action">
+            
+            Secondary
+          </button>
+        
+      </div>
+    
+        </div>
+
+        <script>init();</script>
+      </body>
+      </html>
+    "
+`;

@@ -44,8 +44,7 @@ const mockContext = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (CoreExtensionService as any).initialized = false;
-  (CoreExtensionService as any).telemetryService = undefined;
+  CoreExtensionService.resetForTesting();
   mockGetExtension.mockReturnValue(mockCoreExtension);
 });
 
@@ -60,10 +59,12 @@ describe('CoreExtensionService', () => {
 
     it('activates extension if not active', async () => {
       mockCoreExtension.isActive = false;
-      await CoreExtensionService.loadDependencies(mockContext);
-
-      expect(mockCoreExtension.activate).toHaveBeenCalled();
-      mockCoreExtension.isActive = true;
+      try {
+        await CoreExtensionService.loadDependencies(mockContext);
+        expect(mockCoreExtension.activate).toHaveBeenCalled();
+      } finally {
+        mockCoreExtension.isActive = true;
+      }
     });
 
     it('throws when extension is not found', async () => {
@@ -73,11 +74,15 @@ describe('CoreExtensionService', () => {
     });
 
     it('throws when API is missing TelemetryService', async () => {
+      const originalExports = mockCoreExtension.exports;
       mockCoreExtension.exports = { services: {} } as any;
-      await expect(CoreExtensionService.loadDependencies(mockContext)).rejects.toThrow(/missing/i);
-      mockCoreExtension.exports = {
-        services: { TelemetryService: { getInstance: jest.fn(() => mockTelemetryService) } },
-      };
+      try {
+        await expect(CoreExtensionService.loadDependencies(mockContext)).rejects.toThrow(
+          /missing/i
+        );
+      } finally {
+        mockCoreExtension.exports = originalExports;
+      }
     });
 
     it('skips if already initialized', async () => {

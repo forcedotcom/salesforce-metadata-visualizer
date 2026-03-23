@@ -190,21 +190,15 @@
           "additionalProperties": false,
           "properties": {
             "flexipage": {
-              "type": "boolean",
-              "default": true
+              "type": "boolean"
             },
-            "flow": {
-              "type": "boolean",
-              "default": true
-            },
-            "object": {
-              "type": "boolean",
-              "default": true
-            },
-            "permissionset": {
-              "type": "boolean",
-              "default": true
+            "schema": {
+              "type": "boolean"
             }
+          },
+          "default": {
+            "flexipage": true,
+            "schema": true
           },
           "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",
           "scope": "resource",

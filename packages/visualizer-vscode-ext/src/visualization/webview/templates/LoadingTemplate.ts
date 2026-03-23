@@ -17,7 +17,7 @@ export class LoadingTemplate {
    * Generate loading HTML with spinner and message.
    * Header is not shown for loading; extension applies layout with showHeader: false.
    */
-  public static generate(message: string = 'Loading visualization...'): string {
+  public static generate(): string {
     const config: TemplateConfig = {
       title: 'Loading...',
       illustration: {

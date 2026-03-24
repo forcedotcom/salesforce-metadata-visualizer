@@ -37,6 +37,14 @@ jobs:
       - name: Configure git
         uses: ./.github/actions/gitConfig
 
+      - name: Map package to directory
+        id: pkg
+        run: |
+          case "${{ inputs.package }}" in
+            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
+          esac
+
       - name: Generate changelog
         uses: TriPSs/conventional-changelog-action@v4.1.1
         with:
@@ -44,9 +52,9 @@ jobs:
           git-user-email: svc_idee_bot@salesforce.com
           github-token: ${{ secrets.IDEE_GH_TOKEN }}
           git-branch: ${{ inputs.branch-name }}
-          git-path: packages/${{ inputs.package }}
+          git-path: packages/${{ steps.pkg.outputs.dir }}
           tag-prefix: ${{ inputs.package }}@
-          output-file: packages/${{ inputs.package }}/CHANGELOG.md
+          output-file: packages/${{ steps.pkg.outputs.dir }}/CHANGELOG.md
           skip-tag: true
           skip-on-empty: false
           skip-version-file: true

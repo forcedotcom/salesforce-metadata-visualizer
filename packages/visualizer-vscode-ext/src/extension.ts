@@ -33,7 +33,7 @@ let telemetry: ITelemetry | undefined;
  * Extension activation entry point
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
-  console.log('🚀 Salesforce Metadata Visualizer extension is now active');
+  console.log('🚀 Metadata Visualizer extension is now active');
   console.log(`📅 Activation time: ${new Date().toISOString()}`);
 
   const hrstart = process.hrtime();
@@ -50,7 +50,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   } catch (error) {
     console.error('❌ Failed to load Core Extension dependencies:', error);
     vscode.window.showErrorMessage(
-      `Failed to activate Salesforce Metadata Visualizer: Core Extension not available. ${error}`
+      `Failed to activate Metadata Visualizer: Core Extension not available. ${error}`
     );
     throw error;
   }
@@ -161,7 +161,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     } as IMetadataApi;
   } catch (error) {
     console.error('❌ Failed to activate extension:', error);
-    vscode.window.showErrorMessage(`Failed to activate Salesforce Metadata Visualizer: ${error}`);
+    vscode.window.showErrorMessage(`Failed to activate Metadata Visualizer: ${error}`);
     activationSpan.recordError(error);
     telemetry?.sendException('extension.activation_failed', error, {
       phase: 'activate',

@@ -11,7 +11,7 @@ import { ILogger, LogLevel } from '@salesforce/metadata-core-sdk';
 /**
  * VS Code implementation of ILogger using OutputChannel.
  *
- * Uses a static singleton OutputChannel so that only one "Salesforce Metadata Visualizer"
+ * Uses a static singleton OutputChannel so that only one "Metadata Visualizer"
  * entry appears in the VS Code Output dropdown, regardless of how many logger instances
  * (root or child) are created.
  */
@@ -24,9 +24,7 @@ export class VisualizerLogger implements ILogger {
 
   constructor(debug: boolean = false) {
     if (!VisualizerLogger.sharedChannel) {
-      VisualizerLogger.sharedChannel = vscode.window.createOutputChannel(
-        'Salesforce Metadata Visualizer'
-      );
+      VisualizerLogger.sharedChannel = vscode.window.createOutputChannel('Metadata Visualizer');
     }
     this.outputChannel = VisualizerLogger.sharedChannel;
     this.currentLevel = debug ? LogLevel.Debug : LogLevel.Info;

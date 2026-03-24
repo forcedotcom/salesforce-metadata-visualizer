@@ -12,7 +12,7 @@ import * as path from 'path';
 jest.mock('vscode', () => ({
   Uri: {
     file: jest.fn((filePath: string) => ({
-      fsPath: filePath,
+      fsPath: path.normalize(filePath),
       path: filePath,
     })),
     joinPath: jest.fn((base: any, ...segments: string[]) => ({

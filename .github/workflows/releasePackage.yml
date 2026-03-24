@@ -1,0 +1,186 @@
+# =============================================================================
+# Release Package - Main Release Pipeline
+# =============================================================================
+# Full release pipeline triggered by merged release/hotfix PRs or manually.
+# Phases: validate -> build+test -> e2e -> tag+release ->
+#         npm publish -> notify downstream 
+# =============================================================================
+
+name: Release Package
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package to release'
+        required: true
+        type: choice
+        options:
+          - core-sdk
+          - framework
+          - vscode-ext
+      dry-run:
+        description: 'Dry run (skip publishing)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Detect package and version from branch name or inputs
+  # ---------------------------------------------------------------------------
+  detect:
+    name: Detect Release
+    runs-on: ubuntu-latest
+    if: >
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event.pull_request.merged == true &&
+       (startsWith(github.event.pull_request.head.ref, 'release/') ||
+        startsWith(github.event.pull_request.head.ref, 'hotfix/')))
+    outputs:
+      package: ${{ steps.extract.outputs.package }}
+      version: ${{ steps.extract.outputs.version }}
+
+    steps:
+      - name: Extract package and version
+        id: extract
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "package=${{ inputs.package }}" >> $GITHUB_OUTPUT
+            # Version will be read from package.json in the validate step
+          else
+            BRANCH="${{ github.event.pull_request.head.ref }}"
+            # Extract from release/core-sdk@1.2.3 or hotfix/core-sdk@1.2.3
+            PACKAGE=$(echo "$BRANCH" | sed 's|^release/||;s|^hotfix/||' | cut -d'@' -f1)
+            VERSION=$(echo "$BRANCH" | cut -d'@' -f2)
+            echo "package=$PACKAGE" >> $GITHUB_OUTPUT
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Phase 1: Validate
+  # ---------------------------------------------------------------------------
+  validate:
+    name: Validate Release
+    needs: [detect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.read-version.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Read package version
+        id: read-version
+        run: |
+          PACKAGE="${{ needs.detect.outputs.package }}"
+          VERSION=$(node -p "require('./packages/$PACKAGE/package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+          # If version was provided from branch name, verify it matches
+          if [ -n "${{ needs.detect.outputs.version }}" ]; then
+            if [ "$VERSION" != "${{ needs.detect.outputs.version }}" ]; then
+              echo "::error::Version mismatch: package.json has $VERSION but branch indicates ${{ needs.detect.outputs.version }}"
+              exit 1
+            fi
+          fi
+
+      - name: Verify CHANGELOG updated
+        run: |
+          PACKAGE="${{ needs.detect.outputs.package }}"
+          if [ ! -f "packages/$PACKAGE/CHANGELOG.md" ]; then
+            echo "::warning::CHANGELOG.md not found for $PACKAGE"
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Phase 2: Build and Test
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build
+    needs: [detect, validate]
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      label: vsix-${{ github.sha }}
+
+  unit-tests:
+    name: Unit Tests
+    needs: [detect, validate]
+    uses: ./.github/workflows/unitTests.yml
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # Phase 3: E2E Tests (vscode-ext only)
+  # ---------------------------------------------------------------------------
+  e2e-tests:
+    name: E2E Tests
+    needs: [detect, build]
+    if: needs.detect.outputs.package == 'vscode-ext'
+    uses: ./.github/workflows/e2eTests.yml
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # Phase 4: Tag and Release
+  # ---------------------------------------------------------------------------
+  tag-and-release:
+    name: Tag and Release
+    needs: [detect, validate, build, unit-tests, e2e-tests]
+    if: >
+      always() &&
+      inputs.dry-run != true &&
+      needs.build.result == 'success' &&
+      needs.unit-tests.result == 'success' &&
+      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped')
+    uses: ./.github/workflows/tagAndRelease.yml
+    secrets: inherit
+    with:
+      package: ${{ needs.detect.outputs.package }}
+      version: ${{ needs.validate.outputs.version || needs.detect.outputs.version }}
+
+  # ---------------------------------------------------------------------------
+  # Phase 5: npm Publish (gated with env variable)
+  # ---------------------------------------------------------------------------
+  npm-publish:
+    name: Publish to npm
+    needs: [detect, validate, tag-and-release]
+    if: >
+      vars.NPM_PUBLISHING_ENABLED == 'true' &&
+      needs.detect.outputs.package != 'vscode-ext'
+    uses: salesforcecli/github-workflows/.github/workflows/npmPublish.yml@main
+    with:
+      githubTag: ${{ needs.detect.outputs.package }}@${{ needs.validate.outputs.version || needs.detect.outputs.version }}
+      packageManager: npm
+      nodeVersion: '20'
+      packagePath: ./packages/${{ needs.detect.outputs.package }}
+      prerelease: false
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # Phase 6: Notify Downstream
+  # ---------------------------------------------------------------------------
+  notify-downstream:
+    name: Notify Downstream
+    needs: [detect, validate, tag-and-release]
+    if: needs.detect.outputs.package == 'core-sdk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Notify plugins repo
+        run: |
+          curl -X POST \
+            -H "Authorization: token ${{ secrets.IDEE_GH_TOKEN }}" \
+            -H "Accept: application/vnd.github.v3+json" \
+            https://api.github.com/repos/forcedotcom/salesforce-metadata-plugins/dispatches \
+            -d '{"event_type":"core-sdk-released","client_payload":{"version":"${{ needs.validate.outputs.version || needs.detect.outputs.version }}"}}'

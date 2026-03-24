@@ -24,27 +24,15 @@ describe('VersionInfoService', () => {
       findFiles: jest.fn(),
       getWorkspaceRoot: jest.fn(),
       normalizePath: jest.fn((p: string) => p),
-      separator: '/',
-      basename: jest.fn((p: string, ext?: string) => {
-        const base = p.split('/').pop() || '';
-        return ext ? base.replace(ext, '') : base;
-      }),
-      dirname: jest.fn((p: string) => p.split('/').slice(0, -1).join('/') || '/'),
-      join: jest.fn((...segments: string[]) => segments.join('/')),
-      extname: jest.fn((p: string) => {
-        const parts = p.split('.');
-        return parts.length > 1 ? `.${parts[parts.length - 1]}` : '';
-      }),
-      parse: jest.fn((p: string) => ({
-        root: p.startsWith('/') ? '/' : '',
-        dir: p.split('/').slice(0, -1).join('/') || '/',
-        base: p.split('/').pop() || '',
-        ext: p.includes('.') ? `.${p.split('.').pop()}` : '',
-        name: p.split('/').pop()?.split('.')[0] || '',
-      })),
-      relative: jest.fn((from: string, to: string) => to),
-      resolve: jest.fn((...segments: string[]) => segments.join('/')),
-      isAbsolute: jest.fn((p: string) => p.startsWith('/')),
+      separator: path.sep,
+      basename: jest.fn((p: string, ext?: string) => path.basename(p, ext)),
+      dirname: jest.fn((p: string) => path.dirname(p)),
+      join: jest.fn((...segments: string[]) => path.join(...segments)),
+      extname: jest.fn((p: string) => path.extname(p)),
+      parse: jest.fn((p: string) => path.parse(p)),
+      relative: jest.fn((from: string, to: string) => path.relative(from, to)),
+      resolve: jest.fn((...segments: string[]) => path.resolve(...segments)),
+      isAbsolute: jest.fn((p: string) => path.isAbsolute(p)),
     } as jest.Mocked<IFileSystem>;
 
     service = new VersionInfoService(mockFileSystem);

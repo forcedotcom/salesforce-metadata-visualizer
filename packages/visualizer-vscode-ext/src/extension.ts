@@ -44,16 +44,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
   // Track loadDependencies time separately (telemetry not available yet)
   const loadDepsStart = Date.now();
 
-  try {
-    // Initialize Core extension dependencies first (needed for telemetry)
-    await CoreExtensionService.loadDependencies(context);
-  } catch (error) {
-    console.error('❌ Failed to load Core Extension dependencies:', error);
-    vscode.window.showErrorMessage(
-      `Failed to activate Metadata Visualizer: Core Extension not available. ${error}`
-    );
-    throw error;
-  }
+  // Initialize Core extension dependencies first (needed for telemetry)
+  await CoreExtensionService.loadDependencies(context);
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
@@ -176,12 +168,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
  * Extension deactivation
  */
 export function deactivate() {
-  if (CoreExtensionService.isInitialized()) {
-    try {
-      CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
-    } catch {
-      // Best-effort: Core extension may already be deactivated
-    }
+  try {
+    CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
+  } catch {
+    // Best-effort: Core extension may already be deactivated
   }
   void telemetry?.dispose();
 }

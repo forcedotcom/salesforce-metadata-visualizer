@@ -1,0 +1,98 @@
+# =============================================================================
+# Handle Plugins Release
+# =============================================================================
+# Receives repository_dispatch from the plugins repo when a new version
+# is released. Creates PRs to update dependencies in this monorepo.
+# =============================================================================
+
+name: Handle Plugins Release
+
+on:
+  repository_dispatch:
+    types: [plugins-released]
+
+jobs:
+  handle-release:
+    name: Handle Plugins Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.IDEE_GH_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configure git
+        uses: ./.github/actions/gitConfig
+
+      - name: Update framework dependency (major only)
+        if: github.event.client_payload.is_major == true
+        run: |
+          PLUGINS_VERSION="${{ github.event.client_payload.version }}"
+          MAJOR_VERSION=$(echo "$PLUGINS_VERSION" | cut -d'.' -f1)
+
+          # Create branch for framework dependency update
+          BRANCH_NAME="chore/update-plugins-dep-$PLUGINS_VERSION"
+          git checkout -b "$BRANCH_NAME"
+
+          # Update the plugins dependency in framework's package.json
+          cd packages/framework
+          npm pkg set "dependencies.@salesforce/metadata-plugins=^${MAJOR_VERSION}.0.0"
+          cd ../..
+
+          git add .
+          git commit -m "chore(framework): update plugins dependency to ^${MAJOR_VERSION}.0.0"
+          git push origin "$BRANCH_NAME"
+
+          gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "chore(framework): update plugins dependency to ^${MAJOR_VERSION}.0.0" \
+            --body "Auto-created by Handle Plugins Release workflow.
+
+          The plugins repo released a new major version ($PLUGINS_VERSION).
+          This PR updates the framework's \`@salesforce/metadata-plugins\` dependency to \`^${MAJOR_VERSION}.0.0\`." \
+            --label "upstream-update"
+        env:
+          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+          HUSKY: 0
+
+      - name: Bump vscode-ext version
+        run: |
+          PLUGINS_VERSION="${{ github.event.client_payload.version }}"
+
+          # Create branch for vscode-ext version bump
+          BRANCH_NAME="chore/bump-vscode-ext-for-plugins-$PLUGINS_VERSION"
+          git checkout main
+          git pull origin main
+          git checkout -b "$BRANCH_NAME"
+
+          # Bump patch version of vscode-ext
+          cd packages/visualizer-vscode-ext
+          npm version patch --no-git-tag-version
+          NEW_VERSION=$(node -p "require('./package.json').version")
+          cd ../..
+
+          git add .
+          git commit -m "chore(vscode-ext): bump version to $NEW_VERSION for plugins $PLUGINS_VERSION"
+          git push origin "$BRANCH_NAME"
+
+          gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "chore(vscode-ext): bump version to $NEW_VERSION for plugins $PLUGINS_VERSION" \
+            --body "Auto-created by Handle Plugins Release workflow.
+
+          The plugins repo released version $PLUGINS_VERSION.
+          This PR bumps the vscode-ext version to $NEW_VERSION to pick up the new plugins release." \
+            --label "upstream-update"
+        env:
+          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+          HUSKY: 0

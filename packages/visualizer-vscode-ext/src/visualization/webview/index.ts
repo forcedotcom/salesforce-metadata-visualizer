@@ -12,6 +12,7 @@ export { WebviewHost } from './WebviewHost';
 export { LoadingTemplate } from './templates/LoadingTemplate';
 export { ErrorTemplate } from './templates/ErrorTemplate';
 export { UnsupportedTemplate } from './templates/UnsupportedTemplate';
+export { UnsavedChangesTemplate } from './templates/UnsavedChangesTemplate';
 
 // Utils
 export { HtmlUtils } from './utils/HtmlUtils';

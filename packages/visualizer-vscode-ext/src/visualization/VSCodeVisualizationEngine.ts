@@ -174,11 +174,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
-    host.showLoading('Loading visualization...');
-
     if (await this.isDocumentDirty(filePath)) {
+      host.showUnsavedChanges();
       return;
     }
+
+    host.showLoading('Loading visualization...');
 
     this.vsCodeLogger.debug(
       'Visualizing metadata (Framework handles parsing, validation, and rendering)...'

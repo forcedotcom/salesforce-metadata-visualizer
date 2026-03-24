@@ -91,6 +91,7 @@ jobs:
           tag-prefix: ${{ inputs.package }}@
           output-file: packages/${{ steps.pkg.outputs.dir }}/CHANGELOG.md
           skip-tag: true
+          skip-commit: 'true'
           skip-on-empty: false
           skip-version-file: true
 

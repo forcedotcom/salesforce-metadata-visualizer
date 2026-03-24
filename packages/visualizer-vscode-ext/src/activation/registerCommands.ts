@@ -103,7 +103,6 @@ export function registerCommands(
             const metadata = (p as any).metadata;
             return (
               `• ${metadata?.name || 'unknown'}\n` +
-              `  ID: ${metadata?.id || 'unknown'}\n` +
               `  Author: ${metadata?.author || 'unknown'}\n` +
               `  Supports: ${metadata?.filePatterns?.join(', ') || 'none'}`
             );

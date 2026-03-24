@@ -189,16 +189,16 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "flexipage": {
+            "FlexiPage": {
               "type": "boolean"
             },
-            "schema": {
+            "DataModel": {
               "type": "boolean"
             }
           },
           "default": {
-            "flexipage": true,
-            "schema": true
+            "FlexiPage": true,
+            "DataModel": true
           },
           "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",
           "scope": "resource",

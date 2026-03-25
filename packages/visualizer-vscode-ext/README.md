@@ -173,7 +173,7 @@ And control plugin-specific features using the `advanced` settings object:
 **How it works:**
 
 - All plugins are enabled by default
-- Set `"<pluginId>.enabled": false` to disable a specific plugin
+- Set `"<plugin name>": false` to disable a specific plugin
 - Plugin-specific flags use the format `"<pluginId>.<flagName>"`
 - Changes require a window reload to take effect
 

@@ -85,10 +85,6 @@ _(Coming soon)_
 
 ## 🎯 Usage
 
-### Pro Code Mode (Default)
-
-The default mode shows your **text editor on the left** and **visualization on the right**.
-
 **Features:**
 
 - **Context-Aware Rendering**: Automatically displays the appropriate visualization based on metadata type
@@ -151,15 +147,22 @@ Open Settings (`Cmd+,` / `Ctrl+,`) and search for "Salesforce Metadata Visualize
 
 ### Feature Flags
 
-You can enable or disable individual plugins and control plugin-specific features using the `advanced` settings object:
+You can enable or disable individual plugins
+
+```json
+{
+  "salesforce.metadataVisualizer.enabledPlugins": {
+    "FlexiPage": true,
+    "DataModel": true
+  }
+}
+```
+
+And control plugin-specific features using the `advanced` settings object:
 
 ```json
 {
   "salesforce.metadataVisualizer.advanced": {
-    // Enable/disable specific plugins
-    "flow.enabled": true,
-    "object.enabled": true,
-
     // Plugin-specific feature flags
     "flow.debug": false,
     "object.showRelationships": true

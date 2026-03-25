@@ -37,5 +37,5 @@ After merging, `releasePackage.yml` triggers automatically. You should:
 - [ ] Git tag `<package>@<version>` was created
 - [ ] GitHub Release exists with correct release notes
 - [ ] For `core-sdk`: verify `repository_dispatch` was sent to the plugins repo (check plugins repo Actions)
-- [ ] For `salesforcedx-vscode-metadata-visualizer`: verify VSIX artifact is attached to the GitHub Release
+- [ ] For `vscode-ext`: verify VSIX artifact is attached to the GitHub Release
 - [ ] Communicate the release to the team

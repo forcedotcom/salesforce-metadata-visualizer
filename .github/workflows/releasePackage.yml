@@ -20,8 +20,8 @@ on:
         type: choice
         options:
           - core-sdk
-          - framework
-          - salesforcedx-vscode-metadata-visualizer
+          - viz-core
+          - vscode-ext
       dry-run:
         description: 'Dry run (skip publishing)'
         required: false
@@ -68,8 +68,10 @@ jobs:
             PKG="$PACKAGE"
           fi
           case "$PKG" in
-            salesforcedx-vscode-metadata-visualizer) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
-            *) echo "dir=$PKG" >> $GITHUB_OUTPUT ;;
+            core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
+            viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
+            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            *) echo "::error::Unknown package: $PKG"; exit 1 ;;
           esac
 
   # ---------------------------------------------------------------------------
@@ -133,12 +135,12 @@ jobs:
     secrets: inherit
 
   # ---------------------------------------------------------------------------
-  # Phase 3: E2E Tests (salesforcedx-vscode-metadata-visualizer only)
+  # Phase 3: E2E Tests (vscode-ext only)
   # ---------------------------------------------------------------------------
   e2e-tests:
     name: E2E Tests
     needs: [detect, build]
-    if: needs.detect.outputs.package == 'salesforcedx-vscode-metadata-visualizer'
+    if: needs.detect.outputs.package == 'vscode-ext'
     uses: ./.github/workflows/e2eTests.yml
     secrets: inherit
 
@@ -168,7 +170,7 @@ jobs:
     needs: [detect, validate, tag-and-release]
     if: >
       vars.NPM_PUBLISHING_ENABLED == 'true' &&
-      needs.detect.outputs.package != 'salesforcedx-vscode-metadata-visualizer'
+      needs.detect.outputs.package != 'vscode-ext'
     uses: salesforcecli/github-workflows/.github/workflows/npmPublish.yml@main
     with:
       githubTag: ${{ needs.detect.outputs.package }}@${{ needs.validate.outputs.version || needs.detect.outputs.version }}

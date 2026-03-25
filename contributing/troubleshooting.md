@@ -17,13 +17,13 @@
 
 The release workflows depend on strict naming conventions. If these are not followed, workflows will fail to detect the package or version.
 
-| Entity         | Format                                | Example                  |
-| -------------- | ------------------------------------- | ------------------------ |
-| Git tag        | `<package>@<version>`                 | `core-sdk@1.2.3`         |
-| Release branch | `release/<package>@<version>`         | `release/core-sdk@1.2.3` |
-| Hotfix branch  | `hotfix/<package>@<version>`          | `hotfix/core-sdk@1.2.1`  |
-| Package names  | `core-sdk`, `framework`, `vscode-ext` | --                       |
-| Version format | Strict semver (no `v` prefix)         | `1.2.3`                  |
+| Entity         | Format                               | Example                  |
+| -------------- | ------------------------------------ | ------------------------ |
+| Git tag        | `<package>@<version>`                | `core-sdk@1.2.3`         |
+| Release branch | `release/<package>@<version>`        | `release/core-sdk@1.2.3` |
+| Hotfix branch  | `hotfix/<package>@<version>`         | `hotfix/core-sdk@1.2.1`  |
+| Package names  | `core-sdk`, `viz-core`, `vscode-ext` | --                       |
+| Version format | Strict semver (no `v` prefix)        | `1.2.3`                  |
 
 **Important**: Do not use a `v` prefix in versions. The tag format is `core-sdk@1.2.3`, not `core-sdk@v1.2.3`.
 
@@ -163,7 +163,7 @@ npm ERR! Could not resolve dependency: file:../core-sdk
 2. For CI builds, verify the workflow checks out or builds dependencies in the correct order:
 
 ```
-core-sdk -> framework -> vscode-ext
+core-sdk -> viz-core -> vscode-ext
 ```
 
 3. If running locally, ensure you have run `npm install` in the dependency package first:

@@ -4,7 +4,7 @@
  * prepare-release.js — Release preparation script
  *
  * Usage:
- *   node scripts/prepare-release.js --package <core-sdk|framework|vscode-ext> --bump <patch|minor|major> [--version <explicit>]
+ *   node scripts/prepare-release.js --package <core-sdk|viz-core|vscode-ext> --bump <patch|minor|major> [--version <explicit>]
  *
  * Bumps the version in the target package's package.json, and if bumping core-sdk,
  * updates any non-file: dependency references in downstream packages.
@@ -24,11 +24,11 @@ const PACKAGE_MAP = {
     dir: 'core-sdk',
     name: '@salesforce/metadata-core-sdk',
   },
-  framework: {
+  'viz-core': {
     dir: 'framework',
     name: '@salesforce/metadata-visualizer-core',
   },
-  'salesforcedx-vscode-metadata-visualizer': {
+  'vscode-ext': {
     dir: 'visualizer-vscode-ext',
     name: 'salesforcedx-vscode-metadata-visualizer',
   },
@@ -104,14 +104,14 @@ function main() {
 
   if (!args.package) {
     console.error(
-      'Error: --package is required. Must be one of: core-sdk, framework, vscode-ext'
+      'Error: --package is required. Must be one of: core-sdk, viz-core, vscode-ext'
     );
     process.exit(1);
   }
 
   if (!PACKAGE_MAP[args.package]) {
     console.error(
-      `Error: Unknown package "${args.package}". Must be one of: core-sdk, framework, vscode-ext`
+      `Error: Unknown package "${args.package}". Must be one of: core-sdk, viz-core, vscode-ext`
     );
     process.exit(1);
   }

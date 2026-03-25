@@ -21,7 +21,7 @@ The Salesforce Metadata Visualizer is a monorepo containing three packages:
 | Package      | Description                                                          |
 | ------------ | -------------------------------------------------------------------- |
 | `core-sdk`   | Core SDK with shared types, parsing utilities, and plugin interfaces |
-| `framework`  | Framework layer connecting plugins to the rendering engine           |
+| `viz-core`   | Framework layer connecting plugins to the rendering engine           |
 | `vscode-ext` | VS Code extension packaging and UI integration                       |
 
 ### Release Model
@@ -34,7 +34,7 @@ The Salesforce Metadata Visualizer is a monorepo containing three packages:
 Packages have a strict dependency order:
 
 ```
-core-sdk -> plugins (external repo) -> framework -> vscode-ext
+core-sdk -> plugins (external repo) -> viz-core -> vscode-ext
 ```
 
 A breaking change in `core-sdk` may require coordinated releases across the chain.
@@ -55,7 +55,7 @@ Tags use the format `<package>@<version>`:
 
 ```
 core-sdk@1.2.3
-framework@2.0.0
+viz-core@2.0.0
 vscode-ext@0.5.1
 ```
 
@@ -105,7 +105,7 @@ hotfix/vscode-ext@0.5.2
 1. Go to **Actions** > **Prepare Release** workflow.
 2. Click **Run workflow**.
 3. Select inputs:
-   - **package**: `core-sdk`, `framework`, or `vscode-ext`
+   - **package**: `core-sdk`, `viz-core`, or `vscode-ext`
    - **bump-type**: `patch`, `minor`, or `major`
    - **custom-version** (optional): Override the automatic version bump
 4. Click **Run workflow**.
@@ -153,10 +153,10 @@ After the pipeline completes:
 
 ## Coordinated Multi-Package Release
 
-When a change spans multiple packages (e.g., a new core-sdk API used by framework), releases must follow the build order:
+When a change spans multiple packages (e.g., a new core-sdk API used by viz-core), releases must follow the build order:
 
 ```
-1. core-sdk  -->  2. plugins (external)  -->  3. framework  -->  4. vscode-ext
+1. core-sdk  -->  2. plugins (external)  -->  3. viz-core  -->  4. vscode-ext
 ```
 
 ### Full Coordination Flow
@@ -164,20 +164,20 @@ When a change spans multiple packages (e.g., a new core-sdk API used by framewor
 1. **Release `core-sdk`** following the steps above.
 2. **Wait for plugins repo PR**. The `core-sdk` release dispatches to the plugins repo, which auto-creates a PR updating the `peerDependency` version. Review and merge that PR in the plugins repo.
 3. **Release plugins** (in the plugins repo). This dispatches back to the visualizer repo via `onPluginsRelease.yml`.
-4. **Review auto-created PRs** in the visualizer repo for `framework` and/or `vscode-ext`.
-5. **Release `framework`** if it has changes or updated dependencies.
+4. **Review auto-created PRs** in the visualizer repo for `viz-core` and/or `vscode-ext`.
+5. **Release `viz-core`** if it has changes or updated dependencies.
 6. **Release `vscode-ext`** last, as it depends on all upstream packages.
 
 > Not every release requires the full chain. If a change is isolated to `vscode-ext`, only that package needs releasing.
 
 ### Dependency Table
 
-| When releasing...  | Downstream action                                                  |
-| ------------------ | ------------------------------------------------------------------ |
-| `core-sdk`         | Dispatch to plugins repo (auto)                                    |
-| plugins (external) | Dispatch to visualizer repo (auto), PRs for framework + vscode-ext |
-| `framework`        | No automatic dispatch                                              |
-| `vscode-ext`       | No automatic dispatch                                              |
+| When releasing...  | Downstream action                                                 |
+| ------------------ | ----------------------------------------------------------------- |
+| `core-sdk`         | Dispatch to plugins repo (auto)                                   |
+| plugins (external) | Dispatch to visualizer repo (auto), PRs for viz-core + vscode-ext |
+| `viz-core`         | No automatic dispatch                                             |
+| `vscode-ext`       | No automatic dispatch                                             |
 
 ---
 
@@ -185,7 +185,7 @@ When a change spans multiple packages (e.g., a new core-sdk API used by framewor
 
 1. **Communicate the release** to the team -- share the GitHub Release link.
 2. **Monitor for issues** -- watch for bug reports related to the new release.
-3. **Update downstream consumers** -- if releasing `core-sdk` or `framework`, ensure dependent packages are updated (automated PRs help here).
+3. **Update downstream consumers** -- if releasing `core-sdk` or `viz-core`, ensure dependent packages are updated (automated PRs help here).
 
 ---
 

@@ -109,9 +109,17 @@ jobs:
         with:
           ref: ${{ inputs.branch-name }}
 
+      - name: Map package to directory
+        id: pkg
+        run: |
+          case "${{ inputs.package }}" in
+            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
+          esac
+
       - name: Extract changelog excerpt
         run: |
-          CHANGELOG_FILE="packages/${{ inputs.package }}/CHANGELOG.md"
+          CHANGELOG_FILE="packages/${{ steps.pkg.outputs.dir }}/CHANGELOG.md"
           if [ -f "$CHANGELOG_FILE" ]; then
             # Extract the latest version section from the changelog
             awk '/^## \[/{if(found) exit; found=1} found{print}' "$CHANGELOG_FILE" > CHANGELOG_EXCERPT.md

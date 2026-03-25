@@ -43,6 +43,7 @@ jobs:
     outputs:
       package: ${{ steps.extract.outputs.package }}
       version: ${{ steps.extract.outputs.version }}
+      dir: ${{ steps.extract.outputs.dir }}
 
     steps:
       - name: Extract package and version
@@ -59,6 +60,17 @@ jobs:
             echo "package=$PACKAGE" >> $GITHUB_OUTPUT
             echo "version=$VERSION" >> $GITHUB_OUTPUT
           fi
+
+          # Map package alias to actual directory name
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PKG="${{ inputs.package }}"
+          else
+            PKG="$PACKAGE"
+          fi
+          case "$PKG" in
+            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            *) echo "dir=$PKG" >> $GITHUB_OUTPUT ;;
+          esac
 
   # ---------------------------------------------------------------------------
   # Phase 1: Validate
@@ -84,7 +96,8 @@ jobs:
         id: read-version
         run: |
           PACKAGE="${{ needs.detect.outputs.package }}"
-          VERSION=$(node -p "require('./packages/$PACKAGE/package.json').version")
+          DIR="${{ needs.detect.outputs.dir }}"
+          VERSION=$(node -p "require('./packages/$DIR/package.json').version")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
           # If version was provided from branch name, verify it matches
@@ -97,9 +110,9 @@ jobs:
 
       - name: Verify CHANGELOG updated
         run: |
-          PACKAGE="${{ needs.detect.outputs.package }}"
-          if [ ! -f "packages/$PACKAGE/CHANGELOG.md" ]; then
-            echo "::warning::CHANGELOG.md not found for $PACKAGE"
+          DIR="${{ needs.detect.outputs.dir }}"
+          if [ ! -f "packages/$DIR/CHANGELOG.md" ]; then
+            echo "::warning::CHANGELOG.md not found for $DIR"
           fi
 
   # ---------------------------------------------------------------------------
@@ -161,7 +174,7 @@ jobs:
       githubTag: ${{ needs.detect.outputs.package }}@${{ needs.validate.outputs.version || needs.detect.outputs.version }}
       packageManager: npm
       nodeVersion: '20'
-      packagePath: ./packages/${{ needs.detect.outputs.package }}
+      packagePath: ./packages/${{ needs.detect.outputs.dir }}
       prerelease: false
     secrets:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

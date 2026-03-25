@@ -1,6 +1,6 @@
 <!--- PR title should follow: <type>(scope): <description> @<GUS WI>@
 Types: feat, fix, chore, refactor, test, docs, ci
-Scopes: core-sdk, framework, vscode-ext
+Scopes: core-sdk, framework, salesforcedx-vscode-metadata-visualizer
 Example: feat(core-sdk): add metadata validation @W-12345678@
 Refer to: https://www.conventionalcommits.org/en/v1.0.0/#summary --->
 
@@ -16,7 +16,7 @@ Refer to: https://www.conventionalcommits.org/en/v1.0.0/#summary --->
 
 - [ ] `core-sdk`
 - [ ] `framework`
-- [ ] `vscode-ext`
+- [ ] `salesforcedx-vscode-metadata-visualizer`
 
 ### Functionality Before
 

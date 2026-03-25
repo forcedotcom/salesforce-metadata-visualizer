@@ -28,7 +28,7 @@ Transform your Salesforce development workflow with powerful metadata visualizat
 1. **Download** the latest VSIX file from releases
 2. **Install** via command line:
    ```bash
-   code --install-extension salesforce-metadata-visualizer-vscode-1.0.0.vsix
+   code --install-extension salesforcedx-vscode-metadata-visualizer-1.0.0.vsix
    ```
 3. **Or install** via VS Code:
    - Open VS Code

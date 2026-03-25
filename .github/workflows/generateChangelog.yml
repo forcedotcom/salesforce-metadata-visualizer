@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       package:
-        description: 'Package name (core-sdk, framework, vscode-ext)'
+        description: 'Package name (core-sdk, framework, salesforcedx-vscode-metadata-visualizer)'
         required: true
         type: string
       branch-name:
@@ -41,7 +41,7 @@ jobs:
         id: pkg
         run: |
           case "${{ inputs.package }}" in
-            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            salesforcedx-vscode-metadata-visualizer) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
             *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
           esac
 

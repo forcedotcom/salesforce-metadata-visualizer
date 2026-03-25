@@ -2,7 +2,7 @@
 # Tag and Release - Reusable Workflow
 # =============================================================================
 # Creates a git tag and GitHub Release for a package version.
-# For vscode-ext releases, attaches VSIX and SHA256 artifacts.
+# For salesforcedx-vscode-metadata-visualizer releases, attaches VSIX and SHA256 artifacts.
 # =============================================================================
 
 name: Tag and Release
@@ -33,7 +33,7 @@ jobs:
   sha-artifacts:
     name: Prepare Release Artifacts
     runs-on: ubuntu-latest
-    if: inputs.package == 'vscode-ext'
+    if: inputs.package == 'salesforcedx-vscode-metadata-visualizer'
     timeout-minutes: 10
 
     steps:
@@ -113,7 +113,7 @@ jobs:
         id: pkg
         run: |
           case "${{ inputs.package }}" in
-            vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            salesforcedx-vscode-metadata-visualizer) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
             *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
           esac
 
@@ -128,14 +128,14 @@ jobs:
           fi
 
       - name: Download VSIX artifact
-        if: inputs.package == 'vscode-ext'
+        if: inputs.package == 'salesforcedx-vscode-metadata-visualizer'
         uses: actions/download-artifact@v4
         with:
           name: vsix-${{ github.sha }}
           path: ./artifacts
 
       - name: Download SHA256 artifact
-        if: inputs.package == 'vscode-ext'
+        if: inputs.package == 'salesforcedx-vscode-metadata-visualizer'
         uses: actions/download-artifact@v4
         with:
           name: sha256-${{ github.sha }}
@@ -150,7 +150,7 @@ jobs:
             PRERELEASE_FLAG="--prerelease"
           fi
 
-          if [ "${{ inputs.package }}" = "vscode-ext" ] && [ -d "./artifacts" ]; then
+          if [ "${{ inputs.package }}" = "salesforcedx-vscode-metadata-visualizer" ] && [ -d "./artifacts" ]; then
             gh release create "$TAG_NAME" ./artifacts/* \
               --title "$TITLE" \
               --notes-file ./CHANGELOG_EXCERPT.md \

@@ -28,9 +28,9 @@ const PACKAGE_MAP = {
     dir: 'framework',
     name: '@salesforce/metadata-visualizer-core',
   },
-  'vscode-ext': {
+  'salesforcedx-vscode-metadata-visualizer': {
     dir: 'visualizer-vscode-ext',
-    name: 'salesforce-metadata-visualizer-vscode',
+    name: 'salesforcedx-vscode-metadata-visualizer',
   },
 };
 

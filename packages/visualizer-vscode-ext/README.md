@@ -1,29 +1,60 @@
 # Salesforce Metadata Visualizer for VS Code
 
-> 🚀 Interactive, real-time visualization of Salesforce metadata directly in VS Code
+> Interactive, real-time visualization of Salesforce metadata directly in VS Code
 
 [![VS Code](https://img.shields.io/badge/VS%20Code-1.86+-blue)](https://code.visualstudio.com/)
 [![Version](https://img.shields.io/badge/version-1.0.0-green)]()
 
-## ✨ Features
+## 📚 About
 
-Transform your Salesforce development workflow with powerful metadata visualizations:
+The Salesforce Metadata Visualizer is a VS Code extension that provides interactive, real-time visualizations for Salesforce metadata files. Built on a plugin-based framework, it automatically detects metadata types and renders appropriate visualizations—entity relationship diagrams for objects, flowcharts for flows, layout previews for flexipages, and more—directly in your editor.
 
-### 🎯 Salesforce Metadata Visualization
+## 🗂️ Structure
 
-- **Registered Visualizers**: Automatically displays visualizations for all registered Salesforce metadata types
-- **Interactive Diagrams**: Click on elements to view comprehensive details and properties
-- **Multiple View Modes**: Switch between different visualization styles (diagrams, charts, matrices, layouts)
-- **Smart Highlighting**: Current file highlighted with visual indicators
-- **Live Updates**: Auto-refreshes when you save metadata files
-- **Rich Interactions**: Zoom, pan, and navigate through complex metadata structures
-- **Professional Styling**: Color-coded elements with modern dark theme
-- **Context-Aware Details**: View fields, conditions, relationships, permissions, and configurations
-- **Comprehensive Overview**: See complete metadata structure and dependencies in your workspace
+```
+visualizer-vscode-ext/
+├── src/
+│   ├── extension.ts              # Extension entry point
+│   ├── activation/               # Initialization logic
+│   │   ├── initializeFramework.ts    # Framework initialization
+│   │   ├── registerCommands.ts      # Command registration
+│   │   └── registerListeners.ts     # Event listener registration
+│   ├── adapters/                 # VS Code platform adapters
+│   │   ├── VisualizerPlatformContext.ts  # Implements IPlatformContext
+│   │   ├── VisualizerFileSystem.ts       # Implements IFileSystem
+│   │   └── VisualizerLogger.ts          # Implements ILogger
+│   ├── visualization/            # VS Code-specific visualization logic
+│   │   ├── VSCodeVisualizationEngine.ts  # Extends VisualizationEngine
+│   │   ├── VisualizationModeResolver.ts  # Mode resolution
+│   │   ├── webview/                      # Webview management
+│   │   └── modes/                         # Visualization modes
+│   ├── utils/                    # Utility functions
+│   └── types/                    # TypeScript types
+├── dist/                         # Webpack output (includes bundled plugins)
+├── webpack.config.js             # Webpack configuration
+└── package.json                  # Extension manifest
+```
 
-## 📦 Installation
+### Platform Adapters
 
-### From VSIX (Recommended)
+The extension implements platform abstractions from `@salesforce/metadata-core-sdk`:
+
+- **`VisualizerPlatformContext`** - Implements `IPlatformContext`, providing VS Code file system, logger, and React builds path
+- **`VisualizerFileSystem`** - Implements `IFileSystem`, wrapping VS Code workspace file operations
+- **`VisualizerLogger`** - Implements `ILogger`, using VS Code OutputChannel for logging
+
+### Dependencies
+
+The extension depends on:
+
+- **`@salesforce/metadata-visualizer-core`** - Core visualization engine providing `PluginManager` and `VisualizationEngine`
+- **`@salesforce/metadata-core-sdk`** - Platform abstractions and types (`IPlatformContext`, `IFileSystem`, `ILogger`, `IVisualizationPlugin`, etc.)
+
+## 🚀 Quick Start
+
+### Installation
+
+#### From VSIX (Recommended)
 
 1. **Download** the latest VSIX file from releases
 2. **Install** via command line:
@@ -36,7 +67,7 @@ Transform your Salesforce development workflow with powerful metadata visualizat
    - Type "Extensions: Install from VSIX"
    - Select the downloaded VSIX file
 
-### From VS Code Marketplace
+#### From VS Code Marketplace
 
 _(Coming soon)_
 
@@ -45,18 +76,14 @@ _(Coming soon)_
 3. Search for "Salesforce Metadata Visualizer"
 4. Click **Install**
 
-## 🚀 Usage
-
-### Quick Start
+### First Use
 
 1. **Open a Salesforce project** with metadata files
 2. **Click on any supported metadata file** (files ending with `-meta.xml`)
 3. **The visualization appears automatically** in a side panel
 4. **Interact** with the visualization by clicking, zooming, and exploring elements
 
-### Pro Code Mode (Default)
-
-The default mode shows your **text editor on the left** and **visualization on the right**.
+## 🎯 Usage
 
 **Features:**
 
@@ -78,58 +105,6 @@ To maximize the visualization panel:
 
 This toggles the visualization panel to full-screen mode. Click again to restore the split view.
 
-## ⚙️ Configuration
-
-### Settings
-
-Open Settings (`Cmd+,` / `Ctrl+,`) and search for "Salesforce Metadata Visualizer":
-
-```json
-{
-  // Visualization mode
-  "salesforce-metadata-visualizer.mode": "proCode", // or "easyMode"
-
-  // Enable/disable custom editors (deprecated, use mode instead)
-  "salesforce-metadata-visualizer.enableCustomEditors": false,
-
-  // Enabled plugins (use "*" for all, or specify plugin IDs)
-  "sf.metadata.viz.ctx.enabledPlugins": ["*"]
-}
-```
-
-### Workspace Settings
-
-You can also configure per-workspace:
-
-1. Create `.vscode/settings.json` in your project
-2. Add configuration overrides
-
-## 🎯 Commands
-
-Access via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
-
-| Command                     | Description                                          |
-| --------------------------- | ---------------------------------------------------- |
-| `Visualize`                 | Open visualization for the current or selected file  |
-| `Full Screen Visualization` | Toggle full-screen mode for the active visualization |
-| `List Visualizer Plugins`   | Show all available visualizer plugins                |
-
-## 🔌 Supported Metadata Types
-
-The extension automatically displays visualizations for **all registered Salesforce metadata types**. The framework dynamically discovers and loads visualizer plugins, providing:
-
-- **Automatic File Detection**: Recognizes metadata files by pattern (`*-meta.xml`)
-- **Context-Aware Rendering**: Displays appropriate visualization based on metadata type
-- **Extensible Support**: New metadata types can be added through the plugin system
-
-**Currently Registered Visualizers:**
-
-- Data Models, Business Logic, Page Layouts, Security Configurations, and more
-
-Run the command **"List Visualizer Plugins"** to see all available visualizers.
-
-## 🎨 Visualization Capabilities
-
 ### Interactive Features
 
 **Display Options:**
@@ -146,6 +121,82 @@ Run the command **"List Visualizer Plugins"** to see all available visualizers.
 - **Click + drag** → Pan around large visualizations
 - **Toggle views** → Switch between different diagram types
 - **Reset controls** → Return to original view state
+
+## 📋 Commands
+
+Access via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
+
+| Command                     | Description                                          |
+| --------------------------- | ---------------------------------------------------- |
+| `Visualize`                 | Open visualization for the current or selected file  |
+| `Full Screen Visualization` | Toggle full-screen mode for the active visualization |
+| `List Visualizer Plugins`   | Show all available visualizer plugins                |
+
+## ⚙️ Configuration
+
+### Settings
+
+Open Settings (`Cmd+,` / `Ctrl+,`) and search for "Salesforce Metadata Visualizer":
+
+```json
+{
+  // Enabled plugins (use "*" for all, or specify plugin IDs)
+  "sf.metadata.viz.ctx.enabledPlugins": ["*"]
+}
+```
+
+### Feature Flags
+
+You can enable or disable individual plugins
+
+```json
+{
+  "salesforce.metadataVisualizer.enabledPlugins": {
+    "FlexiPage": true,
+    "DataModel": true
+  }
+}
+```
+
+And control plugin-specific features using the `advanced` settings object:
+
+```json
+{
+  "salesforce.metadataVisualizer.advanced": {
+    // Plugin-specific feature flags
+    "flow.debug": false,
+    "object.showRelationships": true
+  }
+}
+```
+
+**How it works:**
+
+- All plugins are enabled by default
+- Set `"<plugin name>": false` to disable a specific plugin
+- Plugin-specific flags use the format `"<pluginId>.<flagName>"`
+- Changes require a window reload to take effect
+
+### Workspace Settings
+
+You can also configure per-workspace:
+
+1. Create `.vscode/settings.json` in your project
+2. Add configuration overrides
+
+## 🔌 Supported Metadata Types
+
+The extension automatically displays visualizations for **all registered Salesforce metadata types**. The framework dynamically discovers and loads visualizer plugins, providing:
+
+- **Automatic File Detection**: Recognizes metadata files by pattern (`*-meta.xml`)
+- **Context-Aware Rendering**: Displays appropriate visualization based on metadata type
+- **Extensible Support**: New metadata types can be added through the plugin system
+
+**Currently Registered Visualizers:**
+
+- Data Models, Business Logic, Page Layouts, Security Configurations, and more
+
+Run the command **"List Visualizer Plugins"** to see all available visualizers.
 
 ## 🛠️ Development
 
@@ -179,59 +230,12 @@ npm run package
 - **Developer Tools**: `Help` → `Toggle Developer Tools`
 - **Output Channel**: View → Output → "Salesforce Metadata Visualizer"
 
-### Project Structure
-
-```
-visualizer-vscode-ext/
-├── src/
-│   ├── extension.ts              # Extension entry point
-│   ├── activation/               # Initialization logic
-│   │   ├── initializeFramework.ts    # Framework initialization
-│   │   ├── registerCommands.ts      # Command registration
-│   │   └── registerListeners.ts     # Event listener registration
-│   ├── adapters/                 # VS Code platform adapters
-│   │   ├── VisualizerPlatformContext.ts  # Implements IPlatformContext
-│   │   ├── VisualizerFileSystem.ts       # Implements IFileSystem
-│   │   └── VisualizerLogger.ts          # Implements ILogger
-│   ├── visualization/            # VS Code-specific visualization logic
-│   │   ├── VSCodeVisualizationEngine.ts  # Extends VisualizationEngine
-│   │   ├── VisualizationModeResolver.ts  # Mode resolution
-│   │   ├── webview/                      # Webview management
-│   │   └── modes/                         # Visualization modes
-│   ├── utils/                    # Utility functions
-│   └── types/                    # TypeScript types
-├── dist/                         # Webpack output (includes bundled plugins)
-├── webpack.config.js             # Webpack configuration
-└── package.json                  # Extension manifest
-```
-
-### Platform Adapters
-
-The extension implements platform abstractions from `@salesforce/metadata-core-sdk`:
-
-- **`VisualizerPlatformContext`** - Implements `IPlatformContext`
-  - Provides VS Code file system, logger, and React builds path
-- **`VisualizerFileSystem`** - Implements `IFileSystem`
-  - Wraps VS Code workspace file operations
-- **`VisualizerLogger`** - Implements `ILogger`
-  - Uses VS Code OutputChannel for logging
-
-### Dependencies
-
-The extension has direct dependencies on:
-
-- **`@salesforce/metadata-visualizer-core`** (framework) - Core visualization engine
-  - Provides `PluginManager` and `VisualizationEngine`
-- **`@salesforce/metadata-core-sdk`** (direct) - Platform abstractions and types
-  - Used to implement platform adapters (`IPlatformContext`, `IFileSystem`, `ILogger`)
-  - Provides type definitions (`IVisualizationPlugin`, `MetadataPluginInfo`, etc.)
-  - Framework also depends on SDK (transitive), but npm deduplicates automatically
-
 ## 🐛 Troubleshooting
 
 ### Extension Not Activating
 
 **Symptoms:** Extension doesn't load or activate
+
 **Solutions:**
 
 - Check VS Code version (must be 1.86.0+)
@@ -242,6 +246,7 @@ The extension has direct dependencies on:
 ### Visualization Not Showing
 
 **Symptoms:** Preview panel doesn't appear
+
 **Solutions:**
 
 - Verify file pattern: File must end with `-meta.xml`
@@ -252,6 +257,7 @@ The extension has direct dependencies on:
 ### Performance Issues
 
 **Symptoms:** Slow rendering or lag
+
 **Solutions:**
 
 - Close unused preview panels
@@ -262,6 +268,7 @@ The extension has direct dependencies on:
 ### XML Parsing Errors
 
 **Symptoms:** "Failed to parse metadata" error
+
 **Solutions:**
 
 - Validate XML syntax
@@ -272,6 +279,7 @@ The extension has direct dependencies on:
 ### Plugin Not Found
 
 **Symptoms:** "No visualizer found for this metadata type"
+
 **Solutions:**
 
 - Run "List Visualizer Plugins" command
@@ -282,5 +290,3 @@ The extension has direct dependencies on:
 ---
 
 **Made with ❤️ by the AI Software Construction - India Team**
-
-**Happy visualizing! 🎨**

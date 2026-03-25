@@ -16,11 +16,11 @@ body {
 }
 
 body {
-  font-family: var(--vscode-editor-font-family, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif);
-  font-size: var(--vscode-editor-font-size, 14px);
+  font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+  font-size: var(--vscode-editor-font-size, 13px);
   font-weight: var(--vscode-editor-font-weight, 400);
-  line-height: 1.6;
-  color: var(--vscode-editor-foreground, #cccccc);
+  line-height: 1.4;
+  color: var(--vscode-foreground, #cccccc);
   background: var(--vscode-editor-background, #1e1e1e);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -102,47 +102,57 @@ a:hover {
   --mv-minimap-bg: var(--vscode-minimap-background, #f0f0f0);
   
   /* Chrome / Shell */
-  --mv-panel-bg: var(--vscode-editorWidget-background, #f3f3f3);
-  --mv-panel-border: var(--vscode-widget-border, #d4d4d4);
-  --mv-panel-shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.1));
+  --mv-panel-bg: var(--vscode-editorWidget-background, #252526);
+  --mv-panel-border: var(--vscode-editorGroup-border, #454545);
+  --mv-panel-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
 
   /* ===== 2. CORE ENTITIES (Node Contract) ===== */
   /* Base tokens for all entity cards - ensures consistent elevation and behavior */
   
   /* Node Base */
-  --mv-node-bg: var(--vscode-editorWidget-background, #f3f3f3);
-  --mv-node-border: var(--vscode-widget-border, #d4d4d4);
+  --mv-node-bg: var(--vscode-editorWidget-background, #252526);
+  --mv-node-border: var(--vscode-widget-border, #454545);
+  --mv-node-border-focus: var(--vscode-focusBorder, #007fd4);
+
   --mv-node-bg-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --mv-node-bg-selected: var(--vscode-list-activeSelectionBackground, #094771);
-  --mv-node-fg: var(--vscode-editor-foreground, #cccccc);
+  --mv-node-fg: var(--vscode-foreground, #cccccc);
   --mv-node-fg-secondary: var(--vscode-descriptionForeground, #cccccc99);
-  
-  /* Connections */
+  --mv-node-fg-selected: var(--vscode-list-activeSelectionForeground, #ffffff);
+
   --mv-edge-neutral: var(--vscode-charts-lines, #cccccc);
   --mv-edge-active: var(--vscode-textLink-activeForeground, #3794ff);
 
-  /* ===== 3. SEMANTIC VARIANTS (Framework API) ===== */
-  
+  /* ===== 3. SEMANTIC VARIANTS & SYNTAX ===== */
+
   /* 3A. Functional Accents - The "Four Pillars" */
   /* Teams must map their metadata concepts to these four categories */
-  --mv-accent-data: var(--vscode-charts-purple, #b180d7);      /* Persistence: SObjects, Fields, Custom Settings */
-  --mv-accent-logic: var(--vscode-charts-blue, #3794ff);       /* Processing: Apex, Flow, Triggers, Bots */
-  --mv-accent-ui: var(--vscode-charts-yellow, #ffb454);        /* Presentation: Flexipages, LWC, Layouts, Tabs */
-  --mv-accent-system: var(--vscode-charts-orange, #d18616);    /* Configuration: Profiles, Perm Sets, Connected Apps */
+  --mv-accent-data: var(--vscode-charts-purple, #b180d7);
+  --mv-accent-logic: var(--vscode-charts-blue, #3794ff);
+  --mv-accent-ui: var(--vscode-charts-yellow, #ffb454);
+  --mv-accent-system: var(--vscode-charts-orange, #d18616);
+
+  /* Syntax Primitives */
+  --mv-syntax-string: var(--vscode-debugTokenExpression-string, #ce9178);
+  --mv-syntax-number: var(--vscode-debugTokenExpression-number, #b5cea8);
+  --mv-syntax-boolean: var(--vscode-debugTokenExpression-boolean, #569cd6);
+  --mv-syntax-property: var(--vscode-symbolIcon-propertyForeground, #cccccc);
+  --mv-syntax-class: var(--vscode-symbolIcon-classForeground, #ee9d28);
+
   
   /* 3B. State Indicators - Universal Status */
   /* Teams must use these for state indication - custom colors forbidden */
-  --mv-status-positive: var(--vscode-charts-green, #23d18b);   /* Valid, Active, Granted, Success, Start */
-  --mv-status-negative: var(--vscode-charts-red, #f14c4c);     /* Invalid, Error, Blocked, Denied, Stop */
-  --mv-status-warning: var(--vscode-charts-orange, #d18616);   /* Deprecated, Draft, Inactive, Decision */
-  --mv-status-info: var(--vscode-charts-blue, #3794ff);        /* Reference, Annotation, Note */
-  --mv-status-neutral: var(--vscode-disabledForeground, #656565); /* Inactive, Null, Skipped, Unknown */
+  --mv-status-positive: var(--vscode-charts-green, #23d18b);
+  --mv-status-negative: var(--vscode-charts-red, #f14c4c);
+  --mv-status-warning: var(--vscode-charts-orange, #d18616);
+  --mv-status-info: var(--vscode-charts-blue, #3794ff);
+  --mv-status-neutral: var(--vscode-disabledForeground, #656565);
 
   /* ===== 4. INTERNAL COMPONENT TOKENS ===== */
   /* Standardized internal elements for within nodes */
-  --mv-marker-primary: var(--vscode-editor-foreground, #cccccc);
+  --mv-marker-primary: var(--vscode-foreground, #cccccc);
   --mv-marker-muted: var(--vscode-disabledForeground, #656565);
-  --mv-separator: var(--vscode-editorRuler-foreground, #e5e5e5);
+  --mv-separator: var(--vscode-widget-border, #454545);
   --mv-region-zone: var(--vscode-editor-selectionBackground, rgba(38, 79, 120, 0.4));
 
   /* ===== 5. ACCESSIBILITY (High Contrast) ===== */
@@ -159,12 +169,14 @@ a:hover {
   --mv-bg-surface: var(--vscode-panel-background, #1e1e1e);
   --mv-bg-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --mv-bg-input: var(--vscode-input-background, #3c3c3c);
+  --mv-bg-badge: var(--vscode-badge-background, #4d4d4d);
+  --mv-fg-badge: var(--vscode-badge-foreground, #ffffff);
 
   /* Text Colors */
-  --mv-text-primary: var(--vscode-editor-foreground, #cccccc);
-  --mv-text-secondary: var(--vscode-descriptionForeground, #cccccc99);
+  --mv-text-primary: var(--vscode-foreground, #cccccc);
+  --mv-text-secondary: var(--vscode-descriptionForeground, #999999);
   --mv-text-muted: var(--vscode-disabledForeground, #656565);
-  --mv-text-inverse: var(--vscode-editor-background, #1e1e1e);
+  --mv-text-inverse: var(--vscode-list-activeSelectionForeground, #ffffff);
 
   /* Interactive Colors */
   --mv-interactive-primary: var(--vscode-textLink-foreground, #3794ff);
@@ -178,7 +190,7 @@ a:hover {
   --mv-button-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
 
   /* Border Colors */
-  --mv-border-default: var(--vscode-panel-border, #454545);
+  --mv-border-default: var(--vscode-widget-border, #454545);
   --mv-border-primary: var(--vscode-panel-border, #454545);
   --mv-border-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --mv-border-input: var(--vscode-input-border, #454545);
@@ -204,7 +216,7 @@ a:hover {
   --mv-bg-overlay: var(--vscode-widget-background, rgba(37, 37, 38, 0.8));
 
   /* Typography */
-  --mv-font-family: var(--vscode-editor-font-family, 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  --mv-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
   --mv-font-family-mono: var(--vscode-editor-font-family, 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace);
   --mv-font-size-xs: 0.75rem;
   --mv-font-size-sm: 0.875rem;

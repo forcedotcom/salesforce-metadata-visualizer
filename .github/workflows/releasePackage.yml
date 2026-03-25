@@ -20,7 +20,7 @@ on:
         type: choice
         options:
           - core-sdk
-          - framework
+          - viz-core
           - vscode-ext
       dry-run:
         description: 'Dry run (skip publishing)'
@@ -68,8 +68,10 @@ jobs:
             PKG="$PACKAGE"
           fi
           case "$PKG" in
+            core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
+            viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
             vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
-            *) echo "dir=$PKG" >> $GITHUB_OUTPUT ;;
+            *) echo "::error::Unknown package: $PKG"; exit 1 ;;
           esac
 
   # ---------------------------------------------------------------------------

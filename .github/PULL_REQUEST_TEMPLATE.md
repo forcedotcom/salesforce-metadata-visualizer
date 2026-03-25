@@ -1,6 +1,6 @@
 <!--- PR title should follow: <type>(scope): <description> @<GUS WI>@
 Types: feat, fix, chore, refactor, test, docs, ci
-Scopes: core-sdk, framework, vscode-ext
+Scopes: core-sdk, viz-core, vscode-ext
 Example: feat(core-sdk): add metadata validation @W-12345678@
 Refer to: https://www.conventionalcommits.org/en/v1.0.0/#summary --->
 
@@ -15,7 +15,7 @@ Refer to: https://www.conventionalcommits.org/en/v1.0.0/#summary --->
 ### Packages Affected
 
 - [ ] `core-sdk`
-- [ ] `framework`
+- [ ] `viz-core`
 - [ ] `vscode-ext`
 
 ### Functionality Before

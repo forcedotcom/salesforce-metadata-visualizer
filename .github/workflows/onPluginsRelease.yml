@@ -32,33 +32,33 @@ jobs:
       - name: Configure git
         uses: ./.github/actions/gitConfig
 
-      - name: Update framework dependency (major only)
+      - name: Update viz-core dependency (major only)
         if: github.event.client_payload.is_major == true
         run: |
           PLUGINS_VERSION="${{ github.event.client_payload.version }}"
           MAJOR_VERSION=$(echo "$PLUGINS_VERSION" | cut -d'.' -f1)
 
-          # Create branch for framework dependency update
+          # Create branch for viz-core dependency update
           BRANCH_NAME="chore/update-plugins-dep-$PLUGINS_VERSION"
           git checkout -b "$BRANCH_NAME"
 
-          # Update the plugins dependency in framework's package.json
+          # Update the plugins dependency in viz-core's package.json
           cd packages/framework
           npm pkg set "dependencies.@salesforce/metadata-plugins=^${MAJOR_VERSION}.0.0"
           cd ../..
 
           git add .
-          git commit -m "chore(framework): update plugins dependency to ^${MAJOR_VERSION}.0.0"
+          git commit -m "chore(viz-core): update plugins dependency to ^${MAJOR_VERSION}.0.0"
           git push origin "$BRANCH_NAME"
 
           gh pr create \
             --base main \
             --head "$BRANCH_NAME" \
-            --title "chore(framework): update plugins dependency to ^${MAJOR_VERSION}.0.0" \
+            --title "chore(viz-core): update plugins dependency to ^${MAJOR_VERSION}.0.0" \
             --body "Auto-created by Handle Plugins Release workflow.
 
           The plugins repo released a new major version ($PLUGINS_VERSION).
-          This PR updates the framework's \`@salesforce/metadata-plugins\` dependency to \`^${MAJOR_VERSION}.0.0\`." \
+          This PR updates viz-core's \`@salesforce/metadata-plugins\` dependency to \`^${MAJOR_VERSION}.0.0\`." \
             --label "upstream-update"
         env:
           GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}

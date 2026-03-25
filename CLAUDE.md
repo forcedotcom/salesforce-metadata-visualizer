@@ -88,13 +88,13 @@ cd packages/core-sdk && npm test
 
 ### Tag Naming (monorepo per-package tags)
 
-- `core-sdk@1.2.3`, `framework@1.2.3`, `vscode-ext@1.2.3`
+- `core-sdk@1.2.3`, `viz-core@1.2.3`, `vscode-ext@1.2.3`
 - Beta: `core-sdk@1.2.3-beta.1`
 
 ### Build/Publish Order (strict)
 
 ```
-core-sdk -> plugins (external repo) -> framework -> vscode-ext
+core-sdk -> plugins (external repo) -> viz-core -> vscode-ext
 ```
 
 ### Phased Rollout
@@ -124,6 +124,6 @@ core-sdk -> plugins (external repo) -> framework -> vscode-ext
 ### Cross-Repo Coordination (Phase A — active now)
 
 - When `core-sdk` is released, `releasePackage.yml` sends `repository_dispatch` to plugins repo to auto-create a PR updating peerDependency version
-- When plugins is released, `onPluginsRelease.yml` receives dispatch and creates PRs for framework (if major) and vscode-ext (always)
+- When plugins is released, `onPluginsRelease.yml` receives dispatch and creates PRs for viz-core (if major) and vscode-ext (always)
 - Coordination works with `file:` deps — only updates version metadata
 - Uses `IDEE_GH_TOKEN` for `repository_dispatch` (already has `repo` scope)

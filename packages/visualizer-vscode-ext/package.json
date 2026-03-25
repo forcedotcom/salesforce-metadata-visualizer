@@ -1,6 +1,6 @@
 {
-  "name": "salesforce-metadata-visualizer-vscode",
-  "displayName": "Salesforce Metadata Visualizer",
+  "name": "salesforcedx-vscode-metadata-visualizer",
+  "displayName": "Metadata Visualizer",
   "description": "VS Code Extension to visualize Salesforce metadata with interactive diagrams",
   "version": "1.0.1",
   "publisher": "salesforce",
@@ -176,7 +176,7 @@
       ]
     },
     "configuration": {
-      "title": "Salesforce Metadata Visualizer",
+      "title": "Metadata Visualizer",
       "properties": {
         "salesforce.metadataVisualizer.autoLoadVisualization": {
           "type": "boolean",
@@ -189,35 +189,20 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "flexipage": {
+            "FlexiPage": {
               "type": "boolean"
             },
-            "flow": {
-              "type": "boolean"
-            },
-            "object": {
-              "type": "boolean"
-            },
-            "permissionset": {
+            "DataModel": {
               "type": "boolean"
             }
           },
           "default": {
-            "flexipage": true,
-            "flow": true,
-            "object": true,
-            "permissionset": true
+            "FlexiPage": true,
+            "DataModel": true
           },
           "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",
           "scope": "resource",
           "order": 2
-        },
-        "salesforce.metadataVisualizer.advanced": {
-          "type": "object",
-          "default": {},
-          "description": "Advanced configuration flags passed to plugins for plugin developers",
-          "scope": "resource",
-          "order": 3
         }
       }
     }

@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import { Logger, ITelemetry } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
+import { UnsavedChangesTemplate } from './templates/UnsavedChangesTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
 import { HeaderBarTemplate } from './templates/HeaderBarTemplate';
 import { injectWebviewSetup } from './vscodeHostApiBootstrap';
@@ -245,6 +246,17 @@ export class WebviewHost {
   public showLoading(message: string = 'Loading visualization...'): void {
     this.panel.webview.html = applyWebviewLayout(
       LoadingTemplate.generate(message),
+      { showHeader: false },
+      this.currentFileName
+    );
+  }
+
+  /**
+   * Show unsaved changes state. Header is not shown.
+   */
+  public showUnsavedChanges(): void {
+    this.panel.webview.html = applyWebviewLayout(
+      UnsavedChangesTemplate.generate(),
       { showHeader: false },
       this.currentFileName
     );

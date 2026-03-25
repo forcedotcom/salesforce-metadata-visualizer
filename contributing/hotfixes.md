@@ -136,12 +136,12 @@ If `core-sdk` requires a hotfix, downstream packages may also need coordinated r
 
 1. **Hotfix `core-sdk`** following the steps above.
 2. **Plugins repo**: The `core-sdk` release dispatches to the plugins repo. If the plugins repo is affected by the bug, release a hotfix there as well.
-3. **`framework` and `vscode-ext`**: If these packages consume the affected `core-sdk` API, they may need patch releases to pick up the fixed version.
+3. **`viz-core` and `vscode-ext`**: If these packages consume the affected `core-sdk` API, they may need patch releases to pick up the fixed version.
 
 The same build order applies for hotfixes:
 
 ```
-core-sdk -> plugins (external) -> framework -> vscode-ext
+core-sdk -> plugins (external) -> viz-core -> vscode-ext
 ```
 
 Only release downstream packages that are actually affected by the issue. Not every `core-sdk` hotfix requires a full chain release.

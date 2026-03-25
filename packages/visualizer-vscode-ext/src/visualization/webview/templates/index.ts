@@ -20,5 +20,6 @@ export { IconLibrary } from './IconLibrary';
 export { ErrorTemplate } from './ErrorTemplate';
 export { UnsupportedTemplate } from './UnsupportedTemplate';
 export { LoadingTemplate } from './LoadingTemplate';
+export { UnsavedChangesTemplate } from './UnsavedChangesTemplate';
 export { HeaderBarTemplate } from './HeaderBarTemplate';
 export type { HeaderBarConfig } from './HeaderBarTemplate';

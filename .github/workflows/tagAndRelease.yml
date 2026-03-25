@@ -113,8 +113,10 @@ jobs:
         id: pkg
         run: |
           case "${{ inputs.package }}" in
+            core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
+            viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
             vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
-            *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
+            *) echo "::error::Unknown package: ${{ inputs.package }}"; exit 1 ;;
           esac
 
       - name: Extract changelog excerpt

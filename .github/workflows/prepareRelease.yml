@@ -16,7 +16,7 @@ on:
         type: choice
         options:
           - core-sdk
-          - framework
+          - viz-core
           - vscode-ext
       bump-type:
         description: 'Version bump type'
@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.ref_name }}  # TODO: revert to 'main' before merging
+          ref: main
           token: ${{ secrets.IDEE_GH_TOKEN }}
 
       - name: Setup Node.js
@@ -63,8 +63,10 @@ jobs:
         id: pkg
         run: |
           case "${{ inputs.package }}" in
+            core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
+            viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
             vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
-            *) echo "dir=${{ inputs.package }}" >> $GITHUB_OUTPUT ;;
+            *) echo "::error::Unknown package: ${{ inputs.package }}"; exit 1 ;;
           esac
 
       - name: Run prepare-release script

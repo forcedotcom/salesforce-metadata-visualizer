@@ -174,11 +174,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
-    host.showLoading('Loading visualization...');
-
     if (await this.isDocumentDirty(filePath)) {
+      host.showUnsavedChanges();
       return;
     }
+
+    host.showLoading('Loading visualization...');
 
     this.vsCodeLogger.debug(
       'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
@@ -562,7 +563,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
         case 'openSettings':
           // Header bar settings gear (loading, error, or success view)
-          this.vsCodeLogger.debug('Opening Salesforce Metadata Visualizer settings...');
+          this.vsCodeLogger.debug('Opening Metadata Visualizer settings...');
           await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
           await vscode.commands.executeCommand(
             'workbench.action.openSettings',

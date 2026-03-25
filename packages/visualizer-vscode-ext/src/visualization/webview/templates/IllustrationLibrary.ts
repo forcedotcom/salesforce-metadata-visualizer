@@ -12,6 +12,7 @@
 import errorIllustrationSvg from './assets/illustrations/error.svg';
 import cloudIllustrationSvg from './assets/illustrations/cloud.svg';
 import loadingIllustrationSvg from './assets/illustrations/loading-screen.svg';
+import unsavedChangesIllustrationSvg from './assets/illustrations/unsaved-screen.svg';
 
 export class IllustrationLibrary {
   /**
@@ -33,5 +34,12 @@ export class IllustrationLibrary {
    */
   public static getLoadingIllustration(): string {
     return loadingIllustrationSvg;
+  }
+
+  /**
+   * Unsaved changes illustration (used in UnsavedChangesTemplate)
+   */
+  public static getUnsavedChangesIllustration(): string {
+    return unsavedChangesIllustrationSvg;
   }
 }

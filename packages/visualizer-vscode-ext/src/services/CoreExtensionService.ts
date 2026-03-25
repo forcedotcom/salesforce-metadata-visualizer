@@ -6,6 +6,7 @@
  **/
 
 import { extensions, type ExtensionContext } from 'vscode';
+import { ILogger } from '@salesforce/metadata-core-sdk';
 
 type TelemetryProperties = Record<string, string>;
 type TelemetryMeasurements = Record<string, number>;
@@ -46,6 +47,14 @@ export class CoreExtensionService {
 
   private static telemetryService: CoreTelemetryService | undefined;
   private static initialized = false;
+  private static logger: ILogger | undefined;
+
+  /**
+   * Set logger for diagnostic output. Call before loadDependencies().
+   */
+  public static setLogger(logger: ILogger): void {
+    this.logger = logger;
+  }
 
   /**
    * Load and initialize Core Extension dependencies (best-effort).
@@ -64,12 +73,14 @@ export class CoreExtensionService {
       );
     }
 
-    console.log(`[CoreExtensionService] Core Extension found. isActive: ${coreExtension.isActive}`);
+    this.logger?.debug(
+      `[CoreExtensionService] Core Extension found. isActive: ${coreExtension.isActive}`
+    );
 
     if (!coreExtension.isActive) {
-      console.log('[CoreExtensionService] Activating Core Extension...');
+      this.logger?.debug('[CoreExtensionService] Activating Core Extension...');
       await coreExtension.activate();
-      console.log('[CoreExtensionService] Core Extension activated successfully.');
+      this.logger?.debug('[CoreExtensionService] Core Extension activated successfully.');
     }
 
     const coreApi = coreExtension.exports;
@@ -81,13 +92,16 @@ export class CoreExtensionService {
     }
 
     const extensionName = context.extension.packageJSON?.name as string | undefined;
-    console.log('[CoreExtensionService] Initializing telemetry for extension:', extensionName);
+    this.logger?.debug(
+      '[CoreExtensionService] Initializing telemetry for extension:',
+      extensionName
+    );
 
     this.telemetryService = telemetryFactory.getInstance(extensionName);
     await this.telemetryService.initializeService(context);
 
     const isEnabled = this.telemetryService.isTelemetryExtensionConfigurationEnabled();
-    console.log('[CoreExtensionService] Telemetry initialized. Enabled:', isEnabled);
+    this.logger?.debug('[CoreExtensionService] Telemetry initialized. Enabled:', isEnabled);
 
     this.initialized = true;
   }

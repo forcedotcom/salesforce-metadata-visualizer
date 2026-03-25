@@ -16,7 +16,9 @@ export interface IMetadataApi {
   register(visualizer: IVisualizationPlugin): Promise<void>;
   unregister(pluginId: string): void;
 }
+import { ILogger } from '@salesforce/metadata-core-sdk';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
+import { VisualizerLogger } from './adapters/VisualizerLogger';
 import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
 import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
 import { CoreExtensionService } from './services/CoreExtensionService';
@@ -33,24 +35,34 @@ let telemetry: ITelemetry | undefined;
  * Extension activation entry point
  */
 export async function activate(context: vscode.ExtensionContext): Promise<IMetadataApi> {
-  console.log('🚀 Metadata Visualizer extension is now active');
-  console.log(`📅 Activation time: ${new Date().toISOString()}`);
+  // Initialize config store first (needed to read settings)
+  VisualizerConfigStore.initialize(context);
+
+  // Create logger early so all activation code can use it
+  const configStore = new VisualizerConfigStore();
+  const advancedConfig = configStore.get<Record<string, unknown>>('advanced', {});
+  const debugEnabled = (advancedConfig?.enableDebugLogging as boolean) ?? false;
+  const logger: ILogger = new VisualizerLogger(debugEnabled);
+
+  VisualizerConfigStore.setLogger(logger);
+
+  logger.info('🚀 Metadata Visualizer extension is now active');
+  logger.debug(`📅 Activation time: ${new Date().toISOString()}`);
 
   const hrstart = process.hrtime();
-
-  // Initialize config store with extension context
-  VisualizerConfigStore.initialize(context);
 
   // Track loadDependencies time separately (telemetry not available yet)
   const loadDepsStart = Date.now();
 
   // Initialize Core extension dependencies first (needed for telemetry)
+  CoreExtensionService.setLogger(logger);
   await CoreExtensionService.loadDependencies(context);
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
   telemetry = new VSCodeTelemetryProvider({
-    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+    defaultProps: { extensionName: context.extension.packageJSON?.name ?? 'unknown' },
+    logger,
   });
   WebviewHost.setTelemetry(telemetry);
 
@@ -88,7 +100,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     }
 
     // Send settings snapshot (captures user's current configuration)
-    sendSettingsSnapshot(telemetry, visualizationEngine);
+    sendSettingsSnapshot(telemetry, visualizationEngine, logger);
 
     // Register commands (using VSCodeVisualizationEngine)
     registerCommands(context, visualizationEngine, telemetry);
@@ -122,18 +134,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
               }
             );
           } catch (error) {
-            console.error('Failed to autoload visualization on startup:', error);
+            logger.error('Failed to autoload visualization on startup:', error);
           }
         }, 100);
       }
     }
 
-    console.log(`✅ Loaded ${pluginCount} visualizer(s)`);
+    logger.info(`✅ Loaded ${pluginCount} visualizer(s)`);
 
     // Log plugin details
     pluginManager.getAllVisualizerPlugins().forEach((plugin) => {
       const metadata = (plugin as any).metadata;
-      console.log(`  • ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
+      logger.debug(`  Plugin: ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
     });
 
     // Send standard activation event via Core telemetry
@@ -144,15 +156,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
         const metadata = (visualizer as any).metadata;
-        console.log(`✅ External visualizer registered: ${metadata?.name || 'unknown'}`);
+        logger.info(`✅ External visualizer registered: ${metadata?.name || 'unknown'}`);
       },
       unregister: (pluginId: string) => {
         pluginManager.unregisterVisualizer(pluginId);
-        console.log(`✅ External visualizer unregistered: ${pluginId}`);
+        logger.info(`✅ External visualizer unregistered: ${pluginId}`);
       },
     } as IMetadataApi;
   } catch (error) {
-    console.error('❌ Failed to activate extension:', error);
+    logger.error('❌ Failed to activate extension:', error);
     vscode.window.showErrorMessage(`Failed to activate Metadata Visualizer: ${error}`);
     activationSpan.recordError(error);
     telemetry?.sendException('extension.activation_failed', error, {
@@ -180,7 +192,11 @@ export function deactivate() {
  * Send a one-time snapshot of all visualizer settings on activation.
  * Allows product to measure adoption rates of features like auto-open (sync vs decoupled mode).
  */
-function sendSettingsSnapshot(telemetry: ITelemetry, engine: VSCodeVisualizationEngine): void {
+function sendSettingsSnapshot(
+  telemetry: ITelemetry,
+  engine: VSCodeVisualizationEngine,
+  logger: ILogger
+): void {
   try {
     const autoLoadVisualization = engine.getConfig().get<boolean>('autoLoadVisualization', false);
 
@@ -188,6 +204,6 @@ function sendSettingsSnapshot(telemetry: ITelemetry, engine: VSCodeVisualization
       autoLoadVisualization: String(autoLoadVisualization ?? false),
     });
   } catch (error) {
-    console.error('[Telemetry] Failed to send settings snapshot:', error);
+    logger.warn('[Telemetry] Failed to send settings snapshot:', error);
   }
 }

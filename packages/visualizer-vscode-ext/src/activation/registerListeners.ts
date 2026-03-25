@@ -169,7 +169,7 @@ export function registerListeners(
         }
       }
     } catch (error) {
-      console.error('[Telemetry] Failed to send settings.changed event:', error);
+      engine.getLogger().warn('[Telemetry] Failed to send settings.changed event:', error);
     }
   });
 
@@ -226,6 +226,6 @@ function sendContextPreservedEvent(
       newEditorFileExtension: engine.getFileSystem().extname(newEditorFilePath) || 'unknown',
     });
   } catch (error) {
-    console.error('[Telemetry] Failed to send session.contextPreserved event:', error);
+    engine.getLogger().warn('[Telemetry] Failed to send session.contextPreserved event:', error);
   }
 }

@@ -55,8 +55,10 @@ export async function initializeFramework(
     ...enabledPluginsByIds,
   };
 
+  const debugEnabled = (advancedSettings?.enableDebugLogging as boolean) ?? false;
+
   const platformContext = new VisualizerPlatformContext({
-    debug: false,
+    debug: debugEnabled,
     extensionUri: extensionContext.extensionUri,
     telemetry,
     pluginSettings,

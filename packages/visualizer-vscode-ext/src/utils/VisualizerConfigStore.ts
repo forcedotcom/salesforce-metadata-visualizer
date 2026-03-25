@@ -6,6 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
+import { ILogger } from '@salesforce/metadata-core-sdk';
 
 /**
  * VS Code configuration utility
@@ -19,6 +20,14 @@ export class VisualizerConfigStore {
 
   /** Extension ID derived from package.json via extension context (set during initialization) */
   private static extensionId: string = '';
+  private static logger: ILogger | undefined;
+
+  /**
+   * Set logger for diagnostic output. Call during activation.
+   */
+  static setLogger(logger: ILogger): void {
+    VisualizerConfigStore.logger = logger;
+  }
 
   /**
    * Initialize the config store with extension context.
@@ -35,8 +44,8 @@ export class VisualizerConfigStore {
    */
   static get EXTENSION_ID(): string {
     if (!VisualizerConfigStore.extensionId) {
-      console.warn(
-        '[VisualizerConfigStore] Extension ID not initialized. Call initialize() during activation.'
+      VisualizerConfigStore.logger?.warn(
+        'Extension ID not initialized. Call initialize() during activation.'
       );
     }
     return VisualizerConfigStore.extensionId;

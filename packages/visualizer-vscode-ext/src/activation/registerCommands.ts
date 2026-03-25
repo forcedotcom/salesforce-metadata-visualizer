@@ -44,7 +44,7 @@ export function registerCommands(
         const trigger = inferVisualizationTrigger(uriOrPath);
         let uri: vscode.Uri | undefined;
         if (typeof uriOrPath === 'string') {
-          uri = resolvePathToUri(uriOrPath);
+          uri = resolvePathToUri(uriOrPath, engine);
         } else {
           uri = uriOrPath;
         }
@@ -150,17 +150,17 @@ export function registerCommands(
  * Relative paths are resolved against the first workspace folder.
  * Uses the standard URL API for resolution (no custom path logic).
  */
-function resolvePathToUri(filePath: string): vscode.Uri | undefined {
+function resolvePathToUri(
+  filePath: string,
+  engine: VSCodeVisualizationEngine
+): vscode.Uri | undefined {
   if (!filePath) {
     return undefined;
   }
 
   const workspaceFolders = vscode.workspace.workspaceFolders;
   if (!workspaceFolders || workspaceFolders.length === 0) {
-    console.warn(
-      '[registerCommands] No workspace folder found to resolve relative path:',
-      filePath
-    );
+    engine.getLogger().warn('No workspace folder found to resolve relative path:', filePath);
     return undefined;
   }
 

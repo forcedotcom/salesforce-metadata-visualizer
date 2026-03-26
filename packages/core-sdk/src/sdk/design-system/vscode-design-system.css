@@ -152,7 +152,7 @@ a:hover {
   /* Standardized internal elements for within nodes */
   --mv-marker-primary: var(--vscode-foreground, #cccccc);
   --mv-marker-muted: var(--vscode-disabledForeground, #656565);
-  --mv-separator: var(--vscode-widget-border, #454545);
+  --mv-separator: var(--vscode-editorRuler-foreground, #e5e5ee);
   --mv-region-zone: var(--vscode-editor-selectionBackground, rgba(38, 79, 120, 0.4));
 
   /* ===== 5. ACCESSIBILITY (High Contrast) ===== */

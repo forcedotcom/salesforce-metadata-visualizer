@@ -155,12 +155,12 @@ describe('BaseTemplate', () => {
     it('should render action buttons with label, type, and onClick', () => {
       const config: TemplateConfig = {
         ...minimalConfig,
-        actions: [{ label: 'Retry', type: 'primary', onClick: 'retryAction' }],
+        actions: [{ label: 'Retry', type: 'primary', onClick: 'retryVisualization' }],
       };
       const html = BaseTemplate.generate(config);
       expect(html).toContain('class="actions"');
       expect(html).toContain('btn-primary');
-      expect(html).toContain('data-action="retryAction"');
+      expect(html).toContain('data-action="retryVisualization"');
       expect(html).toContain('Retry');
     });
 
@@ -172,7 +172,7 @@ describe('BaseTemplate', () => {
             label: 'Copy',
             icon: '<svg class="copy-icon"/>',
             type: 'secondary',
-            onClick: 'copyAction',
+            onClick: 'copyError',
           },
         ],
       };
@@ -184,7 +184,12 @@ describe('BaseTemplate', () => {
       const config: TemplateConfig = {
         ...minimalConfig,
         actions: [
-          { label: 'Retry', type: 'primary', onClick: 'retry', ariaLabel: 'Retry visualization' },
+          {
+            label: 'Retry',
+            type: 'primary',
+            onClick: 'retryVisualization',
+            ariaLabel: 'Retry visualization',
+          },
         ],
       };
       const html = BaseTemplate.generate(config);
@@ -220,8 +225,13 @@ describe('BaseTemplate', () => {
         heading: { text: 'Heading', icon: '<svg/>', className: 'title custom', color: 'red' },
         content: { type: 'simple', message: 'A message' },
         actions: [
-          { label: 'Primary', type: 'primary', onClick: 'doAction' },
-          { label: 'Secondary', type: 'secondary', onClick: 'other', ariaLabel: 'Other action' },
+          { label: 'Primary', type: 'primary', onClick: 'retryVisualization' },
+          {
+            label: 'Secondary',
+            type: 'secondary',
+            onClick: 'copyError',
+            ariaLabel: 'Other action',
+          },
         ],
         scripts: 'init();',
         containerMaxWidth: '800px',

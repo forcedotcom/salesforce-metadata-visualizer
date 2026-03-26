@@ -136,6 +136,7 @@ export default tseslint.config(
   {
     files: [
       'packages/core-sdk/src/sdk/utils/logger.ts', // Console-based logger implementation
+      'packages/core-sdk/src/sdk/utils/__tests__/logger.test.ts',
       'packages/core-sdk/src/sdk/utils/errors/ErrorBuilder.ts', // Webview fallback
       'packages/core-sdk/src/sdk/utils/errors/ErrorBoundary.tsx', // React error boundary
       'packages/framework/src/core/HtmlVizGenerator.ts', // Injected webview script

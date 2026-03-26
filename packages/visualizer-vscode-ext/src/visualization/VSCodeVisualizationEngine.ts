@@ -85,6 +85,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Get the VS Code logger instance
+   */
+  getLogger(): ILogger {
+    return this.vsCodeLogger;
+  }
+
+  /**
    * Get configuration store utility
    */
   getConfig(): VisualizerConfigStore {
@@ -134,11 +141,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
 
     if (pluginsReactBuildUri) {
-      console.log(
-        `[VSCodeVisualizationEngine] Adding React builds to localResourceRoots: ${pluginsReactBuildUri.fsPath}`
+      this.vsCodeLogger.debug(
+        `Adding React builds to localResourceRoots: ${pluginsReactBuildUri.fsPath}`
       );
     } else {
-      console.log(`[VSCodeVisualizationEngine] Could not find React builds directory`);
+      this.vsCodeLogger.debug('Could not find React builds directory');
     }
 
     // Track whether a new panel is being created (for session tracking)
@@ -479,8 +486,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       );
       const pathExists = await this.fileSystem.exists(pluginsPath);
       if (pathExists) {
-        console.log(
-          `[VSCodeVisualizationEngine] Found React builds in extension/${PLUGINS_DIST_DIR}/${PLUGINS_DIR}/: ${pluginsPath}`
+        this.vsCodeLogger.debug(
+          `Found React builds in extension/${PLUGINS_DIST_DIR}/${PLUGINS_DIR}/: ${pluginsPath}`
         );
         return vscode.Uri.file(pluginsPath);
       }
@@ -658,7 +665,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         autoLoadVisualization: String(autoLoad ?? false),
       });
     } catch (error) {
-      console.error('[Telemetry] Failed to send session.started event:', error);
+      this.vsCodeLogger.warn('[Telemetry] Failed to send session.started event:', error);
     }
   }
 
@@ -679,7 +686,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         }
       );
     } catch (error) {
-      console.error('[Telemetry] Failed to send session.ended event:', error);
+      this.vsCodeLogger.warn('[Telemetry] Failed to send session.ended event:', error);
     }
     this.session = undefined;
     this.panelMoveTracked = false;
@@ -710,11 +717,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             previousColumn = newColumn;
           }
         } catch (error) {
-          console.error('[Telemetry] Failed to send panel.moved event:', error);
+          this.vsCodeLogger.warn('[Telemetry] Failed to send panel.moved event:', error);
         }
       });
     } catch (error) {
-      console.error('[Telemetry] Failed to setup panel layout tracking:', error);
+      this.vsCodeLogger.warn('[Telemetry] Failed to setup panel layout tracking:', error);
     }
   }
 
@@ -746,7 +753,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
       this.session.filesVisualized.add(filePath);
     } catch (error) {
-      console.error('[Telemetry] Failed to track file visualized:', error);
+      this.vsCodeLogger.warn('[Telemetry] Failed to track file visualized:', error);
     }
   }
 

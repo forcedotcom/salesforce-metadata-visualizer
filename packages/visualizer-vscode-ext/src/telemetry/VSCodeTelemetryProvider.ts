@@ -6,6 +6,7 @@
  **/
 
 import {
+  ILogger,
   ITelemetry,
   ITelemetrySpan,
   TelemetrySpan,
@@ -13,6 +14,11 @@ import {
   TelemetryProperties,
 } from '@salesforce/metadata-core-sdk';
 import { CoreExtensionService } from '../services/CoreExtensionService';
+
+interface VSCodeTelemetryProviderOptions {
+  defaultProps?: TelemetryProperties;
+  logger?: ILogger;
+}
 
 function coerceErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -37,9 +43,11 @@ function sanitizeMessage(message: string): string {
  */
 export class VSCodeTelemetryProvider implements ITelemetry {
   private readonly defaultProps: TelemetryProperties;
+  private readonly logger: ILogger | undefined;
 
-  constructor(defaultProps: TelemetryProperties = {}) {
-    this.defaultProps = defaultProps;
+  constructor(options: VSCodeTelemetryProviderOptions = {}) {
+    this.defaultProps = options.defaultProps ?? {};
+    this.logger = options.logger;
   }
 
   public sendEvent(
@@ -51,13 +59,11 @@ export class VSCodeTelemetryProvider implements ITelemetry {
       const telemetryService = CoreExtensionService.getTelemetryService();
       const mergedProps = { ...this.defaultProps, ...properties };
 
-      // Debug logging - check Developer Tools Console (Cmd+Shift+I)
-      console.log('[Telemetry] sendEvent:', eventName, mergedProps, measurements);
+      this.logger?.debug('[Telemetry] sendEvent:', eventName, mergedProps, measurements);
 
       telemetryService.sendCommandEvent(eventName, undefined, mergedProps, measurements);
     } catch (error) {
-      // Debug: log errors
-      console.error('[Telemetry] sendEvent error:', error);
+      this.logger?.warn('[Telemetry] sendEvent error:', error);
       // Telemetry must never break functionality.
     }
   }
@@ -111,17 +117,20 @@ export class VSCodeTelemetryProvider implements ITelemetry {
   }
 
   public createChild(defaultProperties: TelemetryProperties): ITelemetry {
-    return new VSCodeTelemetryProvider({ ...this.defaultProps, ...defaultProperties });
+    return new VSCodeTelemetryProvider({
+      defaultProps: { ...this.defaultProps, ...defaultProperties },
+      logger: this.logger,
+    });
   }
 
   public isTelemetryEnabled(): boolean {
     try {
       const telemetryService = CoreExtensionService.getTelemetryService();
       const enabled = telemetryService.isTelemetryExtensionConfigurationEnabled();
-      console.log('[Telemetry] isTelemetryEnabled:', enabled);
+      this.logger?.debug('[Telemetry] isTelemetryEnabled:', enabled);
       return enabled;
     } catch (error) {
-      console.error('[Telemetry] isTelemetryEnabled error:', error);
+      this.logger?.warn('[Telemetry] isTelemetryEnabled error:', error);
       return false;
     }
   }

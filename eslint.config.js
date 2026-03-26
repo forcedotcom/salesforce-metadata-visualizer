@@ -88,7 +88,7 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/require-await': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
-      'no-console': 'off',
+      'no-console': 'warn',
       'no-debugger': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
@@ -128,6 +128,22 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
       'prettier/prettier': 'off',
+      'no-console': 'off',
+    },
+  },
+
+  // Allow console.* in files where it is intentional
+  {
+    files: [
+      'packages/core-sdk/src/sdk/utils/logger.ts', // Console-based logger implementation
+      'packages/core-sdk/src/sdk/utils/errors/ErrorBuilder.ts', // Webview fallback
+      'packages/core-sdk/src/sdk/utils/errors/ErrorBoundary.tsx', // React error boundary
+      'packages/framework/src/core/HtmlVizGenerator.ts', // Injected webview script
+      'packages/framework/src/core/ErrorManager.ts', // Last-resort fallback logging
+      'packages/visualizer-vscode-ext/src/visualization/webview/templates/HeaderBarTemplate.ts', // Webview context
+    ],
+    rules: {
+      'no-console': 'off',
     },
   }
 );

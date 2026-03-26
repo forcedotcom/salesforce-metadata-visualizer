@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
+import { ILogger } from '@salesforce/metadata-core-sdk';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 
@@ -16,10 +17,12 @@ import { VSCodeVisualizationEngine } from './VSCodeVisualizationEngine';
 export class VisualizationModeResolver implements vscode.CustomTextEditorProvider {
   private engine: VSCodeVisualizationEngine;
   private extensionUri: vscode.Uri;
+  private logger: ILogger;
 
   constructor(engine: VSCodeVisualizationEngine, extensionUri: vscode.Uri) {
     this.engine = engine;
     this.extensionUri = extensionUri;
+    this.logger = engine.getLogger().createChild('VisualizationModeResolver');
   }
 
   async resolveCustomTextEditor(
@@ -45,8 +48,8 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
         webviewPanel // Pass existing panel to reuse it
       );
     } catch (error) {
-      const errorMsg = `[VisualizationModeResolver] Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`;
-      console.error(errorMsg);
+      const errorMsg = `Failed to render Easy Mode, falling back to Pro Code: ${error instanceof Error ? error.message : String(error)}`;
+      this.logger.error(errorMsg);
       // Fallback to Pro Code mode
       await this.openAsTextEditorWithVisualization(document, webviewPanel);
     }
@@ -77,7 +80,7 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
     } catch (error) {
       webviewPanel.dispose();
       const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error('[VisualizationModeResolver] Failed to open as text editor:', errorMsg);
+      this.logger.error('Failed to open as text editor:', errorMsg);
       vscode.window.showErrorMessage(`Failed to open file in text editor: ${errorMsg}`);
     }
   }
@@ -103,7 +106,7 @@ export class VisualizationModeResolver implements vscode.CustomTextEditorProvide
     } catch (error) {
       webviewPanel.dispose();
       const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error('[VisualizationModeResolver] Failed to open with visualization:', errorMsg);
+      this.logger.error('Failed to open with visualization:', errorMsg);
       vscode.window.showErrorMessage(`Failed to open file with visualization: ${errorMsg}`);
     }
   }

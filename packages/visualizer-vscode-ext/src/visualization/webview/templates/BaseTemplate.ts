@@ -161,7 +161,7 @@ export class BaseTemplate {
     const buttons = actions
       .map((action) => {
         if (!BaseTemplate.ALLOWED_ACTIONS.includes(action.onClick)) {
-          console.warn(`[BaseTemplate] Unknown action "${action.onClick}" not in allowlist`);
+          return;
         }
         const icon = action.icon || '';
         const ariaLabel = action.ariaLabel || action.label;

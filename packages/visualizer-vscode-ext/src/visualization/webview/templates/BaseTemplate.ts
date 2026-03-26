@@ -54,6 +54,15 @@ export interface TemplateConfig {
  */
 export class BaseTemplate {
   /**
+   * Allowed action names that can be invoked via data-action attributes.
+   * This allowlist prevents accidental invocation of built-in window functions.
+   */
+  private static readonly ALLOWED_ACTIONS: ReadonlyArray<string> = [
+    'copyError',
+    'retryVisualization',
+  ];
+
+  /**
    * Generate complete HTML template from configuration
    */
   public static generate(config: TemplateConfig): string {
@@ -151,6 +160,9 @@ export class BaseTemplate {
   private static renderActions(actions: TemplateAction[]): string {
     const buttons = actions
       .map((action) => {
+        if (!BaseTemplate.ALLOWED_ACTIONS.includes(action.onClick)) {
+          console.warn(`[BaseTemplate] Unknown action "${action.onClick}" not in allowlist`);
+        }
         const icon = action.icon || '';
         const ariaLabel = action.ariaLabel || action.label;
         return `
@@ -173,14 +185,20 @@ export class BaseTemplate {
    * Generate script to attach event listeners to action buttons
    */
   private static getActionScript(): string {
+    const allowedJson = JSON.stringify(BaseTemplate.ALLOWED_ACTIONS);
     return `
       (function() {
+        var allowedActions = ${allowedJson};
         document.addEventListener('DOMContentLoaded', function() {
-          const buttons = document.querySelectorAll('[data-action]');
+          var buttons = document.querySelectorAll('[data-action]');
           buttons.forEach(function(button) {
             button.addEventListener('click', function() {
-              const actionName = this.getAttribute('data-action');
-              if (actionName && typeof window[actionName] === 'function') {
+              var actionName = this.getAttribute('data-action');
+              if (!actionName || allowedActions.indexOf(actionName) === -1) {
+                console.warn('[BaseTemplate] Action not allowed:', actionName);
+                return;
+              }
+              if (typeof window[actionName] === 'function') {
                 window[actionName]();
               } else {
                 console.warn('[BaseTemplate] Action function not found:', actionName);

@@ -513,4 +513,103 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('./assets/index.js#hash');
     });
   });
+
+  describe('safeJsonStringify - XSS prevention', () => {
+    beforeEach(() => {
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: '<!DOCTYPE html><html><head></head><body></body></html>',
+      });
+    });
+
+    it('should escape </script> to <\\/script> in injected data', async () => {
+      const dataWithScriptTag = {
+        name: 'TestObject',
+        maliciousField: '</script><script>alert("xss")</script>',
+      };
+      const config = { ...mockConfig, data: dataWithScriptTag };
+
+      const result = await generator.generate(config);
+
+      // Should not contain unescaped </script>
+      expect(result).not.toContain('</script><script>alert');
+      // Should contain escaped version
+      expect(result).toContain('<\\/script>');
+    });
+
+    it('should escape <!-- to <\\!-- in injected data', async () => {
+      const dataWithComment = {
+        name: 'TestObject',
+        maliciousField: '<!-- comment injection -->',
+      };
+      const config = { ...mockConfig, data: dataWithComment };
+
+      const result = await generator.generate(config);
+
+      // Should not contain unescaped <!--
+      expect(result).not.toMatch(/window\.__PLUGIN_DATA__[^<]*<!--/);
+      // Should contain escaped version
+      expect(result).toContain('<\\!--');
+    });
+
+    it('should escape both </script> and <!-- simultaneously', async () => {
+      const dataWithBoth = {
+        name: 'TestObject',
+        field1: '</script><script>alert("xss")</script>',
+        field2: '<!-- comment -->',
+      };
+      const config = { ...mockConfig, data: dataWithBoth };
+
+      const result = await generator.generate(config);
+
+      // Both should be escaped
+      expect(result).toContain('<\\/script>');
+      expect(result).toContain('<\\!--');
+      // Neither should be unescaped in the data injection
+      expect(result).not.toContain('</script><script>alert');
+      expect(result).not.toMatch(/window\.__PLUGIN_DATA__[^<]*<!--/);
+    });
+
+    it('should not modify normal data without XSS payloads', async () => {
+      const normalData = {
+        name: 'TestObject',
+        fields: ['Field1', 'Field2'],
+        description: 'This is a normal description without special tags',
+      };
+      const config = { ...mockConfig, data: normalData };
+
+      const result = await generator.generate(config);
+
+      // Normal data should be present and readable
+      expect(result).toContain('TestObject');
+      expect(result).toContain('Field1');
+      expect(result).toContain('Field2');
+      expect(result).toContain('This is a normal description');
+      // Should not have unnecessary escaping
+      expect(result).toMatch(/window\.__PLUGIN_DATA__\s*=\s*\{/);
+    });
+
+    it('should handle case-insensitive </script> variations', async () => {
+      const dataWithVariations = {
+        name: 'Test',
+        payload1: '</SCRIPT>',
+        payload2: '</Script>',
+        payload3: '</sCrIpT>',
+      };
+      const config = { ...mockConfig, data: dataWithVariations };
+
+      const result = await generator.generate(config);
+
+      // All variations should be escaped (regex converts to lowercase)
+      const dataSection = result.match(/window\.__PLUGIN_DATA__\s*=\s*(\{[^}]+\})/)?.[1] || '';
+
+      // Should not contain any unescaped variations
+      expect(dataSection).not.toContain('</SCRIPT>');
+      expect(dataSection).not.toContain('</Script>');
+      expect(dataSection).not.toContain('</sCrIpT>');
+
+      // Should contain escaped versions (all normalized to lowercase by regex)
+      expect(result).toContain('<\\/script>');
+    });
+  });
 });

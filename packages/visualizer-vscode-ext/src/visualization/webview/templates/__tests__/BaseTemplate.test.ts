@@ -160,7 +160,7 @@ describe('BaseTemplate', () => {
       const html = BaseTemplate.generate(config);
       expect(html).toContain('class="actions"');
       expect(html).toContain('btn-primary');
-      expect(html).toContain('onclick="retryAction()"');
+      expect(html).toContain('data-action="retryAction"');
       expect(html).toContain('Retry');
     });
 

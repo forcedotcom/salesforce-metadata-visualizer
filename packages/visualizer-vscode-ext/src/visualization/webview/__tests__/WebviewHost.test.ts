@@ -5,27 +5,40 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { WebviewHost } from '../WebviewHost';
+import * as vscode from 'vscode';
+
+// Mock @salesforce/metadata-core-sdk
 jest.mock('@salesforce/metadata-core-sdk', () => ({
   Logger: jest.fn().mockImplementation(() => ({
     info: jest.fn(),
-    warn: jest.fn(),
     error: jest.fn(),
+    warn: jest.fn(),
     debug: jest.fn(),
   })),
 }));
 
-import * as vscode from 'vscode';
-import { WebviewHost } from '../WebviewHost';
-
+// Mock template modules
 jest.mock('../templates/LoadingTemplate', () => ({
-  LoadingTemplate: { generate: jest.fn(() => '<loading>') },
+  LoadingTemplate: {
+    generate: jest.fn((message: string) => `<div>Loading: ${message}</div>`),
+  },
 }));
+
 jest.mock('../templates/UnsupportedTemplate', () => ({
-  UnsupportedTemplate: { generate: jest.fn(() => '<unsupported>') },
+  UnsupportedTemplate: {
+    generate: jest.fn((fileName?: string) => `<div>Unsupported: ${fileName}</div>`),
+  },
 }));
+
 jest.mock('../templates/HeaderBarTemplate', () => ({
-  HeaderBarTemplate: { wrapContent: jest.fn((html: string) => html) },
+  HeaderBarTemplate: {
+    wrapContent: jest.fn(
+      (html: string, options: any) => `<header>${options.fileName}</header>${html}`
+    ),
+  },
 }));
+
 jest.mock('../vscodeHostApiBootstrap', () => ({
   injectWebviewSetup: jest.fn((html: string) => html),
 }));
@@ -112,7 +125,7 @@ describe('WebviewHost', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       host.showLoading('Please wait...');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
-      expect(panel.webview.html).toContain('<loading>');
+      expect(panel.webview.html).toContain('Loading: Please wait...');
     });
   });
 
@@ -121,7 +134,7 @@ describe('WebviewHost', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       host.showUnsupported('bad.txt');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
-      expect(panel.webview.html).toContain('<unsupported>');
+      expect(panel.webview.html).toContain('Unsupported: bad.txt');
     });
   });
 

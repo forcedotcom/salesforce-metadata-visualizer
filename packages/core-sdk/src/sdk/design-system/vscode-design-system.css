@@ -190,8 +190,8 @@ a:hover {
   --mv-button-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
 
   /* Border Colors */
-  --mv-border-default: var(--vscode-widget-border, #454545);
-  --mv-border-primary: var(--vscode-panel-border, #454545);
+  --mv-border-default: var(--vscode-panel-border, #454545); 
+  --mv-border-primary: var(--vscode-editorGroup-border, #454545);
   --mv-border-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --mv-border-input: var(--vscode-input-border, #454545);
   --mv-border-focus: var(--vscode-focusBorder, #007fd4);

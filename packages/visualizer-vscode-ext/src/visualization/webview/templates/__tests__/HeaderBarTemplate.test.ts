@@ -40,13 +40,13 @@ describe('HeaderBarTemplate', () => {
     it('should inject settings button script before </body>', () => {
       const result = HeaderBarTemplate.wrapContent(sampleHtml, { fileName: 'test.xml' });
       expect(result).toContain('<script>');
-      expect(result).toContain('openVizSettings');
+      expect(result).toContain('openSettings');
     });
 
     it('should include settings gear button', () => {
       const result = HeaderBarTemplate.wrapContent(sampleHtml, { fileName: 'test.xml' });
       expect(result).toContain('viz-settings-btn');
-      expect(result).toContain('Open Metadata Visualizer Settings');
+      expect(result).toContain('Open Salesforce Metadata Visualizer Settings');
     });
 
     it('should escape HTML in fileName', () => {
@@ -62,7 +62,7 @@ describe('HeaderBarTemplate', () => {
       const result = HeaderBarTemplate.wrapContent(simpleHtml, { fileName: 'test.xml' });
       // Styles should be prepended, script appended
       expect(result).toContain('<style>');
-      expect(result).toContain('openVizSettings');
+      expect(result).toContain('openSettings');
       expect(result).toContain('Simple content');
     });
   });
@@ -81,10 +81,10 @@ describe('HeaderBarTemplate', () => {
       expect(fragment.styles).toContain('.viz-header');
     });
 
-    it('should return script containing openVizSettings', () => {
+    it('should return script containing openSettings', () => {
       const fragment = HeaderBarTemplate.getHeaderBarFragment({ fileName: 'test.xml' });
       expect(fragment.script).toContain('<script>');
-      expect(fragment.script).toContain('openVizSettings');
+      expect(fragment.script).toContain('openSettings');
     });
 
     it('should include fileName in the headerHtml', () => {

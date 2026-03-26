@@ -54,6 +54,15 @@ export interface TemplateConfig {
  */
 export class BaseTemplate {
   /**
+   * Allowed action names that can be invoked via data-action attributes.
+   * This allowlist prevents accidental invocation of built-in window functions.
+   */
+  private static readonly ALLOWED_ACTIONS: ReadonlyArray<string> = [
+    'copyError',
+    'retryVisualization',
+  ];
+
+  /**
    * Generate complete HTML template from configuration
    */
   public static generate(config: TemplateConfig): string {
@@ -65,7 +74,8 @@ export class BaseTemplate {
           ${config.actions ? this.renderActions(config.actions) : ''}
         </div>`;
 
-    const scriptsBeforeBody = config.scripts ? `<script>${config.scripts}</script>` : '';
+    const customScripts = config.scripts ? `<script>${config.scripts}</script>` : '';
+    const actionScript = config.actions ? `<script>${this.getActionScript()}</script>` : '';
 
     return `
       <!DOCTYPE html>
@@ -82,7 +92,8 @@ export class BaseTemplate {
       <body>
         ${bodyContent}
 
-        ${scriptsBeforeBody}
+        ${customScripts}
+        ${actionScript}
       </body>
       </html>
     `;
@@ -149,10 +160,13 @@ export class BaseTemplate {
   private static renderActions(actions: TemplateAction[]): string {
     const buttons = actions
       .map((action) => {
+        if (!BaseTemplate.ALLOWED_ACTIONS.includes(action.onClick)) {
+          console.warn(`[BaseTemplate] Unknown action "${action.onClick}" not in allowlist`);
+        }
         const icon = action.icon || '';
         const ariaLabel = action.ariaLabel || action.label;
         return `
-          <button class="btn btn-${action.type}" onclick="${action.onClick}()" aria-label="${HtmlUtils.escapeHtml(ariaLabel)}">
+          <button class="btn btn-${action.type}" data-action="${HtmlUtils.escapeHtml(action.onClick)}" aria-label="${HtmlUtils.escapeHtml(ariaLabel)}">
             ${icon}
             ${HtmlUtils.escapeHtml(action.label)}
           </button>
@@ -164,6 +178,35 @@ export class BaseTemplate {
       <div class="actions">
         ${buttons}
       </div>
+    `;
+  }
+
+  /**
+   * Generate script to attach event listeners to action buttons
+   */
+  private static getActionScript(): string {
+    const allowedJson = JSON.stringify(BaseTemplate.ALLOWED_ACTIONS);
+    return `
+      (function() {
+        var allowedActions = ${allowedJson};
+        document.addEventListener('DOMContentLoaded', function() {
+          var buttons = document.querySelectorAll('[data-action]');
+          buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+              var actionName = this.getAttribute('data-action');
+              if (!actionName || allowedActions.indexOf(actionName) === -1) {
+                console.warn('[BaseTemplate] Action not allowed:', actionName);
+                return;
+              }
+              if (typeof window[actionName] === 'function') {
+                window[actionName]();
+              } else {
+                console.warn('[BaseTemplate] Action function not found:', actionName);
+              }
+            });
+          });
+        });
+      })();
     `;
   }
 }

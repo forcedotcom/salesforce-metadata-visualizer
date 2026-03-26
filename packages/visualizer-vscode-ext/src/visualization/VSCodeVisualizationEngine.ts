@@ -288,7 +288,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
 
-    host.showContent(processedHtml);
+    // Pass plugin-declared trusted sources to webview for CSP directive generation
+    // Used by plugins that need external CDN resources (e.g., flow/object plugins load Mermaid from cdn.jsdelivr.net)
+    // WebviewHost validates and adds these to the Content-Security-Policy header
+    const trustedSources = plugin.getMetadataPluginInfo().trustedSources;
+
+    host.showContent(processedHtml, trustedSources);
 
     this.activeVizPaths = [filePath];
 
@@ -551,24 +556,34 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   private setupPostMessageHandlers(host: WebviewHost, filePath: string): void {
     host.onDidReceiveMessage(async (message) => {
+      // Validate message structure
+      if (!message || typeof message.type !== 'string') {
+        this.vsCodeLogger.warn(`Rejected invalid message: ${message?.type}`);
+        return;
+      }
+
       switch (message.type) {
         case WebviewMessageType.PLUGIN_ERROR:
           // Error from plugin webview (postMessage from iframe)
-          this.handleIframeError(message.payload, filePath);
+          if (message.payload && typeof message.payload === 'object') {
+            this.handleIframeError(message.payload, filePath);
+          }
           break;
 
-        case 'RETRY_VISUALIZATION':
+        case WebviewMessageType.RETRY_VISUALIZATION:
           // Retry visualization
           await this.retryVisualization(host, filePath);
           break;
 
-        case 'COPY_STACK_TRACE':
+        case WebviewMessageType.COPY_STACK_TRACE:
           // Copy stack trace to clipboard
-          await vscode.env.clipboard.writeText(message.payload);
-          vscode.window.showInformationMessage('Stack trace copied to clipboard');
+          if (typeof message.payload === 'string') {
+            await vscode.env.clipboard.writeText(message.payload);
+            vscode.window.showInformationMessage('Stack trace copied to clipboard');
+          }
           break;
 
-        case 'openSettings':
+        case WebviewMessageType.OPEN_SETTINGS:
           // Header bar settings gear (loading, error, or success view)
           this.vsCodeLogger.debug('Opening Metadata Visualizer settings...');
           await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
@@ -576,6 +591,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             'workbench.action.openSettings',
             VisualizerConfigStore.getSettingsFilterQuery()
           );
+          break;
+
+        default:
+          this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
       }
     });

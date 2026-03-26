@@ -41,7 +41,7 @@ export { ErrorBoundary } from './sdk/utils/errors/ErrorBoundary.js';
 export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
-export { WebviewMessageType } from './sdk/webviewMessageTypes.js';
+export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
 export type { WebviewMessageTypeValue } from './sdk/webviewMessageTypes.js';
 
 // Version Types

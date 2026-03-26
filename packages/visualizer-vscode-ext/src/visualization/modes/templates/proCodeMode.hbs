@@ -102,7 +102,7 @@
           {{#each headerActions}}
             <button
               class="action-btn {{#if variant}}action-btn-{{variant}}{{else}}action-btn-secondary{{/if}}"
-              onclick="handleAction_{{id}}()"
+              data-action-id="{{id}}"
               title="{{#if tooltip}}{{tooltip}}{{else}}{{label}}{{/if}}">
               {{#if icon}}{{icon}} {{/if}}{{label}}
             </button>
@@ -122,7 +122,7 @@
         {{#each footerActions}}
           <button
             class="action-btn {{#if variant}}action-btn-{{variant}}{{else}}action-btn-secondary{{/if}}"
-            onclick="handleAction_{{id}}()"
+            data-action-id="{{id}}"
             title="{{#if tooltip}}{{tooltip}}{{else}}{{label}}{{/if}}">
             {{#if icon}}{{icon}} {{/if}}{{label}}
           </button>
@@ -139,22 +139,19 @@
       }
     </script>
     <script>
-      {{#each headerActions}}
-      function handleAction_{{id}}() {
-        vscode.postMessage({ 
-          command: 'visualizerAction', 
-          payload: { actionId: '{{id}}' } 
+      // Attach event listeners to action buttons
+      document.addEventListener('DOMContentLoaded', function() {
+        const actionButtons = document.querySelectorAll('[data-action-id]');
+        actionButtons.forEach(function(button) {
+          button.addEventListener('click', function() {
+            const actionId = this.getAttribute('data-action-id');
+            vscode.postMessage({
+              command: 'visualizerAction',
+              payload: { actionId: actionId }
+            });
+          });
         });
-      }
-      {{/each}}
-      {{#each footerActions}}
-      function handleAction_{{id}}() {
-        vscode.postMessage({ 
-          command: 'visualizerAction', 
-          payload: { actionId: '{{id}}' } 
-        });
-      }
-      {{/each}}
+      });
     </script>
     <script>
       {{{customScripts}}}

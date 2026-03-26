@@ -29,9 +29,7 @@ describe('VisualizerLogger', () => {
   describe('constructor', () => {
     it('should create an output channel with the correct name', () => {
       new VisualizerLogger();
-      expect(vscode.window.createOutputChannel).toHaveBeenCalledWith(
-        'Salesforce Metadata Visualizer'
-      );
+      expect(vscode.window.createOutputChannel).toHaveBeenCalledWith('Metadata Visualizer');
     });
 
     it('should default to Info level', () => {

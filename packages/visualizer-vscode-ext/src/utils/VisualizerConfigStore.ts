@@ -72,5 +72,6 @@ export class VisualizerConfigStore {
   /** @internal Reset static state for test isolation. */
   static resetForTesting(): void {
     VisualizerConfigStore.extensionId = '';
+    VisualizerConfigStore.logger = undefined;
   }
 }

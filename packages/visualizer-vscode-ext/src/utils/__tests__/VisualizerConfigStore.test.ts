@@ -27,15 +27,19 @@ describe('VisualizerConfigStore', () => {
 
   describe('EXTENSION_ID getter', () => {
     it('should return empty string and warn when not initialized', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const mockLogger = { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() };
+      VisualizerConfigStore.setLogger(mockLogger as any);
+
       const id = VisualizerConfigStore.EXTENSION_ID;
       expect(id).toBe('');
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Extension ID not initialized'));
-      warnSpy.mockRestore();
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Extension ID not initialized')
+      );
     });
 
     it('should return extension ID without warning when initialized', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const mockLogger = { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() };
+      VisualizerConfigStore.setLogger(mockLogger as any);
       const mockContext = {
         extension: { id: 'test.extension' },
       } as unknown as vscode.ExtensionContext;
@@ -43,8 +47,7 @@ describe('VisualizerConfigStore', () => {
       VisualizerConfigStore.initialize(mockContext);
       const id = VisualizerConfigStore.EXTENSION_ID;
       expect(id).toBe('test.extension');
-      expect(warnSpy).not.toHaveBeenCalled();
-      warnSpy.mockRestore();
+      expect(mockLogger.warn).not.toHaveBeenCalled();
     });
   });
 
@@ -90,9 +93,7 @@ describe('VisualizerConfigStore', () => {
     });
 
     it('should return filter query with empty ID when not initialized', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
       expect(VisualizerConfigStore.getSettingsFilterQuery()).toBe('@ext:');
-      warnSpy.mockRestore();
     });
   });
 });

@@ -46,7 +46,7 @@ describe('HeaderBarTemplate', () => {
     it('should include settings gear button', () => {
       const result = HeaderBarTemplate.wrapContent(sampleHtml, { fileName: 'test.xml' });
       expect(result).toContain('viz-settings-btn');
-      expect(result).toContain('Open Salesforce Metadata Visualizer Settings');
+      expect(result).toContain('Open Metadata Visualizer Settings');
     });
 
     it('should escape HTML in fileName', () => {

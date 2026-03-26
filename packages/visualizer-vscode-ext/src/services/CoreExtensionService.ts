@@ -123,5 +123,6 @@ export class CoreExtensionService {
   static resetForTesting(): void {
     CoreExtensionService.initialized = false;
     CoreExtensionService.telemetryService = undefined;
+    CoreExtensionService.logger = undefined;
   }
 }

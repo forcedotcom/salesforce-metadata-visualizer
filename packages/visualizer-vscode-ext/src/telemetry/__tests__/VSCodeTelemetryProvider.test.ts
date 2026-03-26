@@ -29,26 +29,15 @@ const mockTelemetryService = {
   isTelemetryExtensionConfigurationEnabled: jest.fn(),
 };
 
-function silenceConsole() {
-  jest.spyOn(console, 'log').mockImplementation(() => {});
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
   (CoreExtensionService.getTelemetryService as jest.Mock).mockReturnValue(mockTelemetryService);
 });
 
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
 describe('VSCodeTelemetryProvider', () => {
   describe('sendEvent', () => {
-    beforeEach(() => silenceConsole());
-
     it('merges default and call-site properties', () => {
-      const provider = new VSCodeTelemetryProvider({ source: 'test' });
+      const provider = new VSCodeTelemetryProvider({ defaultProps: { source: 'test' } });
       provider.sendEvent('evt', { action: 'click' }, { duration: 42 });
 
       expect(mockTelemetryService.sendCommandEvent).toHaveBeenCalledWith(
@@ -69,8 +58,6 @@ describe('VSCodeTelemetryProvider', () => {
   });
 
   describe('sendException', () => {
-    beforeEach(() => silenceConsole());
-
     it('sanitizes file paths in error messages', () => {
       const provider = new VSCodeTelemetryProvider();
       provider.sendException('err', new Error('Failed at /Users/foo/bar.ts'));
@@ -86,7 +73,7 @@ describe('VSCodeTelemetryProvider', () => {
     });
 
     it('sends context event when properties are provided', () => {
-      const provider = new VSCodeTelemetryProvider({ base: 'val' });
+      const provider = new VSCodeTelemetryProvider({ defaultProps: { base: 'val' } });
       provider.sendException('err', 'oops', { extra: 'data' });
 
       expect(mockTelemetryService.sendCommandEvent).toHaveBeenCalledWith(
@@ -106,10 +93,8 @@ describe('VSCodeTelemetryProvider', () => {
   });
 
   describe('createChild', () => {
-    beforeEach(() => silenceConsole());
-
     it('merges parent and child default properties', () => {
-      const parent = new VSCodeTelemetryProvider({ a: '1' });
+      const parent = new VSCodeTelemetryProvider({ defaultProps: { a: '1' } });
       const child = parent.createChild({ b: '2' });
       child.sendEvent('evt');
 
@@ -123,8 +108,6 @@ describe('VSCodeTelemetryProvider', () => {
   });
 
   describe('isTelemetryEnabled', () => {
-    beforeEach(() => silenceConsole());
-
     it('returns true when service reports enabled', () => {
       mockTelemetryService.isTelemetryExtensionConfigurationEnabled.mockReturnValue(true);
       const provider = new VSCodeTelemetryProvider();
@@ -153,7 +136,7 @@ describe('VSCodeTelemetryProvider', () => {
       const MockedTelemetrySpan = jest.mocked(TelemetrySpan);
       MockedTelemetrySpan.mockClear();
 
-      const provider = new VSCodeTelemetryProvider({ base: 'val' });
+      const provider = new VSCodeTelemetryProvider({ defaultProps: { base: 'val' } });
       provider.startSpan('op', { extra: 'prop' });
 
       expect(MockedTelemetrySpan).toHaveBeenCalledWith('op', provider, {

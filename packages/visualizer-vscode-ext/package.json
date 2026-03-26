@@ -104,18 +104,15 @@
     "commands": [
       {
         "command": "sf.metadata.viz.listPlugins",
-        "title": "List Visualizer Plugins",
-        "category": "Visualization"
+        "title": "SFDX: List Visualizer Plugins"
       },
       {
         "command": "sf.metadata.viz.showVisualizer",
-        "title": "Visualize",
-        "category": "Visualization"
+        "title": "SFDX: Visualize"
       },
       {
         "command": "sf.metadata.viz.visualizeFullScreen",
         "title": "Full Screen Visualization",
-        "category": "Visualization",
         "icon": "$(screen-full)"
       },
       {
@@ -125,8 +122,7 @@
       },
       {
         "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
-        "title": "Visualize",
-        "category": "Visualization"
+        "title": "SFDX: Visualize"
       }
     ],
     "menus": {

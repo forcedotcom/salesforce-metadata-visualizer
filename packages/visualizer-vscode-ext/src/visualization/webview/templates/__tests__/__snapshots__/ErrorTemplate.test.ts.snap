@@ -64,7 +64,7 @@ exports[`ErrorTemplate snapshots should match snapshot for error without stack t
           
       <div class="actions">
         
-          <button class="btn btn-primary" onclick="retryVisualization()" aria-label="Retry visualization">
+          <button class="btn btn-primary" data-action="retryVisualization" aria-label="Retry visualization">
             
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
         <path d="M2 7C2 4.23858 4.23858 2 7 2C9.76142 2 12 4.23858 12 7C12 9.76142 9.76142 12 7 12C5.5 12 4.2 11.3 3.3 10.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
@@ -79,6 +79,28 @@ exports[`ErrorTemplate snapshots should match snapshot for error without stack t
         </div>
 
         
+        <script>
+      (function() {
+        var allowedActions = ["copyError","retryVisualization"];
+        document.addEventListener('DOMContentLoaded', function() {
+          var buttons = document.querySelectorAll('[data-action]');
+          buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+              var actionName = this.getAttribute('data-action');
+              if (!actionName || allowedActions.indexOf(actionName) === -1) {
+                console.warn('[BaseTemplate] Action not allowed:', actionName);
+                return;
+              }
+              if (typeof window[actionName] === 'function') {
+                window[actionName]();
+              } else {
+                console.warn('[BaseTemplate] Action function not found:', actionName);
+              }
+            });
+          });
+        });
+      })();
+    </script>
       </body>
       </html>
     "
@@ -156,7 +178,7 @@ exports[`ErrorTemplate snapshots should match snapshot for full error with stack
           
       <div class="actions">
         
-          <button class="btn btn-secondary" onclick="copyError()" aria-label="Copy error details to clipboard">
+          <button class="btn btn-secondary" data-action="copyError" aria-label="Copy error details to clipboard">
             
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
         <rect x="4" y="4" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/>
@@ -167,7 +189,7 @@ exports[`ErrorTemplate snapshots should match snapshot for full error with stack
           </button>
         
 
-          <button class="btn btn-primary" onclick="retryVisualization()" aria-label="Retry visualization">
+          <button class="btn btn-primary" data-action="retryVisualization" aria-label="Retry visualization">
             
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: middle;">
         <path d="M2 7C2 4.23858 4.23858 2 7 2C9.76142 2 12 4.23858 12 7C12 9.76142 9.76142 12 7 12C5.5 12 4.2 11.3 3.3 10.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
@@ -182,6 +204,28 @@ exports[`ErrorTemplate snapshots should match snapshot for full error with stack
         </div>
 
         
+        <script>
+      (function() {
+        var allowedActions = ["copyError","retryVisualization"];
+        document.addEventListener('DOMContentLoaded', function() {
+          var buttons = document.querySelectorAll('[data-action]');
+          buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+              var actionName = this.getAttribute('data-action');
+              if (!actionName || allowedActions.indexOf(actionName) === -1) {
+                console.warn('[BaseTemplate] Action not allowed:', actionName);
+                return;
+              }
+              if (typeof window[actionName] === 'function') {
+                window[actionName]();
+              } else {
+                console.warn('[BaseTemplate] Action function not found:', actionName);
+              }
+            });
+          });
+        });
+      })();
+    </script>
       </body>
       </html>
     "
@@ -218,6 +262,7 @@ exports[`ErrorTemplate snapshots should match snapshot for null error (empty sta
           
         </div>
 
+        
         
       </body>
       </html>

@@ -28,6 +28,7 @@ exports[`BaseTemplate snapshots should match snapshot for minimal config 1`] = `
         </div>
 
         
+        
       </body>
       </html>
     "
@@ -64,13 +65,13 @@ exports[`BaseTemplate snapshots should match snapshot with all features enabled 
           
       <div class="actions">
         
-          <button class="btn btn-primary" onclick="doAction()" aria-label="Primary">
+          <button class="btn btn-primary" data-action="doAction" aria-label="Primary">
             
             Primary
           </button>
         
 
-          <button class="btn btn-secondary" onclick="other()" aria-label="Other action">
+          <button class="btn btn-secondary" data-action="other" aria-label="Other action">
             
             Secondary
           </button>
@@ -80,6 +81,28 @@ exports[`BaseTemplate snapshots should match snapshot with all features enabled 
         </div>
 
         <script>init();</script>
+        <script>
+      (function() {
+        var allowedActions = ["copyError","retryVisualization"];
+        document.addEventListener('DOMContentLoaded', function() {
+          var buttons = document.querySelectorAll('[data-action]');
+          buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+              var actionName = this.getAttribute('data-action');
+              if (!actionName || allowedActions.indexOf(actionName) === -1) {
+                console.warn('[BaseTemplate] Action not allowed:', actionName);
+                return;
+              }
+              if (typeof window[actionName] === 'function') {
+                window[actionName]();
+              } else {
+                console.warn('[BaseTemplate] Action function not found:', actionName);
+              }
+            });
+          });
+        });
+      })();
+    </script>
       </body>
       </html>
     "

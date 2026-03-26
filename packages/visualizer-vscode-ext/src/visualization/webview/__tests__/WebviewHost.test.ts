@@ -125,7 +125,7 @@ describe('WebviewHost', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       host.showLoading('Please wait...');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
-      expect(panel.webview.html).toContain('<loading>');
+      expect(panel.webview.html).toContain('Loading: Please wait...');
     });
   });
 
@@ -134,7 +134,7 @@ describe('WebviewHost', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       host.showUnsupported('bad.txt');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
-      expect(panel.webview.html).toContain('<unsupported>');
+      expect(panel.webview.html).toContain('Unsupported: bad.txt');
     });
   });
 

@@ -1,0 +1,40 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`UnsavedChangesTemplate snapshots should match snapshot 1`] = `
+"
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Unsaved Changes</title>
+        <style>
+          :root { --template-container-max-width: 640px; }
+          
+        </style>
+      </head>
+      <body>
+        
+        <div class="container" role="main">
+          
+      <div class="illustration-container">
+        
+      </div>
+    
+          
+      <div class="title" role="alert" aria-live="assertive" style="">
+        
+        <span>Unsaved changes detected</span>
+      </div>
+    
+          
+      <div class="subtitle">Save your file to get the latest metadata view.</div>
+    
+          
+        </div>
+
+        
+      </body>
+      </html>
+    "
+`;

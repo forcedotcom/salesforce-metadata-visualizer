@@ -92,4 +92,9 @@ export class VisualizerLogger implements ILogger {
     child.prefix = this.prefix ? `${this.prefix}:${prefix}` : prefix;
     return child;
   }
+
+  /** @internal Reset static state for test isolation. */
+  static resetForTesting(): void {
+    VisualizerLogger.sharedChannel = undefined;
+  }
 }

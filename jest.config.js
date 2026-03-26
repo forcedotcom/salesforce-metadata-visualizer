@@ -69,7 +69,11 @@ export default {
       moduleNameMapper: {
         '^vscode$': '<rootDir>/../framework/src/__mocks__/vscode.ts',
         '^(\\.{1,2}/.*)\\.js$': '$1',
+        '^@salesforce/metadata-core-sdk$': '<rootDir>/../core-sdk/src/index.ts',
         '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
+        '\\.svg$': '<rootDir>/src/__mocks__/styleMock.ts',
+        '\\.css$': '<rootDir>/src/__mocks__/styleMock.ts',
+        '\\.js\\?raw$': '<rootDir>/src/__mocks__/rawMock.ts',
       },
     },
     {

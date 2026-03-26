@@ -340,4 +340,10 @@ export class WebviewHost {
 
     this.logger.info('WebviewHost disposed');
   }
+
+  /** @internal Reset static state for test isolation. */
+  static resetForTesting(): void {
+    WebviewHost.currentInstance = undefined;
+    WebviewHost.telemetry = undefined;
+  }
 }

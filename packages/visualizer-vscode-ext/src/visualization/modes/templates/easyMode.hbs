@@ -165,13 +165,13 @@
           {{#each headerActions}}
             <button
               class="action-btn {{#if variant}}action-btn-{{variant}}{{else}}action-btn-secondary{{/if}}"
-              onclick="handleAction_{{id}}()"
+              data-action-id="{{id}}"
               title="{{#if tooltip}}{{tooltip}}{{else}}{{label}}{{/if}}">
               {{#if icon}}{{icon}} {{/if}}{{label}}
             </button>
           {{/each}}
           {{#if enableModeToggle}}
-            <button class="mode-toggle-btn" onclick="switchMode('proCode')">Switch to Pro Code</button>
+            <button class="mode-toggle-btn" data-mode-switch="proCode">Switch to Pro Code</button>
           {{/if}}
         </div>
       </div>
@@ -188,7 +188,7 @@
         {{#each footerActions}}
           <button
             class="action-btn {{#if variant}}action-btn-{{variant}}{{else}}action-btn-secondary{{/if}}"
-            onclick="handleAction_{{id}}()"
+            data-action-id="{{id}}"
             title="{{#if tooltip}}{{tooltip}}{{else}}{{label}}{{/if}}">
             {{#if icon}}{{icon}} {{/if}}{{label}}
           </button>
@@ -205,22 +205,29 @@
       }
     </script>
     <script>
-      {{#each headerActions}}
-      function handleAction_{{id}}() {
-        vscode.postMessage({ 
-          command: 'visualizerAction', 
-          payload: { actionId: '{{id}}' } 
+      // Attach event listeners to action buttons and mode toggle
+      document.addEventListener('DOMContentLoaded', function() {
+        // Action buttons
+        const actionButtons = document.querySelectorAll('[data-action-id]');
+        actionButtons.forEach(function(button) {
+          button.addEventListener('click', function() {
+            const actionId = this.getAttribute('data-action-id');
+            vscode.postMessage({
+              command: 'visualizerAction',
+              payload: { actionId: actionId }
+            });
+          });
         });
-      }
-      {{/each}}
-      {{#each footerActions}}
-      function handleAction_{{id}}() {
-        vscode.postMessage({ 
-          command: 'visualizerAction', 
-          payload: { actionId: '{{id}}' } 
-        });
-      }
-      {{/each}}
+
+        // Mode toggle button
+        const modeToggleBtn = document.querySelector('[data-mode-switch]');
+        if (modeToggleBtn) {
+          modeToggleBtn.addEventListener('click', function() {
+            const mode = this.getAttribute('data-mode-switch');
+            switchMode(mode);
+          });
+        }
+      });
     </script>
     <script>
       {{{customScripts}}}

@@ -5,104 +5,166 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { SalesforceXMLParser } from '../xmlParser.js';
+import { SalesforceXMLParser } from '../xmlParser';
 
-describe('SalesforceXMLParser', () => {
-  describe('parse', () => {
-    it('parses simple XML', () => {
+describe('SalesforceXMLParser - Security', () => {
+  describe('XML entity expansion DoS protection', () => {
+    it('should have processEntities: false that cannot be overridden by custom config', () => {
+      // Try to override with processEntities: true
+      const parser = new SalesforceXMLParser({ processEntities: true });
+
+      // Attempt to parse XML with entity references
+      const xmlWithEntity = '<?xml version="1.0"?><root>&test;</root>';
+
+      // Should not expand entities (processEntities: false is enforced)
+      const result = parser.parse(xmlWithEntity);
+      expect(result.root).toBe('&test;');
+    });
+
+    it('should have htmlEntities: false that cannot be overridden by custom config', () => {
+      // Try to override with htmlEntities: true
+      const parser = new SalesforceXMLParser({ htmlEntities: true });
+
+      // Attempt to parse XML with HTML entity
+      const xmlWithHtmlEntity = '<?xml version="1.0"?><root>&nbsp;</root>';
+
+      // Should not expand HTML entities (htmlEntities: false is enforced)
+      const result = parser.parse(xmlWithHtmlEntity);
+      expect(result.root).toBe('&nbsp;');
+    });
+
+    it('should enforce security options in createCustomParser', () => {
+      // Try to create parser with processEntities: true
+      const parser = SalesforceXMLParser.createCustomParser({ processEntities: true });
+
+      // Attempt to parse XML with entity references
+      const xmlWithEntity = '<?xml version="1.0"?><root>&test;</root>';
+
+      // Should not expand entities (processEntities: false is enforced)
+      const result = parser.parse(xmlWithEntity);
+      expect(result.root).toBe('&test;');
+    });
+
+    it('should defend against Billion Laughs attack (exponential entity expansion)', () => {
       const parser = new SalesforceXMLParser();
-      const result = parser.parse('<root><name>Test</name></root>');
-      expect(result).toEqual({ root: { name: 'Test' } });
+
+      // Billion Laughs attack: nested entities that expand exponentially
+      // If expanded, &lol3; → 10x &lol2; → 100x &lol1; → 1000x "lol" (~3KB from ~500B)
+      // Real attacks use 9+ levels, expanding to gigabytes
+      const billionLaughs = [
+        '<?xml version="1.0"?>',
+        '<!DOCTYPE lolz [',
+        '  <!ENTITY lol1 "lol">',
+        '  <!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">',
+        '  <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">',
+        ']>',
+        '<root>&lol3;</root>',
+      ].join('\n');
+
+      const result = parser.parse(billionLaughs);
+
+      // With processEntities: false, the entity reference is preserved as a literal string
+      expect(result.root).toBe('&lol3;');
     });
 
-    it('parses nested XML', () => {
+    it('should defend against XXE (XML External Entity) file read attack', () => {
       const parser = new SalesforceXMLParser();
-      const result = parser.parse('<root><parent><child>value</child></parent></root>');
-      expect(result).toEqual({ root: { parent: { child: 'value' } } });
-    });
 
-    it('parses XML with attributes', () => {
-      const parser = new SalesforceXMLParser();
-      const result = parser.parse('<root><item id="1">text</item></root>');
-      expect(result.root.item['@_id']).toBe(1);
-      expect(result.root.item['#text']).toBe('text');
-    });
-  });
+      // XXE attack: attempts to read sensitive files via external entity
+      const xxeAttack = [
+        '<?xml version="1.0"?>',
+        '<!DOCTYPE foo [',
+        '  <!ENTITY xxe SYSTEM "file:///etc/passwd">',
+        ']>',
+        '<root>&xxe;</root>',
+      ].join('\n');
 
-  describe('constructor with custom config', () => {
-    it('merges custom config with defaults', () => {
-      const parser = new SalesforceXMLParser({ trimValues: false });
-      const result = parser.parse('<root><name>  spaced  </name></root>');
-      expect(result.root.name).toBe('  spaced  ');
+      // The parser should either reject SYSTEM entities entirely (preferred) or not expand them
+      // fast-xml-parser rejects SYSTEM keyword in DOCTYPE, which is a strong defense
+      expect(() => parser.parse(xxeAttack)).toThrow();
     });
   });
 
-  describe('createCustomParser', () => {
-    it('creates an XMLParser with custom config', () => {
-      const customParser = SalesforceXMLParser.createCustomParser({
-        ignoreAttributes: true,
-      });
-      const result = customParser.parse('<root><item id="1">text</item></root>');
-      expect(result.root.item).toBe('text');
-    });
-  });
-
-  describe('arrayify', () => {
-    it('returns empty array for undefined', () => {
-      expect(SalesforceXMLParser.arrayify(undefined)).toEqual([]);
+  describe('Utility methods', () => {
+    it('should arrayify undefined to empty array', () => {
+      const result = SalesforceXMLParser.arrayify(undefined);
+      expect(result).toEqual([]);
     });
 
-    it('wraps single value in array', () => {
-      expect(SalesforceXMLParser.arrayify('hello')).toEqual(['hello']);
+    it('should arrayify single value to array', () => {
+      const result = SalesforceXMLParser.arrayify('test');
+      expect(result).toEqual(['test']);
     });
 
-    it('returns array as-is', () => {
-      const arr = [1, 2, 3];
-      expect(SalesforceXMLParser.arrayify(arr)).toBe(arr);
-    });
-  });
-
-  describe('getText', () => {
-    it('returns string input directly', () => {
-      expect(SalesforceXMLParser.getText('hello')).toBe('hello');
+    it('should arrayify array to same array', () => {
+      const input = ['test1', 'test2'];
+      const result = SalesforceXMLParser.arrayify(input);
+      expect(result).toBe(input);
+      expect(result).toEqual(['test1', 'test2']);
     });
 
-    it('returns #text property from element', () => {
-      expect(SalesforceXMLParser.getText({ '#text': 'content' })).toBe('content');
+    it('should getText from string element', () => {
+      const result = SalesforceXMLParser.getText('plain text');
+      expect(result).toBe('plain text');
     });
 
-    it('returns empty string for null', () => {
-      expect(SalesforceXMLParser.getText(null)).toBe('');
+    it('should getText from element with #text property', () => {
+      const element = { '#text': 'text content' };
+      const result = SalesforceXMLParser.getText(element);
+      expect(result).toBe('text content');
     });
 
-    it('returns empty string for undefined', () => {
-      expect(SalesforceXMLParser.getText(undefined)).toBe('');
+    it('should getText return empty string for undefined', () => {
+      const result = SalesforceXMLParser.getText(undefined);
+      expect(result).toBe('');
     });
-  });
 
-  describe('hasContent', () => {
-    it('returns false for undefined', () => {
+    it('should getText return empty string for object without #text', () => {
+      const result = SalesforceXMLParser.getText({ other: 'value' });
+      expect(result).toBe('');
+    });
+
+    it('should hasContent return true for non-empty values', () => {
+      expect(SalesforceXMLParser.hasContent('test')).toBe(true);
+      expect(SalesforceXMLParser.hasContent(0)).toBe(true);
+      expect(SalesforceXMLParser.hasContent(false)).toBe(true);
+      expect(SalesforceXMLParser.hasContent({ key: 'value' })).toBe(true);
+    });
+
+    it('should hasContent return false for empty values', () => {
       expect(SalesforceXMLParser.hasContent(undefined)).toBe(false);
-    });
-
-    it('returns false for null', () => {
       expect(SalesforceXMLParser.hasContent(null)).toBe(false);
-    });
-
-    it('returns false for empty string', () => {
       expect(SalesforceXMLParser.hasContent('')).toBe(false);
     });
+  });
 
-    it('returns true for non-empty string', () => {
-      expect(SalesforceXMLParser.hasContent('value')).toBe(true);
+  describe('Custom configuration with security enforcement', () => {
+    it('should accept custom config while enforcing security options', () => {
+      const parser = new SalesforceXMLParser({
+        parseAttributeValue: false, // Custom override
+        processEntities: true, // Should be ignored (security)
+        htmlEntities: true, // Should be ignored (security)
+      });
+
+      const xml = '<?xml version="1.0"?><root attr="123">content</root>';
+      const result = parser.parse(xml);
+
+      expect(result.root).toEqual({
+        '@_attr': '123',
+        '#text': 'content',
+      });
     });
 
-    it('returns true for number zero', () => {
-      expect(SalesforceXMLParser.hasContent(0)).toBe(true);
-    });
+    it('should allow createCustomParser with custom options while enforcing security', () => {
+      const parser = SalesforceXMLParser.createCustomParser({
+        ignoreAttributes: true,
+        processEntities: true, // Should be ignored (security)
+      });
 
-    it('returns true for object', () => {
-      expect(SalesforceXMLParser.hasContent({})).toBe(true);
+      const xml = '<?xml version="1.0"?><root attr="test">content</root>';
+      const result = parser.parse(xml);
+
+      expect(result.root).toBe('content');
     });
   });
 });

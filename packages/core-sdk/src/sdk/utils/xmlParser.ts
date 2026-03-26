@@ -22,6 +22,9 @@ export class SalesforceXMLParser {
       parseAttributeValue: true,
       trimValues: true,
       ...config, // Allow custom configuration override
+      // Security: These MUST NOT be overridden by config
+      processEntities: false, // Security: Disable entity expansion (prevents DoS)
+      htmlEntities: false, // Security: Disable HTML entities
     });
   }
 
@@ -44,6 +47,9 @@ export class SalesforceXMLParser {
       parseAttributeValue: true,
       trimValues: true,
       ...config,
+      // Security: These MUST NOT be overridden by config
+      processEntities: false, // Security: Disable entity expansion (prevents DoS)
+      htmlEntities: false, // Security: Disable HTML entities
     });
   }
 

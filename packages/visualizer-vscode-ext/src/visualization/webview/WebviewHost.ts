@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 import * as vscode from 'vscode';
+import { randomBytes } from 'crypto';
 import { Logger, ITelemetry } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { UnsavedChangesTemplate } from './templates/UnsavedChangesTemplate';
@@ -51,6 +52,8 @@ export class WebviewHost {
   private lastHtml: string = '';
   /** File name for header; set once per file via setCurrentFile(). */
   private currentFileName: string = '';
+  /** Current nonce for CSP script-src */
+  private currentNonce: string = '';
 
   private constructor(panel: vscode.WebviewPanel) {
     this.panel = panel;
@@ -85,6 +88,120 @@ export class WebviewHost {
     this.disposables.push(themeChangeDisposable);
 
     this.logger.info('WebviewHost created');
+  }
+
+  /**
+   * Validate and filter trusted sources to only allow HTTPS URLs.
+   * Prevents plugins from declaring HTTP or malformed URLs.
+   * @param sources Array of URLs to validate
+   * @returns Space-separated string of valid HTTPS URLs, or empty string if none valid
+   */
+  private validateTrustedSources(sources: string[] | undefined): string {
+    if (!sources || sources.length === 0) {
+      return '';
+    }
+
+    const validSources = sources.filter((source) => {
+      try {
+        const url = new URL(source);
+        return url.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    });
+
+    return validSources.length > 0 ? ' ' + validSources.join(' ') : '';
+  }
+
+  /**
+   * Generate CSP meta tag with nonce for script security.
+   * Prevents unauthorized script execution and network requests from webview.
+   *
+   * Plugin Script Injection Context:
+   * - Flow and Object plugins dynamically load Mermaid.js from cdn.jsdelivr.net
+   * - Example: document.createElement('script'); script.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/...'
+   * - Without trustedSources, CSP blocks this with: "Refused to load the script ... violates CSP directive"
+   * - With trustedSources.scripts: ['https://cdn.jsdelivr.net'], the load is permitted
+   *
+   * Example Output (with trusted sources):
+   *   <meta http-equiv="Content-Security-Policy" content="
+   *     default-src 'none';
+   *     style-src vscode-webview://... 'unsafe-inline' https://cdn.jsdelivr.net;
+   *     script-src 'nonce-abc123' vscode-webview://... https://cdn.jsdelivr.net;
+   *     img-src vscode-webview://... data:;
+   *     font-src vscode-webview://...;
+   *     connect-src 'none';
+   *   ">
+   *
+   * Example Output (without trusted sources):
+   *   script-src 'nonce-abc123' vscode-webview://...;
+   *   connect-src 'none';
+   *
+   * @param trustedSources Optional trusted CDN sources declared by plugins
+   */
+  private generateCspMetaTag(trustedSources?: {
+    scripts?: string[];
+    styles?: string[];
+    connect?: string[];
+  }): string {
+    this.currentNonce = randomBytes(16).toString('base64');
+    const cspSource = this.panel.webview.cspSource;
+
+    // Build CSP directives with optional trusted sources (validated to HTTPS only)
+    const scriptSrc = `'nonce-${this.currentNonce}' ${cspSource}${this.validateTrustedSources(trustedSources?.scripts)}`;
+    const styleSrc = `${cspSource} 'unsafe-inline'${this.validateTrustedSources(trustedSources?.styles)}`;
+
+    // connect-src: replace 'none' with trusted sources if declared; otherwise block all network requests
+    // Note: .trim() removes leading space from validateTrustedSources (needed for concatenation above, not here)
+    const connectSrc = trustedSources?.connect
+      ? this.validateTrustedSources(trustedSources.connect).trim() || `'none'`
+      : `'none'`;
+
+    return (
+      `<meta http-equiv="Content-Security-Policy" content="` +
+      `default-src 'none'; ` +
+      `style-src ${styleSrc}; ` +
+      `script-src ${scriptSrc}; ` +
+      `img-src ${cspSource} data:; ` +
+      `font-src ${cspSource}; ` +
+      `connect-src ${connectSrc};">`
+    );
+  }
+
+  /**
+   * Inject CSP meta tag into HTML document and add nonce to script tags.
+   * Adds CSP after <head> or before </head> if present, otherwise before </body>.
+   * @param trustedSources Optional trusted CDN sources declared by plugins
+   */
+  private injectCsp(
+    html: string,
+    trustedSources?: { scripts?: string[]; styles?: string[]; connect?: string[] }
+  ): string {
+    const cspTag = this.generateCspMetaTag(trustedSources);
+
+    // Add nonce attribute to all script tags
+    const htmlWithNonce = html.replace(
+      /<script(?!\s+nonce=)/g,
+      `<script nonce="${this.currentNonce}"`
+    );
+
+    // Try to inject after <head> tag
+    if (htmlWithNonce.includes('<head>')) {
+      return htmlWithNonce.replace('<head>', `<head>\n    ${cspTag}`);
+    }
+
+    // Otherwise try before </head> tag
+    if (htmlWithNonce.includes('</head>')) {
+      return htmlWithNonce.replace('</head>', `  ${cspTag}\n  </head>`);
+    }
+
+    // Fallback: inject before </body>
+    if (htmlWithNonce.includes('</body>')) {
+      return htmlWithNonce.replace('</body>', `  ${cspTag}\n  </body>`);
+    }
+
+    // Last resort: prepend to HTML
+    return cspTag + '\n' + htmlWithNonce;
   }
 
   /**
@@ -219,10 +336,18 @@ export class WebviewHost {
   }
 
   /**
-   * Show HTML content from a plugin (or error/unsupported templates). Header is shown using current file name.
+   * Show HTML content from a plugin (or error/unsupported templates).
+   * Header is shown using current file name. CSP is injected with plugin-declared trusted sources.
+   *
+   * @param html Plugin-rendered HTML content
+   * @param trustedSources Optional CDN sources for CSP (validated to HTTPS only, added to script-src/style-src/connect-src)
    */
-  public showContent(html: string): void {
-    this.lastHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+  public showContent(
+    html: string,
+    trustedSources?: { scripts?: string[]; styles?: string[]; connect?: string[] }
+  ): void {
+    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    this.lastHtml = this.injectCsp(layoutHtml, trustedSources);
     this.panel.webview.html = this.lastHtml;
   }
 
@@ -244,11 +369,12 @@ export class WebviewHost {
    * Show loading state with spinner. Header is not shown for loading.
    */
   public showLoading(message: string = 'Loading visualization...'): void {
-    this.panel.webview.html = applyWebviewLayout(
+    const layoutHtml = applyWebviewLayout(
       LoadingTemplate.generate(message),
       { showHeader: false },
       this.currentFileName
     );
+    this.panel.webview.html = this.injectCsp(layoutHtml);
   }
 
   /**
@@ -267,7 +393,8 @@ export class WebviewHost {
    */
   public showUnsupported(fileName?: string): void {
     const html = UnsupportedTemplate.generate(fileName);
-    this.panel.webview.html = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    this.panel.webview.html = this.injectCsp(layoutHtml);
   }
 
   /**

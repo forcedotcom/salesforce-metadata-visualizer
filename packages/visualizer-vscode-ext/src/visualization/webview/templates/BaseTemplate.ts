@@ -65,7 +65,8 @@ export class BaseTemplate {
           ${config.actions ? this.renderActions(config.actions) : ''}
         </div>`;
 
-    const scriptsBeforeBody = config.scripts ? `<script>${config.scripts}</script>` : '';
+    const customScripts = config.scripts ? `<script>${config.scripts}</script>` : '';
+    const actionScript = config.actions ? `<script>${this.getActionScript()}</script>` : '';
 
     return `
       <!DOCTYPE html>
@@ -82,7 +83,8 @@ export class BaseTemplate {
       <body>
         ${bodyContent}
 
-        ${scriptsBeforeBody}
+        ${customScripts}
+        ${actionScript}
       </body>
       </html>
     `;
@@ -152,7 +154,7 @@ export class BaseTemplate {
         const icon = action.icon || '';
         const ariaLabel = action.ariaLabel || action.label;
         return `
-          <button class="btn btn-${action.type}" onclick="${action.onClick}()" aria-label="${HtmlUtils.escapeHtml(ariaLabel)}">
+          <button class="btn btn-${action.type}" data-action="${HtmlUtils.escapeHtml(action.onClick)}" aria-label="${HtmlUtils.escapeHtml(ariaLabel)}">
             ${icon}
             ${HtmlUtils.escapeHtml(action.label)}
           </button>
@@ -164,6 +166,29 @@ export class BaseTemplate {
       <div class="actions">
         ${buttons}
       </div>
+    `;
+  }
+
+  /**
+   * Generate script to attach event listeners to action buttons
+   */
+  private static getActionScript(): string {
+    return `
+      (function() {
+        document.addEventListener('DOMContentLoaded', function() {
+          const buttons = document.querySelectorAll('[data-action]');
+          buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+              const actionName = this.getAttribute('data-action');
+              if (actionName && typeof window[actionName] === 'function') {
+                window[actionName]();
+              } else {
+                console.warn('[BaseTemplate] Action function not found:', actionName);
+              }
+            });
+          });
+        });
+      })();
     `;
   }
 }

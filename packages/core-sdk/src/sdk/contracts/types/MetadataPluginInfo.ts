@@ -35,4 +35,28 @@ export interface MetadataPluginInfo {
    * Default: 0
    */
   priority?: number;
+
+  /**
+   * Trusted external sources for CSP directives.
+   * Allows plugins to declare CDN sources needed for external scripts, styles, or network requests.
+   *
+   * Security: Only HTTPS URLs are permitted. Non-HTTPS sources are filtered out.
+   *
+   * Example usage (Flow/Object plugins loading Mermaid from CDN):
+   * ```typescript
+   * trustedSources: {
+   *   scripts: ['https://cdn.jsdelivr.net'],  // Allows: document.createElement('script').src = 'https://cdn.jsdelivr.net/npm/mermaid@10/...'
+   * }
+   * ```
+   *
+   * Plugins without trustedSources get strict CSP with no external script/network access.
+   */
+  trustedSources?: {
+    /** HTTPS URLs to add to CSP script-src directive (e.g., 'https://cdn.jsdelivr.net') */
+    scripts?: string[];
+    /** HTTPS URLs to add to CSP style-src directive (e.g., 'https://fonts.googleapis.com') */
+    styles?: string[];
+    /** HTTPS URLs to add to CSP connect-src directive (e.g., 'https://api.example.com') */
+    connect?: string[];
+  };
 }

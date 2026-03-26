@@ -146,6 +146,16 @@ export class HtmlVizGenerator {
   }
 
   /**
+   * Safely stringify JSON data to prevent XSS via </script> tag injection.
+   * Escapes closing script tags and HTML comment markers.
+   */
+  private safeJsonStringify(data: any): string {
+    return JSON.stringify(data)
+      .replace(/<\/script>/gi, '<\\/script>')
+      .replace(/<!--/g, '<\\!--');
+  }
+
+  /**
    * Inject plugin data into HTML
    *
    * Injects data into window.__PLUGIN_DATA__ and window.__PLUGIN_CONTEXT__
@@ -166,16 +176,16 @@ export class HtmlVizGenerator {
         // Wrap in IIFE to avoid polluting global scope
         (function() {
           try {
-            window.__PLUGIN_DATA__ = ${JSON.stringify(data)};
-            window.__PLUGIN_CONTEXT__ = ${JSON.stringify({
+            window.__PLUGIN_DATA__ = ${this.safeJsonStringify(data)};
+            window.__PLUGIN_CONTEXT__ = ${this.safeJsonStringify({
               filePath,
               fileName, // Default theme, can be enhanced later if needed
             })};
-            window.__FILE_ID__ = ${JSON.stringify(fileId)};
-            
+            window.__FILE_ID__ = ${this.safeJsonStringify(fileId)};
+
             // Dispatch custom event to notify React app of data change
             // Some plugins (object, flexipage, permissionset) listen for this event
-            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId: "${fileId}" } }));
+            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId: window.__FILE_ID__ } }));
           } catch (error) {
             console.error('[HtmlVizGenerator] Error injecting plugin data:', error);
           }

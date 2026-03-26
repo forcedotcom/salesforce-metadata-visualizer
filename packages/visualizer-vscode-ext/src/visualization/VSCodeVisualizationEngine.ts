@@ -67,6 +67,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private session: SessionState | undefined;
   private panelMoveTracked = false;
   private currentHost?: WebviewHost; // Track current webview host for error panel display
+  private messageHandlerDisposable?: vscode.Disposable; // Track message handler to prevent duplicate registrations
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -555,7 +556,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private setupPostMessageHandlers(host: WebviewHost, filePath: string): void {
-    host.onDidReceiveMessage(async (message) => {
+    // Dispose previous handler to prevent duplicate triggers
+    this.messageHandlerDisposable?.dispose();
+
+    this.messageHandlerDisposable = host.onDidReceiveMessage(async (message) => {
       // Validate message structure
       if (!message || typeof message.type !== 'string') {
         this.vsCodeLogger.warn(`Rejected invalid message: ${message?.type}`);
@@ -780,6 +784,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Dispose resources
    */
   dispose(): void {
+    this.messageHandlerDisposable?.dispose();
     super.dispose();
   }
 }

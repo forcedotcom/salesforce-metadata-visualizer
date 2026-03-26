@@ -165,7 +165,7 @@ describe('Metadata Visualizer E2E', function () {
 
     // 2. Invoke the "Visualize" command using test-tools helper
     // Use longer timeout to handle CI environments where UI can be slower
-    await executeQuickPick('Visualization: Visualize', Duration.seconds(10));
+    await executeQuickPick('SFDX: Visualize', Duration.seconds(10));
 
     // 3. Wait for the Webview to load
     // The visualizer opens in a WebviewPanel with title 'Visualization'

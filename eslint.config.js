@@ -145,5 +145,17 @@ export default tseslint.config(
     rules: {
       'no-console': 'off',
     },
+  },
+
+  // Allow console assertions in specific unit tests
+  {
+    files: [
+      'packages/core-sdk/src/sdk/utils/__tests__/logger.test.ts',
+      'packages/visualizer-vscode-ext/src/visualization/webview/templates/__tests__/BaseTemplate.test.ts',
+      'packages/framework/src/core/__tests__/HtmlVizGenerator.test.ts',
+    ],
+    rules: {
+      'no-console': 'off',
+    },
   }
 );

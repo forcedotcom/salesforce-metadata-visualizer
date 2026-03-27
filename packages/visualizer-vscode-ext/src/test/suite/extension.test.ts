@@ -11,12 +11,12 @@ suite('Extension Test Suite', () => {
   vscode.window.showInformationMessage('Start all tests.');
 
   test('Extension should be present', () => {
-    assert.ok(vscode.extensions.getExtension('salesforce.salesforcedx-vscode-metadata-visualizer'));
+    assert.ok(vscode.extensions.getExtension('salesforce.salesforcedx-metadata-visualizer-vscode'));
   });
 
   test('Extension should activate', async () => {
     const extension = vscode.extensions.getExtension(
-      'salesforce.salesforcedx-vscode-metadata-visualizer'
+      'salesforce.salesforcedx-metadata-visualizer-vscode'
     );
     if (extension) {
       await extension.activate();

@@ -41,7 +41,7 @@ echo " Installing required dependency: Salesforce Core Extension..."
 npx extest install-from-marketplace salesforce.salesforcedx-vscode-core
 
 echo " Installing extension in test VS Code..."
-npx extest install-vsix -f salesforcedx-vscode-metadata-visualizer-*.vsix
+npx extest install-vsix -f salesforcedx-metadata-visualizer-vscode-*.vsix
 
 # Step 5: Run E2E tests
 echo ""

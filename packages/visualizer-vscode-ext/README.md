@@ -1,4 +1,4 @@
-# Salesforce Metadata Visualizer
+# Metadata Visualizer
 
 ## Overview
 

@@ -8,26 +8,9 @@ The extension is available in the [VS Code Marketplace](https://marketplace.visu
 
 Metadata Visualizer is enabled by default. Any developer with access to a Salesforce org can use the extension and visualize metadata in their code.
 
-- **Visualize complex metadata structures with interactive diagrams**
-
-<div align=center>
-<img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Visualization%20preview.gif" width="750">
-</div>
-<p>&nbsp;</p>
-
-- **Get real-time visualizations as you edit metadata files**
-
-<div align=center>
-<img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Live%20Edit.gif" width="750">
-</div>
-<p>&nbsp;</p>
-
 - **Navigate through metadata relationships with zoom, pan, and click interactions**
 
-<div align=center>
-<img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Pan%20and%20Zoom.gif" width="750">
-</div>
-<p>&nbsp;</p>
+![Visualize data model](./assets/readme/Pan_Zoon_Visualization.gif)
 
 **Note**: Salesforce does not use customer data to train our LLMs.
 

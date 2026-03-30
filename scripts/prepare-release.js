@@ -30,7 +30,7 @@ const PACKAGE_MAP = {
   },
   'vscode-ext': {
     dir: 'visualizer-vscode-ext',
-    name: 'salesforcedx-vscode-metadata-visualizer',
+    name: 'salesforcedx-metadata-visualizer-vscode',
   },
 };
 

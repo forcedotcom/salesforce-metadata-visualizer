@@ -3,7 +3,7 @@
 # =============================================================================
 # Full release pipeline triggered by merged release/hotfix PRs or manually.
 # Phases: validate -> build+test -> e2e -> tag+release ->
-#         npm publish -> notify downstream 
+#         marketplace publish -> npm publish -> notify downstream
 # =============================================================================
 
 name: Release Package
@@ -163,7 +163,44 @@ jobs:
       version: ${{ needs.validate.outputs.version || needs.detect.outputs.version }}
 
   # ---------------------------------------------------------------------------
-  # Phase 5: npm Publish (gated with env variable)
+  # Phase 5: Marketplace Publish (vscode-ext only)
+  # ---------------------------------------------------------------------------
+  publish-vscode-marketplace:
+    name: Publish to VS Code Marketplace
+    needs: [detect, validate, build, unit-tests, e2e-tests, tag-and-release]
+    if: >
+      always() &&
+      inputs.dry-run != true &&
+      needs.build.result == 'success' &&
+      needs.unit-tests.result == 'success' &&
+      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
+      needs.tag-and-release.result == 'success' &&
+      needs.detect.outputs.package == 'vscode-ext'
+    uses: ./.github/workflows/publishVSCode.yml
+    secrets: inherit
+    with:
+      vsix-artifact-name: vsix-${{ github.sha }}
+      pre-release: false
+
+  publish-openvsx:
+    name: Publish to OpenVSX
+    needs: [detect, validate, build, unit-tests, e2e-tests, tag-and-release]
+    if: >
+      always() &&
+      inputs.dry-run != true &&
+      needs.build.result == 'success' &&
+      needs.unit-tests.result == 'success' &&
+      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
+      needs.tag-and-release.result == 'success' &&
+      needs.detect.outputs.package == 'vscode-ext'
+    uses: ./.github/workflows/publishOpenVSX.yml
+    secrets: inherit
+    with:
+      vsix-artifact-name: vsix-${{ github.sha }}
+      pre-release: false
+
+  # ---------------------------------------------------------------------------
+  # Phase 6: npm Publish (gated with env variable)
   # ---------------------------------------------------------------------------
   npm-publish:
     name: Publish to npm
@@ -182,7 +219,7 @@ jobs:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   # ---------------------------------------------------------------------------
-  # Phase 6: Notify Downstream
+  # Phase 7: Notify Downstream
   # ---------------------------------------------------------------------------
   notify-downstream:
     name: Notify Downstream

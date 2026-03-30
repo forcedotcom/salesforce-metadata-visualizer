@@ -116,8 +116,9 @@ core-sdk -> plugins (external repo) -> viz-core -> vscode-ext
 ### Key Workflows
 
 - `prepareRelease.yml` — Creates release branch from `main` with version bump + CHANGELOG
-- `releasePackage.yml` — Full pipeline: validate, build, test, tag, GitHub Release, npm publish (Phase B), notify downstream (Phase A)
-- `publishVSCode.yml` — Publish VSIX to VS Code Marketplace (Phase C — created but skipped)
+- `releasePackage.yml` — Full pipeline: validate, build, test, tag, GitHub Release (changelog only), publish to VS Code Marketplace + OpenVSX (vscode-ext), npm publish (when enabled), notify downstream
+- `publishVSCode.yml` — Reusable workflow to publish VSIX to VS Code Marketplace (called inline by releasePackage or manually via workflow_dispatch)
+- `publishOpenVSX.yml` — Reusable workflow to publish VSIX to OpenVSX (called inline by releasePackage or manually via workflow_dispatch)
 - `onPluginsRelease.yml` — Receives `repository_dispatch` from plugins, creates PRs (Phase A — active)
 - `generateChangelog.yml`, `tagAndRelease.yml` — Reusable sub-workflows
 

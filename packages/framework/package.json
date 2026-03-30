@@ -9,11 +9,11 @@
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
   },
-  "homepage": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer#readme",
+  "homepage": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support#readme",
   "bugs": {
-    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues"
   },
   "keywords": [
     "salesforce",

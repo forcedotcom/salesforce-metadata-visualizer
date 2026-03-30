@@ -25,9 +25,20 @@
   },
   "author": "salesforce",
   "license": "BSD-3-Clause",
+  "keywords": [
+    "salesforce",
+    "metadata",
+    "visualizer",
+    "sdk",
+    "sfdx"
+  ],
   "repository": {
     "type": "git",
-    "url": "https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
+  },
+  "homepage": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support#readme",
+  "bugs": {
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues"
   },
   "scripts": {
     "build": "npm run clean && npm run build:js && npm run build:css",

@@ -2,16 +2,28 @@
 # Publish to Open VSX Registry
 # =============================================================================
 # Publishes a VSIX to the Open VSX Registry with CTC integration.
+# Can be called inline from releasePackage.yml or triggered manually.
 # Gated by OVSX_PAT secret availability.
 # =============================================================================
 
 name: Publish to Open VSX Registry
 
 on:
+  workflow_call:
+    inputs:
+      vsix-artifact-name:
+        description: 'Name of the uploaded VSIX artifact to download'
+        required: true
+        type: string
+      pre-release:
+        description: 'Publish as pre-release'
+        required: false
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
-      release-tag:
-        description: 'Release tag (e.g. vscode-ext@1.2.3)'
+      vsix-artifact-name:
+        description: 'Name of the VSIX artifact from a workflow run'
         required: true
         type: string
       pre-release:
@@ -73,29 +85,11 @@ jobs:
       - name: Install ovsx CLI
         run: npm install -g ovsx
 
-      - name: Download VSIX from GitHub Release
-        run: |
-          gh release download "${{ inputs.release-tag }}" \
-            --pattern "*.vsix" \
-            --dir ./artifacts
-        env:
-          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
-
-      - name: Download SHA256 from GitHub Release
-        run: |
-          gh release download "${{ inputs.release-tag }}" \
-            --pattern "*.sha256" \
-            --dir ./artifacts
-        env:
-          GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
-
-      - name: Verify SHA256
-        run: |
-          cd ./artifacts
-          for sha_file in *.sha256; do
-            echo "Verifying $sha_file..."
-            sha256sum -c "$sha_file"
-          done
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.vsix-artifact-name }}
+          path: ./artifacts
 
       - name: Publish to Open VSX Registry
         run: |

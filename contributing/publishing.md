@@ -83,8 +83,9 @@ hotfix/vscode-ext@0.5.2
 | --------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | [`prepareRelease.yml`][wf-prepare]      | Manual (`workflow_dispatch`)              | Creates a release branch, bumps version, generates changelog, opens PR to `main` |
 | [`releasePackage.yml`][wf-release]      | Auto (merged release/hotfix PR) or manual | Runs full pipeline: detect, validate, build, test, tag, release, notify          |
-| [`tagAndRelease.yml`][wf-tag]           | Called by `releasePackage.yml`            | Reusable: creates git tag and GitHub Release. Attaches VSIX for `vscode-ext`.    |
-| [`publishVSCode.yml`][wf-vscode]        | Called by `releasePackage.yml`            | Publishes to VS Code Marketplace. Gated by `VSCE_PERSONAL_ACCESS_TOKEN`.         |
+| [`tagAndRelease.yml`][wf-tag]           | Called by `releasePackage.yml`            | Reusable: creates git tag and GitHub Release (changelog only, no artifacts).     |
+| [`publishVSCode.yml`][wf-vscode]        | Called by `releasePackage.yml` or manual  | Publishes VSIX to VS Code Marketplace. Gated by `VSCE_PERSONAL_ACCESS_TOKEN`.    |
+| [`publishOpenVSX.yml`][wf-openvsx]      | Called by `releasePackage.yml` or manual  | Publishes VSIX to OpenVSX Registry. Gated by `OVSX_PAT`.                         |
 | [`onPluginsRelease.yml`][wf-plugins]    | `repository_dispatch` from plugins repo   | Handles notification that plugins repo has released.                             |
 | [`generateChangelog.yml`][wf-changelog] | Called by `prepareRelease.yml`            | Reusable changelog generation from commit history                                |
 
@@ -137,17 +138,17 @@ Merge the PR to `main`. This automatically triggers `releasePackage.yml`.
 Watch the `releasePackage.yml` run in the Actions tab. The pipeline stages are:
 
 ```
-Detect Package -> Validate Version -> Build + Test -> [E2E if vscode-ext] -> Tag + Release -> [Notify Downstream]
+Detect Package -> Validate Version -> Build + Test -> [E2E if vscode-ext] -> Tag + Release -> [Marketplace Publish if vscode-ext] -> [npm Publish] -> [Notify Downstream]
 ```
 
 ### Step 5: Verify Release
 
 After the pipeline completes:
 
-1. Check **Releases** in the GitHub sidebar -- a new release should appear with tag `<package>@<version>`.
+1. Check **Releases** in the GitHub sidebar -- a new release should appear with tag `<package>@<version>` and full changelog as the release notes.
 2. Verify the tag exists: `git fetch --tags && git tag -l '<package>@*'`
 3. For `core-sdk`: verify the `repository_dispatch` was sent to the plugins repo (check plugins repo Actions for a triggered workflow).
-4. For `vscode-ext`: verify the VSIX artifact is attached to the GitHub Release.
+4. For `vscode-ext`: verify the VS Code Marketplace and OpenVSX publish jobs succeeded (or were skipped if secrets are not configured).
 
 ---
 
@@ -213,5 +214,6 @@ See the [Troubleshooting Guide](./troubleshooting.md) for common issues:
 [wf-release]: ../.github/workflows/releasePackage.yml
 [wf-tag]: ../.github/workflows/tagAndRelease.yml
 [wf-vscode]: ../.github/workflows/publishVSCode.yml
+[wf-openvsx]: ../.github/workflows/publishOpenVSX.yml
 [wf-plugins]: ../.github/workflows/onPluginsRelease.yml
 [wf-changelog]: ../.github/workflows/generateChangelog.yml

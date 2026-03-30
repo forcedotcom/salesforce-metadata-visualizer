@@ -6,15 +6,16 @@ Core SDK with shared contracts and platform abstractions for visualization plugi
 
 This package provides the foundational contracts used by visualization plugins. It contains:
 
-- ✅ Plugin contracts (`IVisualizationPlugin`, `IMetadataParser`)
-- ✅ Platform abstractions (`IPlatformContext`, `IFileSystem`, `ILogger`)
-- ✅ Shared types (`MetadataPluginInfo`, `ValidationResult`, `PluginContext`)
-- ✅ React utilities (`HtmlVizGenerator` for React-based visualizations)
-- ✅ Common utilities (`SalesforceXMLParser`, `Logger`)
-- ✅ Constants (`PLUGINS_DIR`, `PLUGINS_DIST_DIR`, `REACT_UI_DIR_NAME`)
-- ✅ Error handling (`ErrorBuilder`, `setupErrorHandlers`, `ErrorBoundary`)
+- Plugin contracts (`IVisualizationPlugin`, `IMetadataParser`)
+- Platform abstractions (`IPlatformContext`, `IFileSystem`, `ILogger`, `ITelemetry`)
+- Shared types (`MetadataPluginInfo`, `ValidationResult`, `PluginContext`, `PluginError`, `PluginConfig`, `VersionInfo`)
+- Webview messaging (`WebviewMessageType`, `VALID_MESSAGE_TYPES`)
+- Common utilities (`SalesforceXMLParser`, `Logger`)
+- Error handling (`ErrorBuilder`, `setupErrorHandlers`, `ErrorBoundary`)
+- Design system tokens (colors, spacing, typography) via `@salesforce/metadata-core-sdk/design-system`
+- Constants (`PLUGINS_DIR`, `PLUGINS_DIST_DIR`, `REACT_UI_DIR_NAME`)
 
-**Note**: Rendering is handled automatically by the framework. See [Error Handling Guide](../../docs/ERROR_HANDLING.md) for plugin developers. Instead, the framework auto-detects React builds by checking for `ui/` directory in plugin builds.
+**Note**: Rendering is handled automatically by the framework package (`@salesforce/metadata-visualizer-core`). The framework auto-detects React builds by checking for `ui/` directory in plugin build outputs.
 
 ## Installation
 
@@ -33,15 +34,17 @@ import {
   IMetadataParser,
   IPlatformContext,
 } from '@salesforce/metadata-core-sdk';
+import type { VersionInfo } from '@salesforce/metadata-core-sdk';
 
 export class MyVisualizer implements IVisualizationPlugin<MyData> {
   // 1. Cache metadata for efficiency (return same instance)
   private readonly pluginMetadata: MetadataPluginInfo = {
     id: 'myplugin', // Must match folder name!
     name: 'My Visualizer',
-    description: 'Visualizes my metadata type',
+    description: 'Visualizes my metadata type', // optional
     author: 'My Team',
     filePatterns: ['.my-meta.xml'],
+    priority: 0, // optional, higher = preferred when multiple plugins match
   };
 
   // 2. Required: Parser instance
@@ -75,72 +78,88 @@ export class MyVisualizer implements IVisualizationPlugin<MyData> {
 
 ### Platform Abstractions
 
-Platform abstractions are provided by **core-sdk** (not framework). Plugins receive these at runtime through the `initialize()` method:
+Platform abstractions are provided by core-sdk. Plugins receive these at runtime through the `initialize()` method:
 
 ```typescript
-import { IPlatformContext, IFileSystem, ILogger } from '@salesforce/metadata-core-sdk';
+import type {
+  IPlatformContext,
+  IFileSystem,
+  ILogger,
+  ITelemetry,
+} from '@salesforce/metadata-core-sdk';
 
 interface IPlatformContext {
   readonly fileSystem: IFileSystem; // Platform-agnostic file operations
   readonly logger: ILogger; // Platform-agnostic logging
+  readonly telemetry: ITelemetry; // Telemetry (metrics/events)
   readonly reactBuildsBasePath: string; // Base path for React builds
+  readonly pluginSettings?: Record<string, unknown>; // Optional plugin feature flags
 }
 ```
 
-Platforms (like VS Code extension) implement these interfaces to provide platform-specific functionality.
+Platforms (like the VS Code extension) implement these interfaces to provide platform-specific functionality.
 
-### React Utilities
+### Design System
 
-For plugins building React UIs, use `HtmlVizGenerator`:
+Design tokens for building consistent plugin UIs:
 
 ```typescript
-import { HtmlVizGenerator } from '@salesforce/metadata-core-sdk/react';
-
-// Generate HTML from React build output
-const html = HtmlVizGenerator.generate({
-  buildDir: '/path/to/react/build',
-  pluginId: 'myplugin',
-  data: parsedMetadata,
-  filePath: '/path/to/file.xml',
-});
+import {
+  colorTokens,
+  spacingTokens,
+  fontSizeTokens,
+} from '@salesforce/metadata-core-sdk/design-system';
+import {
+  getCSSVariableValue,
+  resolveTokens,
+  cssVar,
+} from '@salesforce/metadata-core-sdk/design-system';
 ```
 
 ## API
 
 ### Plugin Contracts
 
-- `IVisualizationPlugin<TData>` - Main plugin interface
-- `IMetadataParser<TData>` - Parser contract
+- **`IVisualizationPlugin<TData>`** - Main plugin interface (`getMetadataPluginInfo`, `parser`, `canHandle`, `initialize`, `dispose?`)
+- **`IMetadataParser<TData>`** - Parser contract (`parse(filePath, versionInfo)`, `validate?(data)`, `getVizDependentFilePaths?(filePath)`)
 
 ### Types
 
-- `MetadataPluginInfo` - Plugin metadata structure (id, name, author, filePatterns)
-- `PluginContext` - Context passed to renderers
-- `ValidationResult` - Validation result structure
-- `FileMetadata` - File metadata structure
-- `Result<T>` - Result type for operations
+- **`MetadataPluginInfo`** - Plugin metadata (id, name, author, filePatterns, description?, priority?, trustedSources?)
+- **`PluginContext`** - Context passed to renderers
+- **`ValidationResult`** - Validation result with errors and warnings
+- **`PluginError`** - Structured error type with category, message, and context
+- **`PluginConfig`** - Plugin configuration with settings
+- **`VersionInfo`** - Version information resolved by the framework
+- **`FileMetadata`** - File metadata structure
+- **`Result<T>`** - Result type for operations
 
 ### Platform Abstractions
 
-- `IPlatformContext` - Core platform context interface
-- `IFileSystem` - Platform-agnostic file operations
-- `ILogger` - Platform-agnostic logging interface
+- **`IPlatformContext`** - Core platform context (fileSystem, logger, telemetry, reactBuildsBasePath, pluginSettings?)
+- **`IFileSystem`** - Platform-agnostic file operations
+- **`ILogger`** - Platform-agnostic logging interface
+- **`ITelemetry`** - Platform-agnostic telemetry interface
 
 ### Utilities
 
-- `ErrorBuilder` - Fluent API for constructing and reporting errors; `send()` posts to extension via postMessage
-- `setupErrorHandlers` - Global handlers for uncaught errors and unhandled promise rejections (call at app start)
-- `ErrorBoundary` - React error boundary for catching rendering errors
-- `SalesforceXMLParser` - Utility class for parsing Salesforce XML files with sensible defaults
-- `Logger` - Simple console-based logger utility (plugins can also use platform logger from `IPlatformContext`)
-- `VizDependentPathsHelper` - Helper utilities for implementing `getVizDependentFilePaths` (finding files in sibling directories, parent files, etc.)
-- `HtmlVizGenerator` - Generate HTML from React build output (exported from `@salesforce/metadata-core-sdk/react`)
+- **`ErrorBuilder`** - Fluent API for constructing and reporting errors; `send()` posts to extension via postMessage
+- **`setupErrorHandlers`** - Global handlers for uncaught errors and unhandled promise rejections (call at app start)
+- **`ErrorBoundary`** - React error boundary for catching rendering errors
+- **`SalesforceXMLParser`** - Utility class for parsing Salesforce XML files with sensible defaults
+- **`Logger`** - Simple console-based logger utility (plugins can also use platform logger from `IPlatformContext`)
+
+### Webview Messaging
+
+- **`WebviewMessageType`** - Message type constants for webview ↔ extension host communication (`PLUGIN_ERROR`, `RETRY_VISUALIZATION`, `COPY_STACK_TRACE`, `OPEN_SETTINGS`)
+- **`VALID_MESSAGE_TYPES`** - Set of all valid message types for whitelist validation
+- **`WebviewMessageTypeValue`** - Union type of all message type values
 
 ### Constants
 
-- `PLUGINS_DIR` - Directory name for plugins (`'plugins'`)
-- `PLUGINS_DIST_DIR` - Build output directory name (`'dist'`)
-- `REACT_UI_DIR_NAME` - React UI directory name (`'ui'`)
+- **`PLUGINS_DIR`** - Directory name for plugins (`'plugins'`)
+- **`PLUGINS_DIST_DIR`** - Build output directory name (`'dist'`)
+- **`REACT_UI_DIR_NAME`** - React UI directory name (`'ui'`)
 
 ## Package Exports
 
@@ -155,20 +174,46 @@ import {
   ILogger,
   SalesforceXMLParser,
   Logger,
-  VizDependentPathsHelper,
   ErrorBuilder,
   ErrorCategory,
   setupErrorHandlers,
   ErrorBoundary,
+  WebviewMessageType,
+  VALID_MESSAGE_TYPES,
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,
 } from '@salesforce/metadata-core-sdk';
 
-// React utilities (separate export)
-import { HtmlVizGenerator } from '@salesforce/metadata-core-sdk/react';
+// Types
+import type {
+  ValidationResult,
+  PluginContext,
+  PluginError,
+  PluginConfig,
+  VersionInfo,
+  WebviewMessageTypeValue,
+} from '@salesforce/metadata-core-sdk';
+
+// Design system tokens and utilities (separate export)
+import {
+  colorTokens,
+  spacingTokens,
+  fontSizeTokens,
+  getCSSVariableValue,
+  resolveTokens,
+  cssVar,
+} from '@salesforce/metadata-core-sdk/design-system';
+
+// Test helpers (separate export)
+import {} from /* test utilities */ '@salesforce/metadata-core-sdk/test-helpers';
 ```
 
 ## License
 
 BSD-3-Clause
+
+## Support
+
+For issues or questions, please file an issue at:
+https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues

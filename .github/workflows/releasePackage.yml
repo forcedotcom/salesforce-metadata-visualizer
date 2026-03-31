@@ -161,6 +161,7 @@ jobs:
     with:
       package: ${{ needs.detect.outputs.package }}
       version: ${{ needs.validate.outputs.version || needs.detect.outputs.version }}
+      vsix-artifact-name: vsix-${{ github.sha }}
 
   # ---------------------------------------------------------------------------
   # Phase 5: Marketplace Publish (vscode-ext only)

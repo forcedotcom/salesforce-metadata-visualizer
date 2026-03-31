@@ -13,6 +13,13 @@ Metadata Visualizer is enabled by default. Any developer with access to a Salesf
 <div align=center>
 <img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Pan_Zoon_Visualization.gif" width="750">
 </div>
+<p>&nbsp;</p>
+
+- **Get real-time visualizations as you edit metadata files**
+
+<div align=center>
+<img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Visualization_Live_Edits.gif" width="750">
+</div>
 
 **Note**: Salesforce does not use customer data to train our LLMs.
 

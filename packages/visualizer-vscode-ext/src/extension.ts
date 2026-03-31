@@ -88,14 +88,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // In Easy Mode, it can show custom editor UI
     if (!genericEditorDisposable) {
       const provider = new VisualizationModeResolver(visualizationEngine, context.extensionUri);
-      genericEditorDisposable = vscode.window.registerCustomEditorProvider(
-        'sf.metadata.viz.metadataEditor',
-        provider,
-        {
-          webviewOptions: { retainContextWhenHidden: true },
-          supportsMultipleEditorsPerDocument: false,
-        }
-      );
+      try {
+        genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+          'sf.metadata.viz.metadataEditor',
+          provider,
+          {
+            webviewOptions: { retainContextWhenHidden: true },
+            supportsMultipleEditorsPerDocument: false,
+          }
+        );
+      } catch (error) {
+        // Provider may still be registered from a previous activation cycle.
+        // Dispose the stale registration and retry.
+        logger.warn('Custom editor provider already registered, re-registering:', error);
+        genericEditorDisposable?.dispose();
+        genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+          'sf.metadata.viz.metadataEditor',
+          provider,
+          {
+            webviewOptions: { retainContextWhenHidden: true },
+            supportsMultipleEditorsPerDocument: false,
+          }
+        );
+      }
       context.subscriptions.push(genericEditorDisposable);
     }
 
@@ -184,6 +199,10 @@ export function deactivate() {
     CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
   } catch {
     // Best-effort: Core extension may already be deactivated
+  }
+  if (genericEditorDisposable) {
+    genericEditorDisposable.dispose();
+    genericEditorDisposable = undefined;
   }
   void telemetry?.dispose();
 }

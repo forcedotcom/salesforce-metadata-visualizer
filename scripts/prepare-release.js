@@ -37,6 +37,11 @@ const PACKAGE_MAP = {
 // Packages that depend on core-sdk
 const CORE_SDK_DEPENDENTS = ['framework', 'visualizer-vscode-ext'];
 
+// External package paths (relative to REPO_ROOT) for reading versions during file: swap
+const EXTERNAL_PACKAGES = {
+  '@salesforce/metadata-plugins': resolve(REPO_ROOT, '..', 'salesforce-metadata-plugins', 'package.json'),
+};
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 2; i < argv.length; i++) {
@@ -146,7 +151,7 @@ function main() {
 
   const updatedFiles = [relative(REPO_ROOT, filePath)];
 
-  // If bumping core-sdk, update non-file: references in dependents
+  // If bumping core-sdk, update references in dependents (swap file: -> npm caret range)
   if (args.package === 'core-sdk') {
     for (const depDir of CORE_SDK_DEPENDENTS) {
       const dep = readPackageJson(depDir);
@@ -156,17 +161,55 @@ function main() {
         const deps = dep.data[depType];
         if (deps && deps['@salesforce/metadata-core-sdk'] !== undefined) {
           const currentRef = deps['@salesforce/metadata-core-sdk'];
-          // Only update if it's NOT a file: reference
-          if (!currentRef.startsWith('file:')) {
+          if (currentRef.startsWith('file:')) {
+            deps['@salesforce/metadata-core-sdk'] = `^${newVersion}`;
+          } else {
             deps['@salesforce/metadata-core-sdk'] = newVersion;
-            changed = true;
           }
+          changed = true;
         }
       }
 
       if (changed) {
         writePackageJson(dep.filePath, dep.data);
         updatedFiles.push(relative(REPO_ROOT, dep.filePath));
+      }
+    }
+  }
+
+  // If bumping viz-core, swap file: references to npm versions in framework's dependencies
+  if (args.package === 'viz-core') {
+    const dep = readPackageJson('framework');
+    let changed = false;
+
+    for (const depType of ['dependencies', 'devDependencies', 'peerDependencies']) {
+      const deps = dep.data[depType];
+      if (!deps) continue;
+
+      // Swap file: ref for @salesforce/metadata-plugins
+      if (deps['@salesforce/metadata-plugins']?.startsWith('file:')) {
+        try {
+          const pluginsPkg = JSON.parse(readFileSync(EXTERNAL_PACKAGES['@salesforce/metadata-plugins'], 'utf8'));
+          deps['@salesforce/metadata-plugins'] = `^${pluginsPkg.version}`;
+          changed = true;
+        } catch (err) {
+          console.error(`Warning: Could not read plugins package.json: ${err.message}`);
+        }
+      }
+
+      // Swap file: ref for @salesforce/metadata-core-sdk
+      if (deps['@salesforce/metadata-core-sdk']?.startsWith('file:')) {
+        const coreSdk = readPackageJson('core-sdk');
+        deps['@salesforce/metadata-core-sdk'] = `^${coreSdk.data.version}`;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      writePackageJson(dep.filePath, dep.data);
+      const relPath = relative(REPO_ROOT, dep.filePath);
+      if (!updatedFiles.includes(relPath)) {
+        updatedFiles.push(relPath);
       }
     }
   }

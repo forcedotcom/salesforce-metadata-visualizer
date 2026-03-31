@@ -101,6 +101,7 @@ jobs:
           gh release create "$TAG_NAME" \
             --title "$TITLE" \
             --notes-file ./RELEASE_NOTES.md \
+            --exclude-tag-source \
             $PRERELEASE_FLAG
         env:
           GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}

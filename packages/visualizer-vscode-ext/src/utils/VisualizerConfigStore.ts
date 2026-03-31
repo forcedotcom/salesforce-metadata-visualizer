@@ -69,8 +69,8 @@ export class VisualizerConfigStore {
     return `@ext:${VisualizerConfigStore.EXTENSION_ID}`;
   }
 
-  /** @internal Reset static state for test isolation. */
-  static resetForTesting(): void {
+  /** Reset static state — used during deactivation and test isolation. */
+  static reset(): void {
     VisualizerConfigStore.extensionId = '';
     VisualizerConfigStore.logger = undefined;
   }

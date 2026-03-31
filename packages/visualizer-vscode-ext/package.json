@@ -197,7 +197,7 @@
             }
           },
           "default": {
-            "FlexiPage": true,
+            "FlexiPage": false,
             "DataModel": true
           },
           "description": "Enable or disable individual visualizer plugins. Set a plugin to false to hide its visualization. Requires window reload.",

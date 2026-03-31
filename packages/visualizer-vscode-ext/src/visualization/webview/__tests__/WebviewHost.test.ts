@@ -71,7 +71,7 @@ const extensionUri = vscode.Uri.file('/mock/ext');
 
 beforeEach(() => {
   jest.clearAllMocks();
-  WebviewHost.resetForTesting();
+  WebviewHost.reset();
   (vscode.window.createWebviewPanel as jest.Mock).mockReturnValue(createMockPanel());
 });
 

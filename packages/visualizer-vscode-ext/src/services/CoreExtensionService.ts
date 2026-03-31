@@ -119,8 +119,8 @@ export class CoreExtensionService {
     return this.initialized;
   }
 
-  /** @internal Reset static state for test isolation. */
-  static resetForTesting(): void {
+  /** Reset static state — used during deactivation and test isolation. */
+  static reset(): void {
     CoreExtensionService.initialized = false;
     CoreExtensionService.telemetryService = undefined;
     CoreExtensionService.logger = undefined;

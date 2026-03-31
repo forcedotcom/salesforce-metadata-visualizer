@@ -93,8 +93,8 @@ export class VisualizerLogger implements ILogger {
     return child;
   }
 
-  /** @internal Reset static state for test isolation. */
-  static resetForTesting(): void {
+  /** Reset static state — used during deactivation and test isolation. */
+  static reset(): void {
     VisualizerLogger.sharedChannel = undefined;
   }
 }

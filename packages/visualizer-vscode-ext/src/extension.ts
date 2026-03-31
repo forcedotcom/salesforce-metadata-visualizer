@@ -97,21 +97,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
             supportsMultipleEditorsPerDocument: false,
           }
         );
+        context.subscriptions.push(genericEditorDisposable);
       } catch (error) {
-        // Provider may still be registered from a previous activation cycle.
-        // Dispose the stale registration and retry.
-        logger.warn('Custom editor provider already registered, re-registering:', error);
-        genericEditorDisposable?.dispose();
-        genericEditorDisposable = vscode.window.registerCustomEditorProvider(
-          'sf.metadata.viz.metadataEditor',
-          provider,
-          {
-            webviewOptions: { retainContextWhenHidden: true },
-            supportsMultipleEditorsPerDocument: false,
-          }
+        // Another extension instance (possibly with a different extension ID due to
+        // package name changes across versions) may already own this viewType.
+        // Continue activation — the extension works without the custom editor.
+        logger.warn(
+          'Custom editor provider registration failed — another extension instance may ' +
+            'already own this viewType. If you have multiple versions of Metadata Visualizer ' +
+            'installed, uninstall the older one.',
+          error
         );
       }
-      context.subscriptions.push(genericEditorDisposable);
     }
 
     // Send settings snapshot (captures user's current configuration)
@@ -204,6 +201,11 @@ export function deactivate() {
     genericEditorDisposable.dispose();
     genericEditorDisposable = undefined;
   }
+
+  // Reset static singletons to prevent stale state on reactivation
+  CoreExtensionService.reset();
+  WebviewHost.reset();
+
   void telemetry?.dispose();
 }
 

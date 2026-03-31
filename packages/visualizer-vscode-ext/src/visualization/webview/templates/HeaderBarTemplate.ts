@@ -49,7 +49,7 @@ export class HeaderBarTemplate {
           align-items: center;
           justify-content: space-between;
           padding: 6px 12px;
-          background: var(--vscode-editorGroupHeader-tabsBackground, #252526);
+          background: var(--vscode-titleBar-activeBackground, #252526);
           border-bottom: 1px solid var(--vscode-panel-border, #454545);
           flex-shrink: 0;
           min-height: 32px;
@@ -58,7 +58,7 @@ export class HeaderBarTemplate {
         .viz-filename {
           font-size: 12px;
           font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, sans-serif);
-          color: var(--vscode-foreground, #cccccc);
+          color: var(--vscode-titleBar-activeForeground, var(--vscode-foreground, #cccccc));
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -74,7 +74,7 @@ export class HeaderBarTemplate {
           padding: 0;
           border: none;
           background: transparent;
-          color: var(--vscode-icon-foreground, #c5c5c5);
+          color: var(--vscode-titleBar-activeForeground, var(--vscode-icon-foreground, #c5c5c5));
           cursor: pointer;
           border-radius: 3px;
           transition: background-color 0.1s ease;

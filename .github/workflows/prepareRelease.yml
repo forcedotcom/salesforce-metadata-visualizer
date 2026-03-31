@@ -126,7 +126,10 @@ jobs:
           When this PR is merged, the Release Package workflow will automatically:
           1. Validate the release
           2. Build and test
-          3. Create a git tag and GitHub Release
+          3. Create a git tag and GitHub Release (changelog only)
+          4. Publish to VS Code Marketplace and OpenVSX (vscode-ext only)
+          5. Publish to npm registry (core-sdk, viz-core — when enabled)
+          6. Notify downstream repos (core-sdk only)
           "
         env:
           GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}

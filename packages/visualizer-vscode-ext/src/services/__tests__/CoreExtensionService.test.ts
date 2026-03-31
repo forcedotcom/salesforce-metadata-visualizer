@@ -44,7 +44,7 @@ const mockContext = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  CoreExtensionService.resetForTesting();
+  CoreExtensionService.reset();
   mockGetExtension.mockReturnValue(mockCoreExtension);
 });
 

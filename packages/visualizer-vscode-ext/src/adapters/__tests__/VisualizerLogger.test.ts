@@ -13,7 +13,7 @@ describe('VisualizerLogger', () => {
   let mockAppendLine: jest.Mock;
 
   beforeEach(() => {
-    VisualizerLogger.resetForTesting();
+    VisualizerLogger.reset();
 
     // Get reference to the mock appendLine after construction
     mockAppendLine = jest.fn();

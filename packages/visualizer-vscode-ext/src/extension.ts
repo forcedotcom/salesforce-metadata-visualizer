@@ -88,15 +88,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     // In Easy Mode, it can show custom editor UI
     if (!genericEditorDisposable) {
       const provider = new VisualizationModeResolver(visualizationEngine, context.extensionUri);
-      genericEditorDisposable = vscode.window.registerCustomEditorProvider(
-        'sf.metadata.viz.metadataEditor',
-        provider,
-        {
-          webviewOptions: { retainContextWhenHidden: true },
-          supportsMultipleEditorsPerDocument: false,
-        }
-      );
-      context.subscriptions.push(genericEditorDisposable);
+      try {
+        genericEditorDisposable = vscode.window.registerCustomEditorProvider(
+          'sf.metadata.viz.metadataEditor',
+          provider,
+          {
+            webviewOptions: { retainContextWhenHidden: true },
+            supportsMultipleEditorsPerDocument: false,
+          }
+        );
+        context.subscriptions.push(genericEditorDisposable);
+      } catch (error) {
+        // Another extension instance (possibly with a different extension ID due to
+        // package name changes across versions) may already own this viewType.
+        // Continue activation — the extension works without the custom editor.
+        logger.warn(
+          'Custom editor provider registration failed — another extension instance may ' +
+            'already own this viewType. If you have multiple versions of Metadata Visualizer ' +
+            'installed, uninstall the older one.',
+          error
+        );
+      }
     }
 
     // Send settings snapshot (captures user's current configuration)
@@ -185,6 +197,15 @@ export function deactivate() {
   } catch {
     // Best-effort: Core extension may already be deactivated
   }
+  if (genericEditorDisposable) {
+    genericEditorDisposable.dispose();
+    genericEditorDisposable = undefined;
+  }
+
+  // Reset static singletons to prevent stale state on reactivation
+  CoreExtensionService.reset();
+  WebviewHost.reset();
+
   void telemetry?.dispose();
 }
 

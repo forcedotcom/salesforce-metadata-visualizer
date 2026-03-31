@@ -10,7 +10,7 @@ import { VisualizerConfigStore } from '../VisualizerConfigStore';
 
 describe('VisualizerConfigStore', () => {
   beforeEach(() => {
-    VisualizerConfigStore.resetForTesting();
+    VisualizerConfigStore.reset();
     jest.clearAllMocks();
   });
 

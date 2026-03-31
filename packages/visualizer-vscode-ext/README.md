@@ -10,7 +10,9 @@ Metadata Visualizer is enabled by default. Any developer with access to a Salesf
 
 - **Navigate through metadata relationships with zoom, pan, and click interactions**
 
-![Visualize data model](./assets/readme/Pan_Zoon_Visualization.gif)
+<div align=center>
+<img src="https://github.com/forcedotcom/salesforce-metadata-visualizer-support/raw/main/assets/Pan_Zoon_Visualization.gif" width="750">
+</div>
 
 **Note**: Salesforce does not use customer data to train our LLMs.
 

@@ -1,7 +1,15 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
-## [1.0.0] - Initial Release
+# 1.0.0
 
-Initial release of @salesforce/metadata-visualizer-core.
+## Added
+
+- We added `VisualizationEngine`, the main entry point that takes a metadata file path, discovers the matching plugin, parses the file, and returns rendered HTML ready for display.
+- We added `PluginManager` for managing the full plugin lifecycle — loading plugins from `@salesforce/metadata-plugins`, validating metadata contracts, initializing plugins with platform context, and matching files to the best plugin by priority.
+- We added `HtmlVizGenerator` that takes a plugin's React build output and parsed metadata, then generates a complete HTML document for rendering in any webview or browser.
+- We added `ErrorManager`, a central error service that plugins and the engine use to report, clear, and subscribe to errors in a structured way.
+- We added plugin configuration support so that individual plugins can be enabled or disabled at runtime via `PluginConfig.pluginSettings`.
+- We added telemetry integration with `TelemetrySpan` support for capturing performance metrics during plugin operations.
+- We added version info resolution so parsers receive project version context alongside the file content.

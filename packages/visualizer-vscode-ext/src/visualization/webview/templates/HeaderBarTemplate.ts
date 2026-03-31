@@ -92,6 +92,7 @@ export class HeaderBarTemplate {
         .viz-content {
           flex: 1;
           overflow: auto;
+          position: relative;
         }
         /* Center the main content block horizontally inside viz-content (loading/error templates) */
         .viz-content:has(> .container) {

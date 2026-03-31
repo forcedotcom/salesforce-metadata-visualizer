@@ -177,7 +177,7 @@ jobs:
       (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
       needs.tag-and-release.result == 'success' &&
       needs.detect.outputs.package == 'vscode-ext'
-    uses: ./.github/workflows/publishVSCode.yml
+    uses: ./.github/workflows/publishVSCodeWithoutCTC.yml
     secrets: inherit
     with:
       vsix-artifact-name: vsix-${{ github.sha }}
@@ -194,7 +194,7 @@ jobs:
       (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
       needs.tag-and-release.result == 'success' &&
       needs.detect.outputs.package == 'vscode-ext'
-    uses: ./.github/workflows/publishOpenVSX.yml
+    uses: ./.github/workflows/publishOpenVSXWithoutCTC.yml
     secrets: inherit
     with:
       vsix-artifact-name: vsix-${{ github.sha }}

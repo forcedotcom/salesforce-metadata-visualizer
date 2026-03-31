@@ -46,7 +46,7 @@ jobs:
       - name: Check for OVSX token
         id: check
         run: |
-          if [ -n "${{ secrets.OVSX_PAT }}" ]; then
+          if [ -n "${{ secrets.IDEE_OVSX_PAT }}" ]; then
             echo "has-secret=true" >> $GITHUB_OUTPUT
           else
             echo "has-secret=false" >> $GITHUB_OUTPUT
@@ -98,7 +98,7 @@ jobs:
             PRERELEASE_FLAG="--pre-release"
           fi
           for vsix_file in ./artifacts/*.vsix; do
-            ovsx publish "$vsix_file" --skip-duplicate -p "${{ secrets.OVSX_PAT }}" $PRERELEASE_FLAG
+            ovsx publish "$vsix_file" --skip-duplicate -p "${{ secrets.IDEE_OVSX_PAT }}" $PRERELEASE_FLAG
           done
 
   # ---------------------------------------------------------------------------

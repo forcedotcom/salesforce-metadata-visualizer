@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.0.1
+
+## Fixed
+
+- We fixed the `@salesforce/metadata-plugins` dependency which was not getting referenced to npm registry version (`^1.0.0`).
+
 # 1.0.0
 
 ## Added

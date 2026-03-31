@@ -206,6 +206,8 @@ jobs:
     name: Publish to npm
     needs: [detect, validate, tag-and-release]
     if: >
+      always() &&
+      needs.tag-and-release.result == 'success' &&
       vars.NPM_PUBLISHING_ENABLED == 'true' &&
       needs.detect.outputs.package != 'vscode-ext'
     uses: salesforcecli/github-workflows/.github/workflows/npmPublish.yml@main
@@ -224,7 +226,10 @@ jobs:
   notify-downstream:
     name: Notify Downstream
     needs: [detect, validate, tag-and-release]
-    if: needs.detect.outputs.package == 'core-sdk'
+    if: >
+      always() &&
+      needs.tag-and-release.result == 'success' &&
+      needs.detect.outputs.package == 'core-sdk'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

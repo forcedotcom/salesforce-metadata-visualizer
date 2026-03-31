@@ -59,6 +59,13 @@ jobs:
           git config --global --add url."https://${{ secrets.IDEE_GH_TOKEN }}@github.com/".insteadOf "git@github.com:"
           git config --global --add url."https://${{ secrets.IDEE_GH_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
 
+      - name: Checkout plugins repository (for file: dep version resolution)
+        uses: actions/checkout@v4
+        with:
+          repository: forcedotcom/salesforce-metadata-plugins
+          path: ../salesforce-metadata-plugins
+          token: ${{ secrets.IDEE_GH_TOKEN }}
+
       - name: Map package to directory
         id: pkg
         run: |

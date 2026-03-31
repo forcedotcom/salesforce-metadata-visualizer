@@ -258,7 +258,18 @@ jobs:
 
       - name: Install dependencies
         if: steps.check-published.outputs.published == 'false'
-        run: npm install --legacy-peer-deps
+        run: |
+          # Strip file: devDeps from root package.json — they reference paths
+          # outside this checkout and cause npm install to crash in CI
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            for (const [k, v] of Object.entries(pkg.devDependencies || {})) {
+              if (typeof v === 'string' && v.startsWith('file:')) delete pkg.devDependencies[k];
+            }
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+          npm install --legacy-peer-deps
 
       - name: Install plugins dependencies
         if: steps.check-published.outputs.published == 'false' && needs.detect.outputs.package == 'viz-core'
@@ -337,10 +348,7 @@ jobs:
   notify-downstream:
     name: Notify Downstream
     needs: [detect, validate, tag-and-release]
-    if: >
-      always() &&
-      needs.tag-and-release.result == 'success' &&
-      needs.detect.outputs.package == 'core-sdk'
+    if: false  # Temporarily disabled — triggers updates on plugins repo main
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

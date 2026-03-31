@@ -11,7 +11,7 @@
  * Outputs a JSON manifest to stdout.
  */
 
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { resolve, join, relative, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -37,9 +37,12 @@ const PACKAGE_MAP = {
 // Packages that depend on core-sdk
 const CORE_SDK_DEPENDENTS = ['framework', 'visualizer-vscode-ext'];
 
-// External package paths (relative to REPO_ROOT) for reading versions during file: swap
+// External package paths for reading versions during file: swap
+// Check CI path (inside workspace) first, then local dev path (sibling directory)
+const PLUGINS_PKG_CI = resolve(REPO_ROOT, 'salesforce-metadata-plugins', 'package.json');
+const PLUGINS_PKG_LOCAL = resolve(REPO_ROOT, '..', 'salesforce-metadata-plugins', 'package.json');
 const EXTERNAL_PACKAGES = {
-  '@salesforce/metadata-plugins': resolve(REPO_ROOT, '..', 'salesforce-metadata-plugins', 'package.json'),
+  '@salesforce/metadata-plugins': existsSync(PLUGINS_PKG_CI) ? PLUGINS_PKG_CI : PLUGINS_PKG_LOCAL,
 };
 
 function parseArgs(argv) {

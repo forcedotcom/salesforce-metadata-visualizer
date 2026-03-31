@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: forcedotcom/salesforce-metadata-plugins
-          path: ../salesforce-metadata-plugins
+          path: salesforce-metadata-plugins
           token: ${{ secrets.IDEE_GH_TOKEN }}
 
       - name: Map package to directory

@@ -2,7 +2,7 @@
 # Tag and Release - Reusable Workflow
 # =============================================================================
 # Creates a git tag and GitHub Release for a package version.
-# Release notes contain the full CHANGELOG.md (no VSIX artifacts attached).
+# Attaches .vsix artifact for vscode-ext releases.
 # =============================================================================
 
 name: Tag and Release
@@ -28,6 +28,11 @@ on:
         required: false
         default: false
         type: boolean
+      vsix-artifact-name:
+        description: 'Name of the VSIX artifact (vscode-ext only)'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   git-tag:
@@ -89,6 +94,13 @@ jobs:
             echo "Release ${{ inputs.package }}@${{ inputs.version }}" > RELEASE_NOTES.md
           fi
 
+      - name: Download VSIX artifact
+        if: inputs.package == 'vscode-ext' && inputs.vsix-artifact-name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.vsix-artifact-name }}
+          path: ./release-assets
+
       - name: Create GitHub Release
         run: |
           TAG_NAME="${{ inputs.package }}@${{ inputs.version }}"
@@ -98,10 +110,15 @@ jobs:
             PRERELEASE_FLAG="--prerelease"
           fi
 
-          gh release create "$TAG_NAME" \
+          # Attach VSIX if available (vscode-ext only)
+          ASSETS=""
+          if [ -d "./release-assets" ] && [ "$(ls -A ./release-assets 2>/dev/null)" ]; then
+            ASSETS="./release-assets/*"
+          fi
+
+          gh release create "$TAG_NAME" $ASSETS \
             --title "$TITLE" \
             --notes-file ./RELEASE_NOTES.md \
-            --exclude-tag-source \
             $PRERELEASE_FLAG
         env:
           GITHUB_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}

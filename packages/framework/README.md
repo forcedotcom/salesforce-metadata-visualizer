@@ -346,19 +346,6 @@ The framework enforces plugin metadata contract:
 - Validates `filePatterns` is non-empty array with non-empty strings
 - TypeScript enforces plugin structure (`parser`, `canHandle`, etc.)
 
-## Testing
-
-```bash
-# Run unit tests
-npm test
-
-# Run with coverage
-npm run test:coverage
-
-# Watch mode
-npm run test:watch
-```
-
 ## Package Exports
 
 ```typescript

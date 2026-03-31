@@ -7,11 +7,11 @@
  *   node scripts/prepare-release.js --package <core-sdk|viz-core|vscode-ext> --bump <patch|minor|major> [--version <explicit>]
  *
  * Bumps the version in the target package's package.json, and if bumping core-sdk,
- * updates any non-file: dependency references in downstream packages.
+ * updates dependency references in downstream packages.
  * Outputs a JSON manifest to stdout.
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { resolve, join, relative, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -36,14 +36,6 @@ const PACKAGE_MAP = {
 
 // Packages that depend on core-sdk
 const CORE_SDK_DEPENDENTS = ['framework', 'visualizer-vscode-ext'];
-
-// External package paths for reading versions during file: swap
-// Check CI path (inside workspace) first, then local dev path (sibling directory)
-const PLUGINS_PKG_CI = resolve(REPO_ROOT, 'salesforce-metadata-plugins', 'package.json');
-const PLUGINS_PKG_LOCAL = resolve(REPO_ROOT, '..', 'salesforce-metadata-plugins', 'package.json');
-const EXTERNAL_PACKAGES = {
-  '@salesforce/metadata-plugins': existsSync(PLUGINS_PKG_CI) ? PLUGINS_PKG_CI : PLUGINS_PKG_LOCAL,
-};
 
 function parseArgs(argv) {
   const args = {};
@@ -154,7 +146,7 @@ function main() {
 
   const updatedFiles = [relative(REPO_ROOT, filePath)];
 
-  // If bumping core-sdk, update references in dependents (swap file: -> npm caret range)
+  // If bumping core-sdk, update dependency references in downstream packages
   if (args.package === 'core-sdk') {
     for (const depDir of CORE_SDK_DEPENDENTS) {
       const dep = readPackageJson(depDir);
@@ -163,12 +155,7 @@ function main() {
       for (const depType of ['dependencies', 'devDependencies', 'peerDependencies']) {
         const deps = dep.data[depType];
         if (deps && deps['@salesforce/metadata-core-sdk'] !== undefined) {
-          const currentRef = deps['@salesforce/metadata-core-sdk'];
-          if (currentRef.startsWith('file:')) {
-            deps['@salesforce/metadata-core-sdk'] = `^${newVersion}`;
-          } else {
-            deps['@salesforce/metadata-core-sdk'] = newVersion;
-          }
+          deps['@salesforce/metadata-core-sdk'] = `^${newVersion}`;
           changed = true;
         }
       }
@@ -180,30 +167,17 @@ function main() {
     }
   }
 
-  // If bumping viz-core, swap file: references to npm versions in framework's dependencies
+  // If bumping viz-core, update dependency reference in vscode-ext
   if (args.package === 'viz-core') {
-    const dep = readPackageJson('framework');
+    const dep = readPackageJson('visualizer-vscode-ext');
     let changed = false;
 
     for (const depType of ['dependencies', 'devDependencies', 'peerDependencies']) {
       const deps = dep.data[depType];
       if (!deps) continue;
 
-      // Swap file: ref for @salesforce/metadata-plugins
-      if (deps['@salesforce/metadata-plugins']?.startsWith('file:')) {
-        try {
-          const pluginsPkg = JSON.parse(readFileSync(EXTERNAL_PACKAGES['@salesforce/metadata-plugins'], 'utf8'));
-          deps['@salesforce/metadata-plugins'] = `^${pluginsPkg.version}`;
-          changed = true;
-        } catch (err) {
-          console.error(`Warning: Could not read plugins package.json: ${err.message}`);
-        }
-      }
-
-      // Swap file: ref for @salesforce/metadata-core-sdk
-      if (deps['@salesforce/metadata-core-sdk']?.startsWith('file:')) {
-        const coreSdk = readPackageJson('core-sdk');
-        deps['@salesforce/metadata-core-sdk'] = `^${coreSdk.data.version}`;
+      if (deps['@salesforce/metadata-visualizer-core'] !== undefined) {
+        deps['@salesforce/metadata-visualizer-core'] = `^${newVersion}`;
         changed = true;
       }
     }

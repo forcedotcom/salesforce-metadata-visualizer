@@ -99,19 +99,15 @@ core-sdk -> plugins (external repo) -> viz-core -> vscode-ext
 
 ### Phased Rollout
 
-- **Phase A:** GitHub Releases only. `file:` deps for builds. npm-publish and marketplace-publish steps exist in workflows but are skipped.
-- **Phase B (Now):** npm publishing enabled (`NPM_PUBLISHING_ENABLED=true`). `prepare-release.js` swaps `file:` -> npm caret ranges on release branches. VS Code Marketplace + OpenVSX publishing active.
+- **Phase A:** GitHub Releases only.
+- **Phase B:** npm publishing enabled (`NPM_PUBLISHING_ENABLED=true`). VS Code Marketplace + OpenVSX publishing active.
 - **Phase C:** CTC integration for marketplace publishing (when required).
-- **Phase D (Future):** Remove `file:` deps entirely.
+- **Phase D (Now):** All `file:` deps removed. All packages reference npm registry versions.
 
 ### Release Scripts
 
-- `scripts/prepare-release.js` — Bump version, swap `file:` deps to npm caret ranges on release branches, generate changelog.
+- `scripts/prepare-release.js` — Bump version, update downstream dependency references, generate changelog.
 - `scripts/detect-changes.js` — Detect which packages changed since last release tag (future improvement)
-
-### `file:` Dependency Handling
-
-`file:` deps are kept on `main` for local development. During releases, `prepare-release.js` swaps them to npm caret ranges (e.g., `^1.0.0`) on the release branch. They'll be removed entirely in Phase D.
 
 ### Key Workflows
 

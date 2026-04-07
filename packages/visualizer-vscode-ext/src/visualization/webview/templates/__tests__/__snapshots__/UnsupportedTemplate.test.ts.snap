@@ -7,7 +7,7 @@ exports[`UnsupportedTemplate snapshots should match snapshot for default (no fil
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Visualisation not supported</title>
+        <title>Visualization not supported</title>
         <style>
           :root { --template-container-max-width: 400px; }
           
@@ -24,10 +24,10 @@ exports[`UnsupportedTemplate snapshots should match snapshot for default (no fil
           
       <div class="title" role="alert" aria-live="assertive" style="">
         
-        <span>Visualisation not supported</span>
+        <span>Visualization not supported</span>
       </div>
     
-          <div class="subtitle">The selected file type doesn&#039;t support visualisation</div>
+          <div class="subtitle">The selected file type doesn&#039;t support visualization</div>
           
         </div>
 
@@ -45,7 +45,7 @@ exports[`UnsupportedTemplate snapshots should match snapshot with specific filen
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Visualisation not supported</title>
+        <title>Visualization not supported</title>
         <style>
           :root { --template-container-max-width: 400px; }
           
@@ -62,10 +62,10 @@ exports[`UnsupportedTemplate snapshots should match snapshot with specific filen
           
       <div class="title" role="alert" aria-live="assertive" style="">
         
-        <span>Visualisation not supported</span>
+        <span>Visualization not supported</span>
       </div>
     
-          <div class="subtitle">&quot;Account.cls&quot; doesn&#039;t support visualisation.</div>
+          <div class="subtitle">&quot;Account.cls&quot; doesn&#039;t support visualization.</div>
           
         </div>
 

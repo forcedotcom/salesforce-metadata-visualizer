@@ -11,22 +11,22 @@ describe('UnsupportedTemplate', () => {
   describe('generate', () => {
     it('should show specific filename message when fileName is provided', () => {
       const html = UnsupportedTemplate.generate('MyObject.cls');
-      expect(html).toContain('&quot;MyObject.cls&quot; doesn&#039;t support visualisation.');
+      expect(html).toContain('&quot;MyObject.cls&quot; doesn&#039;t support visualization.');
     });
 
     it('should show generic message when no fileName is provided', () => {
       const html = UnsupportedTemplate.generate();
-      expect(html).toContain('The selected file type doesn&#039;t support visualisation');
+      expect(html).toContain('The selected file type doesn&#039;t support visualization');
     });
 
     it('should show generic message when default "this file" is used', () => {
       const html = UnsupportedTemplate.generate('this file');
-      expect(html).toContain('The selected file type doesn&#039;t support visualisation');
+      expect(html).toContain('The selected file type doesn&#039;t support visualization');
     });
 
-    it('should set title to "Visualisation not supported"', () => {
+    it('should set title to "Visualization not supported"', () => {
       const html = UnsupportedTemplate.generate();
-      expect(html).toContain('Visualisation not supported');
+      expect(html).toContain('Visualization not supported');
     });
 
     it('should produce valid HTML with doctype', () => {

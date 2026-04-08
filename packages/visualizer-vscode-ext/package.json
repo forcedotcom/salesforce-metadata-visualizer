@@ -189,10 +189,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "Flexipages (Beta)": {
+            "Data Model": {
               "type": "boolean"
             },
-            "Data Model": {
+            "Flexipages (Beta)": {
               "type": "boolean"
             }
           },

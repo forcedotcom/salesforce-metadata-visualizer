@@ -37,8 +37,8 @@ export async function initializeFramework(
 
   // Map user-facing display names to internal plugin IDs
   const displayNameToPluginId: Record<string, string> = {
-    FlexiPage: 'flexipage',
-    DataModel: 'schema',
+    'Flexipages (Beta)': 'flexipage',
+    'Data Model': 'schema',
   };
 
   const enabledPluginsByIds: Record<string, boolean> = {};

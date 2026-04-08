@@ -2,7 +2,7 @@
 
 ## Overview
 
-Monorepo providing a VS Code extension for visualizing Salesforce metadata files (flows, objects, flexipages, permission sets) as interactive diagrams.
+Monorepo providing a VS Code extension for visualizing Salesforce metadata files (flexipages, schema/objects) as interactive diagrams. Plugins are provided by the external `salesforce-metadata-plugins` repo.
 
 ## Monorepo Structure
 
@@ -33,17 +33,52 @@ packages/
 5. Each plugin is validated (metadata, parser, canHandle), initialized, and registered
 6. `VSCodeVisualizationEngine` handles file-to-plugin matching and rendering
 
+## Visualization Modes
+
+Two rendering modes controlled by `VisualizationModeResolver` (default: Pro Code):
+
+- **ProCodeVisualizerMode** (active) — Opens metadata as text editor with visualization in a side panel
+- **EasyVisualizerMode** (exists but not currently used) — Opens metadata file directly as visualization in a custom editor panel
+
+Mode is read from `salesforce.metadataVisualizer.mode` setting, defaulting to `PRO_CODE`. Factory: `VisualizerModeFactory` in `visualizer-vscode-ext/src/visualization/modes/factory/`.
+
+## Webview Architecture
+
+`WebviewHost` (`visualizer-vscode-ext/src/visualization/webview/`) manages the VS Code webview panel:
+
+- Singleton pattern per visualization
+- Template system: `LoadingTemplate`, `ErrorTemplate`, `UnsavedChangesTemplate`, `UnsupportedTemplate`, `HeaderBarTemplate`
+- `vscodeHostApiBootstrap` injects VS Code webview API bridge into HTML
+- Plugin React UIs loaded via `reactBuildsBasePath` from `IPlatformContext`
+
+## Error Handling
+
+- **ErrorBuilder** (core-sdk) — Fluent builder for `PluginError` with `.category()`, `.message()`, `.build()`. Categories: USER, SYSTEM, NETWORK, PLUGIN
+- **ErrorManager** (framework) — Central error state: stores current error, emits to listeners
+- **ErrorBoundary** (core-sdk) — React error boundary component for plugin UIs
+
 ## Feature Flag System
 
-Plugins can be disabled via user settings.json:
+Plugins can be disabled via two VS Code settings tiers:
+
+**User-facing toggles** (`enabledPlugins` — uses display names):
 
 ```json
-"salesforce.metadataVisualizer.advanced": {
-  "flow.enabled": false
+"salesforce.metadataVisualizer.enabledPlugins": {
+  "Flexipages": false,
+  "Data Model": false
 }
 ```
 
-All plugins are enabled by default (opt-out pattern). The plugins repo owns filtering via `getAllVisualizers()` accepting optional `PluginConfig`. Keys use `<pluginId>.enabled` format.
+**Advanced settings** (`advanced` — plugin-specific development flags):
+
+```json
+"salesforce.metadataVisualizer.advanced": {
+  "flexipage.enableDebugLogging": true
+}
+```
+
+Pattern: `<pluginId>.<flagName>`. Plugin teams use this to expose custom flags for development purposes. These are not for enabling/disabling plugins — use `enabledPlugins` for that. Both tiers merge into `pluginSettings` passed to `getAllVisualizers()`, with `enabledPlugins` taking precedence. All plugins are enabled by default (opt-out pattern).
 
 ## Configuration
 
@@ -58,14 +93,26 @@ External repo (`salesforce-metadata-plugins`) consumed via `file:` dependency. E
 ## Build & Test
 
 ```bash
-# Build (order matters due to dependencies)
-cd packages/core-sdk && npm run build
-cd packages/framework && npm run build
-cd packages/visualizer-vscode-ext && npm run build
+# Root workspace commands (preferred)
+npm run build          # Build all packages (respects dependency order)
+npm test               # Run all tests (Jest, multi-project)
+npm run lint           # ESLint across all packages
+npm run typecheck      # TypeScript type checking across all packages
+npm run verify         # Full CI check: lint + typecheck + build + test + automation-test
+npm run dev            # Watch mode for all packages
 
-# Test
-cd packages/framework && npm test
-cd packages/core-sdk && npm test
+# Per-package builds
+npm run build:core-sdk
+npm run build:framework
+npm run build:visualizer
+
+# Per-package tests
+npm run test:core-sdk
+npm run test:framework
+npm run test:visualizer
+
+# E2E tests
+npm run automation-test
 ```
 
 ## Conventions

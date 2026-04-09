@@ -6,6 +6,8 @@ The Metadata Visualizer extension by Salesforce makes it easier to understand co
 
 The extension is available in the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=salesforce.salesforcedx-metadata-visualizer-vscode) and [Open VSX](https://open-vsx.org/extension/salesforce/salesforcedx-metadata-visualizer-vscode).
 
+Go to [Metadata Visualizer Documentation](https://developer.salesforce.com/docs/platform/md-visualizer/overview) to learn more.
+
 Metadata Visualizer is enabled by default. Any developer with access to a Salesforce org can use the extension and visualize metadata in their code.
 
 - **Navigate through metadata relationships with zoom, pan, and click interactions**

@@ -230,6 +230,21 @@ export class WebviewHost {
   }
 
   /**
+   * Unlock the active tab group if it's empty after webview disposal.
+   * VS Code keeps focus on the group where a tab was closed, so the active group
+   * is the one that contained the webview.
+   */
+  private async unlockWebviewTabGroup(): Promise<void> {
+    try {
+      if (vscode.window.tabGroups.activeTabGroup.tabs.length === 0) {
+        await vscode.commands.executeCommand('workbench.action.unlockEditorGroup');
+      }
+    } catch (error) {
+      this.logger.error('Error unlocking tab group:', error);
+    }
+  }
+
+  /**
    * Create or get existing webview host (singleton - reuses same panel)
    * Opens in rightmost column by default, or creates a new column if rightmost has non-visualizer tabs
    */
@@ -464,6 +479,8 @@ export class WebviewHost {
         disposable.dispose();
       }
     }
+
+    this.unlockWebviewTabGroup();
 
     this.logger.info('WebviewHost disposed');
   }

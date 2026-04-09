@@ -221,13 +221,6 @@ jobs:
           ref: ${{ needs.detect.outputs.package }}@${{ needs.validate.outputs.version || needs.detect.outputs.version }}
           path: salesforce-metadata-visualizer
 
-      - name: Checkout plugins repository
-        uses: actions/checkout@v4
-        with:
-          repository: forcedotcom/salesforce-metadata-plugins
-          path: salesforce-metadata-plugins
-          token: ${{ secrets.IDEE_GH_TOKEN }}
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -249,26 +242,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Configure Git for private repo access
-        if: steps.check-published.outputs.published == 'false'
-        run: |
-          git config --global --add url."https://${{ secrets.IDEE_GH_TOKEN }}@github.com/".insteadOf "https://github.com/"
-          git config --global --add url."https://${{ secrets.IDEE_GH_TOKEN }}@github.com/".insteadOf "git@github.com:"
-          git config --global --add url."https://${{ secrets.IDEE_GH_TOKEN }}@github.com/".insteadOf "ssh://git@github.com/"
-
-      - name: Install plugins dependencies
-        if: steps.check-published.outputs.published == 'false'
-        working-directory: salesforce-metadata-plugins
-        run: |
-          rm -rf package-lock.json node_modules
-          npm install --legacy-peer-deps
-
-      - name: Install visualizer dependencies
+      - name: Install dependencies
         if: steps.check-published.outputs.published == 'false'
         working-directory: salesforce-metadata-visualizer
-        run: |
-          rm -rf package-lock.json node_modules
-          npm install --legacy-peer-deps
+        run: npm ci
 
       - name: Build target package
         if: steps.check-published.outputs.published == 'false'
@@ -281,7 +258,6 @@ jobs:
               ;;
             viz-core)
               npm run build:core-sdk
-              cd ../salesforce-metadata-plugins && npm run build && cd ../salesforce-metadata-visualizer
               npm run build:framework
               ;;
           esac

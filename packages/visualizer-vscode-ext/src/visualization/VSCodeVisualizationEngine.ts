@@ -165,7 +165,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Start a new session if this is a fresh panel (not reused)
       if (!hadExistingPanel) {
         this.startSession(filePath);
-        this.trackPanelLayout(host);
+        // Delay tracking to skip automatic layout moves during panel creation (~90ms of repositioning)
+        setTimeout(() => this.trackPanelLayout(host), 200);
       }
     }
 

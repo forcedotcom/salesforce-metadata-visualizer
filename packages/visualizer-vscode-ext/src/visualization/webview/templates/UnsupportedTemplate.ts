@@ -19,17 +19,17 @@ export class UnsupportedTemplate {
   public static generate(fileName: string = 'this file'): string {
     const message =
       fileName && fileName !== 'this file'
-        ? `"${fileName}" doesn't support visualisation.`
-        : "The selected file type doesn't support visualisation";
+        ? `"${fileName}" doesn't support visualization.`
+        : "The selected file type doesn't support visualization";
 
     const config: TemplateConfig = {
-      title: 'Visualisation not supported',
+      title: 'Visualization not supported',
       illustration: {
         type: 'svg',
         content: IllustrationLibrary.getCloudIllustration(),
       },
       heading: {
-        text: 'Visualisation not supported',
+        text: 'Visualization not supported',
       },
       content: {
         type: 'simple',

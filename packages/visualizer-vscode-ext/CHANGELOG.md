@@ -10,7 +10,7 @@ All notable changes to the Metadata Visualizer extension will be documented in t
 - We added multiple entry points for visualization: editor title button, right-click context menu in the Explorer, and the Command Palette.
 - We added a split-panel layout that shows the metadata XML alongside its visualization, with full-screen mode for an immersive view.
 - We added real-time updates so the visualization refreshes automatically as you edit the metadata file.
-- We added a plugin system powered by `@salesforce/metadata-visualizer-core` and `@salesforce/metadata-plugins`, with built-in support for FlexiPage (Lightning Page) and Schema (Data Model ERD) visualizations.
+- We added a plugin system powered by `@salesforce/metadata-visualizer-core` and `@salesforce/metadata-plugins`, with built-in support for Flexipages (Lightning Page) and Schema (Data Model ERD) visualizations.
 - We added per-plugin enable/disable toggles via `salesforce.metadataVisualizer.enabledPlugins` settings, so you can control which visualizations are active.
 - We added an auto-load setting (`salesforce.metadataVisualizer.autoLoadVisualization`) that automatically opens the visualization when you switch to a supported metadata file.
 - We added a "List Visualizer Plugins" command to view all loaded plugins with their metadata, supported file types, and authors.

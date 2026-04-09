@@ -98,5 +98,4 @@ docs/api
 *.seed
 *.pid.lock
 .eslintcache
-.npmrc
 .cursorrules

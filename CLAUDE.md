@@ -88,7 +88,7 @@ Pattern: `<pluginId>.<flagName>`. Plugin teams use this to expose custom flags f
 
 ## Plugins Repo
 
-External repo (`salesforce-metadata-plugins`) consumed via `file:` dependency. Exports `getAllVisualizers()` which returns `IVisualizationPlugin[]`.
+External repo (`salesforce-metadata-plugins`) published as `@salesforce/metadata-plugins` on npm. Exports `getAllVisualizers()` which returns `IVisualizationPlugin[]`. CI workflows install plugins from the npm registry — no cross-repo checkout needed for build/test.
 
 ## Build & Test
 
@@ -165,9 +165,9 @@ core-sdk -> plugins (external repo) -> viz-core -> vscode-ext
 - `onPluginsRelease.yml` — Receives `repository_dispatch` from plugins, creates PRs (Phase A — active)
 - `generateChangelog.yml`, `tagAndRelease.yml` — Reusable sub-workflows
 
-### Cross-Repo Coordination (Phase A — active now)
+### Cross-Repo Coordination
 
-- When `core-sdk` is released, `releasePackage.yml` sends `repository_dispatch` to plugins repo to auto-create a PR updating peerDependency version
-- When plugins is released, `onPluginsRelease.yml` receives dispatch and creates PRs for viz-core (if major) and vscode-ext (always)
-- Coordination works with `file:` deps — only updates version metadata
+- When `core-sdk` is released, `releasePackage.yml` can send `repository_dispatch` to plugins repo to auto-create a PR updating peerDependency version (currently disabled)
+- When plugins is released, `onPluginsRelease.yml` receives dispatch and creates PRs for viz-core (if major) and vscode-ext (always) (currently disabled)
+- All packages are on npm — coordination updates version ranges in package.json, not file paths
 - Uses `IDEE_GH_TOKEN` for `repository_dispatch` (already has `repo` scope)

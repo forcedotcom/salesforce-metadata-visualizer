@@ -4,14 +4,13 @@
 # Runs unit tests on Windows.
 # This workflow is designed to be called by other workflows.
 #
-# Build Order (due to file: dependencies):
-#   1. Install visualizer deps & build core-sdk
-#   2. Install plugins deps & build plugins (depends on core-sdk)
-#   3. Build visualizer framework & extension (depends on plugins)
+# Build Order:
+#   1. Install dependencies (plugins resolved from npm registry)
+#   2. Build core-sdk (local workspace package)
+#   3. Build framework and extension (depend on core-sdk + plugins from npm)
 #
 # Windows-specific considerations:
 #   - git autocrlf disabled to prevent line-ending issues
-#   - Uses cross-platform commands (npx rimraf instead of rm -rf)
 # =============================================================================
 
 name: Unit Tests Windows
@@ -32,19 +31,12 @@ jobs:
       - run: git config --global core.autocrlf false
 
       # -----------------------------------------------------------------------
-      # Checkout repositories
+      # Checkout repository
       # -----------------------------------------------------------------------
       - name: Checkout visualizer repository
         uses: actions/checkout@v4
         with:
           path: salesforce-metadata-visualizer
-
-      - name: Checkout plugins repository
-        uses: actions/checkout@v4
-        with:
-          repository: forcedotcom/salesforce-metadata-plugins
-          path: salesforce-metadata-plugins
-          token: ${{ secrets.IDEE_GH_TOKEN }}
 
       # -----------------------------------------------------------------------
       # Setup Node.js
@@ -55,27 +47,15 @@ jobs:
           node-version: '20'
 
       # -----------------------------------------------------------------------
-      # Install dependencies and build (respecting dependency order)
+      # Install dependencies and build
       # -----------------------------------------------------------------------
-      - name: Install plugins dependencies
-        working-directory: salesforce-metadata-plugins
-        run: |
-          npx rimraf package-lock.json node_modules
-          npm install --legacy-peer-deps
-
-      - name: Install visualizer dependencies
+      - name: Install dependencies
         working-directory: salesforce-metadata-visualizer
-        run: |
-          npx rimraf package-lock.json node_modules
-          npm install --legacy-peer-deps
+        run: npm ci
 
       - name: Build core-sdk
         working-directory: salesforce-metadata-visualizer
         run: npm run build:core-sdk
-
-      - name: Build plugins
-        working-directory: salesforce-metadata-plugins
-        run: npm run build
 
       - name: Build framework
         working-directory: salesforce-metadata-visualizer

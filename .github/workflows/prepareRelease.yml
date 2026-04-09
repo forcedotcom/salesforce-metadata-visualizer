@@ -88,7 +88,7 @@ jobs:
           git-user-name: svc-idee-bot
           git-user-email: svc_idee_bot@salesforce.com
           github-token: ${{ secrets.IDEE_GH_TOKEN }}
-          git-branch: ${{ github.ref_name }}
+          git-branch: main
           git-path: packages/${{ steps.pkg.outputs.dir }}
           tag-prefix: ${{ inputs.package }}@
           output-file: packages/${{ steps.pkg.outputs.dir }}/CHANGELOG.md

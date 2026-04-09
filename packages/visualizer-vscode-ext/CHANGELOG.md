@@ -1,94 +1,28 @@
-## [1.0.1](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.0.0...vscode-ext@1.0.1) (2026-04-09)
+# 1.0.1
 
+## Fixed
 
-### Bug Fixes
+- We fixed an issue where the editor tab group remained locked after closing a visualization panel.
+- We fixed a spelling error in the unsupported file type message.
 
-* add back the core dependencies ([0a70521](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/0a705211680b8057d1428596b5f90e6caea2c2e8))
-* add metadata extension as dependency ([e9767f8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/e9767f8e2b98ee2a669eacdcd92c8fea48812d76))
-* adding keyboad shortcut to trigger visualize ([2630172](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/263017254f763c2a5158d8a53386cc826b14bbeb))
-* address pr-comment ([5c0fe2e](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5c0fe2eb3fac08ecfedf83c755527719aec7cefe))
-* addressing review comments ([8415ecf](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8415ecf604ea722046c12e722335115c51cd69dd))
-* change name to not start with salesforcedx-vscode ([8e00e85](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8e00e857f674fb9b74b0544b6a021121959558cd))
-* color of high contrast theme ([901bbae](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/901bbaeaead6ba28b5e66d63198bdc37143459b5))
-* consolidating configs ([41549b2](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/41549b2ee17d21614d8fe8e9666d221384758a5f))
-* dispose listeners properly ([30f098c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/30f098c3f3801960066cd82721a7198ed3aafa9f))
-* e2e windows unit tests ([b8b20a8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b8b20a85a65d650f8d0f0b22669377e6de608f68))
-* earlier commit removed the visualize button. Reverting change ([0f29d03](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/0f29d03bdb3cd62417dcd740eeb1a729f6ed7372))
-* failing integration tests ([83e2ea3](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/83e2ea3aa91efded2fa336a8ee169cb4585e50ab))
-* failing test ([29925a0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/29925a0671622529308bd30362d46fd58012eb06))
-* failing tests due to main update ([68a1027](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/68a10279a35b0956c6b57e6edd4df510f0c97e6c))
-* failing unit tests ([8a94b60](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8a94b6072ea47a476c7d50c5c5d956690f3bb11b))
-* fixed focus switch on keystroke and persist width of webview ([0524df7](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/0524df763a30bca08b6fd4f3033f3daa43cd7427))
-* fixed review comments and updated tokens as per UX feedback ([30e43d6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/30e43d692caa058ae9aba6f74621a8c2140ef293))
-* fixed security vulnerabilities identified ([393b163](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/393b16337f4141c902c8915c46d8cd9b25a4960e))
-* header color in case of light contrast theme ([eb8ddd6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/eb8ddd60cde00e62b1b78d4e0671462b331a0048))
-* integration test - activation event now requires sfdx-project.json ([4bdce11](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4bdce11bb6a853dceb70cc87f1f8e08f15fecf5d))
-* keeping fileSystem prop in VSCodeVisualizationEngine private ([d63d1f4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/d63d1f4574d07789b219116f76f363d61acedd75))
-* make core dependency non-fatal ([38a5a7f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/38a5a7f8fe65a2654970a20ac4ca438e82d94169))
-* mapping of font and readme ([24fde5f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/24fde5f5a77840bffa0f9921f28f5a06bec1a285))
-* missed changes adding to pr ([a585511](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/a58551129e3df1871c6adf332dd93bd6d245afec))
-* missed out in earlier commit ([db8a447](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/db8a4478f0f938c57e79df1b931689058afb70bd))
-* mutiple output channels for metadata visualizer extension ([c7ae644](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c7ae64402357fc42a87dcbed58a433d2b5d19bdb))
-* overrding ts compilation configs on top of base configs ([33ca145](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/33ca145e8bee3707d426fdbc69e07f4e4848892e))
-* path for assets folder in e2e test ([615689f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/615689f380885223a20b9054ec97b0cedf42713d))
-* redirect files opening in webview column to first column ([b4c1724](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b4c1724f7cbed9f00b75a2adcbd83d7dd56e3e4f))
-* refactored lock tab group logic ([000fbe4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/000fbe4f680267377c4fbcb04e87cff41c38fc03))
-* remediate the telemetry gaps ([299cf60](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/299cf603cfc9bc6355aca2c1916005f6d5786673))
-* remove core extension hard dependecy as its used only for telemetry ([7d3ef4e](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7d3ef4ea017b0959a0806da6c4abfa30f23640e1))
-* remove redundant type check in recordError of TelemetrySpan ([746afa8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/746afa877dfa1c4b1ab94fe00e35a9af577db7f0))
-* remove the diabled plugins from the settings list ([c3543d8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c3543d85648e7542cf3dae692bba313a401070c0))
-* removed deep linking with relative path ([57680c4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/57680c41a5937343a1625b46a51edabf4a43b207))
-* removed stale info from readme and comments ([91f8b10](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/91f8b1059564918e736d9dfc0e01b1e9cdd614dd))
-* removed unnecessary css script ([3233448](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/3233448aa9d155d8b3fa72d544731cbc7dea28d4))
-* removed unused code ([db81b15](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/db81b15832c2bf58be49e531f8c657204ba7cf79))
-* removing handlers for moving files and locking webview editor group ([e3d3fe5](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/e3d3fe537658d45e79a5f12747b404a47f72f9ad))
-* removing stale svgs ([4e57c2a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4e57c2aa76595a0ff0a0feba666fd8a54b3b01cd))
-* renaming show visualizer to visualizer in butoons and commands ([ecd73d9](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ecd73d9d576b5150db167061111e9e732d3579f3))
-* resolving conflicts ([87447e2](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/87447e21d000aa94ce94eb3bae2e1422de53120e))
-* reverted webpack mode to none ([373d345](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/373d345ebe8d1a2770ade431f02afa8ec0b69261))
-* **security:** upgrade libs ([d2361e6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/d2361e6d92b8690809666f3834c9b81b18f810ee))
-* simplifying headerbar ([31a4537](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/31a45376551701ff434bf38765415e5a4f998cff))
-* simplifying injection of platform css module ([d8a3efe](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/d8a3efe58950ef2ab040440db32cfbcd9cf27eb0))
-* spelling for visualization ([2ab884a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/2ab884ace0eae653ca42df318f2b82b314776ca2))
-* temporarily removing keybindnig ([10dc17b](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/10dc17beb0bd5baf74c7b9dbff8016d3c773a2c5))
-* **test:** copy asset files to see if they become available in ci pipeline ([7d84303](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7d843030befc88038c99eb610159175dc3a64a2f))
-* **test:** enhance e2e tests reliability ([55e54bf](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/55e54bf89f56789abb3914bb4bd4e3173861be3d))
-* **test:** update e2e test to check if it resolves build failure ([b6eca78](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b6eca78c3b65abba0d75ae314ac815bc82531e7d))
-* **test:** update e2e test to open assets folder in workspace using before hook ([4c7b83a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4c7b83ab8a092c7c413f4a8ec5cdd4bf545e7eaa))
-* **test:** update e2e test to use openResources ([8e06f23](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8e06f23db43dcff5e22561e0a7aba68da53f510d))
-* **test:** use openFile from salesforcedx test tools to check if that works in head-less ci env ([95298f4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/95298f496ddcc212f15a3748314d57efa47d9f02))
-* the failing build ([9b0444c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/9b0444c07b61ea4e463c8dca3790fed3c016b23f))
-* the failing e2e tests by adding timeouts ([42169d8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/42169d8c5f716771b40d8bee8650aa78f8b81183))
-* the issue of extension install ([00bfc8a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/00bfc8ac2e4d91b6a035d4d4b3e95e79dc60992d))
-* the issue of extension install and disable flexipage by defaul ([5ce4725](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5ce4725e2f8addeefa3d7795a71296e490f1e83f))
-* try add polling for e2e tests to check passing ([32f195e](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/32f195e7afb5f05df3c3d4b5e5dde1b165139a4d))
-* unix specific scripts, causing failure to windows build ([8846507](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/884650717f01a26cbe70020d4e8f046c9e828257))
-* unlock tabgroup when webview disposed ([ee81045](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ee8104520cb27f3b01e87dcdfb7ca9c431093b7d))
-* update activation event setting for sfdx project ([b616eab](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b616eabc6411b6cdc81c8afe6b5bbc55bbdcf1f8))
-* update spans to have end in finally block and simiplify telemetry event capture ([dfb7c5b](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/dfb7c5b545746e76b3aaa2eaa3df92b052281b5e))
-* update the log message ([7d23fee](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7d23fee60fc0323b10c5770e38026ea2da3bd6a1))
-* update the user visible names for plugins ([21503ff](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/21503ffc68f9104b579466d286e543aa6a307889))
-* update to create TelemetrySpan class for easy capture of time ([7b0ca2d](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7b0ca2d441381c71bbd7edbf7b1a0b58c34c057f))
-* using filesystem via platform context only ([d76f5b6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/d76f5b6aba45c0f1b3bed51abf6f972ebcc0d0fc))
-* webpack old react asset cleanup ([4097541](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/409754133bbce95f8c64c50b4f73755ef83e174a))
+## Changed
 
+- We updated plugin names in settings to be more user-friendly: **FlexiPage** is now **Flexipages (Beta)** and **DataModel** is now **Data Model**.
+- We improved the description for the **Enabled Plugins** setting to be clearer about how to show or hide visualizations.
 
-### Features
+# 1.0.0
 
-* add illustration for unsaved file, differentiating from loading ([ff09904](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ff099046739fb721e2f0e92f33d32b6f0f35b3ae))
-* add plugins config functionality for structured implementation of feature flag ([92ab16b](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/92ab16b98fe921fbb87aa5d99775cdc145764a61))
-* add support for telemetry ([fa3f3cc](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fa3f3cc15f14b0b70f9e2fc7b2f4e14269922521))
-* add telemetry events for tracking product usage metrics ([f2cd9a8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/f2cd9a825b4f3f7d21a4d43f03af10942c57c567))
-* add telemetry events to track panel layout preference ([4265156](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4265156b26e3325a955d4432f8e6407156bb4d8d))
-* add visualizationInfo for other extension to get metadata for a visualizable file ([91a1e66](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/91a1e66958a226f5c86641cdd9896d23e271710d))
-* enhancing to dynamically build and update platform styles ([b9860e6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b9860e6b29a5897e7c61f76096434cac5b9e3f93))
-* error handling implementation ([50e074c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/50e074cd66e1a18ef82f8a3873161084bb8a231b))
-* implement release strategy ([5514e52](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5514e52281521049914f1e7eb9be36af4e9a644e))
-* improve unit test coverage ([aa8a5e0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/aa8a5e0463d7cccb37642d1557e3f0b84bd2d377))
-* introduce settings inside the webview header to navigate to visualizer settings ([0e0de33](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/0e0de33c9d8e2cf0fb7320bf388af6fc4eb2fe15))
-* standardize the usage of VisualizerLogger and remove console statements ([d4d0379](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/d4d037963d12ef2e60db64a99c5b5ad599df444c))
-* update documentations and release pipeline changes ([c0d8845](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c0d884593e6159dba18ffe008da7afe4275b5c9b))
-* update package name and dependencies to salesforcedx-vscode-metadata-visualizer ([c002f7e](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c002f7e001d8bf7fc743701e245eb5589141a1e1))
+## Added
 
-
-
+- We added interactive metadata visualization directly in VS Code — open any supported Salesforce metadata file and click "Visualize" to see it as a diagram.
+- We added multiple entry points for visualization: editor title button, right-click context menu in the Explorer, and the Command Palette.
+- We added a split-panel layout that shows the metadata XML alongside its visualization, with full-screen mode for an immersive view.
+- We added real-time updates so the visualization refreshes automatically as you edit the metadata file.
+- We added a plugin system powered by `@salesforce/metadata-visualizer-core` and `@salesforce/metadata-plugins`, with built-in support for FlexiPage (Lightning Page) and Schema (Data Model ERD) visualizations.
+- We added per-plugin enable/disable toggles via `salesforce.metadataVisualizer.enabledPlugins` settings, so you can control which visualizations are active.
+- We added an auto-load setting (`salesforce.metadataVisualizer.autoLoadVisualization`) that automatically opens the visualization when you switch to a supported metadata file.
+- We added a "List Visualizer Plugins" command to view all loaded plugins with their metadata, supported file types, and authors.
+- We added cross-extension integration support so other extensions (like Agentforce) can query visualization capabilities and register custom visualizers.
+- We added telemetry for tracking visualization sessions, plugin usage, and performance metrics.
+- We added VS Code theme support including light, dark, and high-contrast themes with consistent styling across all visualizations.
+- We added Content Security Policy enforcement for all webview content to prevent XSS and other injection attacks.

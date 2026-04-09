@@ -46,6 +46,28 @@ Check if this is a monorepo or single-package repo:
 3. Everything from that header until the next `# X.Y.Z` header (or end of file) is the **latest section** — this is what we rewrite
 4. Everything after the latest section is **preserved exactly as-is**
 
+### Step 3.5: Recover Previous Version History
+
+The `conventional-changelog-action` may overwrite the entire CHANGELOG when generating a new section, losing previously curated release notes. After identifying the latest section, check if prior version sections are missing from the file:
+
+1. If the CHANGELOG contains only the latest version section (no prior `# X.Y.Z` headers below it), the previous history was likely overwritten.
+2. Recover it by reading the CHANGELOG as it existed at the previous release tag:
+
+**Single-package:**
+
+```bash
+git show v<previous-version>:CHANGELOG.md
+```
+
+**Monorepo:**
+
+```bash
+git show <package>@<previous-version>:packages/<dir>/CHANGELOG.md
+```
+
+3. Append the **full content** from the previous tag's CHANGELOG below the latest section being rewritten. This restores the complete reverse-chronological history.
+4. If the previous tag has no CHANGELOG or the command fails, skip this step — it means this is the first release.
+
 ### Step 4: Read the Git Log for Context
 
 Get the commit history for the version range to understand the actual changes:
@@ -127,7 +149,7 @@ Rewrite the latest section using this format:
 
 ### Step 8: Apply the Edit
 
-Use the Edit tool to replace ONLY the latest version section in the CHANGELOG. Preserve all previous sections exactly as they were. Do NOT commit the change.
+Use the Edit tool to replace ONLY the latest version section in the CHANGELOG. If prior version history was recovered in Step 3.5, append it below the rewritten section. Preserve all existing previous sections exactly as they were. Do NOT commit the change.
 
 ### Step 9: Summary
 

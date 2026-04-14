@@ -13,12 +13,22 @@
  */
 
 /**
+ * Typed view of browser globals for safe access in universal code
+ */
+interface BrowserGlobalThis {
+  window?: Window;
+  document?: Document;
+  getComputedStyle?: typeof getComputedStyle;
+}
+
+const browserGlobals = globalThis as unknown as BrowserGlobalThis;
+
+/**
  * Check if we're in a browser/webview context where DOM is available
  */
 function isBrowserContext(): boolean {
   return (
-    typeof (globalThis as any).window !== 'undefined' &&
-    typeof (globalThis as any).document !== 'undefined'
+    typeof browserGlobals.window !== 'undefined' && typeof browserGlobals.document !== 'undefined'
   );
 }
 
@@ -43,14 +53,14 @@ export function getCSSVariableValue(variable: string): string {
     return variable;
   }
 
-  const doc = (globalThis as any).document;
-  const getComputedStyle = (globalThis as any).getComputedStyle;
+  const doc = browserGlobals.document;
+  const computedStyleFn = browserGlobals.getComputedStyle;
 
-  if (!doc || !getComputedStyle) {
+  if (!doc || !computedStyleFn) {
     return variable;
   }
 
-  return getComputedStyle(doc.documentElement).getPropertyValue(variable).trim();
+  return computedStyleFn(doc.documentElement).getPropertyValue(variable).trim();
 }
 
 /**
@@ -88,19 +98,22 @@ export function getCSSVariableValues(variables: string[]): Record<string, string
  * // resolved.backgrounds.primary is now "#3c3c3c" instead of "--mv-bg-primary"
  * ```
  */
-export function resolveTokens<T extends Record<string, any>>(tokens: T): T {
+export function resolveTokens<T extends Record<string, unknown>>(tokens: T): T {
   const resolved = {} as T;
 
   for (const [key, value] of Object.entries(tokens)) {
     if (typeof value === 'string' && value.startsWith('--')) {
       // This is a CSS variable name, resolve it
-      resolved[key as keyof T] = getCSSVariableValue(value) as any;
+
+      resolved[key as keyof T] = getCSSVariableValue(value) as T[keyof T];
     } else if (typeof value === 'object' && value !== null) {
       // This is a nested object, recurse
-      resolved[key as keyof T] = resolveTokens(value) as any;
+
+      resolved[key as keyof T] = resolveTokens(value as Record<string, unknown>) as T[keyof T];
     } else {
       // This is some other value, keep as-is
-      resolved[key as keyof T] = value as any;
+
+      resolved[key as keyof T] = value as T[keyof T];
     }
   }
 

@@ -7,12 +7,12 @@
 
 import type {
   IPlatformContext,
-  IVisualizationPlugin,
   IMetadataParser,
   MetadataPluginInfo,
   VersionInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from '../PluginManager.js';
+import { RegisteredPlugin } from '../types.js';
 import * as path from 'path';
 
 // Mock HtmlVizGenerator as constructor returning instance with generate (async)
@@ -44,7 +44,7 @@ describe('VisualizationEngine', () => {
     name: string,
     filePatterns: string[],
     parser?: Partial<IMetadataParser<any>>
-  ): IVisualizationPlugin => {
+  ): RegisteredPlugin => {
     const metadata: MetadataPluginInfo = {
       id,
       name,
@@ -63,7 +63,7 @@ describe('VisualizationEngine', () => {
       canHandle: jest.fn().mockReturnValue(true),
       initialize: jest.fn().mockResolvedValue(undefined),
       metadata,
-    } as any;
+    } as RegisteredPlugin;
   };
 
   beforeEach(() => {

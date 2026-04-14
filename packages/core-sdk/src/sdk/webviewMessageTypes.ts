@@ -24,3 +24,13 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
 
 /** Set of all valid message types for whitelist validation */
 export const VALID_MESSAGE_TYPES = new Set<string>(Object.values(WebviewMessageType));
+
+/**
+ * Standard message structure for webview <-> extension host communication
+ */
+export interface WebviewMessage {
+  /** Type of message being sent */
+  type: WebviewMessageTypeValue;
+  /** Optional payload data (type depends on message type) */
+  payload?: unknown;
+}

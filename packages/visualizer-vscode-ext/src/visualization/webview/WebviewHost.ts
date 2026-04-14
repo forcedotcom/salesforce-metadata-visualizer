@@ -6,7 +6,7 @@
  **/
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
-import { Logger, ITelemetry } from '@salesforce/metadata-core-sdk';
+import { Logger, ITelemetry, WebviewMessage } from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { UnsavedChangesTemplate } from './templates/UnsavedChangesTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
@@ -426,13 +426,16 @@ export class WebviewHost {
   /**
    * Register message handler
    */
-  public onDidReceiveMessage(handler: (message: any) => Promise<void> | void): vscode.Disposable {
+  public onDidReceiveMessage(
+    handler: (message: WebviewMessage) => Promise<void> | void
+  ): vscode.Disposable {
     const disposable = this.panel.webview.onDidReceiveMessage(
-      async (message) => {
+      async (rawMessage: unknown) => {
         try {
-          await handler(message);
+          await handler(rawMessage as WebviewMessage);
         } catch (error) {
           this.logger.error('Error handling message:', error);
+          const message = rawMessage as { type?: unknown };
           WebviewHost.telemetry?.sendException('webview.messageHandler.error', error, {
             messageType: typeof message?.type === 'string' ? message.type : 'unknown',
           });
@@ -447,7 +450,7 @@ export class WebviewHost {
   /**
    * Post message to webview
    */
-  public postMessage(message: any): Thenable<boolean> {
+  public postMessage(message: WebviewMessage): Thenable<boolean> {
     return this.panel.webview.postMessage(message);
   }
 

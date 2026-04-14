@@ -7,7 +7,6 @@
 
 import {
   IPlatformContext,
-  IVisualizationPlugin,
   ValidationResult,
   REACT_UI_DIR_NAME,
   ILogger,
@@ -19,6 +18,7 @@ import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
 import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 import { ErrorManager } from './ErrorManager.js';
+import { RegisteredPlugin } from './types.js';
 
 /** Cached set of valid ErrorCategory values for O(1) lookup. */
 const ERROR_CATEGORY_VALUES = new Set<string>(Object.values(ErrorCategory));
@@ -38,9 +38,9 @@ export interface RenderedContent {
 /**
  * Result of visualization process
  */
-export interface VisualizationResult<T = any> {
+export interface VisualizationResult<T = unknown> {
   /** The plugin that handled the visualization */
-  plugin: IVisualizationPlugin<T>;
+  plugin: RegisteredPlugin<T>;
   /** Parsed metadata data */
   data: T;
   /** Validation result (if validation was performed) */
@@ -92,7 +92,7 @@ export class VisualizationEngine {
    * @param filePath - Path to metadata file
    * @returns Complete visualization result (success or failure)
    */
-  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T> | null> {
+  async visualize<T = unknown>(filePath: string): Promise<VisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
     const fileExtension = this.context.fileSystem.extname(filePath) || 'unknown';
 
@@ -122,9 +122,8 @@ export class VisualizationEngine {
         return null;
       }
 
-      const metadata = (plugin as any).metadata;
-      pluginId = String(metadata?.id ?? 'unknown');
-      const pluginName = String(metadata?.name ?? 'unknown');
+      pluginId = plugin.metadata.id;
+      const pluginName = plugin.metadata.name;
 
       span.setAttribute('pluginId', pluginId);
       span.setAttribute('pluginName', pluginName);
@@ -173,18 +172,14 @@ export class VisualizationEngine {
 
       // 5. Render visualization
       this.logger.debug('Rendering visualization...');
-      const rendered = await this.renderVisualization(
-        plugin as unknown as IVisualizationPlugin<T>,
-        data,
-        filePath
-      );
+      const rendered = await this.renderVisualization(plugin, data, filePath);
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');
 
       // 6. Return complete result
       return {
-        plugin: plugin as unknown as IVisualizationPlugin<T>,
+        plugin: plugin as RegisteredPlugin<T>,
         data: data as T,
         validation,
         filePath,
@@ -219,12 +214,12 @@ export class VisualizationEngine {
    * @private
    */
   private async renderVisualization<T>(
-    plugin: IVisualizationPlugin<T>,
+    plugin: RegisteredPlugin<T>,
     data: T,
     filePath: string
   ): Promise<RenderedContent> {
     try {
-      const pluginId = (plugin as any).metadata?.id;
+      const pluginId = plugin.metadata.id;
       this.logger.debug(`Auto-detecting React plugin: ${pluginId}`);
 
       const html = await this.processReactRendering({
@@ -265,7 +260,7 @@ export class VisualizationEngine {
    */
   private async processReactRendering(params: {
     pluginId: string;
-    data: any;
+    data: unknown;
     filePath: string;
   }): Promise<string> {
     const { pluginId, data, filePath } = params;

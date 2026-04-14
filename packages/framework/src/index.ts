@@ -23,5 +23,6 @@ export { HtmlVizGenerator } from './core/HtmlVizGenerator.js';
 export type { HtmlVizConfig } from './core/HtmlVizGenerator.js';
 export { ErrorManager } from './core/ErrorManager.js';
 export type { ErrorListener } from './core/ErrorManager.js';
+export type { RegisteredPlugin } from './core/types.js';
 
 // Framework utilities are internal - no exports needed

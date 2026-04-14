@@ -18,7 +18,7 @@ export interface HtmlVizConfig {
   pluginId: string;
 
   /** Plugin data to inject into React app */
-  data: any;
+  data: unknown;
 
   /** File path being visualized */
   filePath: string;
@@ -149,7 +149,7 @@ export class HtmlVizGenerator {
    * Safely stringify JSON data to prevent XSS via </script> tag injection.
    * Escapes closing script tags and HTML comment markers.
    */
-  private safeJsonStringify(data: any): string {
+  private safeJsonStringify(data: unknown): string {
     return JSON.stringify(data)
       .replace(/<\/script>/gi, '<\\/script>')
       .replace(/<!--/g, '<\\!--');
@@ -163,7 +163,7 @@ export class HtmlVizGenerator {
    *
    * Also adds a unique timestamp to force React re-initialization when switching files.
    */
-  private injectPluginData(html: string, data: any, filePath: string): string {
+  private injectPluginData(html: string, data: unknown, filePath: string): string {
     // Add timestamp to force React to re-initialize when switching files
     const timestamp = Date.now();
     const fileId = `${filePath}_${timestamp}`;

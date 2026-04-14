@@ -23,10 +23,11 @@ export function setupErrorHandlers(): void {
   }
 
   window.addEventListener('error', (event: ErrorEvent) => {
+    const error = event.error as Error | undefined;
     ErrorBuilder.create()
       .category(ErrorCategory.Runtime)
       .message(event.message || 'An error occurred')
-      .stackTrace(event.error?.stack)
+      .stackTrace(error?.stack)
       .context({
         lineno: event.lineno,
         colno: event.colno,
@@ -36,7 +37,7 @@ export function setupErrorHandlers(): void {
   });
 
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-    const reason = event.reason;
+    const reason = event.reason as unknown;
     ErrorBuilder.create()
       .category(ErrorCategory.Runtime)
       .message(reason !== null ? String(reason) : 'Unhandled promise rejection')

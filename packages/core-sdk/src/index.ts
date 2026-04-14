@@ -18,6 +18,7 @@
 // SDK Contracts (minimal, visualization only)
 export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin.js';
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser.js';
+export { IContextAwareParser } from './sdk/contracts/core/IContextAwareParser.js';
 
 // Types
 export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo.js';
@@ -42,7 +43,7 @@ export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
-export type { WebviewMessageTypeValue } from './sdk/webviewMessageTypes.js';
+export type { WebviewMessageTypeValue, WebviewMessage } from './sdk/webviewMessageTypes.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

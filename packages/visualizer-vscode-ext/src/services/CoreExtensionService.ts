@@ -91,7 +91,8 @@ export class CoreExtensionService {
       );
     }
 
-    const extensionName = context.extension.packageJSON?.name as string | undefined;
+    const packageJson = context.extension.packageJSON as { name?: unknown };
+    const extensionName = typeof packageJson?.name === 'string' ? packageJson.name : undefined;
     this.logger?.debug(
       '[CoreExtensionService] Initializing telemetry for extension:',
       extensionName

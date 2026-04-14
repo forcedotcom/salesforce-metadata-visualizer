@@ -83,7 +83,7 @@ export class ErrorBuilder {
    * @param context - Additional metadata about the error (e.g., field names, file paths)
    * @returns This builder instance for chaining
    */
-  context(context: Record<string, any>): this {
+  context(context: Record<string, unknown>): this {
     this.error.context = { ...this.error.context, ...context };
     return this;
   }
@@ -167,7 +167,7 @@ export class ErrorBuilder {
   static fromError(
     category: ErrorCategory,
     error: unknown,
-    additionalContext?: Record<string, any>
+    additionalContext?: Record<string, unknown>
   ): ErrorBuilder {
     const builder = ErrorBuilder.create().category(category);
 

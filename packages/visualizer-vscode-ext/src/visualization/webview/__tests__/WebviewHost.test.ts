@@ -170,8 +170,9 @@ describe('WebviewHost', () => {
     it('delegates to webview postMessage', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
-      host.postMessage({ type: 'test' });
-      expect(panel.webview.postMessage).toHaveBeenCalledWith({ type: 'test' });
+      const message = { type: 'PLUGIN_ERROR' as const, payload: { error: 'test' } };
+      host.postMessage(message);
+      expect(panel.webview.postMessage).toHaveBeenCalledWith(message);
     });
   });
 

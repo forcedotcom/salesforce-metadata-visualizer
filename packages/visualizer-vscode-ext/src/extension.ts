@@ -60,15 +60,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
+  const packageJson = context.extension.packageJSON as { name?: unknown };
+  const extensionName = typeof packageJson.name === 'string' ? packageJson.name : 'unknown';
+
   telemetry = new VSCodeTelemetryProvider({
-    defaultProps: { extensionName: context.extension.packageJSON?.name ?? 'unknown' },
+    defaultProps: { extensionName },
     logger,
   });
   WebviewHost.setTelemetry(telemetry);
 
   // Use span for activation timing
   const activationSpan = telemetry.startSpan('extension.activate', {
-    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+    extensionName,
   });
 
   try {
@@ -156,8 +159,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
     // Log plugin details
     pluginManager.getAllVisualizerPlugins().forEach((plugin) => {
-      const metadata = (plugin as any).metadata;
-      logger.debug(`  Plugin: ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
+      logger.debug(`  Plugin: ${plugin.metadata.name} by ${plugin.metadata.author}`);
     });
 
     // Send standard activation event via Core telemetry
@@ -167,8 +169,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     return {
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
-        const metadata = (visualizer as any).metadata;
-        logger.info(`✅ External visualizer registered: ${metadata?.name || 'unknown'}`);
+        const metadata = visualizer.getMetadataPluginInfo();
+        logger.info(`✅ External visualizer registered: ${metadata.name}`);
       },
       unregister: (pluginId: string) => {
         pluginManager.unregisterVisualizer(pluginId);

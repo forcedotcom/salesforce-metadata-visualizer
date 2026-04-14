@@ -24,7 +24,7 @@ import { IPlatformContext } from '../../abstractions/core/IPlatformContext.js';
  *
  * **Examples**: Object ERD, Flow diagrams, Permission Set matrices
  */
-export interface IVisualizationPlugin<TData = any> {
+export interface IVisualizationPlugin<TData = unknown> {
   /**
    * Get plugin metadata information.
    *

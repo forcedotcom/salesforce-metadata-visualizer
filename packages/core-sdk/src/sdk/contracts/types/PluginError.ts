@@ -54,7 +54,7 @@ export interface PluginError {
   stackTrace?: string;
 
   /** Additional context data (e.g., field names, file paths, metadata) */
-  context?: Record<string, any>;
+  context?: Record<string, unknown>;
 
   /** Plugin ID (auto-populated by framework) */
   pluginId?: string;

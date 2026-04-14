@@ -106,8 +106,9 @@ export class VersionInfoService {
     }
 
     try {
-      const config = JSON.parse(result.data);
-      const sourceApiVersion = config.sourceApiVersion as string | undefined;
+      const config = JSON.parse(result.data) as { sourceApiVersion?: unknown };
+      const sourceApiVersion =
+        typeof config.sourceApiVersion === 'string' ? config.sourceApiVersion : undefined;
       VersionInfoService.sourceApiVersionCache.set(projectPath, sourceApiVersion);
       return sourceApiVersion;
     } catch {

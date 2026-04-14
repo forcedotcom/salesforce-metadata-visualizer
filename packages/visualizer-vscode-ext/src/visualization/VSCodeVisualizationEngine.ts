@@ -262,10 +262,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   ): Promise<void> {
     const { plugin, rendered, validation, filePath } = result;
 
-    const metadata = (plugin as any).metadata;
-    this.vsCodeLogger.info(
-      `Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`
-    );
+    this.vsCodeLogger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
 
     // Show validation errors if any
     if (validation && !validation.valid) {
@@ -283,7 +280,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.debug('Displaying rendered HTML in webview...');
 
     // Process React app HTML (all plugins now use React)
-    const pluginId = (plugin as any).metadata?.id;
+    const pluginId = plugin.metadata.id;
     const html = rendered.html;
     const processedHtml = await this.processReactAppHtml(html, host.getPanel().webview, pluginId);
 
@@ -571,7 +568,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         case WebviewMessageType.PLUGIN_ERROR:
           // Error from plugin webview (postMessage from iframe)
           if (message.payload && typeof message.payload === 'object') {
-            this.handleIframeError(message.payload, filePath);
+            this.handleIframeError(message.payload as PluginError, filePath);
           }
           break;
 
@@ -614,7 +611,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     error.filePath = filePath;
     const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
     if (plugin) {
-      error.pluginId = (plugin as any).metadata?.id;
+      error.pluginId = plugin.metadata.id;
     }
     error.context = {
       ...error.context,
@@ -666,9 +663,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     try {
       const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
       const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-      const metadata = plugin ? (plugin as any).metadata : undefined;
-      const pluginId = metadata?.id ?? 'unknown';
-      const metadataType = metadata?.name ?? 'unknown';
+      const pluginId = plugin?.metadata.id ?? 'unknown';
+      const metadataType = plugin?.metadata.name ?? 'unknown';
       const autoLoad = this.configStore.get<boolean>('autoLoadVisualization', false);
 
       this.session = {

@@ -7,4 +7,3 @@
 
 export * from './IVisualizationPlugin.js';
 export * from './IMetadataParser.js';
-export * from './IContextAwareParser.js';

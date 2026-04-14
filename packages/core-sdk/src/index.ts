@@ -18,7 +18,6 @@
 // SDK Contracts (minimal, visualization only)
 export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin.js';
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser.js';
-export { IContextAwareParser } from './sdk/contracts/core/IContextAwareParser.js';
 
 // Types
 export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo.js';

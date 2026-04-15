@@ -32,8 +32,8 @@ export async function initializeFramework(
   // 1. Create platform context with VS Code resolver
   const configStore = new VisualizerConfigStore();
   // Read both config tiers
-  const enabledPlugins = configStore.get<Record<string, boolean>>('enabledPlugins', {});
-  const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {});
+  const enabledPlugins = configStore.get<Record<string, boolean>>('enabledPlugins', {}) ?? {};
+  const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
 
   // Map user-facing display names to internal plugin IDs
   const displayNameToPluginId: Record<string, string> = {
@@ -55,7 +55,7 @@ export async function initializeFramework(
     ...enabledPluginsByIds,
   };
 
-  const debugEnabled = (advancedSettings?.enableDebugLogging as boolean) ?? false;
+  const debugEnabled = (advancedSettings.enableDebugLogging as boolean) ?? false;
 
   const platformContext = new VisualizerPlatformContext({
     debug: debugEnabled,

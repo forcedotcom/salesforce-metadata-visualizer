@@ -16,6 +16,18 @@ jest.mock('@salesforce/metadata-core-sdk', () => ({
     warn: jest.fn(),
     debug: jest.fn(),
   })),
+  WebviewMessageType: {
+    PLUGIN_ERROR: 'PLUGIN_ERROR',
+    RETRY_VISUALIZATION: 'RETRY_VISUALIZATION',
+    COPY_STACK_TRACE: 'COPY_STACK_TRACE',
+    OPEN_SETTINGS: 'openSettings',
+  },
+  VALID_MESSAGE_TYPES: new Set([
+    'PLUGIN_ERROR',
+    'RETRY_VISUALIZATION',
+    'COPY_STACK_TRACE',
+    'openSettings',
+  ]),
 }));
 
 // Mock template modules
@@ -185,9 +197,9 @@ describe('WebviewHost', () => {
       host.onDidReceiveMessage(handler);
 
       const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
-      await registeredCallback({ type: 'test-msg' });
+      await registeredCallback({ type: 'PLUGIN_ERROR' });
 
-      expect(handler).toHaveBeenCalledWith({ type: 'test-msg' });
+      expect(handler).toHaveBeenCalledWith({ type: 'PLUGIN_ERROR' });
     });
 
     it('catches handler errors and sends telemetry', async () => {
@@ -203,34 +215,28 @@ describe('WebviewHost', () => {
       });
 
       const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
-      await registeredCallback({ type: 'bad-msg' });
+      await registeredCallback({ type: 'PLUGIN_ERROR' });
 
       expect(mockTelemetry.sendException).toHaveBeenCalledWith(
         'webview.messageHandler.error',
         error,
-        { messageType: 'bad-msg' }
+        { messageType: 'PLUGIN_ERROR' }
       );
     });
 
-    it('uses "unknown" messageType when message has no string type', async () => {
-      const mockTelemetry = { sendException: jest.fn() };
-      WebviewHost.setTelemetry(mockTelemetry as any);
-
+    it('ignores messages with invalid type', async () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
 
-      host.onDidReceiveMessage(() => {
-        throw new Error('fail');
-      });
+      const handler = jest.fn();
+      host.onDidReceiveMessage(handler);
 
       const registeredCallback = (panel.webview.onDidReceiveMessage as jest.Mock).mock.calls[0][0];
+      await registeredCallback({ type: 'invalid-type' });
       await registeredCallback({ noType: true });
 
-      expect(mockTelemetry.sendException).toHaveBeenCalledWith(
-        'webview.messageHandler.error',
-        expect.any(Error),
-        { messageType: 'unknown' }
-      );
+      // Handler should not be called for invalid message types
+      expect(handler).not.toHaveBeenCalled();
     });
   });
 

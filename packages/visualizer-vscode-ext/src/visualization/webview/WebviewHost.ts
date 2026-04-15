@@ -6,7 +6,12 @@
  **/
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
-import { Logger, ITelemetry, WebviewMessage } from '@salesforce/metadata-core-sdk';
+import {
+  Logger,
+  ITelemetry,
+  WebviewMessage,
+  VALID_MESSAGE_TYPES,
+} from '@salesforce/metadata-core-sdk';
 import { LoadingTemplate } from './templates/LoadingTemplate';
 import { UnsavedChangesTemplate } from './templates/UnsavedChangesTemplate';
 import { UnsupportedTemplate } from './templates/UnsupportedTemplate';
@@ -432,6 +437,11 @@ export class WebviewHost {
     const disposable = this.panel.webview.onDidReceiveMessage(
       async (rawMessage: unknown) => {
         try {
+          const msg = rawMessage as Record<string, unknown>;
+          if (typeof msg?.type !== 'string' || !VALID_MESSAGE_TYPES.has(msg.type)) {
+            this.logger.warn('Ignoring unknown webview message type:', msg?.type);
+            return;
+          }
           await handler(rawMessage as WebviewMessage);
         } catch (error) {
           this.logger.error('Error handling message:', error);

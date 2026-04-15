@@ -92,7 +92,7 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () =>
       commandWrapper('sf.metadata.viz.listPlugins', telemetry, () => {
-        const plugins = engine['pluginManager'].getAllVisualizerPlugins();
+        const plugins = engine.getPluginManager().getAllVisualizerPlugins();
 
         if (plugins.length === 0) {
           vscode.window.showInformationMessage('No visualizer plugins loaded.');
@@ -131,7 +131,7 @@ export function registerCommands(
         if (!filePath || !engine.canVisualize(filePath)) {
           return null;
         }
-        const plugin = engine['pluginManager'].findVisualizerPluginForFile(filePath);
+        const plugin = engine.getPluginManager().findVisualizerPluginForFile(filePath);
         if (!plugin) {
           return null;
         }

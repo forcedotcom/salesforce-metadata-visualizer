@@ -159,9 +159,9 @@ export class BaseTemplate {
    */
   private static renderActions(actions: TemplateAction[]): string {
     const buttons = actions
-      .map((action) => {
+      .flatMap((action) => {
         if (!BaseTemplate.ALLOWED_ACTIONS.includes(action.onClick)) {
-          return;
+          return [];
         }
         const icon = action.icon || '';
         const ariaLabel = action.ariaLabel || action.label;

@@ -78,6 +78,13 @@ export class VisualizationEngine {
   }
 
   /**
+   * Get the plugin manager instance
+   */
+  getPluginManager(): PluginManager {
+    return this.pluginManager;
+  }
+
+  /**
    * Visualize and render a metadata file
    *
    * Orchestrates the complete visualization lifecycle:

@@ -16,6 +16,11 @@ export interface IMetadataApi {
   register(visualizer: IVisualizationPlugin): Promise<void>;
   unregister(pluginId: string): void;
 }
+
+/**
+ * Type for VS Code extension package.json shape
+ */
+type ExtensionPackageJson = { name?: unknown };
 import { ILogger } from '@salesforce/metadata-core-sdk';
 import { initializeFramework, registerCommands, registerListeners } from './activation';
 import { VisualizerLogger } from './adapters/VisualizerLogger';
@@ -40,8 +45,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   // Create logger early so all activation code can use it
   const configStore = new VisualizerConfigStore();
-  const advancedConfig = configStore.get<Record<string, unknown>>('advanced', {});
-  const debugEnabled = (advancedConfig?.enableDebugLogging as boolean) ?? false;
+  const advancedConfig = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
+  const debugEnabled = (advancedConfig.enableDebugLogging as boolean) ?? false;
   const logger: ILogger = new VisualizerLogger(debugEnabled);
 
   VisualizerConfigStore.setLogger(logger);
@@ -60,7 +65,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
-  const packageJson = context.extension.packageJSON as { name?: unknown };
+  const packageJson = context.extension.packageJSON as ExtensionPackageJson;
   const extensionName = typeof packageJson.name === 'string' ? packageJson.name : 'unknown';
 
   telemetry = new VSCodeTelemetryProvider({
@@ -193,7 +198,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 /**
  * Extension deactivation
  */
-export function deactivate() {
+export function deactivate(): void {
   try {
     CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
   } catch {

@@ -32,38 +32,38 @@ export class VisualizerLogger implements ILogger {
 
   debug(message: string, ...args: unknown[]): void {
     if (this.currentLevel <= LogLevel.Debug) {
-      this.log('DEBUG', message, ...args);
+      this.log(LogLevel.Debug, message, ...args);
     }
   }
 
   info(message: string, ...args: unknown[]): void {
     if (this.currentLevel <= LogLevel.Info) {
-      this.log('INFO', message, ...args);
+      this.log(LogLevel.Info, message, ...args);
     }
   }
 
   warn(message: string, ...args: unknown[]): void {
     if (this.currentLevel <= LogLevel.Warn) {
-      this.log('WARN', message, ...args);
+      this.log(LogLevel.Warn, message, ...args);
     }
   }
 
   error(message: string, ...args: unknown[]): void {
     if (this.currentLevel <= LogLevel.Error) {
-      this.log('ERROR', message, ...args);
+      this.log(LogLevel.Error, message, ...args);
     }
   }
 
   success(message: string, ...args: unknown[]): void {
     if (this.currentLevel <= LogLevel.Info) {
-      this.log('SUCCESS', message, ...args);
+      this.log(LogLevel.Success, message, ...args);
     }
   }
 
-  log(level: string, message: string, ...args: unknown[]): void {
+  log(level: LogLevel, message: string, ...args: unknown[]): void {
     const timestamp = new Date().toISOString();
     const prefixStr = this.prefix ? `[${this.prefix}] ` : '';
-    const formattedMessage = `[${timestamp}] [${level}] ${prefixStr}${message}`;
+    const formattedMessage = `[${timestamp}] [${level.toUpperCase()}] ${prefixStr}${message}`;
 
     this.outputChannel.appendLine(formattedMessage);
 

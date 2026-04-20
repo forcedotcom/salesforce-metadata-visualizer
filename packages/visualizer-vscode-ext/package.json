@@ -50,7 +50,7 @@
     "test:watch": "jest --watch",
     "test:architecture": "jest architecture.test",
     "test:integration": "npm run test-compile && node ./out/test/runTest.js",
-    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js",
+    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js -o src/test/e2e/e2e-settings.json",
     "test-compile": "tsc -p ./ && npm run copy:e2e-assets",
     "copy:e2e-assets": "node scripts/copy-e2e-assets.js",
     "lint": "eslint src",

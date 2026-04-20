@@ -254,17 +254,28 @@ export class WebviewHost {
     panelOptions?: vscode.WebviewPanelOptions,
     additionalResourceRoot?: vscode.Uri
   ): WebviewHost {
-    // Setting higher value so that always forces tab to be opened to the right (99th column in this case)
-    // Unless someone crazier enough to open 99 columns and work with it.
-    let viewColumn = 99 as vscode.ViewColumn;
+    // Open visualization in the rightmost column.
+    // Previously used viewColumn: 99 to force a new rightmost column, but
+    // VS Code 1.116+ (Chromium 142) has a CSS Anchor Positioning bug where
+    // webview overlays in force-created columns beyond ViewColumn.Nine get
+    // placed off-screen (anchor(top) resolves to the window height instead
+    // of the editor group y). We now cap at ViewColumn.Nine (9) to stay
+    // within the official API range while preserving the "open at far right".
+    let viewColumn: vscode.ViewColumn = vscode.ViewColumn.Beside;
 
-    // Check if the rightmost column is empty and use it if available
     const allGroups = vscode.window.tabGroups.all;
     if (allGroups.length > 0) {
       const sortedGroups = [...allGroups].sort((a, b) => a.viewColumn - b.viewColumn);
       const rightMostGroup = sortedGroups[sortedGroups.length - 1];
       if (rightMostGroup.tabs.length === 0) {
+        // Reuse empty rightmost group (in case a condition occur like empty locked tabgroup - rare condition)
         viewColumn = rightMostGroup.viewColumn;
+      } else {
+        // Open in a new column to the right, capped at Nine (9)
+        viewColumn = Math.min(
+          rightMostGroup.viewColumn + 1,
+          vscode.ViewColumn.Nine
+        ) as vscode.ViewColumn;
       }
     }
 

@@ -1,3 +1,9 @@
+# 1.0.2
+
+## Fixed
+
+- We fixed an issue where visualizations stopped rendering after updating to **VS Code 1.116** due to a change in how VS Code handles webview content.
+
 # 1.0.1
 
 ## Fixed

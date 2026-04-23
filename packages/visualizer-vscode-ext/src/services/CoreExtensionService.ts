@@ -10,7 +10,7 @@ import { ILogger } from '@salesforce/metadata-core-sdk';
 
 type TelemetryProperties = Record<string, string>;
 type TelemetryMeasurements = Record<string, number>;
-type ExtensionPackageJson = { name?: unknown };
+export type ExtensionPackageJson = { name?: unknown };
 
 /**
  * Minimal shape of the Core extension telemetry service we rely on.

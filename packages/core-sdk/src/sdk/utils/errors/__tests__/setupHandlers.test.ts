@@ -76,7 +76,7 @@ describe('setupErrorHandlers', () => {
 
       expect(postMessage).toHaveBeenCalledTimes(1);
       const [msg] = postMessage.mock.calls[0];
-      expect(msg.payload.message).toBe('Error: Promise rejected');
+      expect(msg.payload.message).toBe('Promise rejected');
       expect(msg.payload.stackTrace).toBe(err.stack);
     } finally {
       (global as unknown as { window?: unknown }).window = originalWindow;

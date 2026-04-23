@@ -38,9 +38,22 @@ export function setupErrorHandlers(): void {
 
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
     const reason = event.reason as unknown;
+    let message: string;
+    if (reason instanceof Error) {
+      message = reason.message;
+    } else if (reason !== null && reason !== undefined && typeof reason === 'object') {
+      try {
+        message = JSON.stringify(reason);
+      } catch {
+        message = String(reason);
+      }
+    } else {
+      message =
+        reason !== null && reason !== undefined ? String(reason) : 'Unhandled promise rejection';
+    }
     ErrorBuilder.create()
       .category(ErrorCategory.Runtime)
-      .message(reason !== null ? String(reason) : 'Unhandled promise rejection')
+      .message(message)
       .stackTrace(reason instanceof Error ? reason.stack : undefined)
       .send();
   });

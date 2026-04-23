@@ -4,7 +4,7 @@
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, X2jOptions } from 'fast-xml-parser';
 
 /**
  * Generic utility for parsing Salesforce XML files
@@ -13,7 +13,7 @@ import { XMLParser } from 'fast-xml-parser';
 export class SalesforceXMLParser {
   private parser: XMLParser;
 
-  constructor(config?: any) {
+  constructor(config?: Partial<X2jOptions>) {
     // Default configuration for most Salesforce metadata
     this.parser = new XMLParser({
       ignoreAttributes: false,
@@ -31,15 +31,15 @@ export class SalesforceXMLParser {
   /**
    * Parse XML content with default configuration
    */
-  parse<T = any>(xmlContent: string): T {
-    return this.parser.parse(xmlContent);
+  parse<T = Record<string, unknown>>(xmlContent: string): T {
+    return this.parser.parse(xmlContent) as T;
   }
 
   /**
    * Create a new parser with custom configuration
    * Useful for plugins that need specific XML parsing behavior
    */
-  static createCustomParser(config: any): XMLParser {
+  static createCustomParser(config: Partial<X2jOptions>): XMLParser {
     return new XMLParser({
       ignoreAttributes: false,
       attributeNamePrefix: '@_',
@@ -67,12 +67,13 @@ export class SalesforceXMLParser {
   /**
    * Get text content from XML element
    */
-  static getText(element: any): string {
+  static getText(element: unknown): string {
     if (typeof element === 'string') {
       return element;
     }
-    if (element && element['#text']) {
-      return element['#text'];
+    if (element && typeof element === 'object' && '#text' in element) {
+      const textValue = (element as Record<string, unknown>)['#text'];
+      return typeof textValue === 'string' ? textValue : String(textValue);
     }
     return '';
   }
@@ -80,7 +81,7 @@ export class SalesforceXMLParser {
   /**
    * Check if element exists and has content
    */
-  static hasContent(element: any): boolean {
+  static hasContent(element: unknown): boolean {
     return element !== undefined && element !== null && element !== '';
   }
 }

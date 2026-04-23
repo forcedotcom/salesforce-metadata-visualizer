@@ -106,11 +106,17 @@ export class VersionInfoService {
     }
 
     try {
-      const config = JSON.parse(result.data);
-      const sourceApiVersion = config.sourceApiVersion as string | undefined;
+      const config = JSON.parse(result.data) as { sourceApiVersion?: unknown };
+      const sourceApiVersion =
+        typeof config.sourceApiVersion === 'string' ? config.sourceApiVersion : undefined;
       VersionInfoService.sourceApiVersionCache.set(projectPath, sourceApiVersion);
       return sourceApiVersion;
-    } catch {
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[VersionInfoService] Failed to parse sfdx-project.json at ${sfdxProjectPath}:`,
+        error instanceof Error ? error.message : error
+      );
       // Cache undefined for invalid JSON to avoid re-parsing
       VersionInfoService.sourceApiVersionCache.set(projectPath, undefined);
       return undefined;

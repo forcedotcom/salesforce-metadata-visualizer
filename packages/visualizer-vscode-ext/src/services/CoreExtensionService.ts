@@ -10,6 +10,7 @@ import { ILogger } from '@salesforce/metadata-core-sdk';
 
 type TelemetryProperties = Record<string, string>;
 type TelemetryMeasurements = Record<string, number>;
+export type ExtensionPackageJson = { name?: unknown };
 
 /**
  * Minimal shape of the Core extension telemetry service we rely on.
@@ -91,7 +92,8 @@ export class CoreExtensionService {
       );
     }
 
-    const extensionName = context.extension.packageJSON?.name as string | undefined;
+    const packageJson = context.extension.packageJSON as ExtensionPackageJson;
+    const extensionName = typeof packageJson.name === 'string' ? packageJson.name : undefined;
     this.logger?.debug(
       '[CoreExtensionService] Initializing telemetry for extension:',
       extensionName

@@ -53,7 +53,7 @@ describe('VisualizerLogger', () => {
   describe('log formatting', () => {
     it('should format messages with timestamp, level, and message', () => {
       const logger = new VisualizerLogger();
-      logger.log('INFO', 'test message');
+      logger.log(LogLevel.Info, 'test message');
       expect(mockAppendLine).toHaveBeenCalledTimes(1);
       const logged = mockAppendLine.mock.calls[0][0] as string;
       expect(logged).toMatch(/^\[.*\] \[INFO\] test message$/);
@@ -62,7 +62,7 @@ describe('VisualizerLogger', () => {
     it('should include prefix when set via createChild', () => {
       const logger = new VisualizerLogger();
       const child = logger.createChild('MyPlugin');
-      (child as VisualizerLogger).log('INFO', 'child message');
+      (child as VisualizerLogger).log(LogLevel.Info, 'child message');
       const logged = mockAppendLine.mock.calls[0][0] as string;
       expect(logged).toContain('[MyPlugin]');
       expect(logged).toContain('child message');
@@ -70,14 +70,14 @@ describe('VisualizerLogger', () => {
 
     it('should format object args as JSON', () => {
       const logger = new VisualizerLogger();
-      logger.log('INFO', 'data:', { key: 'value' });
+      logger.log(LogLevel.Info, 'data:', { key: 'value' });
       expect(mockAppendLine).toHaveBeenCalledTimes(2);
       expect(mockAppendLine.mock.calls[1][0]).toContain('"key": "value"');
     });
 
     it('should format non-object args as strings', () => {
       const logger = new VisualizerLogger();
-      logger.log('INFO', 'count:', 42);
+      logger.log(LogLevel.Info, 'count:', 42);
       expect(mockAppendLine).toHaveBeenCalledTimes(2);
       expect(mockAppendLine.mock.calls[1][0]).toBe('42');
     });
@@ -142,7 +142,7 @@ describe('VisualizerLogger', () => {
       const logger = new VisualizerLogger();
       const child = logger.createChild('Parent');
       const grandChild = (child as VisualizerLogger).createChild('Child');
-      (grandChild as VisualizerLogger).log('INFO', 'nested message');
+      (grandChild as VisualizerLogger).log(LogLevel.Info, 'nested message');
       const logged = mockAppendLine.mock.calls[0][0] as string;
       expect(logged).toContain('[Parent:Child]');
     });

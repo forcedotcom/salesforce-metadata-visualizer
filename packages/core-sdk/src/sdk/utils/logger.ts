@@ -18,35 +18,35 @@ export class Logger {
   /**
    * Log info message
    */
-  info(message: string, ...args: any[]): void {
+  info(message: string, ...args: unknown[]): void {
     console.log(`[${this.prefix}] ℹ️ ${message}`, ...args);
   }
 
   /**
    * Log warning message
    */
-  warn(message: string, ...args: any[]): void {
+  warn(message: string, ...args: unknown[]): void {
     console.warn(`[${this.prefix}] ⚠️ ${message}`, ...args);
   }
 
   /**
    * Log error message
    */
-  error(message: string, ...args: any[]): void {
+  error(message: string, ...args: unknown[]): void {
     console.error(`[${this.prefix}] ❌ ${message}`, ...args);
   }
 
   /**
    * Log debug message
    */
-  debug(message: string, ...args: any[]): void {
+  debug(message: string, ...args: unknown[]): void {
     console.debug(`[${this.prefix}] 🔍 ${message}`, ...args);
   }
 
   /**
    * Log success message
    */
-  success(message: string, ...args: any[]): void {
+  success(message: string, ...args: unknown[]): void {
     console.log(`[${this.prefix}] ✅ ${message}`, ...args);
   }
 

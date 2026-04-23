@@ -6,7 +6,8 @@
  **/
 
 import * as vscode from 'vscode';
-import { ITelemetry, IVisualizationPlugin } from '@salesforce/metadata-core-sdk';
+import { ITelemetry } from '@salesforce/metadata-core-sdk';
+import { RegisteredPlugin } from '@salesforce/metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
 
@@ -91,7 +92,7 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () =>
       commandWrapper('sf.metadata.viz.listPlugins', telemetry, () => {
-        const plugins = engine['pluginManager'].getAllVisualizerPlugins();
+        const plugins = engine.getPluginManager().getAllVisualizerPlugins();
 
         if (plugins.length === 0) {
           vscode.window.showInformationMessage('No visualizer plugins loaded.');
@@ -99,12 +100,11 @@ export function registerCommands(
         }
 
         const pluginInfo = plugins
-          .map((p: IVisualizationPlugin) => {
-            const metadata = (p as any).metadata;
+          .map((p: RegisteredPlugin) => {
             return (
-              `• ${metadata?.name || 'unknown'}\n` +
-              `  Author: ${metadata?.author || 'unknown'}\n` +
-              `  Supports: ${metadata?.filePatterns?.join(', ') || 'none'}`
+              `• ${p.metadata.name}\n` +
+              `  Author: ${p.metadata.author}\n` +
+              `  Supports: ${p.metadata.filePatterns.join(', ')}`
             );
           })
           .join('\n\n');
@@ -131,14 +131,13 @@ export function registerCommands(
         if (!filePath || !engine.canVisualize(filePath)) {
           return null;
         }
-        const plugin = engine['pluginManager'].findVisualizerPluginForFile(filePath);
+        const plugin = engine.getPluginManager().findVisualizerPluginForFile(filePath);
         if (!plugin) {
           return null;
         }
-        const metadata = (plugin as any).metadata;
         return {
-          pluginId: metadata?.id,
-          pluginName: metadata?.name,
+          pluginId: plugin.metadata.id,
+          pluginName: plugin.metadata.name,
         };
       }
     )

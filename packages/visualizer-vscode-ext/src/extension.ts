@@ -7,7 +7,15 @@
 
 import * as vscode from 'vscode';
 import { PluginManager } from '@salesforce/metadata-visualizer-core';
-import { IVisualizationPlugin, ITelemetry } from '@salesforce/metadata-core-sdk';
+import { IVisualizationPlugin, ITelemetry, ILogger } from '@salesforce/metadata-core-sdk';
+import { initializeFramework, registerCommands, registerListeners } from './activation';
+import { VisualizerLogger } from './adapters/VisualizerLogger';
+import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
+import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
+import { CoreExtensionService, type ExtensionPackageJson } from './services/CoreExtensionService';
+import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
+import { VisualizerConfigStore } from './utils/VisualizerConfigStore';
+import { WebviewHost } from './visualization/webview/WebviewHost';
 
 /**
  * Metadata API for external extensions (like Einstein GPT)
@@ -16,15 +24,6 @@ export interface IMetadataApi {
   register(visualizer: IVisualizationPlugin): Promise<void>;
   unregister(pluginId: string): void;
 }
-import { ILogger } from '@salesforce/metadata-core-sdk';
-import { initializeFramework, registerCommands, registerListeners } from './activation';
-import { VisualizerLogger } from './adapters/VisualizerLogger';
-import { VisualizationModeResolver } from './visualization/VisualizationModeResolver';
-import { VSCodeVisualizationEngine } from './visualization/VSCodeVisualizationEngine';
-import { CoreExtensionService } from './services/CoreExtensionService';
-import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
-import { VisualizerConfigStore } from './utils/VisualizerConfigStore';
-import { WebviewHost } from './visualization/webview/WebviewHost';
 
 let visualizationEngine: VSCodeVisualizationEngine;
 let pluginManager: PluginManager;
@@ -40,8 +39,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   // Create logger early so all activation code can use it
   const configStore = new VisualizerConfigStore();
-  const advancedConfig = configStore.get<Record<string, unknown>>('advanced', {});
-  const debugEnabled = (advancedConfig?.enableDebugLogging as boolean) ?? false;
+  const advancedConfig = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
+  const debugEnabled = (advancedConfig.enableDebugLogging as boolean) ?? false;
   const logger: ILogger = new VisualizerLogger(debugEnabled);
 
   VisualizerConfigStore.setLogger(logger);
@@ -60,15 +59,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
   const loadDepsTimeMs = Date.now() - loadDepsStart;
 
+  const packageJson = context.extension.packageJSON as ExtensionPackageJson;
+  const extensionName = typeof packageJson.name === 'string' ? packageJson.name : 'unknown';
+
   telemetry = new VSCodeTelemetryProvider({
-    defaultProps: { extensionName: context.extension.packageJSON?.name ?? 'unknown' },
+    defaultProps: { extensionName },
     logger,
   });
   WebviewHost.setTelemetry(telemetry);
 
   // Use span for activation timing
   const activationSpan = telemetry.startSpan('extension.activate', {
-    extensionName: context.extension.packageJSON?.name ?? 'unknown',
+    extensionName,
   });
 
   try {
@@ -81,7 +83,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
     // Store references for use throughout extension
     visualizationEngine = engine;
-    pluginManager = engine['pluginManager']; // Access via property (PluginManager is private in VisualizationEngine)
+    pluginManager = engine.getPluginManager();
 
     // Always register custom editor to control preview mode behavior
     // In Pro Code mode, it opens files as text with preview:false for permanent tabs
@@ -156,8 +158,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 
     // Log plugin details
     pluginManager.getAllVisualizerPlugins().forEach((plugin) => {
-      const metadata = (plugin as any).metadata;
-      logger.debug(`  Plugin: ${metadata?.name || 'unknown'} by ${metadata?.author || 'unknown'}`);
+      logger.debug(`  Plugin: ${plugin.metadata.name} by ${plugin.metadata.author}`);
     });
 
     // Send standard activation event via Core telemetry
@@ -167,8 +168,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
     return {
       register: async (visualizer: IVisualizationPlugin) => {
         await pluginManager.registerVisualizer(visualizer);
-        const metadata = (visualizer as any).metadata;
-        logger.info(`✅ External visualizer registered: ${metadata?.name || 'unknown'}`);
+        const metadata = visualizer.getMetadataPluginInfo();
+        logger.info(`✅ External visualizer registered: ${metadata.name}`);
       },
       unregister: (pluginId: string) => {
         pluginManager.unregisterVisualizer(pluginId);
@@ -191,11 +192,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
 /**
  * Extension deactivation
  */
-export function deactivate() {
+export function deactivate(): void {
   try {
     CoreExtensionService.getTelemetryService().sendExtensionDeactivationEvent();
-  } catch {
-    // Best-effort: Core extension may already be deactivated
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('[Metadata Visualizer] Failed to send deactivation event:', error);
   }
   if (genericEditorDisposable) {
     genericEditorDisposable.dispose();

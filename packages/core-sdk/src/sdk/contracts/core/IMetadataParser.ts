@@ -7,6 +7,7 @@
 
 import { ValidationResult } from '../types/ValidationResult.js';
 import { VersionInfo } from '../types/VersionInfo.js';
+import { IPlatformContext } from '../../abstractions/core/IPlatformContext.js';
 
 /**
  * Contract for parsing metadata files
@@ -49,4 +50,14 @@ export interface IMetadataParser<TData> {
    * @returns Promise of array of absolute file paths that this visualization depends on (empty array if none)
    */
   getVizDependentFilePaths?(filePath: string): Promise<string[]>;
+
+  /**
+   * Set platform context for the parser
+   *
+   * Optional hook for parsers that need access to platform services (logger, file system, telemetry)
+   * beyond what's provided through parse() parameters. Called by plugins in their initialize() method.
+   *
+   * @param context - Platform context providing file system, logger, telemetry, etc.
+   */
+  setPlatformContext?(context: IPlatformContext): void;
 }

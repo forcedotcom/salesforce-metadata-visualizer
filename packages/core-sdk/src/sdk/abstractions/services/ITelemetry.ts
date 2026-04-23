@@ -50,7 +50,7 @@ export interface ITelemetrySpan {
    *
    * @param error The error that occurred
    */
-  recordError(error: Error | unknown): void;
+  recordError(error: unknown): void;
 
   /**
    * End the span and send telemetry.
@@ -164,7 +164,7 @@ export class TelemetrySpan implements ITelemetrySpan {
     this.properties[key] = String(value);
   }
 
-  recordError(error: Error | unknown): void {
+  recordError(error: unknown): void {
     if (this.ended) {
       return;
     }
@@ -204,7 +204,7 @@ export class NoOpTelemetrySpan implements ITelemetrySpan {
     // no-op
   }
 
-  recordError(_error: Error | unknown): void {
+  recordError(_error: unknown): void {
     // no-op
   }
 

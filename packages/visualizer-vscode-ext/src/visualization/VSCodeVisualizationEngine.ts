@@ -20,6 +20,7 @@ import {
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,
   PluginError,
+  ErrorCategory,
   WebviewMessageType,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
@@ -67,7 +68,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private session: SessionState | undefined;
   private panelMoveTracked = false;
   private currentHost?: WebviewHost; // Track current webview host for error panel display
-  private messageHandlerDisposable?: vscode.Disposable; // Track message handler to prevent duplicate registrations
+  /** Current plugin data context for message-based data requests */
+  private currentPluginDataContext?: {
+    data: any;
+    filePath: string;
+    fileName: string;
+    fileId: string;
+  };
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -260,9 +267,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     result: VisualizationResult,
     host: WebviewHost
   ): Promise<void> {
-    const { plugin, rendered, validation, filePath } = result;
+    const { plugin, rendered, validation, filePath, data } = result;
 
-    this.vsCodeLogger.info(`Using plugin: ${plugin.metadata.name} (${plugin.metadata.id})`);
+    const metadata = (plugin as any).metadata;
+    this.vsCodeLogger.info(
+      `Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`
+    );
+
+    // Store plugin data context for message-based data requests
+    const timestamp = Date.now();
+    const fileId = `${filePath}_${timestamp}`;
+    const fileName = path.basename(filePath);
+    this.currentPluginDataContext = {
+      data,
+      filePath,
+      fileName,
+      fileId,
+    };
 
     // Show validation errors if any
     if (validation && !validation.valid) {
@@ -572,7 +593,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           }
           break;
 
-        case WebviewMessageType.RETRY_VISUALIZATION:
+        case WebviewMessageType.REQUEST_PLUGIN_DATA:
+          // Plugin requests data via message passing
+          this.handlePluginDataRequest(host);
+          break;
+
+        case 'RETRY_VISUALIZATION':
           // Retry visualization
           await this.retryVisualization(host, filePath);
           break;
@@ -599,6 +625,48 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
       }
+    });
+  }
+
+  /**
+   * Handle plugin data request from webview
+   * Sends stored plugin data context via postMessage
+   * @private
+   */
+  private handlePluginDataRequest(host: WebviewHost): void {
+    if (!this.currentPluginDataContext) {
+      // Report error to ErrorManager to show error panel
+      const error: PluginError = {
+        category: ErrorCategory.Configuration,
+        message: 'Plugin data context not available',
+        context: {
+          reason: 'currentPluginDataContext is null or undefined',
+          hint: 'This typically happens when REQUEST_PLUGIN_DATA is sent before visualization completes',
+        },
+      };
+      this.getErrorManager().reportError(error);
+
+      // Send empty response to prevent plugin from hanging
+      host.postMessage({
+        type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
+        payload: null,
+      });
+      return;
+    }
+
+    const { data, filePath, fileName, fileId } = this.currentPluginDataContext;
+
+    // Send plugin data response
+    host.postMessage({
+      type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
+      payload: {
+        data,
+        context: {
+          filePath,
+          fileName,
+        },
+        fileId,
+      },
     });
   }
 

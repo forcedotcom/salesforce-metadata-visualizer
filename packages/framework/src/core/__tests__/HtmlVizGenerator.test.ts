@@ -151,118 +151,15 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('./assets/index.js');
     });
 
-    it('should inject plugin data into HTML before </head> tag', async () => {
+    it('should not dispatch pluginDataUpdated event (data is requested via message passing)', () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
       mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
       const result = await generator.generate(mockConfig);
 
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('</head>');
-      const headIndex = result.indexOf('</head>');
-      const dataScriptIndex = result.indexOf('window.__PLUGIN_DATA__');
-      expect(dataScriptIndex).toBeLessThan(headIndex);
-    });
-
-    it('should inject plugin data before </body> tag if no </head> tag', async () => {
-      const mockHtml = '<!DOCTYPE html><html><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const result = await generator.generate(mockConfig);
-
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('</body>');
-      const bodyIndex = result.indexOf('</body>');
-      const dataScriptIndex = result.indexOf('window.__PLUGIN_DATA__');
-      expect(dataScriptIndex).toBeLessThan(bodyIndex);
-    });
-
-    it('should append plugin data at end if no </head> or </body> tags', async () => {
-      const mockHtml = '<!DOCTYPE html><html><div>Content</div></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const result = await generator.generate(mockConfig);
-
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('</html>');
-      expect(result.endsWith('</html>')).toBe(false);
-      expect(result).toContain('window.__PLUGIN_DATA__');
-    });
-
-    it('should inject correct plugin data structure', async () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const result = await generator.generate(mockConfig);
-
-      expect(result).toContain(JSON.stringify(mockData));
-      expect(result).toContain('"filePath"');
-      expect(result).toContain(mockFilePath);
-      expect(result).toContain('"fileName"');
-      expect(result).toContain(path.basename(mockFilePath));
-      expect(result).toContain('window.__FILE_ID__');
-    });
-
-    it('should include timestamp in file ID', async () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const beforeTime = Date.now();
-      const result = await generator.generate(mockConfig);
-      const afterTime = Date.now();
-
-      const fileIdMatch = result.match(/window\.__FILE_ID__ = "([^"]+)"/);
-      expect(fileIdMatch).not.toBeNull();
-      if (fileIdMatch) {
-        const fileId = fileIdMatch[1];
-        expect(fileId).toContain(mockFilePath);
-        const timestamp = parseInt(fileId.split('_').pop() || '0');
-        expect(timestamp).toBeGreaterThanOrEqual(beforeTime);
-        expect(timestamp).toBeLessThanOrEqual(afterTime);
-      }
-    });
-
-    it('should dispatch pluginDataUpdated event', async () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const result = await generator.generate(mockConfig);
-
-      expect(result).toContain('pluginDataUpdated');
-      expect(result).toContain('window.dispatchEvent');
-      expect(result).toContain('CustomEvent');
-    });
-
-    it('should handle empty data object', async () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const configWithEmptyData = { ...mockConfig, data: {} };
-      const result = await generator.generate(configWithEmptyData);
-
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('{}');
-    });
-
-    it('should handle complex nested data', async () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const complexData = {
-        name: 'Test',
-        fields: [
-          { name: 'Field1', type: 'String' },
-          { name: 'Field2', type: 'Number' },
-        ],
-        metadata: { apiVersion: '61.0', status: 'active' },
-      };
-      const configWithComplexData = { ...mockConfig, data: complexData };
-      const result = await generator.generate(configWithComplexData);
-
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('Field1');
-      expect(result).toContain('Field2');
-      expect(result).toContain('61.0');
+      // No longer dispatch event since data is not injected
+      expect(result).not.toContain('pluginDataUpdated');
+      expect(result).not.toContain('window.dispatchEvent');
     });
 
     it('should convert absolute asset paths to relative paths', async () => {
@@ -393,7 +290,7 @@ describe('HtmlVizGenerator', () => {
 
       const result = await generator.generate(mockConfig);
 
-      expect(result).toContain('window.__PLUGIN_DATA__');
+      // No data injection
       expect(result).toContain('No assets');
     });
 
@@ -436,7 +333,7 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('./assets/index.css');
     });
 
-    it('should handle error in data injection gracefully', async () => {
+    it('should handle data with circular references (no injection, so no error)', () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
       mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
@@ -444,10 +341,11 @@ describe('HtmlVizGenerator', () => {
       circularData.self = circularData;
       const configWithCircularData = { ...mockConfig, data: circularData };
 
-      await expect(generator.generate(configWithCircularData)).rejects.toThrow();
+      // Should NOT throw since data is not injected
+      expect(() => HtmlVizGenerator.generate(configWithCircularData)).not.toThrow();
     });
 
-    it('should handle file paths with special characters', async () => {
+    it('should handle file paths with special characters (not injected)', () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
       mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
@@ -456,11 +354,11 @@ describe('HtmlVizGenerator', () => {
 
       const result = await generator.generate(configWithSpecialPath);
 
-      expect(result).toContain('window.__PLUGIN_CONTEXT__');
-      expect(result).toContain(specialPath);
+      // No data injection
+      expect(result).not.toContain(specialPath);
     });
 
-    it('should handle Windows-style file paths', async () => {
+    it('should handle Windows-style file paths (not injected)', () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
       mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
@@ -469,8 +367,8 @@ describe('HtmlVizGenerator', () => {
 
       const result = await generator.generate(configWithWindowsPath);
 
-      expect(result).toContain('window.__PLUGIN_CONTEXT__');
-      expect(result).toContain(JSON.stringify(windowsPath));
+      // No data injection
+      expect(result).not.toContain(windowsPath);
     });
 
     it('should extract assets with query parameters', async () => {

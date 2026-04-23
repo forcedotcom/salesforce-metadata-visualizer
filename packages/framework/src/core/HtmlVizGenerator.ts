@@ -53,7 +53,7 @@ export class HtmlVizGenerator {
    * @returns Promise of HTML string ready for webview rendering
    */
   async generate(config: HtmlVizConfig): Promise<string> {
-    const { buildDir, pluginId, data, filePath } = config;
+    const { buildDir, pluginId } = config;
 
     // Validate build directory exists
     if (!(await this.fileSystem.exists(buildDir))) {
@@ -91,9 +91,6 @@ export class HtmlVizGenerator {
 
     // Validate asset paths are relative (fail fast if Vite config is wrong)
     this.validateAssetPaths(assets, pluginId);
-
-    // Inject plugin data into HTML
-    html = this.injectPluginData(html, data, filePath);
 
     return html;
   }

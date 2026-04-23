@@ -49,10 +49,10 @@ describe('ErrorBuilder', () => {
   });
 
   describe('send', () => {
-    it('builds error and sends it via __hostChannel.postMessage when set', () => {
-      const postMessage = jest.fn();
+    it('builds error and sends it via __ExtensionHostPostMessage when set', () => {
+      const mockPostMessage = jest.fn();
       const mockWindow = {
-        __hostChannel: { postMessage },
+        __ExtensionHostPostMessage: mockPostMessage,
       };
 
       const originalWindow = (global as unknown as { window?: unknown }).window;
@@ -64,8 +64,8 @@ describe('ErrorBuilder', () => {
           .message('Validation failed')
           .send();
 
-        expect(postMessage).toHaveBeenCalledTimes(1);
-        const [msg] = postMessage.mock.calls[0];
+        expect(mockPostMessage).toHaveBeenCalledTimes(1);
+        const [msg] = mockPostMessage.mock.calls[0];
         expect(msg.type).toBe(WebviewMessageType.PLUGIN_ERROR);
         expect(msg.payload).toMatchObject({
           category: ErrorCategory.Validation,

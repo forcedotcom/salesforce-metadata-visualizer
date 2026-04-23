@@ -28,38 +28,35 @@ function runWebviewSetupScript(): Record<string, unknown> {
   }
 }
 
-describe('vscodeHostApiBootstrap (__hostChannel)', () => {
-  it('sets __hostChannel as frozen object with postMessage and non-writable/non-configurable', () => {
+describe('vscodeHostApiBootstrap (__ExtensionHostPostMessage)', () => {
+  it('sets __ExtensionHostPostMessage as a function that is non-writable and non-configurable', () => {
     const win = runWebviewSetupScript();
-    const desc = Object.getOwnPropertyDescriptor(win, '__hostChannel');
+    const desc = Object.getOwnPropertyDescriptor(win, '__ExtensionHostPostMessage');
     expect(desc).toBeDefined();
     expect(desc!.writable).toBe(false);
     expect(desc!.configurable).toBe(false);
-    expect(typeof desc!.value).toBe('object');
-    expect(desc!.value).not.toBeNull();
-    expect(typeof (desc!.value as Record<string, unknown>).postMessage).toBe('function');
-    expect(Object.isFrozen(desc!.value)).toBe(true);
+    expect(typeof desc!.value).toBe('function');
   });
 
-  it('assignment to __hostChannel does not change the value', () => {
+  it('assignment to __ExtensionHostPostMessage does not change the value', () => {
     const win = runWebviewSetupScript();
-    const originalChannel = win.__hostChannel;
-    const fakeChannel = { postMessage: jest.fn() };
+    const originalPostMessage = win.__ExtensionHostPostMessage;
+    const fakePostMessage = jest.fn();
     try {
-      (win as Record<string, unknown>).__hostChannel = fakeChannel;
+      (win as Record<string, unknown>).__ExtensionHostPostMessage = fakePostMessage;
     } catch {
       // Strict mode: assignment throws; that's acceptable
     }
-    expect(win.__hostChannel).toBe(originalChannel);
-    expect(win.__hostChannel).not.toBe(fakeChannel);
+    expect(win.__ExtensionHostPostMessage).toBe(originalPostMessage);
+    expect(win.__ExtensionHostPostMessage).not.toBe(fakePostMessage);
   });
 
-  it('__hostChannel cannot be deleted', () => {
+  it('__ExtensionHostPostMessage cannot be deleted', () => {
     const win = runWebviewSetupScript();
-    expect(win).toHaveProperty('__hostChannel');
+    expect(win).toHaveProperty('__ExtensionHostPostMessage');
     expect(() => {
-      delete (win as Record<string, unknown>).__hostChannel;
+      delete (win as Record<string, unknown>).__ExtensionHostPostMessage;
     }).toThrow();
-    expect(win).toHaveProperty('__hostChannel');
+    expect(win).toHaveProperty('__ExtensionHostPostMessage');
   });
 });

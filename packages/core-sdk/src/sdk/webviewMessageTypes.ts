@@ -18,9 +18,30 @@ export const WebviewMessageType = {
   COPY_STACK_TRACE: 'COPY_STACK_TRACE',
   /** Open settings panel */
   OPEN_SETTINGS: 'openSettings',
+
+  /** Plugin requests plugin data from host */
+  REQUEST_PLUGIN_DATA: 'REQUEST_PLUGIN_DATA',
+
+  /** Host sends plugin data to plugin (payload: PluginDataResponse) */
+  PLUGIN_DATA_RESPONSE: 'PLUGIN_DATA_RESPONSE',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
+
+/**
+ * Response payload for PLUGIN_DATA_RESPONSE message
+ */
+export interface PluginDataResponse {
+  /** Plugin data */
+  data: any;
+  /** Plugin context (file path, file name) */
+  context: {
+    filePath: string;
+    fileName: string;
+  };
+  /** Unique file ID for tracking file changes */
+  fileId: string;
+}
 
 /** Set of all valid message types for whitelist validation */
 export const VALID_MESSAGE_TYPES = new Set<string>(Object.values(WebviewMessageType));

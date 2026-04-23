@@ -8,6 +8,7 @@
 import type { PluginError } from '../../contracts/types/PluginError.js';
 import { ErrorCategory } from '../../contracts/types/PluginError.js';
 import { WebviewMessageType } from '../../webviewMessageTypes.js';
+import { sendToHost } from '../HostCommunicationUtils.js';
 
 /**
  * Fluent builder for creating structured plugin errors
@@ -109,36 +110,19 @@ export class ErrorBuilder {
   }
 
   /**
-   * Build and send the error to the framework via postMessage to parent.
-   *
+   * Build and send the error to the framework via postMessage to host.
+   * Uses platform-agnostic sendToHost utility (includes automatic fallback to window.parent).
    */
   send(): void {
     const error = this.build();
-    if (typeof window === 'undefined') {
-      console.error('[ErrorBuilder] Unable to send error (not in browser context):', error);
-      return;
-    }
 
-    const hostChannel = (
-      window as Window & { __hostChannel?: { postMessage?: (msg: unknown) => void } }
-    ).__hostChannel;
-    if (typeof hostChannel?.postMessage === 'function') {
-      hostChannel.postMessage({ type: WebviewMessageType.PLUGIN_ERROR, payload: error });
-      return;
-    }
-    if (window.parent && window.parent !== window) {
-      const targetOrigin =
-        typeof window.location !== 'undefined' && window.location.origin
-          ? window.location.origin
-          : '';
-      window.parent.postMessage(
-        { type: WebviewMessageType.PLUGIN_ERROR, payload: error },
-        targetOrigin
-      );
-      return;
-    }
+    // Use platform-agnostic sendToHost utility (handles fallback internally)
+    const sent = sendToHost({ type: WebviewMessageType.PLUGIN_ERROR, payload: error });
 
-    console.error('[ErrorBuilder] Unable to send error (no host channel):', error);
+    if (!sent) {
+      // All communication channels failed - log error for debugging
+      console.error('[ErrorBuilder] Unable to send error to host:', error);
+    }
   }
 
   /**

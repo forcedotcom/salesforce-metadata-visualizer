@@ -10,10 +10,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./react": {
-      "types": "./dist/sdk/react/index.d.ts",
-      "default": "./dist/sdk/react/index.js"
-    },
     "./design-system": {
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
@@ -55,10 +51,8 @@
     "glob": "^11.0.0"
   },
   "devDependencies": {
-    "@types/jest": "^29.5.14",
-    "@types/node": "^18.19.68",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
+    "@types/jest": "^29.5.0",
+    "@types/node": "^20.0.0",
     "esbuild": "^0.27.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

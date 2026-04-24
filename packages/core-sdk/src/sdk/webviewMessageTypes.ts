@@ -33,7 +33,7 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
  */
 export interface PluginDataResponse {
   /** Plugin data */
-  data: any;
+  data: unknown;
   /** Plugin context (file path, file name) */
   context: {
     filePath: string;

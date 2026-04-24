@@ -6,6 +6,7 @@
  **/
 
 import { setupErrorHandlers } from '../setupHandlers.js';
+import { PluginError } from '../../../contracts/types/PluginError.js';
 
 describe('setupErrorHandlers', () => {
   it('does nothing when window is undefined (Node)', () => {
@@ -13,7 +14,10 @@ describe('setupErrorHandlers', () => {
   });
 
   it('registers error listener that sends error via __ExtensionHostPostMessage when error event fires', () => {
-    const mockPostMessage = jest.fn();
+    const mockPostMessage = jest.fn<
+      void,
+      Parameters<NonNullable<Window['__ExtensionHostPostMessage']>>
+    >();
     const listeners: { type: string; handler: (e: ErrorEvent) => void }[] = [];
     const mockWindow = {
       __ExtensionHostPostMessage: mockPostMessage,
@@ -43,7 +47,8 @@ describe('setupErrorHandlers', () => {
 
       expect(mockPostMessage).toHaveBeenCalledTimes(1);
       const [msg] = mockPostMessage.mock.calls[0];
-      expect(msg.payload).toMatchObject({
+      const payload = msg.payload as PluginError;
+      expect(payload).toMatchObject({
         message: 'Uncaught Error',
         context: { lineno: 10, colno: 5, filename: 'http://example.com/app.js' },
       });
@@ -53,7 +58,10 @@ describe('setupErrorHandlers', () => {
   });
 
   it('registers unhandledrejection listener that sends error via __ExtensionHostPostMessage', () => {
-    const mockPostMessage = jest.fn();
+    const mockPostMessage = jest.fn<
+      void,
+      Parameters<NonNullable<Window['__ExtensionHostPostMessage']>>
+    >();
     const listeners: { type: string; handler: (e: PromiseRejectionEvent) => void }[] = [];
     const mockWindow = {
       __ExtensionHostPostMessage: mockPostMessage,
@@ -76,8 +84,9 @@ describe('setupErrorHandlers', () => {
 
       expect(mockPostMessage).toHaveBeenCalledTimes(1);
       const [msg] = mockPostMessage.mock.calls[0];
-      expect(msg.payload.message).toBe('Error: Promise rejected');
-      expect(msg.payload.stackTrace).toBe(err.stack);
+      const payload = msg.payload as PluginError;
+      expect(payload.message).toBe('Promise rejected');
+      expect(payload.stackTrace).toBe(err.stack);
     } finally {
       (global as unknown as { window?: unknown }).window = originalWindow;
     }

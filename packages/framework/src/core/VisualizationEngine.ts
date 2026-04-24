@@ -222,8 +222,8 @@ export class VisualizationEngine {
    */
   private async renderVisualization<T>(
     plugin: RegisteredPlugin<T>,
-    data: T,
-    filePath: string
+    _data: T,
+    _filePath: string
   ): Promise<RenderedContent> {
     try {
       const pluginId = plugin.metadata.id;
@@ -231,8 +231,6 @@ export class VisualizationEngine {
 
       const html = await this.processReactRendering({
         pluginId,
-        data,
-        filePath,
       });
 
       return {
@@ -265,12 +263,8 @@ export class VisualizationEngine {
    * Framework builds path: {reactBuildsBasePath}/{directoryName}/ui/
    * Note: Uses directory name (extracted from metadata ID) to match build output structure.
    */
-  private async processReactRendering(params: {
-    pluginId: string;
-    data: unknown;
-    filePath: string;
-  }): Promise<string> {
-    const { pluginId, data, filePath } = params;
+  private async processReactRendering(params: { pluginId: string }): Promise<string> {
+    const { pluginId } = params;
     // Use pluginId directly (metadata.id matches folder name)
     const reactBuildPath = this.context.fileSystem.join(
       this.context.reactBuildsBasePath,
@@ -305,8 +299,6 @@ export class VisualizationEngine {
     return this.htmlVizGenerator.generate({
       buildDir: reactBuildPath,
       pluginId,
-      data,
-      filePath,
     });
   }
 

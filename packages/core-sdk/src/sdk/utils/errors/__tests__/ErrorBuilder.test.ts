@@ -50,7 +50,10 @@ describe('ErrorBuilder', () => {
 
   describe('send', () => {
     it('builds error and sends it via __ExtensionHostPostMessage when set', () => {
-      const mockPostMessage = jest.fn();
+      const mockPostMessage = jest.fn<
+        void,
+        Parameters<NonNullable<Window['__ExtensionHostPostMessage']>>
+      >();
       const mockWindow = {
         __ExtensionHostPostMessage: mockPostMessage,
       };

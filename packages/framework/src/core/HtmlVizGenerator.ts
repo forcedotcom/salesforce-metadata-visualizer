@@ -16,12 +16,6 @@ export interface HtmlVizConfig {
 
   /** Plugin identifier */
   pluginId: string;
-
-  /** Plugin data to inject into React app */
-  data: unknown;
-
-  /** File path being visualized */
-  filePath: string;
 }
 
 /**
@@ -46,10 +40,10 @@ export class HtmlVizGenerator {
   /**
    * Generate HTML from React build output
    *
-   * Reads React build index.html, extracts asset references, injects plugin data,
+   * Reads React build index.html, extracts asset references,
    * and returns HTML string with relative asset paths.
    *
-   * @param config Configuration for HTML generation (buildDir, pluginId, data, filePath)
+   * @param config Configuration for HTML generation (buildDir, pluginId)
    * @returns Promise of HTML string ready for webview rendering
    */
   async generate(config: HtmlVizConfig): Promise<string> {
@@ -84,7 +78,7 @@ export class HtmlVizGenerator {
         result.error instanceof Error ? result.error.message : 'Failed to read index.html';
       throw ErrorBuilder.create().category(ErrorCategory.Configuration).message(msg).build();
     }
-    let html = result.data;
+    const html = result.data;
 
     // Extract asset references
     const assets = this.extractAssets(html, buildDir);
@@ -140,66 +134,6 @@ export class HtmlVizGenerator {
     }
 
     return assetPath;
-  }
-
-  /**
-   * Safely stringify JSON data to prevent XSS via </script> tag injection.
-   * Escapes closing script tags and HTML comment markers.
-   */
-  private safeJsonStringify(data: unknown): string {
-    return JSON.stringify(data)
-      .replace(/<\/script>/gi, '<\\/script>')
-      .replace(/<!--/g, '<\\!--');
-  }
-
-  /**
-   * Inject plugin data into HTML
-   *
-   * Injects data into window.__PLUGIN_DATA__ and window.__PLUGIN_CONTEXT__
-   * so React app can access it at runtime.
-   *
-   * Also adds a unique timestamp to force React re-initialization when switching files.
-   */
-  private injectPluginData(html: string, data: unknown, filePath: string): string {
-    // Add timestamp to force React to re-initialize when switching files
-    const timestamp = Date.now();
-    const fileId = `${filePath}_${timestamp}`;
-    const fileName = this.fileSystem.basename(filePath);
-
-    const dataScript = `
-      <script>
-        // Set plugin data IMMEDIATELY (before React scripts execute)
-        // This ensures data is available when React app initializes
-        // Wrap in IIFE to avoid polluting global scope
-        (function() {
-          try {
-            window.__PLUGIN_DATA__ = ${this.safeJsonStringify(data)};
-            window.__PLUGIN_CONTEXT__ = ${this.safeJsonStringify({
-              filePath,
-              fileName, // Default theme, can be enhanced later if needed
-            })};
-            window.__FILE_ID__ = ${this.safeJsonStringify(fileId)};
-
-            // Dispatch custom event to notify React app of data change
-            // Some plugins (object, flexipage, permissionset) listen for this event
-            window.dispatchEvent(new CustomEvent('pluginDataUpdated', { detail: { fileId: window.__FILE_ID__ } }));
-          } catch (error) {
-            console.error('[HtmlVizGenerator] Error injecting plugin data:', error);
-          }
-        })();
-      </script>
-    `;
-
-    // Inject before closing </head> tag, or before </body> if no </head>
-    // Prefer </head> so data is available before scripts execute
-    if (html.includes('</head>')) {
-      return html.replace('</head>', `${dataScript}</head>`);
-    }
-    if (html.includes('</body>')) {
-      return html.replace('</body>', `${dataScript}</body>`);
-    }
-    // No head or body tags, append at end
-    return html + dataScript;
   }
 
   /**

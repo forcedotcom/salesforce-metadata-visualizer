@@ -505,8 +505,6 @@ describe('VisualizationEngine', () => {
       expect(getHtmlVizGeneratorMockGenerate()).toHaveBeenCalledWith({
         buildDir: reactBuildPath,
         pluginId: 'object',
-        data: mockData,
-        filePath: testFilePath,
       });
       expect(mockLogger.debug).toHaveBeenCalledWith(`Resolved React build path: ${reactBuildPath}`);
     });

@@ -48,14 +48,34 @@ Mode is read from `salesforce.metadataVisualizer.mode` setting, defaulting to `P
 
 - Singleton pattern per visualization
 - Template system: `LoadingTemplate`, `ErrorTemplate`, `UnsavedChangesTemplate`, `UnsupportedTemplate`, `HeaderBarTemplate`
-- `vscodeHostApiBootstrap` injects VS Code webview API bridge into HTML
 - Plugin React UIs loaded via `reactBuildsBasePath` from `IPlatformContext`
+
+### Host-Plugin Communication
+
+Message passing replaces global scope data injection for security and flexibility:
+
+- **Bootstrap**: `vscodeHostApiBootstrap` injects `window.__ExtensionHostPostMessage` (VS Code bridge) before plugin code loads
+- **Plugin requests data**: Plugins call `getPluginData()` from `@salesforce/metadata-core-sdk/utils/HostCommunicationUtils`, which sends `REQUEST_PLUGIN_DATA` message
+- **Host responds**: `VSCodeVisualizationEngine` receives message, responds with `PLUGIN_DATA_RESPONSE` containing parsed metadata, context, and file ID
+- **Error reporting**: Plugins send errors via `sendToHost()` with `PLUGIN_ERROR` message type
+
+**Message types** (`WebviewMessageType` from core-sdk):
+
+- `REQUEST_PLUGIN_DATA` — Plugin requests data from host
+- `PLUGIN_DATA_RESPONSE` — Host sends data to plugin
+- `PLUGIN_ERROR` — Plugin reports error to host
+- `RETRY_VISUALIZATION` — User requests re-visualization after error
+
+**Utilities** (`HostCommunicationUtils.ts` in core-sdk):
+
+- `sendToHost(message: WebviewMessage): boolean` — Send message to host (tries `__ExtensionHostPostMessage`, falls back to `window.parent.postMessage`)
+- `getPluginData(timeoutMs?: number): Promise<PluginDataResponse | null>` — Request plugin data with single-flight guard (max one in-flight request)
 
 ## Error Handling
 
 - **ErrorBuilder** (core-sdk) — Fluent builder for `PluginError` with `.category()`, `.message()`, `.build()`. Categories: USER, SYSTEM, NETWORK, PLUGIN
 - **ErrorManager** (framework) — Central error state: stores current error, emits to listeners
-- **ErrorBoundary** (core-sdk) — React error boundary component for plugin UIs
+- **ErrorBoundary** — React error boundary component (moved to plugins repo at `src/shared/components/ErrorBoundary.tsx`)
 
 ## Feature Flag System
 

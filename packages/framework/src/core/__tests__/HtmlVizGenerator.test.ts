@@ -35,14 +35,10 @@ function createMockFileSystem(overrides?: Partial<IFileSystem>): jest.Mocked<IFi
 describe('HtmlVizGenerator', () => {
   const mockBuildDir = '/test/build';
   const mockPluginId = 'test-plugin';
-  const mockData = { name: 'TestObject', fields: [] };
-  const mockFilePath = '/test/path/file.xml';
 
   const mockConfig: HtmlVizConfig = {
     buildDir: mockBuildDir,
     pluginId: mockPluginId,
-    data: mockData,
-    filePath: mockFilePath,
   };
 
   let mockFileSystem: jest.Mocked<IFileSystem>;
@@ -87,9 +83,11 @@ describe('HtmlVizGenerator', () => {
 
       const result = await generator.generate(mockConfig);
 
-      expect(result).toContain('window.__PLUGIN_DATA__');
-      expect(result).toContain('window.__PLUGIN_CONTEXT__');
-      expect(result).toContain('window.__FILE_ID__');
+      // Data is no longer injected into HTML (passed via message passing instead)
+      expect(result).toBe(mockHtml);
+      expect(result).not.toContain('window.__PLUGIN_DATA__');
+      expect(result).not.toContain('window.__PLUGIN_CONTEXT__');
+      expect(result).not.toContain('window.__FILE_ID__');
       expect(mockFileSystem.readFile).toHaveBeenCalledWith(path.join(mockBuildDir, 'index.html'));
     });
 
@@ -151,7 +149,7 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('./assets/index.js');
     });
 
-    it('should not dispatch pluginDataUpdated event (data is requested via message passing)', () => {
+    it('should not dispatch pluginDataUpdated event (data is requested via message passing)', async () => {
       const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
       mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
 
@@ -333,44 +331,6 @@ describe('HtmlVizGenerator', () => {
       expect(result).toContain('./assets/index.css');
     });
 
-    it('should handle data with circular references (no injection, so no error)', () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const circularData: any = { name: 'Test' };
-      circularData.self = circularData;
-      const configWithCircularData = { ...mockConfig, data: circularData };
-
-      // Should NOT throw since data is not injected
-      expect(() => HtmlVizGenerator.generate(configWithCircularData)).not.toThrow();
-    });
-
-    it('should handle file paths with special characters (not injected)', () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const specialPath = '/test/path/file with spaces & special-chars.xml';
-      const configWithSpecialPath = { ...mockConfig, filePath: specialPath };
-
-      const result = await generator.generate(configWithSpecialPath);
-
-      // No data injection
-      expect(result).not.toContain(specialPath);
-    });
-
-    it('should handle Windows-style file paths (not injected)', () => {
-      const mockHtml = '<!DOCTYPE html><html><head></head><body></body></html>';
-      mockFileSystem.readFile.mockResolvedValue({ success: true, data: mockHtml });
-
-      const windowsPath = 'C:\\Users\\Test\\file.xml';
-      const configWithWindowsPath = { ...mockConfig, filePath: windowsPath };
-
-      const result = await generator.generate(configWithWindowsPath);
-
-      // No data injection
-      expect(result).not.toContain(windowsPath);
-    });
-
     it('should extract assets with query parameters', async () => {
       const mockHtml = `
         <!DOCTYPE html>
@@ -409,105 +369,6 @@ describe('HtmlVizGenerator', () => {
 
       expect(result).toContain('./assets/index.css#hash');
       expect(result).toContain('./assets/index.js#hash');
-    });
-  });
-
-  describe('safeJsonStringify - XSS prevention', () => {
-    beforeEach(() => {
-      mockFileSystem.readFile.mockResolvedValue({
-        success: true,
-        data: '<!DOCTYPE html><html><head></head><body></body></html>',
-      });
-    });
-
-    it('should escape </script> to <\\/script> in injected data', async () => {
-      const dataWithScriptTag = {
-        name: 'TestObject',
-        maliciousField: '</script><script>alert("xss")</script>',
-      };
-      const config = { ...mockConfig, data: dataWithScriptTag };
-
-      const result = await generator.generate(config);
-
-      // Should not contain unescaped </script>
-      expect(result).not.toContain('</script><script>alert');
-      // Should contain escaped version
-      expect(result).toContain('<\\/script>');
-    });
-
-    it('should escape <!-- to <\\!-- in injected data', async () => {
-      const dataWithComment = {
-        name: 'TestObject',
-        maliciousField: '<!-- comment injection -->',
-      };
-      const config = { ...mockConfig, data: dataWithComment };
-
-      const result = await generator.generate(config);
-
-      // Should not contain unescaped <!--
-      expect(result).not.toMatch(/window\.__PLUGIN_DATA__[^<]*<!--/);
-      // Should contain escaped version
-      expect(result).toContain('<\\!--');
-    });
-
-    it('should escape both </script> and <!-- simultaneously', async () => {
-      const dataWithBoth = {
-        name: 'TestObject',
-        field1: '</script><script>alert("xss")</script>',
-        field2: '<!-- comment -->',
-      };
-      const config = { ...mockConfig, data: dataWithBoth };
-
-      const result = await generator.generate(config);
-
-      // Both should be escaped
-      expect(result).toContain('<\\/script>');
-      expect(result).toContain('<\\!--');
-      // Neither should be unescaped in the data injection
-      expect(result).not.toContain('</script><script>alert');
-      expect(result).not.toMatch(/window\.__PLUGIN_DATA__[^<]*<!--/);
-    });
-
-    it('should not modify normal data without XSS payloads', async () => {
-      const normalData = {
-        name: 'TestObject',
-        fields: ['Field1', 'Field2'],
-        description: 'This is a normal description without special tags',
-      };
-      const config = { ...mockConfig, data: normalData };
-
-      const result = await generator.generate(config);
-
-      // Normal data should be present and readable
-      expect(result).toContain('TestObject');
-      expect(result).toContain('Field1');
-      expect(result).toContain('Field2');
-      expect(result).toContain('This is a normal description');
-      // Should not have unnecessary escaping
-      expect(result).toMatch(/window\.__PLUGIN_DATA__\s*=\s*\{/);
-    });
-
-    it('should handle case-insensitive </script> variations', async () => {
-      const dataWithVariations = {
-        name: 'Test',
-        payload1: '</SCRIPT>',
-        payload2: '</Script>',
-        payload3: '</sCrIpT>',
-      };
-      const config = { ...mockConfig, data: dataWithVariations };
-
-      const result = await generator.generate(config);
-
-      // All variations should be escaped (regex converts to lowercase)
-      const dataSection = result.match(/window\.__PLUGIN_DATA__\s*=\s*(\{[^}]+\})/)?.[1] || '';
-
-      // Should not contain any unescaped variations
-      expect(dataSection).not.toContain('</SCRIPT>');
-      expect(dataSection).not.toContain('</Script>');
-      expect(dataSection).not.toContain('</sCrIpT>');
-
-      // Should contain escaped versions (all normalized to lowercase by regex)
-      expect(result).toContain('<\\/script>');
     });
   });
 });

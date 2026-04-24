@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { WebviewMessageType, PluginDataResponse } from '../webviewMessageTypes.js';
+import { WebviewMessageType, PluginDataResponse, WebviewMessage } from '../webviewMessageTypes.js';
 
 /** Single-flight guard: one in-flight getPluginData request at a time. */
 let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
@@ -16,7 +16,7 @@ let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
  */
 declare global {
   interface Window {
-    __ExtensionHostPostMessage?: (message: any) => void;
+    __ExtensionHostPostMessage?: (message: WebviewMessage) => void;
   }
 }
 
@@ -32,8 +32,9 @@ declare global {
  * @param message Message to send to host
  * @returns true if sent successfully, false if no communication channel available
  */
-export function sendToHost(message: any): boolean {
+export function sendToHost(message: WebviewMessage): boolean {
   if (typeof window === 'undefined') {
+    // eslint-disable-next-line no-console
     console.error('[sendToHost] Not in browser context');
     return false;
   }
@@ -44,6 +45,7 @@ export function sendToHost(message: any): boolean {
       window.__ExtensionHostPostMessage(message);
       return true;
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('[sendToHost] Error sending via __ExtensionHostPostMessage:', error);
       // Fall through to try window.parent
     }
@@ -59,10 +61,12 @@ export function sendToHost(message: any): boolean {
       window.parent.postMessage(message, targetOrigin);
       return true;
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('[sendToHost] Error sending via window.parent:', error);
     }
   }
 
+  // eslint-disable-next-line no-console
   console.error('[sendToHost] No host communication channel available');
   return false;
 }
@@ -94,6 +98,7 @@ export function sendToHost(message: any): boolean {
 export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDataResponse | null> {
   // Fail fast if platform bootstrap hasn't run
   if (typeof window.__ExtensionHostPostMessage !== 'function') {
+    // eslint-disable-next-line no-console
     console.error(
       '[getPluginData] Extension host postMessage not available. Ensure platform bootstrap has run.'
     );
@@ -108,7 +113,7 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
     let timeoutId = 0;
 
     const messageHandler = (event: MessageEvent) => {
-      const message = event.data;
+      const message = event.data as WebviewMessage;
 
       if (message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE) {
         cleanup();
@@ -128,6 +133,7 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
     window.addEventListener('message', messageHandler);
 
     timeoutId = window.setTimeout(() => {
+      // eslint-disable-next-line no-console
       console.error('[getPluginData] Timeout waiting for plugin data');
       cleanup();
       resolve(null);

@@ -22,6 +22,7 @@ import {
   PluginError,
   ErrorCategory,
   WebviewMessageType,
+  PluginDataResponse,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VisualizationMode } from '../types/VisualizationMode';
@@ -70,11 +71,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private currentHost?: WebviewHost; // Track current webview host for error panel display
   /** Current plugin data context for message-based data requests */
   private currentPluginDataContext?: {
-    data: any;
+    data: PluginDataResponse['data'];
     filePath: string;
     fileName: string;
     fileId: string;
   };
+  private messageHandlerDisposable?: vscode.Disposable;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -269,15 +271,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   ): Promise<void> {
     const { plugin, rendered, validation, filePath, data } = result;
 
-    const metadata = (plugin as any).metadata;
-    this.vsCodeLogger.info(
-      `Using plugin: ${metadata?.name || 'unknown'} (${metadata?.id || 'unknown'})`
-    );
+    const metadata = plugin.metadata;
+    this.vsCodeLogger.info(`Using plugin: ${metadata.name} (${metadata.id})`);
 
     // Store plugin data context for message-based data requests
     const timestamp = Date.now();
     const fileId = `${filePath}_${timestamp}`;
-    const fileName = path.basename(filePath);
+    const fileName = this.fileSystem.basename(filePath);
     this.currentPluginDataContext = {
       data,
       filePath,
@@ -576,7 +576,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   private setupPostMessageHandlers(host: WebviewHost, filePath: string): void {
     // Dispose previous handler to prevent duplicate triggers
-    this.messageHandlerDisposable?.dispose();
+    if (this.messageHandlerDisposable) {
+      this.messageHandlerDisposable.dispose();
+    }
 
     this.messageHandlerDisposable = host.onDidReceiveMessage(async (message) => {
       // Validate message structure
@@ -598,7 +600,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           this.handlePluginDataRequest(host);
           break;
 
-        case 'RETRY_VISUALIZATION':
+        case WebviewMessageType.RETRY_VISUALIZATION:
           // Retry visualization
           await this.retryVisualization(host, filePath);
           break;
@@ -647,26 +649,28 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.getErrorManager().reportError(error);
 
       // Send empty response to prevent plugin from hanging
-      host.postMessage({
+      void host.postMessage({
         type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
         payload: null,
       });
       return;
     }
 
-    const { data, filePath, fileName, fileId } = this.currentPluginDataContext;
+    // Type guard: we've already checked currentPluginDataContext is not null/undefined
+    const pluginDataContext = this.currentPluginDataContext;
 
     // Send plugin data response
-    host.postMessage({
-      type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
-      payload: {
-        data,
-        context: {
-          filePath,
-          fileName,
-        },
-        fileId,
+    const response: PluginDataResponse = {
+      data: pluginDataContext.data,
+      context: {
+        filePath: pluginDataContext.filePath,
+        fileName: pluginDataContext.fileName,
       },
+      fileId: pluginDataContext.fileId,
+    };
+    void host.postMessage({
+      type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
+      payload: response,
     });
   }
 
@@ -848,8 +852,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   /**
    * Dispose resources
    */
-  dispose(): void {
-    this.messageHandlerDisposable?.dispose();
+  override dispose(): void {
+    if (this.messageHandlerDisposable) {
+      this.messageHandlerDisposable.dispose();
+    }
     super.dispose();
   }
 }

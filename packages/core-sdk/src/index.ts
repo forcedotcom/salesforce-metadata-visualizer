@@ -37,12 +37,14 @@ export type { ILogger } from './sdk/abstractions/services/ILogger.js';
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
 export { Logger } from './sdk/utils/logger.js';
 export { ErrorBuilder } from './sdk/utils/errors/ErrorBuilder.js';
-export { ErrorBoundary } from './sdk/utils/errors/ErrorBoundary.js';
 export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
-export type { WebviewMessageTypeValue, WebviewMessage } from './sdk/webviewMessageTypes.js';
+export type { PluginDataResponse, WebviewMessage } from './sdk/webviewMessageTypes.js';
+
+// Host communication utilities for plugins (platform-agnostic)
+export { getPluginData, sendToHost } from './sdk/utils/HostCommunicationUtils.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

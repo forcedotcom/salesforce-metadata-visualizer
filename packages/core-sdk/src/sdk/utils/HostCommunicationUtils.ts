@@ -1,0 +1,148 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+import { WebviewMessageType, PluginDataResponse, WebviewMessage } from '../webviewMessageTypes.js';
+
+/** Single-flight guard: one in-flight getPluginData request at a time. */
+let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
+
+/**
+ * Global type augmentation for platform-agnostic host communication.
+ * Platform implementations provide window.__ExtensionHostPostMessage.
+ */
+declare global {
+  interface Window {
+    __ExtensionHostPostMessage?: (message: WebviewMessage) => void;
+  }
+}
+
+/**
+ * Send a message to the host via the platform-agnostic postMessage function.
+ * Platform implementations provide window.__ExtensionHostPostMessage (e.g., VS Code via vscodeHostApiBootstrap).
+ *
+ * Fallback strategy:
+ * 1. Try window.__ExtensionHostPostMessage (primary platform channel)
+ * 2. If unavailable, try window.parent.postMessage (iframe fallback)
+ * 3. If both fail, log error and return false
+ *
+ * @param message Message to send to host
+ * @returns true if sent successfully, false if no communication channel available
+ */
+export function sendToHost(message: WebviewMessage): boolean {
+  if (typeof window === 'undefined') {
+    // eslint-disable-next-line no-console
+    console.error('[sendToHost] Not in browser context');
+    return false;
+  }
+
+  // Primary: Try platform-provided __ExtensionHostPostMessage
+  if (typeof window.__ExtensionHostPostMessage === 'function') {
+    try {
+      window.__ExtensionHostPostMessage(message);
+      return true;
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('[sendToHost] Error sending via __ExtensionHostPostMessage:', error);
+      // Fall through to try window.parent
+    }
+  }
+
+  // Fallback: Try window.parent for iframe contexts
+  if (window.parent && window.parent !== window) {
+    try {
+      const targetOrigin =
+        typeof window.location !== 'undefined' && window.location.origin
+          ? window.location.origin
+          : '*';
+      window.parent.postMessage(message, targetOrigin);
+      return true;
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('[sendToHost] Error sending via window.parent:', error);
+    }
+  }
+
+  // eslint-disable-next-line no-console
+  console.error('[sendToHost] No host communication channel available');
+  return false;
+}
+
+/**
+ * Request plugin data from the host via message passing.
+ * Platform-agnostic implementation using window.__ExtensionHostPostMessage.
+ *
+ * Single-flight: concurrent calls share the same in-flight request; only one
+ * message listener is registered until the response or timeout, then the listener
+ * is removed. This avoids stacking listeners when invoked repeatedly.
+ *
+ * The platform bootstrap script must run before plugin code loads, ensuring
+ * window.__ExtensionHostPostMessage is available when this function is called.
+ *
+ * Usage in plugin main.tsx:
+ * ```typescript
+ * const pluginData = await getPluginData();
+ * if (!pluginData) {
+ *   // Handle error
+ *   return;
+ * }
+ * // Use pluginData.data, pluginData.context, pluginData.fileId
+ * ```
+ *
+ * @param timeoutMs Maximum time to wait for response (default: 5000ms)
+ * @returns Plugin data response or null if timeout/error
+ */
+export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDataResponse | null> {
+  // Fail fast if platform bootstrap hasn't run
+  if (typeof window.__ExtensionHostPostMessage !== 'function') {
+    // eslint-disable-next-line no-console
+    console.error(
+      '[getPluginData] Extension host postMessage not available. Ensure platform bootstrap has run.'
+    );
+    return Promise.resolve(null);
+  }
+
+  if (inFlightPluginDataRequest !== null) {
+    return inFlightPluginDataRequest;
+  }
+
+  inFlightPluginDataRequest = new Promise((resolve) => {
+    let timeoutId = 0;
+
+    const messageHandler = (event: MessageEvent) => {
+      const message = event.data as WebviewMessage;
+
+      if (message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE) {
+        cleanup();
+        resolve(message.payload as PluginDataResponse);
+      }
+    };
+
+    function cleanup() {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = 0;
+      }
+      window.removeEventListener('message', messageHandler);
+      inFlightPluginDataRequest = null;
+    }
+
+    window.addEventListener('message', messageHandler);
+
+    timeoutId = window.setTimeout(() => {
+      // eslint-disable-next-line no-console
+      console.error('[getPluginData] Timeout waiting for plugin data');
+      cleanup();
+      resolve(null);
+    }, timeoutMs);
+
+    window.__ExtensionHostPostMessage!({
+      type: WebviewMessageType.REQUEST_PLUGIN_DATA,
+    });
+  });
+
+  return inFlightPluginDataRequest;
+}

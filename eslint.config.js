@@ -42,6 +42,7 @@ export default tseslint.config(
       '**/.vscode-test/**',
       'packages/visualizer-vscode-ext/out/**',
       'packages/visualizer-vscode-ext/dist/**',
+      '**/.vscode-test/**',
     ],
   },
 

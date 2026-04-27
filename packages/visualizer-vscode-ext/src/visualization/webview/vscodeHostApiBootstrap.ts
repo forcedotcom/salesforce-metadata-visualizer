@@ -6,8 +6,11 @@
  **/
 
 /**
- * Single webview setup script: acquires the VS Code webview API, exposes getHostApi(),
- * and sets window.__hostChannel (frozen) for ErrorBuilder. Runs before other scripts.
+ * VS Code platform-specific webview setup script.
+ * Provides the platform-agnostic window.__ExtensionHostPostMessage function required by core-sdk.
+ * This abstracts VS Code's acquireVsCodeApi() so plugins remain platform-agnostic.
+ *
+ * See: packages/core-sdk/docs/platform-integration.md for other platform implementations.
  */
 const WEBVIEW_SETUP_SCRIPT = `
   <script>
@@ -16,11 +19,10 @@ const WEBVIEW_SETUP_SCRIPT = `
       var api = acquireVsCodeApi();
       window.getHostApi = function() { return api; };
       if (typeof api.postMessage !== 'function') return;
-      var hostChannel = Object.freeze({
-        postMessage: function(msg) { api.postMessage(msg); }
-      });
-      Object.defineProperty(window, '__hostChannel', {
-        value: hostChannel,
+
+      // Expose platform-agnostic postMessage function for plugins
+      Object.defineProperty(window, '__ExtensionHostPostMessage', {
+        value: function(msg) { api.postMessage(msg); },
         writable: false,
         configurable: false
       });
@@ -46,7 +48,8 @@ function injectBeforeClosingTag(html: string, script: string): string {
 }
 
 /**
- * Injects the webview setup script (getHostApi + __hostChannel) so it runs before other scripts.
+ * Injects the webview setup script (__ExtensionHostPostMessage) so it runs before other scripts.
+ * This provides the platform-agnostic communication function for plugins.
  */
 export function injectWebviewSetup(html: string): string {
   return injectBeforeClosingTag(html, getWebviewSetupScript());

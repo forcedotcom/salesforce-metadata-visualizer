@@ -1,6 +1,18 @@
-# Changelog
+# 1.1.0
 
-All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
+## Added
+
+- We added **postMessage-based host–plugin communication** via the new `HostCommunicationUtils` module. Plugins can now call `getPluginData()` and `sendToHost()` from `@salesforce/metadata-core-sdk/utils/HostCommunicationUtils` to request parsed metadata and report errors, replacing the previous global-scope data injection pattern with a safer, message-driven API.
+- We added new `WebviewMessageType` contracts (`REQUEST_PLUGIN_DATA`, `PLUGIN_DATA_RESPONSE`, `PLUGIN_ERROR`, `RETRY_VISUALIZATION`) so plugins and hosts share a typed communication protocol.
+
+## Changed
+
+- We simplified `ErrorBuilder` and related error setup handlers to make error reporting more consistent across plugins.
+- We removed `ErrorBoundary` from the core SDK; it now lives in the plugins repo (`src/shared/components/ErrorBoundary.tsx`) where React UI concerns belong. Plugins should import `ErrorBoundary` from the plugins repo instead of core-sdk.
+
+## Fixed
+
+- We fixed several TypeScript type issues in the core SDK exports, telemetry interface, and XML parser utilities to improve type safety for plugin authors.
 
 # 1.0.0
 

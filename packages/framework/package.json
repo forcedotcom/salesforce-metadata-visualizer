@@ -76,7 +76,7 @@
     "typescript-eslint": "^8.15.0"
   },
   "dependencies": {
-    "@salesforce/metadata-core-sdk": "^1.0.0",
+    "@salesforce/metadata-core-sdk": "^2.0.0",
     "@salesforce/metadata-plugins": "^1.0.0"
   }
 }

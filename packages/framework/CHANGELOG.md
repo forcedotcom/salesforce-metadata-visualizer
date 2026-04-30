@@ -2,6 +2,17 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.1.0
+
+## Changed
+
+- We switched host-to-plugin data delivery from global-scope injection to `postMessage`, so `HtmlVizGenerator` no longer bakes parsed metadata into the generated HTML. Plugins now request their data at runtime via the host communication bridge, which is more secure and lets plugins handle data updates dynamically.
+- We streamlined `PluginManager` and `VisualizationEngine` so the registered plugin's `metadata` is guaranteed to be present after validation, removing several `(plugin as any).metadata` casts in framework internals.
+
+## Added
+
+- We exported a new `RegisteredPlugin` type that models a plugin after framework validation, giving consumers a typed view where `metadata` is guaranteed to be set.
+
 # 1.0.1
 
 ## Fixed

@@ -46,6 +46,16 @@ Check if this is a monorepo or single-package repo:
 3. Everything from that header until the next `# X.Y.Z` header (or end of file) is the **latest section** — this is what we rewrite
 4. Everything after the latest section is **preserved exactly as-is**
 
+**Preamble requirement:** Every CHANGELOG must start with a preamble above the first version header:
+
+```markdown
+# Changelog
+
+All notable changes to `<package-name>` will be documented in this file.
+```
+
+Use the actual package `name` from `package.json` (e.g., `@salesforce/metadata-visualizer-core`). For single-package repos, use the root `package.json` name. The `conventional-changelog-action` strips this preamble when regenerating — always restore it if missing. The preamble sits above everything else and is never tied to a specific version.
+
 ### Step 3.5: Recover Previous Version History
 
 The `conventional-changelog-action` may overwrite the entire CHANGELOG when generating a new section, losing previously curated release notes. After identifying the latest section, check if prior version sections are missing from the file:
@@ -149,7 +159,7 @@ Rewrite the latest section using this format:
 
 ### Step 8: Apply the Edit
 
-Use the Edit tool to replace ONLY the latest version section in the CHANGELOG. If prior version history was recovered in Step 3.5, append it below the rewritten section. Preserve all existing previous sections exactly as they were. Do NOT commit the change.
+Use the Edit tool to replace ONLY the latest version section in the CHANGELOG. If prior version history was recovered in Step 3.5, append it below the rewritten section. Preserve all existing previous sections exactly as they were. Always ensure the file begins with the `# Changelog` preamble from Step 3 — if it's missing, restore it. Do NOT commit the change.
 
 ### Step 9: Summary
 

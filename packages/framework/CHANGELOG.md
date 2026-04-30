@@ -1,3 +1,7 @@
+# Changelog
+
+All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
+
 # 1.1.0
 
 ## Changed

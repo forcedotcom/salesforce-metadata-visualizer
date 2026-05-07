@@ -56,6 +56,7 @@ export default tseslint.config(
           'packages/core-sdk/tsconfig.lint.json',
           'packages/framework/tsconfig.lint.json',
           'packages/visualizer-vscode-ext/tsconfig.lint.json',
+          'packages/visualizer-web-adapter/tsconfig.lint.json',
         ],
         tsconfigRootDir: import.meta.dirname,
         ecmaVersion: 2020,

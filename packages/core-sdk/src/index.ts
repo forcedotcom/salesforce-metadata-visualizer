@@ -32,6 +32,7 @@ export * from './sdk/abstractions/index.js';
 export type { IPlatformContext } from './sdk/abstractions/core/IPlatformContext.js';
 export type { IFileSystem } from './sdk/abstractions/services/IFileSystem.js';
 export type { ILogger } from './sdk/abstractions/services/ILogger.js';
+export type { IPluginAssetReader } from './sdk/abstractions/services/IPluginAssetReader.js';
 
 // Utilities
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';

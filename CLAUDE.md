@@ -117,9 +117,9 @@ Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web servi
 
 ### Key Features
 
-- **Single-request bundles** — `getSelfContainedPluginHtml()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined and minified. Perfect for iframe embedding.
-- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests.
-- **HTML minification** — Bundles are minified using `html-minifier-terser`, reducing size by ~20% (typical bundle: ~240KB). Host can optionally add HTTP compression for further reduction (~60KB with Brotli).
+- **Single-request bundles** — `getSelfContainedPluginHtml()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined. Perfect for iframe embedding.
+- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests. Typical bundle: ~300KB.
+- **HTTP compression ready** — Host can optionally add HTTP compression middleware (e.g., Express `compression`) for ~72-75% size reduction (~75KB with Brotli).
 - **CompositeFileSystem** — Routes user project files through host's `IFileSystem`, plugin assets through adapter's bundled `dist/`.
 - **Interface inversion** — Host implements one interface (`IFileSystem`), gets back `HttpAsset` payloads to serve.
 - **Zero framework coupling** — Returns plain data structures; host controls HTTP layer.
@@ -160,13 +160,8 @@ app.post('/visualizer/parse', async (req, res) => {
    - `<script src="./assets/index.js">` → `<script>/* plugin JS */</script>`
    - `<link href="./assets/index.css">` → `<style>/* plugin CSS */</style>`
 4. **Inject host bridge** — Adds bootstrap script for host-plugin communication
-5. **Minify HTML** — Uses `html-minifier-terser` to:
-   - Collapse whitespace
-   - Remove comments
-   - Minify inline CSS and JavaScript
-   - Remove redundant attributes
 
-**Result:** Single HTML file (~240KB) ready for iframe embedding, ~20% smaller than raw bundle. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for additional ~75% reduction (~60KB with Brotli).
+**Result:** Single HTML file (~300KB) ready for iframe embedding with zero additional HTTP requests. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for ~72-75% reduction (~75KB with Brotli).
 
 See [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md) and [`INTEGRATION-EXAMPLE.md`](packages/visualizer-web-adapter/INTEGRATION-EXAMPLE.md) for complete docs.
 

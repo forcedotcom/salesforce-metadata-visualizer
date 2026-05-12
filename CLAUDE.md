@@ -8,13 +8,14 @@ Monorepo providing a VS Code extension for visualizing Salesforce metadata files
 
 ```
 packages/
-  core-sdk/          # Shared contracts, types, utilities (no framework/vscode deps)
-  framework/         # Plugin lifecycle management, visualization engine (platform-agnostic)
-  visualizer-vscode-ext/  # VS Code extension (platform adapter)
-  previewer-vscode-ext/   # Preview extension (minimal)
+  core-sdk/              # Shared contracts, types, utilities (no framework/vscode deps)
+  framework/             # Plugin lifecycle management, visualization engine (platform-agnostic)
+  visualizer-vscode-ext/ # VS Code extension (platform adapter)
+  visualizer-web-adapter/# Browser/HTTP platform adapter (for AppStudio, web hosts)
+  previewer-vscode-ext/  # Preview extension (minimal)
 ```
 
-**Dependency direction:** core-sdk <- framework <- vscode-ext. Architecture tests enforce no cross-package violations.
+**Dependency direction:** core-sdk <- framework <- vscode-ext / web-adapter. Architecture tests enforce no cross-package violations.
 
 ## Key Interfaces (core-sdk)
 
@@ -109,6 +110,65 @@ Pattern: `<pluginId>.<flagName>`. Plugin teams use this to expose custom flags f
 ## Plugins Repo
 
 External repo (`salesforce-metadata-plugins`) published as `@salesforce/metadata-plugins` on npm. Exports `getAllVisualizers()` which returns `IVisualizationPlugin[]`. CI workflows install plugins from the npm registry — no cross-repo checkout needed for build/test.
+
+## Web Adapter (`visualizer-web-adapter`)
+
+Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web services). Enables the framework to run in any HTTP environment with a single required interface: `IFileSystem`.
+
+### Key Features
+
+- **Single-request bundles** — `getSelfContainedPluginHtml()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined and minified. Perfect for iframe embedding.
+- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests.
+- **HTML minification** — Bundles are minified using `html-minifier-terser`, reducing size by ~20% (typical bundle: ~240KB). Host can optionally add HTTP compression for further reduction (~60KB with Brotli).
+- **CompositeFileSystem** — Routes user project files through host's `IFileSystem`, plugin assets through adapter's bundled `dist/`.
+- **Interface inversion** — Host implements one interface (`IFileSystem`), gets back `HttpAsset` payloads to serve.
+- **Zero framework coupling** — Returns plain data structures; host controls HTTP layer.
+
+### Integration Pattern
+
+```typescript
+// Host implements IFileSystem (delegates to existing project service)
+const fileSystem = new AppStudioFileSystem(projectDir);
+const engine = await createWebVisualizationEngine({ fileSystem });
+
+// Route 1: List plugins
+app.get('/visualizer/plugins', (req, res) => {
+  res.json(engine.listPlugins());
+});
+
+// Route 2: Serve plugin bundle (one request, zero dependencies)
+app.get('/visualizer/:pluginId', async (req, res) => {
+  const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+  res.type(bundle.contentType).send(bundle.body);
+});
+
+// Route 3: Parse metadata (called by plugin via postMessage)
+app.post('/visualizer/parse', async (req, res) => {
+  const outcome = await engine.visualizeFile(req.body.filePath);
+  res.json(outcome.result);
+});
+```
+
+### Bundle Generation Flow
+
+`getSelfContainedPluginHtml()` creates a single HTML file with zero external dependencies:
+
+1. **Read plugin HTML** — Loads the plugin's `index.html` template
+2. **Read platform CSS** — Loads the framework's design system CSS
+3. **Inline assets** (`assetInliner.ts`) — Transforms all external references:
+   - `<link href="@dist/platform.css">` → `<style>/* platform CSS */</style>`
+   - `<script src="./assets/index.js">` → `<script>/* plugin JS */</script>`
+   - `<link href="./assets/index.css">` → `<style>/* plugin CSS */</style>`
+4. **Inject host bridge** — Adds bootstrap script for host-plugin communication
+5. **Minify HTML** — Uses `html-minifier-terser` to:
+   - Collapse whitespace
+   - Remove comments
+   - Minify inline CSS and JavaScript
+   - Remove redundant attributes
+
+**Result:** Single HTML file (~240KB) ready for iframe embedding, ~20% smaller than raw bundle. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for additional ~75% reduction (~60KB with Brotli).
+
+See [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md) and [`INTEGRATION-EXAMPLE.md`](packages/visualizer-web-adapter/INTEGRATION-EXAMPLE.md) for complete docs.
 
 ## Build & Test
 

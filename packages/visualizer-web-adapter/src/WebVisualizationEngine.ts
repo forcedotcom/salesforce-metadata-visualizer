@@ -15,6 +15,7 @@ import {
   rewriteDistPlaceholders,
   rewritePluginAssetUrls,
 } from './internal/htmlPipeline.js';
+import { inlineAssets } from './internal/assetInliner.js';
 import type { HtmlOptions } from './types/HtmlOptions.js';
 import type { HttpAsset } from './types/HttpAsset.js';
 import type { PluginInfo } from './types/PluginInfo.js';
@@ -101,6 +102,55 @@ export class WebVisualizationEngine {
         errorManager.setOnErrorReported(undefined);
       }
     });
+  }
+
+  /**
+   * Get a fully self-contained HTML bundle with all assets inlined.
+   * Perfect for iframe rendering — zero additional HTTP requests needed.
+   *
+   * This method:
+   *  1. Reads the plugin's index.html
+   *  2. Inlines the platform CSS (@dist/ references)
+   *  3. Inlines all <script src="..."> as <script>...</script>
+   *  4. Inlines all <link rel="stylesheet"> as <style>...</style>
+   *  5. Injects the host bridge bootstrap script
+   *
+   * The result is a single HTML payload (typically 100-500KB) that renders
+   * immediately without additional requests. Ideal for one-time iframe loads.
+   *
+   * @param pluginId - Plugin identifier (e.g., 'flexipage', 'schema')
+   * @returns HttpAsset with fully self-contained HTML
+   * @throws `PluginNotFoundError` if `pluginId` is unknown
+   *
+   * @example
+   * ```typescript
+   * // Host route: GET /visualizer/:pluginId
+   * app.get('/visualizer/:pluginId', async (req, res) => {
+   *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *   res.type(bundle.contentType).send(bundle.body);
+   * });
+   * ```
+   */
+  async getSelfContainedPluginHtml(pluginId: string): Promise<HttpAsset<string>> {
+    this.requireKnownPlugin(pluginId);
+
+    // Read the plugin's base HTML
+    let html = await this.assetReader.readPluginIndexHtml(pluginId);
+
+    // Read platform CSS for inlining
+    const platformCss = await this.assetReader.readDesignSystemCss();
+
+    // Inline all assets (platform CSS, plugin JS, plugin CSS)
+    html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
+
+    // Inject the host bridge bootstrap script
+    html = injectBootstrap(html, this.hostBridge.getBootstrapScript());
+
+    return {
+      contentType: 'text/html; charset=utf-8',
+      body: html,
+      cacheControl: 'no-cache',
+    };
   }
 
   /**

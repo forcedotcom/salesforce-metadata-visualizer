@@ -12,7 +12,6 @@ packages/
   framework/             # Plugin lifecycle management, visualization engine (platform-agnostic)
   visualizer-vscode-ext/ # VS Code extension (platform adapter)
   visualizer-web-adapter/# Browser/HTTP platform adapter (for AppStudio, web hosts)
-  previewer-vscode-ext/  # Preview extension (minimal)
 ```
 
 **Dependency direction:** core-sdk <- framework <- vscode-ext / web-adapter. Architecture tests enforce no cross-package violations.

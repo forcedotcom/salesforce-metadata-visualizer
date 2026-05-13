@@ -107,8 +107,7 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Get a fully self-contained HTML bundle with all assets inlined and
-   * Brotli-compressed for ~70-75% size reduction.
+   * Get a fully self-contained HTML bundle with all assets inlined and minified.
    * Perfect for iframe rendering — zero additional HTTP requests needed.
    *
    * This method:
@@ -117,14 +116,16 @@ export class WebVisualizationEngine {
    *  3. Inlines all <script src="..."> as <script>...</script>
    *  4. Inlines all <link rel="stylesheet"> as <style>...</style>
    *  5. Injects the host bridge bootstrap script
-   *  6. Compresses with Brotli (300KB → ~75KB)
-   *  7. Computes ETag (SHA-256 hash, first 16 hex chars)
+   *  6. Minifies the HTML (removes whitespace, comments, minifies inline JS/CSS)
    *
-   * The result is a single Brotli-compressed payload (~75KB) that renders
+   * The result is a single minified HTML payload (~300KB) that renders
    * immediately without additional requests. Ideal for one-time iframe loads.
    *
+   * Host can optionally add HTTP compression middleware (e.g., Express `compression`)
+   * for ~72-75% size reduction with Brotli (300KB → ~75KB).
+   *
    * @param pluginId - Plugin identifier (e.g., 'flexipage', 'schema')
-   * @returns HttpAsset with Brotli-compressed HTML bundle and ETag
+   * @returns HttpAsset with minified HTML bundle
    * @throws `PluginNotFoundError` if `pluginId` is unknown
    *
    * @example
@@ -132,16 +133,15 @@ export class WebVisualizationEngine {
    * // Host route: GET /visualizer/:pluginId
    * app.get('/visualizer/:pluginId', async (req, res) => {
    *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *   res.type(bundle.contentType).send(bundle.body);
+   * });
    *
-   *   // Check client's cached version
-   *   if (req.headers['if-none-match'] === bundle.etag) {
-   *     return res.status(304).end();
-   *   }
-   *
-   *   res.type(bundle.contentType)
-   *      .header('content-encoding', bundle.contentEncoding!)
-   *      .header('etag', bundle.etag!)
-   *      .send(bundle.body);
+   * // Or with compression middleware:
+   * import compression from 'compression';
+   * app.use(compression());
+   * app.get('/visualizer/:pluginId', async (req, res) => {
+   *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *   res.type(bundle.contentType).send(bundle.body); // Auto-compressed
    * });
    * ```
    */

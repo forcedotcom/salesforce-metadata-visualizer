@@ -17,7 +17,7 @@ import {
   rewritePluginAssetUrls,
 } from './internal/htmlPipeline.js';
 import { inlineAssets } from './internal/assetInliner.js';
-import { compressHtml } from './internal/compression.js';
+import { minifyHtml } from './internal/minifier.js';
 import type { HtmlOptions } from './types/HtmlOptions.js';
 import type { HttpAsset } from './types/HttpAsset.js';
 import type { PluginInfo } from './types/PluginInfo.js';
@@ -145,7 +145,7 @@ export class WebVisualizationEngine {
    * });
    * ```
    */
-  async getSelfContainedPluginHtml(pluginId: string): Promise<HttpAsset<Buffer>> {
+  async getSelfContainedPluginHtml(pluginId: string): Promise<HttpAsset<string>> {
     this.requireKnownPlugin(pluginId);
 
     // Read the plugin's base HTML
@@ -160,20 +160,14 @@ export class WebVisualizationEngine {
     // Inject the host bridge bootstrap script
     html = injectBootstrap(html, this.hostBridge.getBootstrapScript());
 
-    // Compress the HTML with Brotli to reduce payload size by ~70-75%
-    const compressed = compressHtml(html);
+    // Minify the final HTML
+    html = await minifyHtml(html);
 
-    // Compute ETag once (SHA-256 hash of compressed bundle, truncated to 16 hex chars)
-    const etag = `"${createHash('sha256').update(compressed).digest('hex').substring(0, 16)}"`;
-
-    const asset: HttpAsset<Buffer> = {
+    return {
       contentType: 'text/html; charset=utf-8',
-      body: compressed,
-      cacheControl: 'no-cache',
-      contentEncoding: 'br',
-      etag,
+      body: html,
+      cacheControl: 'public, max-age=3600',
     };
-    return asset;
   }
 
   /**

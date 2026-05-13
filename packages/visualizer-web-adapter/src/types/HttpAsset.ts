@@ -15,7 +15,4 @@ export interface HttpAsset<TBody = string | Uint8Array> {
   readonly contentType: string;
   readonly body: TBody;
   readonly cacheControl?: string;
-  readonly contentEncoding?: string;
-  /** Optional ETag for cache validation (computed by adapter for cacheable assets) */
-  readonly etag?: string;
 }

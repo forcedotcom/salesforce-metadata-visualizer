@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { createHash } from 'node:crypto';
 import type { IPluginAssetReader, PluginError } from '@salesforce/metadata-core-sdk';
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import type { IHostBridge } from './bridge/IHostBridge.js';
@@ -117,12 +118,13 @@ export class WebVisualizationEngine {
    *  4. Inlines all <link rel="stylesheet"> as <style>...</style>
    *  5. Injects the host bridge bootstrap script
    *  6. Compresses with Brotli (300KB → ~75KB)
+   *  7. Computes ETag (SHA-256 hash, first 16 hex chars)
    *
    * The result is a single Brotli-compressed payload (~75KB) that renders
    * immediately without additional requests. Ideal for one-time iframe loads.
    *
    * @param pluginId - Plugin identifier (e.g., 'flexipage', 'schema')
-   * @returns HttpAsset with Brotli-compressed HTML bundle
+   * @returns HttpAsset with Brotli-compressed HTML bundle and ETag
    * @throws `PluginNotFoundError` if `pluginId` is unknown
    *
    * @example
@@ -130,8 +132,15 @@ export class WebVisualizationEngine {
    * // Host route: GET /visualizer/:pluginId
    * app.get('/visualizer/:pluginId', async (req, res) => {
    *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *
+   *   // Check client's cached version
+   *   if (req.headers['if-none-match'] === bundle.etag) {
+   *     return res.status(304).end();
+   *   }
+   *
    *   res.type(bundle.contentType)
-   *      .header('Content-Encoding', bundle.contentEncoding)
+   *      .header('content-encoding', bundle.contentEncoding!)
+   *      .header('etag', bundle.etag!)
    *      .send(bundle.body);
    * });
    * ```
@@ -154,12 +163,17 @@ export class WebVisualizationEngine {
     // Compress the HTML with Brotli to reduce payload size by ~70-75%
     const compressed = compressHtml(html);
 
-    return {
+    // Compute ETag once (SHA-256 hash of compressed bundle, truncated to 16 hex chars)
+    const etag = `"${createHash('sha256').update(compressed).digest('hex').substring(0, 16)}"`;
+
+    const asset: HttpAsset<Buffer> = {
       contentType: 'text/html; charset=utf-8',
       body: compressed,
       cacheControl: 'no-cache',
       contentEncoding: 'br',
+      etag,
     };
+    return asset;
   }
 
   /**

@@ -13,12 +13,14 @@ import {
   PluginError,
   ErrorCategory,
   ErrorBuilder,
+  MetadataFileInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
 import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 import { ErrorManager } from './ErrorManager.js';
 import { RegisteredPlugin } from './types.js';
+import { MetadataLabelExtractor } from './MetadataLabelExtractor.js';
 
 /** Cached set of valid ErrorCategory values for O(1) lookup. */
 const ERROR_CATEGORY_VALUES = new Set<string>(Object.values(ErrorCategory));
@@ -49,6 +51,8 @@ export interface VisualizationResult<T = unknown> {
   filePath: string;
   /** Required: Rendered content (always present) */
   rendered: RenderedContent;
+  /** Extended metadata information (label, pluralLabel, etc.) */
+  metadata?: MetadataFileInfo;
 }
 
 /**
@@ -64,6 +68,7 @@ export class VisualizationEngine {
   private versionInfoService: VersionInfoService;
   private errorManager: ErrorManager;
   private readonly htmlVizGenerator: HtmlVizGenerator;
+  private readonly labelExtractor: MetadataLabelExtractor;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
@@ -73,6 +78,7 @@ export class VisualizationEngine {
     this.versionInfoService = new VersionInfoService(context.fileSystem);
     this.errorManager = new ErrorManager();
     this.htmlVizGenerator = new HtmlVizGenerator(context.fileSystem);
+    this.labelExtractor = new MetadataLabelExtractor(context.fileSystem);
 
     this.logger.info('VisualizationEngine initialized');
   }
@@ -181,16 +187,20 @@ export class VisualizationEngine {
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(plugin, data, filePath);
 
+      // 6. Extract metadata labels (non-blocking)
+      const metadata = await this.labelExtractor.extract(filePath);
+
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');
 
-      // 6. Return complete result
+      // 7. Return complete result
       return {
         plugin: plugin as RegisteredPlugin<T>,
         data: data as T,
         validation,
         filePath,
         rendered,
+        metadata: metadata || undefined,
       };
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);

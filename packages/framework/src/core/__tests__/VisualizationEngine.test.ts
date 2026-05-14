@@ -186,6 +186,7 @@ describe('VisualizationEngine', () => {
         rendered: {
           html: '<html>Test HTML</html>',
         },
+        metadata: undefined,
       });
 
       expect(mockPluginManager.findVisualizerPluginForFile).toHaveBeenCalledWith(testFilePath);
@@ -195,6 +196,57 @@ describe('VisualizationEngine', () => {
       expect(mockLogger.success).toHaveBeenCalledWith(
         'Metadata parsed, validated, and rendered successfully'
       );
+    });
+
+    it('should extract metadata labels from CustomObject files', async () => {
+      const objectFilePath = '/test/path/Governance_Event__c.object-meta.xml';
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
+      const mockData = { name: 'Governance_Event__c', fields: [] };
+
+      const objectXml = `<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Governance Event</label>
+    <pluralLabel>Governance Events</pluralLabel>
+</CustomObject>`;
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: objectXml,
+      });
+
+      const result = await engine.visualize(objectFilePath);
+
+      expect(result).not.toBeNull();
+      expect(result!.metadata).toEqual({
+        label: 'Governance Event',
+        pluralLabel: 'Governance Events',
+      });
+    });
+
+    it('should handle label extraction failures gracefully', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
+      const mockData = { name: 'TestObject', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+      // readFile fails
+      mockFileSystem.readFile.mockResolvedValue({
+        success: false,
+        error: new Error('File not found'),
+      });
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result).not.toBeNull();
+      expect(result!.metadata).toBeUndefined();
     });
 
     it('should return null when no plugin found', async () => {

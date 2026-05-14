@@ -18,7 +18,7 @@ export type ErrorListener = (error: PluginError) => void;
  * This service provides:
  * - Single current error storage
  * - Error retrieval
- * - Event-based error notifications for UI updates
+ * - Event-based error notifications for UI updates (supports multiple subscribers)
  * - Error lifecycle management (clear, dispose)
  *
  * The ErrorManager is platform-agnostic and serves as the single source of truth
@@ -28,22 +28,26 @@ export class ErrorManager {
   /** Current error (one at a time; new report overwrites) */
   private error: PluginError | null = null;
 
-  /** Optional single callback invoked when an error is reported */
-  private onErrorReported?: (error: PluginError) => void;
+  /** Set of callbacks invoked when an error is reported */
+  private errorListeners: Set<(error: PluginError) => void> = new Set();
 
   /**
    * Report a new error to the error manager.
-   * Overwrites any previous error and notifies the registered callback.
+   * Overwrites any previous error and notifies ALL registered listeners.
    *
    * @param error - The structured error object to report
    */
   reportError(error: PluginError): void {
     this.error = error;
-    try {
-      this.onErrorReported?.(error);
-    } catch (err) {
-      console.error('[ErrorManager] Error in callback:', err);
-    }
+
+    // Notify all listeners
+    this.errorListeners.forEach((listener) => {
+      try {
+        listener(error);
+      } catch (err) {
+        console.error('[ErrorManager] Error in listener:', err);
+      }
+    });
   }
 
   /**
@@ -63,22 +67,40 @@ export class ErrorManager {
   }
 
   /**
-   * Set the single callback invoked when an error is reported.
-   * Pass undefined to clear the callback (e.g. on dispose).
+   * Subscribe to error events. Returns an unsubscribe function.
    *
-   * @param callback - Callback to invoke on reportError, or undefined to clear
+   * This method supports multiple concurrent subscribers, making it safe
+   * for concurrent visualization requests in platform adapters like the
+   * web adapter.
+   *
+   * @param callback - Callback to invoke when an error is reported
+   * @returns Function to unsubscribe this listener
+   *
+   * @example
+   * ```typescript
+   * const unsubscribe = errorManager.onErrorReported((err) => {
+   *   console.log('Got error:', err);
+   * });
+   * // Later...
+   * unsubscribe(); // Clean up
+   * ```
    */
-  setOnErrorReported(callback: ((error: PluginError) => void) | undefined): void {
-    this.onErrorReported = callback;
+  onErrorReported(callback: (error: PluginError) => void): () => void {
+    this.errorListeners.add(callback);
+
+    // Return function to unsubscribe
+    return () => {
+      this.errorListeners.delete(callback);
+    };
   }
 
   /**
    * Dispose the error manager and clean up resources
    *
-   * Clears the current error and the registered callback.
+   * Clears the current error and all registered listeners.
    */
   dispose(): void {
     this.error = null;
-    this.onErrorReported = undefined;
+    this.errorListeners.clear();
   }
 }

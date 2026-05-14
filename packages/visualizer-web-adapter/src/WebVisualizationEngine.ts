@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { createHash } from 'node:crypto';
 import type { IPluginAssetReader, PluginError } from '@salesforce/metadata-core-sdk';
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import type { IHostBridge } from './bridge/IHostBridge.js';
@@ -40,11 +39,9 @@ export interface WebVisualizationEngineDeps {
  * need — no leaked internals.
  *
  * Key behaviors:
- *  - `visualize()` calls are serialized through an internal mutex. The
- *    framework's `ErrorManager` exposes a single-subscriber slot, so two
- *    parallel `visualize()` calls would trample each other's error
- *    capture. Queueing keeps this service correct under concurrent
- *    requests. (Plugin parses are tens of milliseconds; this is fine.)
+ *  - `visualize()` calls are safe for concurrent execution. Each call
+ *    subscribes to error events independently, so parallel requests do not
+ *    trample each other's error capture.
  *  - `getPluginIndexHtml()` runs the HTML pipeline (dist rewrite, asset
  *    URL rebase, bootstrap inject) so the consumer hands back a fully
  *    consumer-routable HTML string.
@@ -56,9 +53,6 @@ export class WebVisualizationEngine {
   private readonly pluginManager: PluginManager;
   private readonly hostBridge: IHostBridge;
   private readonly assetReader: IPluginAssetReader;
-
-  /** Promise chain that serializes `visualize()` calls. */
-  private visualizeQueue: Promise<unknown> = Promise.resolve();
 
   constructor(deps: WebVisualizationEngineDeps) {
     this.framework = deps.framework;
@@ -85,25 +79,34 @@ export class WebVisualizationEngine {
    * Visualize a single metadata file. Returns the framework's
    * `VisualizationResult` plus any captured `PluginError` from the
    * framework's `ErrorManager`, in-band.
+   *
+   * This method is safe for concurrent calls — each request subscribes to
+   * error events independently using the multi-subscriber ErrorManager API.
    */
   async visualizeFile(filePath: string): Promise<VisualizeOutcome> {
-    return this.runSerialized(async () => {
-      const errorManager = this.framework.getErrorManager();
-      let captured: PluginError | null = null;
-      errorManager.clearError();
-      errorManager.setOnErrorReported((err) => {
-        captured = err;
-      });
-      try {
-        const result = await this.framework.visualize(filePath);
-        return {
-          result,
-          error: result ? null : (captured ?? errorManager.getError()),
-        };
-      } finally {
-        errorManager.setOnErrorReported(undefined);
-      }
+    const errorManager = this.framework.getErrorManager();
+    let captured: PluginError | null = null;
+
+    // Subscribe to error events for THIS request (returns cleanup function)
+    const unsubscribe: () => void = errorManager.onErrorReported((err: PluginError) => {
+      captured = err;
     });
+
+    try {
+      // Clear any stale errors
+      errorManager.clearError();
+
+      // Run visualization (concurrent calls are now safe!)
+      const result = await this.framework.visualize(filePath);
+
+      return {
+        result,
+        error: result ? null : (captured ?? errorManager.getError()),
+      };
+    } finally {
+      // Clean up THIS request's listener
+      unsubscribe();
+    }
   }
 
   /**
@@ -218,7 +221,8 @@ export class WebVisualizationEngine {
   }
 
   dispose(): void {
-    this.framework.getErrorManager().setOnErrorReported(undefined);
+    // No need to manually clear error listeners — dispose() handles it
+    this.framework.getErrorManager().dispose();
     this.framework.dispose();
   }
 
@@ -231,13 +235,6 @@ export class WebVisualizationEngine {
     if (!known) {
       throw new PluginNotFoundError(pluginId);
     }
-  }
-
-  private runSerialized<T>(task: () => Promise<T>): Promise<T> {
-    const next = this.visualizeQueue.then(task, task);
-    // Errors don't break the chain — the next call still runs.
-    this.visualizeQueue = next.catch(() => undefined);
-    return next;
   }
 }
 

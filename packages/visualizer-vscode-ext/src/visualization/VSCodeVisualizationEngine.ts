@@ -77,6 +77,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     fileId: string;
   };
   private messageHandlerDisposable?: vscode.Disposable;
+  private errorListenerUnsubscribe?: () => void;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -533,7 +534,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private setupErrorHandling(): void {
-    this.getErrorManager().setOnErrorReported((error) => {
+    // Subscribe to error events with new multi-subscriber API
+    this.errorListenerUnsubscribe = this.getErrorManager().onErrorReported((error: PluginError) => {
       this.handlePluginError(error);
     });
   }
@@ -853,6 +855,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Dispose resources
    */
   override dispose(): void {
+    // Unsubscribe from error events
+    if (this.errorListenerUnsubscribe) {
+      this.errorListenerUnsubscribe();
+    }
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
     }

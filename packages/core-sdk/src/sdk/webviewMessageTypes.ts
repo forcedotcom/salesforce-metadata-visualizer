@@ -24,6 +24,9 @@ export const WebviewMessageType = {
 
   /** Host sends plugin data to plugin (payload: PluginDataResponse) */
   PLUGIN_DATA_RESPONSE: 'PLUGIN_DATA_RESPONSE',
+
+  /** Host pushes updated plugin data to plugin (payload: PluginDataResponse) */
+  PLUGIN_DATA_UPDATE: 'PLUGIN_DATA_UPDATE',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];

@@ -146,3 +146,47 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
 
   return inFlightPluginDataRequest;
 }
+
+/**
+ * Subscribe to plugin data updates from the host.
+ * Used to receive real-time updates when the underlying file changes.
+ *
+ * The callback is invoked whenever the host sends a PLUGIN_DATA_UPDATE message.
+ * Unlike getPluginData(), this listener persists until the returned unsubscribe
+ * function is called.
+ *
+ * Usage in plugin main.tsx:
+ * ```typescript
+ * useEffect(() => {
+ *   const unsubscribe = onDataUpdate((freshData) => {
+ *     // Re-render with updated data
+ *     setData(freshData);
+ *   });
+ *   return unsubscribe; // Cleanup on unmount
+ * }, []);
+ * ```
+ *
+ * @param callback Function to call when data updates are received
+ * @returns Unsubscribe function to remove the listener
+ */
+export function onDataUpdate(callback: (data: PluginDataResponse) => void): () => void {
+  const messageHandler = (event: MessageEvent) => {
+    const message = event.data as WebviewMessage;
+    if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE) {
+      const payload = message.payload as PluginDataResponse;
+      callback(payload);
+    } else {
+      console.log('[onDataUpdate] ⏭️  Message type mismatch, skipping', {
+        received: message.type,
+        expected: WebviewMessageType.PLUGIN_DATA_UPDATE,
+      });
+    }
+  };
+
+  window.addEventListener('message', messageHandler);
+
+  // Return unsubscribe function
+  return () => {
+    window.removeEventListener('message', messageHandler);
+  };
+}

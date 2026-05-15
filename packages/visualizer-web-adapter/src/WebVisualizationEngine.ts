@@ -66,6 +66,15 @@ export class WebVisualizationEngine {
   }
 
   /**
+   * Find the registered plugin that handles a given file name (no path
+   * required — pure suffix matching against `filePatterns`).
+   */
+  findPluginForFileName(fileName: string): PluginInfo | null {
+    const match = this.pluginManager.findVisualizerPluginForFile(fileName);
+    return match ? toPluginInfo(match.metadata) : null;
+  }
+
+  /**
    * Visualize a single metadata file. Returns the framework's
    * `VisualizationResult` plus any captured `PluginError` from the
    * framework's `ErrorManager`, in-band.

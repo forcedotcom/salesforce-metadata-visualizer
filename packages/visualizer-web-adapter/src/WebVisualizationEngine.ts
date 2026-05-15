@@ -16,7 +16,6 @@ import {
   rewritePluginAssetUrls,
 } from './internal/htmlPipeline.js';
 import { inlineAssets } from './internal/assetInliner.js';
-import { minifyHtml } from './internal/minifier.js';
 import type { HtmlOptions } from './types/HtmlOptions.js';
 import type { HttpAsset } from './types/HttpAsset.js';
 import type { PluginInfo } from './types/PluginInfo.js';
@@ -101,7 +100,7 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Get a fully self-contained HTML bundle with all assets inlined and minified.
+   * Get a fully self-contained HTML bundle with all assets inlined.
    * Perfect for iframe rendering — zero additional HTTP requests needed.
    *
    * This method:
@@ -110,16 +109,15 @@ export class WebVisualizationEngine {
    *  3. Inlines all <script src="..."> as <script>...</script>
    *  4. Inlines all <link rel="stylesheet"> as <style>...</style>
    *  5. Injects the host bridge bootstrap script
-   *  6. Minifies the HTML (removes whitespace, comments, minifies inline JS/CSS)
    *
-   * The result is a single minified HTML payload (~300KB) that renders
-   * immediately without additional requests. Ideal for one-time iframe loads.
+   * The result is a single HTML payload that renders immediately without
+   * additional requests. Ideal for one-time iframe loads.
    *
    * Host can optionally add HTTP compression middleware (e.g., Express `compression`)
-   * for ~72-75% size reduction with Brotli (300KB → ~75KB).
+   * for significant size reduction with Brotli.
    *
    * @param pluginId - Plugin identifier (e.g., 'flexipage', 'schema')
-   * @returns HttpAsset with minified HTML bundle
+   * @returns HttpAsset with HTML bundle
    * @throws `PluginNotFoundError` if `pluginId` is unknown
    *
    * @example
@@ -153,9 +151,6 @@ export class WebVisualizationEngine {
 
     // Inject the host bridge bootstrap script
     html = injectBootstrap(html, this.hostBridge.getBootstrapScript());
-
-    // Minify the final HTML
-    html = await minifyHtml(html);
 
     return {
       contentType: 'text/html; charset=utf-8',

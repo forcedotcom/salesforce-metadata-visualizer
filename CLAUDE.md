@@ -117,9 +117,8 @@ Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web servi
 ### Key Features
 
 - **Single-request bundles** — `getSelfContainedPluginHtml()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined. Perfect for iframe embedding.
-- **Asset minification** — HTML, inline JS, and CSS are automatically minified during bundle generation using html-minifier-terser, reducing payload size.
-- **HTTP compression ready** — Host can optionally add HTTP compression middleware (e.g., Express `compression`) for ~72-75% size reduction with Brotli (300KB → ~75KB).
-- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests. Typical bundle: ~300KB minified.
+- **HTTP compression ready** — Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
+- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests.
 - **CompositeFileSystem** — Routes user project files through host's `IFileSystem`, plugin assets through adapter's bundled `dist/`.
 - **Interface inversion** — Host implements one interface (`IFileSystem`), gets back `HttpAsset` payloads to serve.
 - **Zero framework coupling** — Returns plain data structures; host controls HTTP layer.
@@ -139,12 +138,12 @@ app.get('/visualizer/plugins', (req, res) => {
 // Route 2: Serve plugin bundle (one request, zero dependencies)
 app.get('/visualizer/:pluginId', async (req, res) => {
   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
-  res.type(bundle.contentType).send(bundle.body); // ~300KB minified
+  res.type(bundle.contentType).send(bundle.body);
 });
 
 // Optional: Add compression middleware for automatic Brotli/gzip compression
 import compression from 'compression';
-app.use(compression()); // Reduces bundle to ~75KB (72-75% size reduction)
+app.use(compression()); // Significant size reduction with Brotli/gzip
 
 // Route 3: Parse metadata (called by plugin via postMessage)
 app.post('/visualizer/parse', async (req, res) => {
@@ -166,16 +165,15 @@ app.post('/visualizer/parse', async (req, res) => {
    - `<script src="./assets/index.js">` → `<script>/* plugin JS */</script>`
    - `<link href="./assets/index.css">` → `<style>/* plugin CSS */</style>`
 4. **Inject host bridge** — Adds bootstrap script for host-plugin communication
-5. **Minify HTML** — Uses html-minifier-terser to remove whitespace, comments, and minify inline JS/CSS
 
-**Result:** Single minified HTML file (~300KB) ready for iframe embedding with zero additional HTTP requests. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for ~72-75% reduction (~75KB with Brotli).
+**Result:** Single HTML file ready for iframe embedding with zero additional HTTP requests. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
 
 ### Performance & Caching
 
 **Bundle approach characteristics:**
 
-- **Without compression:** ~300KB minified HTML, single HTTP request
-- **With host compression middleware:** ~75KB download (Brotli), ~72-75% size reduction, ~150ms on 4G
+- **Single HTTP request:** All assets inlined, zero additional requests
+- **With host compression middleware:** Significant size reduction with Brotli/gzip
 - **Cache strategy:** Host can implement ETag-based caching for efficient revalidation
 
 **Trade-offs vs. separate assets:**

@@ -153,6 +153,8 @@ app.post('/visualizer/parse', async (req, res) => {
 });
 ```
 
+**Reverse Proxy Support:** For separate-assets mode (not bundled), the adapter defaults to relative URLs that work behind reverse proxies. Call `engine.getPluginIndexHtml(pluginId)` without options to use proxy-safe defaults. Override only if your routing differs from the standard pattern. See [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md#reverse-proxy--path-prefix-support) for details.
+
 ### Bundle Generation Flow
 
 `getSelfContainedPluginHtml()` creates a single HTML file with zero external dependencies:

@@ -67,15 +67,6 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Find the registered plugin that handles a given file name (no path
-   * required — pure suffix matching against `filePatterns`).
-   */
-  findPluginForFileName(fileName: string): PluginInfo | null {
-    const match = this.pluginManager.findVisualizerPluginForFile(fileName);
-    return match ? toPluginInfo(match.metadata) : null;
-  }
-
-  /**
    * Visualize a single metadata file. Returns the framework's
    * `VisualizationResult` plus any captured `PluginError` from the
    * framework's `ErrorManager`, in-band.
@@ -175,16 +166,45 @@ export class WebVisualizationEngine {
 
   /**
    * Plugin's `index.html` ready to serve — bootstrap injected, `@dist/`
-   * rewritten, plugin asset URLs rebased to absolute URLs under
-   * `options.pluginUiBaseUrl`.
+   * rewritten, plugin asset URLs rebased to URLs under `options.pluginUiBaseUrl`.
    *
+   * **Default URL behavior:** If `options` is omitted or fields are undefined,
+   * defaults to relative URLs that work behind reverse proxies:
+   * - `platformAssetBaseUrl`: `'../../platform'`
+   * - `pluginUiBaseUrl`: `'/ui/flexipage'`
+   *
+   * **Reverse proxy users:** Always use relative URLs (the defaults) to avoid
+   * path prefix issues. See `HtmlOptions` docs for details.
+   *
+   * @param pluginId - Plugin identifier (e.g., 'flexipage', 'schema')
+   * @param options - Optional URL configuration. Defaults to proxy-safe relative URLs.
    * @throws `PluginNotFoundError` if `pluginId` is unknown.
+   *
+   * @example
+   * ```typescript
+   * // Use defaults (recommended for most hosts)
+   * const html = await engine.getPluginIndexHtml('flexipage', {});
+   *
+   * // Custom URLs (only if your routing differs from standard pattern)
+   * const html = await engine.getPluginIndexHtml('flexipage', {
+   *   platformAssetBaseUrl: '../../platform',
+   *   pluginUiBaseUrl: '/ui/flexipage'
+   * });
+   * ```
    */
-  async getPluginIndexHtml(pluginId: string, options: HtmlOptions): Promise<HttpAsset<string>> {
+  async getPluginIndexHtml(
+    pluginId: string,
+    options: HtmlOptions = {}
+  ): Promise<HttpAsset<string>> {
     this.requireKnownPlugin(pluginId);
     let html = await this.assetReader.readPluginIndexHtml(pluginId);
-    html = rewriteDistPlaceholders(html, options.platformAssetBaseUrl);
-    html = rewritePluginAssetUrls(html, options.pluginUiBaseUrl);
+
+    // Default to relative URLs (proxy-safe)
+    const platformUrl = options.platformAssetBaseUrl ?? '../../platform';
+    const pluginUrl = options.pluginUiBaseUrl ?? '/ui/' + pluginId;
+
+    html = rewriteDistPlaceholders(html, platformUrl);
+    html = rewritePluginAssetUrls(html, pluginUrl);
     html = injectBootstrap(html, this.hostBridge.getBootstrapScript());
     return {
       contentType: 'text/html; charset=utf-8',
@@ -195,16 +215,17 @@ export class WebVisualizationEngine {
 
   /**
    * A single plugin asset (JS, CSS, font, etc.) — bytes plus inferred
-   * `Content-Type`. The relative path is whatever the plugin's HTML asked
+   * `Content-Type`. The asset is whatever the plugin's HTML asked
    * for; the consumer never normalizes it.
    *
    * @throws `PluginNotFoundError` or `AssetNotFoundError`.
    */
-  async getPluginAsset(pluginId: string, relativePath: string): Promise<HttpAsset<Uint8Array>> {
+  async getPluginAsset(pluginId: string, asset: string): Promise<HttpAsset<Uint8Array>> {
     this.requireKnownPlugin(pluginId);
-    const bytes = await this.assetReader.readPluginAsset(pluginId, relativePath);
+    const assetPath = 'assets/' + asset;
+    const bytes = await this.assetReader.readPluginAsset(pluginId, assetPath);
     return {
-      contentType: inferContentType(relativePath),
+      contentType: inferContentType(assetPath),
       body: bytes,
       cacheControl: 'public, max-age=3600, immutable',
     };

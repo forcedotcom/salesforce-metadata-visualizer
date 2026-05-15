@@ -133,7 +133,7 @@ export class WebVisualizationEngine {
    * ```typescript
    * // Host route: GET /visualizer/:pluginId
    * app.get('/visualizer/:pluginId', async (req, res) => {
-   *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *   const bundle = await engine.getPluginBundle(req.params.pluginId);
    *   res.type(bundle.contentType).send(bundle.body);
    * });
    *
@@ -141,12 +141,12 @@ export class WebVisualizationEngine {
    * import compression from 'compression';
    * app.use(compression());
    * app.get('/visualizer/:pluginId', async (req, res) => {
-   *   const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+   *   const bundle = await engine.getPluginBundle(req.params.pluginId);
    *   res.type(bundle.contentType).send(bundle.body); // Auto-compressed
    * });
    * ```
    */
-  async getSelfContainedPluginHtml(pluginId: string): Promise<HttpAsset<string>> {
+  async getPluginBundle(pluginId: string): Promise<HttpAsset<string>> {
     this.requireKnownPlugin(pluginId);
 
     // Read the plugin's base HTML

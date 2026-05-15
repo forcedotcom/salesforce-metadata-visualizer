@@ -116,7 +116,7 @@ Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web servi
 
 ### Key Features
 
-- **Single-request bundles** — `getSelfContainedPluginHtml()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined. Perfect for iframe embedding.
+- **Single-request bundles** — `getPluginBundle()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined. Perfect for iframe embedding.
 - **HTTP compression ready** — Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
 - **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests.
 - **CompositeFileSystem** — Routes user project files through host's `IFileSystem`, plugin assets through adapter's bundled `dist/`.
@@ -137,7 +137,7 @@ app.get('/visualizer/plugins', (req, res) => {
 
 // Route 2: Serve plugin bundle (one request, zero dependencies)
 app.get('/visualizer/:pluginId', async (req, res) => {
-  const bundle = await engine.getSelfContainedPluginHtml(req.params.pluginId);
+  const bundle = await engine.getPluginBundle(req.params.pluginId);
   res.type(bundle.contentType).send(bundle.body);
 });
 
@@ -156,7 +156,7 @@ app.post('/visualizer/parse', async (req, res) => {
 
 ### Bundle Generation Flow
 
-`getSelfContainedPluginHtml()` creates a single HTML file with zero external dependencies:
+`getPluginBundle()` creates a single HTML file with zero external dependencies:
 
 1. **Read plugin HTML** — Loads the plugin's `index.html` template
 2. **Read platform CSS** — Loads the framework's design system CSS

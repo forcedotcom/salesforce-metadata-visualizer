@@ -46,60 +46,57 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Generate a complete HTML bundle for visualizing metadata.
+   * Generate a complete HTML bundle for a plugin's visualization UI.
    * Returns a self-contained HTML file with all assets (JS, CSS, platform styles) inlined,
-   * ready to be embedded in an iframe. Returns structured error information when generation fails.
+   * ready to be embedded in an iframe. No metadata parsing occurs — this generates the static UI shell.
    *
-   * @param metadatafilePath - Path to the metadata file to visualize
+   * @param pluginId - ID of the registered plugin to generate bundle for
    * @returns Object containing the bundle (null if failed) and error (null if successful)
    *
    * @example
    * ```typescript
-   * const { bundle, error } = await engine.visualizeMetadata('path/to/file.flexipage');
+   * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer');
    * if (error) {
    *   console.error('Bundle generation failed:', error.message);
-   *   res.status(415).json({ error: error.message });
+   *   res.status(error.category === 'Configuration' ? 404 : 500).json({ error: error.message });
    * } else if (bundle) {
    *   res.type(bundle.contentType).send(bundle.body);
    * }
    * ```
    */
-  async visualizeMetadata(metadatafilePath: string): Promise<{
+  async visualizeMetadata(pluginId: string): Promise<{
     bundle: HttpAsset<string> | null;
     error: PluginError | null;
   }> {
     this.assertNotDisposed();
 
-    if (!metadatafilePath || metadatafilePath.trim().length === 0) {
+    // Fail fast on invalid plugin IDs to avoid downstream errors
+    if (!pluginId || pluginId.trim().length === 0) {
       return {
         bundle: null,
         error: {
-          message: 'Invalid file path',
+          message: 'pluginId is null or empty',
           category: ErrorCategory.Validation,
         },
       };
     }
 
-    // Extract filename for plugin matching (plugins match on file patterns like *.flexipage)
-    const fileName = metadatafilePath.split('/').pop() || metadatafilePath;
-    const plugin = this.findPluginForFileName(fileName);
-
-    if (!plugin) {
+    // Verify plugin is registered before attempting asset read
+    if (!this.requireKnownPlugin(pluginId)) {
       return {
         bundle: null,
         error: {
-          message: `No plugin found to handle file: ${fileName}`,
+          message: `No plugin found`,
           category: ErrorCategory.Configuration,
-          context: { fileName, filePath: metadatafilePath },
         },
       };
     }
-
     try {
       // Build self-contained HTML bundle: inline all assets to eliminate external requests
-      let html = await this.assetReader.readPluginIndexHtml(plugin.id);
+      let html = await this.assetReader.readPluginIndexHtml(pluginId);
       const platformCss = await this.assetReader.readDesignSystemCss();
-      html = await inlineAssets(html, plugin.id, this.assetReader, platformCss);
+      html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
+      // Bootstrap script enables host-plugin postMessage communication
       html = injectBootstrap(html, BROWSER_IFRAME_BOOTSTRAP);
 
       return {
@@ -111,13 +108,13 @@ export class WebVisualizationEngine {
         error: null,
       };
     } catch (err) {
-      // Asset reading or inlining failed (missing plugin, corrupt files, etc.)
+      // Asset reading or inlining failed (missing plugin files, corrupt assets, etc.)
       return {
         bundle: null,
         error: {
           message: err instanceof Error ? err.message : 'Failed to generate bundle',
           category: ErrorCategory.Runtime,
-          context: { pluginId: plugin.id, fileName },
+          context: { pluginId: pluginId },
           stackTrace: err instanceof Error ? err.stack : undefined,
         },
       };
@@ -125,16 +122,16 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Parse metadata file and return the visualization outcome.
-   * Handles error capturing for concurrent-safe execution.
-   * Returns both parsed data (on success) and structured error information (on failure).
+   * Parse a metadata file and return the visualization outcome.
+   * Finds the appropriate plugin by file pattern, parses the file, and returns structured data.
+   * Handles error capturing for concurrent-safe execution (multiple calls won't interfere).
    *
    * @param metadatafilePath - Path to the metadata file to parse
-   * @returns VisualizeOutcome containing either result or error
+   * @returns VisualizeOutcome containing either parsed result or error
    *
    * @example
    * ```typescript
-   * const outcome = await engine.getParsedMetadata('path/to/file.flexipage');
+   * const outcome = await engine.getParsedMetadata('force-app/main/default/flexipages/Home.flexipage');
    * if (outcome.error) {
    *   console.error('Parse failed:', outcome.error.message);
    * } else {
@@ -145,6 +142,7 @@ export class WebVisualizationEngine {
   async getParsedMetadata(metadatafilePath: string): Promise<VisualizeOutcome> {
     this.assertNotDisposed();
 
+    // Fail fast on invalid paths to avoid downstream parsing errors
     if (!metadatafilePath || metadatafilePath.trim().length === 0) {
       return {
         result: null,
@@ -158,7 +156,7 @@ export class WebVisualizationEngine {
     const errorManager = this.framework.getErrorManager();
     let captured: PluginError | null = null;
 
-    // Subscribe to errors for this request only (safe for concurrent calls)
+    // Per-request listener isolates errors in concurrent calls (prevents cross-request error bleeding)
     const unsubscribe: () => void = errorManager.onErrorReported((err: PluginError) => {
       captured = err;
     });
@@ -172,29 +170,27 @@ export class WebVisualizationEngine {
         error: result ? null : (captured ?? errorManager.getError()),
       };
     } finally {
-      // Always clean up the listener to prevent memory leaks
       unsubscribe();
     }
   }
 
   /**
    * Parse metadata and generate an update message for posting to an existing plugin iframe.
-   * This is used when the file content changes and the iframe needs to refresh its data
-   * without reloading the entire bundle. The update message can be posted to the iframe
-   * via postMessage, and plugins listening via onDataUpdate() will receive it.
+   * Use this when file content changes and you need to push updates to a loaded iframe
+   * without regenerating the entire bundle. Plugins receive updates via onDataUpdate().
    *
    * @param metadatafilePath - Path to the metadata file to parse
    * @returns Object containing error (if any) and pluginDataUpdateMessage (null if parsing failed)
    *
    * @example
    * ```typescript
-   * const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata('path/to/file.flexipage');
-   * if (error) {
-   *   console.error('Update failed:', error.message);
-   * } else if (pluginDataUpdateMessage) {
-   *   // Post the message to the plugin iframe
-   *   iframeWindow.postMessage(pluginDataUpdateMessage, '*');
-   * }
+   * // File watcher integration
+   * watcher.on('change', async (filePath) => {
+   *   const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+   *   if (pluginDataUpdateMessage) {
+   *     iframeWindow.postMessage(pluginDataUpdateMessage, '*');
+   *   }
+   * });
    * ```
    */
   async getUpdatedParsedMetadata(metadatafilePath: string): Promise<{
@@ -203,6 +199,7 @@ export class WebVisualizationEngine {
   }> {
     this.assertNotDisposed();
 
+    // Delegates to getParsedMetadata for validation and parsing, then wraps result as update message
     const outcome = await this.getParsedMetadata(metadatafilePath);
     const pluginDataUpdateMessage = this.createDataUpdateMessage(outcome);
     return { error: outcome.error, pluginDataUpdateMessage };
@@ -231,20 +228,19 @@ export class WebVisualizationEngine {
   }
 
   /**
-   * Create a PLUGIN_DATA_UPDATE message for posting to the plugin iframe.
-   * Used when file content changes and the iframe needs to refresh without reloading.
+   * Create a PLUGIN_DATA_UPDATE message for posting to a loaded plugin iframe.
+   * Timestamp-based fileId enables plugins to detect stale data.
    *
    * @param outcome - Visualization outcome with parsed data
-   * @returns WebviewMessage ready to be posted to the iframe, or null if no result
+   * @returns Message ready to be posted via iframe.contentWindow.postMessage(), or null if parsing failed
    */
   private createDataUpdateMessage(outcome: VisualizeOutcome): PluginDataUpdateMessage | null {
     if (!outcome.result) {
       return null;
     }
 
+    // Extract filename from full path (plugins often display just the filename, not full path)
     const fileName = outcome.result.filePath.split('/').pop() || outcome.result.filePath;
-
-    // Timestamp-based fileId ensures plugins can detect content changes
     return {
       type: WebviewMessageType.PLUGIN_DATA_UPDATE,
       payload: {
@@ -253,20 +249,30 @@ export class WebVisualizationEngine {
           filePath: outcome.result.filePath,
           fileName: fileName,
         },
+        // Timestamp-based fileId ensures plugins detect content changes and re-render
         fileId: `${outcome.result.filePath}@${Date.now()}`,
       },
     };
   }
 
   /**
-   * Find the registered plugin that handles a given file name.
+   * Find the registered plugin that handles a given file.
+   * Matches file against plugin patterns (e.g., *.flexipage, *.object, *-meta.xml).
    *
-   * @param fileName - File name (without path) to match against plugin patterns
-   * @returns PluginInfo if a match is found, null otherwise
+   * @param metadataFile - Filename (e.g., 'Home.flexipage') or full path to match
+   * @returns PluginInfo if a matching plugin is found, null otherwise
    */
-  private findPluginForFileName(fileName: string): PluginInfo | null {
-    const match = this.pluginManager.findVisualizerPluginForFile(fileName);
+  getPlugin(metadataFile: string): PluginInfo | null {
+    const match = this.pluginManager.findVisualizerPluginForFile(metadataFile);
     return match ? toPluginInfo(match.metadata) : null;
+  }
+
+  /**
+   * Verify a plugin is registered before attempting to use it.
+   * Prevents asset read failures for non-existent plugins.
+   */
+  private requireKnownPlugin(pluginId: string): boolean {
+    return this.pluginManager.getAllVisualizerPlugins().some((p) => p.metadata.id === pluginId);
   }
 
   /** Guards against use-after-dispose by throwing an error */
@@ -279,7 +285,7 @@ export class WebVisualizationEngine {
 
 /**
  * Convert framework plugin metadata to web adapter's PluginInfo format.
- * Normalizes optional fields and renames 'name' to 'displayName'.
+ * Renames 'name' to 'displayName' for consistency with HTTP API conventions.
  */
 function toPluginInfo(meta: {
   id: string;

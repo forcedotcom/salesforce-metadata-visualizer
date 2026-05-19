@@ -75,7 +75,7 @@ export class WebVisualizationEngine {
         bundle: null,
         error: {
           message: 'Invalid file path',
-          category: ErrorCategory.Configuration,
+          category: ErrorCategory.Validation,
         },
       };
     }
@@ -150,7 +150,7 @@ export class WebVisualizationEngine {
         result: null,
         error: {
           message: 'Invalid file path',
-          category: ErrorCategory.Configuration,
+          category: ErrorCategory.Validation,
         },
       };
     }

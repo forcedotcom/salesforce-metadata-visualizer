@@ -114,14 +114,27 @@ External repo (`salesforce-metadata-plugins`) published as `@salesforce/metadata
 
 Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web services). Enables the framework to run in any HTTP environment with a single required interface: `IFileSystem`.
 
-### Key Features
+### Core API
 
-- **Single-request bundles** — `getPluginBundle()` returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined. Perfect for iframe embedding.
-- **HTTP compression ready** — Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
-- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) are inlined into the HTML, eliminating additional HTTP requests.
-- **CompositeFileSystem** — Routes user project files through host's `IFileSystem`, plugin assets through adapter's bundled `dist/`.
-- **Interface inversion** — Host implements one interface (`IFileSystem`), gets back `HttpAsset` payloads to serve.
-- **Zero framework coupling** — Returns plain data structures; host controls HTTP layer.
+The `WebVisualizationEngine` class exposes three primary methods:
+
+1. **`visualizeMetadata(filePath)`** — Returns `{ bundle: HttpAsset | null, error: PluginError | null }`
+   - Generates fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
+   - Zero additional HTTP requests needed
+   - Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
+   - Use for single-request "show this file" endpoints
+
+2. **`getParsedMetadata(filePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
+   - Parses metadata and returns structured data without HTML generation
+   - Plugins request this via postMessage
+   - Use for data analysis, validation, REST endpoints
+
+3. **`getUpdatedParsedMetadata(filePath)`** — Returns `{ error, pluginDataUpdateMessage }`
+   - Generates update message for posting to existing plugin iframe
+   - Use with file watchers for live updates without full page reload
+   - Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
+
+4. **`dispose()`** — Releases all resources (idempotent, call on shutdown)
 
 ### Integration Pattern
 
@@ -130,68 +143,90 @@ Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web servi
 const fileSystem = new AppStudioFileSystem(projectDir);
 const engine = await createWebVisualizationEngine({ fileSystem });
 
-// Route 1: List plugins
-app.get('/visualizer/plugins', (req, res) => {
-  res.json(engine.listPlugins());
-});
-
-// Route 2: Serve plugin bundle (one request, zero dependencies)
-app.get('/visualizer/:pluginId', async (req, res) => {
-  const bundle = await engine.getPluginBundle(req.params.pluginId);
+// Route 1: Generate HTML bundle (single request)
+app.post('/visualizer/bundle', async (req, res) => {
+  const { bundle, error } = await engine.visualizeMetadata(req.body.filePath);
+  if (error) {
+    return res
+      .status(error.category === 'Configuration' ? 415 : 500)
+      .json({ error: error.message });
+  }
   res.type(bundle.contentType).send(bundle.body);
 });
 
-// Optional: Add compression middleware for automatic Brotli/gzip compression
-import compression from 'compression';
-app.use(compression()); // Significant size reduction with Brotli/gzip
-
-// Route 3: Parse metadata (called by plugin via postMessage)
+// Route 2: Parse metadata only
 app.post('/visualizer/parse', async (req, res) => {
-  const outcome = await engine.visualizeFile(req.body.filePath);
-  res.json(outcome.result);
+  const outcome = await engine.getParsedMetadata(req.body.filePath);
+  if (outcome.error) {
+    return res.status(500).json({ error: outcome.error.message });
+  }
+  res.json({ data: outcome.result.data });
 });
+
+// Route 3: Live updates (file watcher integration)
+fileWatcher.on('change', async (filePath) => {
+  const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+  if (pluginDataUpdateMessage) {
+    wss.clients.forEach((client) => client.send(JSON.stringify(pluginDataUpdateMessage)));
+  }
+});
+
+// Optional: Add compression middleware for Brotli/gzip (60-80% size reduction)
+import compression from 'compression';
+app.use(compression());
 ```
 
-**Reverse Proxy Support:** For separate-assets mode (not bundled), the adapter defaults to relative URLs that work behind reverse proxies. Call `engine.getPluginIndexHtml(pluginId)` without options to use proxy-safe defaults. Override only if your routing differs from the standard pattern. See [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md#reverse-proxy--path-prefix-support) for details.
+### Key Features
+
+- **Single-request bundles** — `visualizeMetadata()` returns fully self-contained HTML with all assets inlined
+- **HTTP compression ready** — Host can add compression middleware (e.g., Express `compression`) for significant size reduction
+- **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) inlined into HTML
+- **Live updates** — `getUpdatedParsedMetadata()` enables push updates to loaded iframes without reload
+- **Error-first design** — All methods return structured `PluginError` with category, message, context, stackTrace
+- **Concurrent-safe** — All methods handle per-request error isolation internally
+- **Interface inversion** — Host implements one interface (`IFileSystem`), gets back `HttpAsset` payloads to serve
+- **Zero framework coupling** — Returns plain data structures; host controls HTTP layer
 
 ### Bundle Generation Flow
 
-`getPluginBundle()` creates a single HTML file with zero external dependencies:
+`visualizeMetadata()` creates a single HTML file with zero external dependencies:
 
-1. **Read plugin HTML** — Loads the plugin's `index.html` template
-2. **Read platform CSS** — Loads the framework's design system CSS
-3. **Inline assets** (`assetInliner.ts`) — Transforms all external references:
+1. **Find plugin** — Matches file to registered plugin by file pattern
+2. **Parse metadata** — Calls plugin parser to extract structured data
+3. **Read assets** — Loads plugin HTML, JS, CSS, and platform CSS
+4. **Inline assets** (`assetInliner.ts`) — Transforms all external references:
    - `<link href="@dist/platform.css">` → `<style>/* platform CSS */</style>`
    - `<script src="./assets/index.js">` → `<script>/* plugin JS */</script>`
    - `<link href="./assets/index.css">` → `<style>/* plugin CSS */</style>`
-4. **Inject host bridge** — Adds bootstrap script for host-plugin communication
+5. **Inject host bridge** — Adds bootstrap script for host-plugin postMessage communication
 
 **Result:** Single HTML file ready for iframe embedding with zero additional HTTP requests. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
 
-### Performance & Caching
+### Error Handling
 
-**Bundle approach characteristics:**
+All methods use error-first return pattern (no exceptions thrown):
 
-- **Single HTTP request:** All assets inlined, zero additional requests
-- **With host compression middleware:** Significant size reduction with Brotli/gzip
-- **Cache strategy:** Host can implement ETag-based caching for efficient revalidation
+```typescript
+const { bundle, error } = await engine.visualizeMetadata(filePath);
+if (error) {
+  logger.error('Visualization failed', {
+    category: error.category, // Configuration | Runtime | Parsing | etc.
+    message: error.message, // Human-readable error
+    context: error.context, // Additional error context
+    stackTrace: error.stackTrace, // Full stack for debugging
+  });
+}
+```
 
-**Trade-offs vs. separate assets:**
+**Error categories** map to HTTP status codes: `Configuration` → 400/415, `Runtime` → 500, `Parsing` → 422, etc.
 
-- **Pros:** Zero path resolution issues, single request (eliminates waterfall), simple integration, fast first paint
-- **Cons:** No cross-plugin asset caching (platform CSS downloaded per plugin), larger initial payload vs. separate assets
+### Documentation
 
-**When to use bundled approach:**
-
-- Behind reverse proxies (avoids path resolution complexity)
-- Low-moderate frequency usage
-- Single-plugin workflows dominate
-- Simplicity and reliability are priorities
-- POC/prototype phases
-
-See [`packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md`](packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md) for detailed caching analysis and separate assets integration pattern.
-
-See [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md) and [`INTEGRATION-EXAMPLE.md`](packages/visualizer-web-adapter/INTEGRATION-EXAMPLE.md) for complete docs.
+- [`packages/visualizer-web-adapter/API-CONTRACT.md`](packages/visualizer-web-adapter/API-CONTRACT.md) — Complete interface specification with method signatures, error handling, concurrency guarantees
+- [`packages/visualizer-web-adapter/QUICK-REFERENCE.md`](packages/visualizer-web-adapter/QUICK-REFERENCE.md) — Code examples and common patterns
+- [`packages/visualizer-web-adapter/REST-API-CONTRACT.md`](packages/visualizer-web-adapter/REST-API-CONTRACT.md) — HTTP endpoint mappings with cURL examples
+- [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md) — Integration guide and architecture overview
+- [`packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md`](packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md) — Caching strategies and performance analysis
 
 ## Build & Test
 

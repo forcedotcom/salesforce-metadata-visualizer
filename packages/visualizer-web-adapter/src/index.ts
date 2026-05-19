@@ -19,19 +19,11 @@ export { createWebVisualizationEngine } from './createWebVisualizationEngine.js'
 export { WebVisualizationEngine } from './WebVisualizationEngine.js';
 
 // Public types.
-export type { HtmlOptions } from './types/HtmlOptions.js';
 export type { HttpAsset } from './types/HttpAsset.js';
 export type { PluginInfo } from './types/PluginInfo.js';
+export type { PluginDataUpdateMessage } from './types/PluginDataUpdateMessage.js';
 export type { VisualizeOutcome } from './types/VisualizeOutcome.js';
 export type { WebAdapterOptions } from './types/WebAdapterOptions.js';
-
-// Host bridge — interface + default impl.
-export type { IHostBridge } from './bridge/IHostBridge.js';
-export { BrowserIframeHostBridge } from './bridge/BrowserIframeHostBridge.js';
-
-// Plugin asset reader — re-exported interface from core-sdk + adapter's default.
-export type { IPluginAssetReader } from '@salesforce/metadata-core-sdk';
-export { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
 
 // Errors.
 export { AssetNotFoundError, PluginNotFoundError, UnknownFileTypeError } from './errors/index.js';

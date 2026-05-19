@@ -14,7 +14,6 @@ import {
   NoOpTelemetry,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
-import { BrowserIframeHostBridge } from './bridge/BrowserIframeHostBridge.js';
 import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
 import { CompositeFileSystem } from './internal/CompositeFileSystem.js';
 import { WebVisualizationEngine } from './WebVisualizationEngine.js';
@@ -33,10 +32,9 @@ import type { WebAdapterOptions } from './types/WebAdapterOptions.js';
  *     existing `visualize(filePath)` HTML render reach plugin index.html
  *     without ever asking the host's filesystem for paths the host
  *     doesn't know about.
- *   - The adapter's primary plugin-asset path is `IPluginAssetReader`
- *     (BundledPluginAssetReader by default) — used by `getPluginIndexHtml`
- *     and `getPluginAsset`. Production consumers go through that path;
- *     the composite filesystem covers the framework's internal flow.
+ *   - Plugin assets are read via `BundledPluginAssetReader` — used by
+ *     `getPluginIndexHtml` and `getPluginAsset`. The composite filesystem
+ *     covers the framework's internal flow.
  */
 export async function createWebVisualizationEngine(
   opts: WebAdapterOptions
@@ -47,9 +45,8 @@ export async function createWebVisualizationEngine(
 
   const platformContext: IPlatformContext = {
     fileSystem: composite,
-    logger: opts.logger ?? new NoOpLogger(),
+    logger: new NoOpLogger(),
     telemetry: opts.telemetry ?? new NoOpTelemetry(),
-    pluginSettings: opts.pluginSettings,
     // Framework constructs `<reactBuildsBasePath>/<pluginId>/ui/index.html`
     // and reads through `fileSystem`. With the composite in place, those
     // reads land on the adapter's bundled assets without the host's IFS
@@ -61,14 +58,11 @@ export async function createWebVisualizationEngine(
   await pluginManager.loadPlugins();
 
   const framework = new VisualizationEngine(platformContext, pluginManager);
-  const pluginAssetReader =
-    opts.pluginAssetReader ?? new BundledPluginAssetReader(resolveBundledRoot());
-  const hostBridge = opts.hostBridge ?? new BrowserIframeHostBridge();
+  const pluginAssetReader = new BundledPluginAssetReader(resolveBundledRoot());
 
   return new WebVisualizationEngine({
     framework,
     pluginManager,
-    hostBridge,
     pluginAssetReader,
   });
 }

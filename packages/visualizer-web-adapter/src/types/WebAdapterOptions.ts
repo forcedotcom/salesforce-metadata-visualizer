@@ -5,14 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type {
-  IFileSystem,
-  ILogger,
-  IPluginAssetReader,
-  ITelemetry,
-} from '@salesforce/metadata-core-sdk';
-import type { IHostBridge } from '../bridge/IHostBridge.js';
-
+import type { IFileSystem, ITelemetry } from '@salesforce/metadata-core-sdk';
 /**
  * Options accepted by `createWebVisualizationEngine`.
  *
@@ -20,17 +13,10 @@ import type { IHostBridge } from '../bridge/IHostBridge.js';
  *   - `fileSystem`: the host's IFileSystem implementation, scoped to the
  *     user project the request is for.
  *
- * Optional (have sensible defaults):
- *   - `logger`, `telemetry`, `pluginSettings`: standard platform context bits.
- *   - `hostBridge`: defaults to BrowserIframeHostBridge.
- *   - `pluginAssetReader`: defaults to BundledPluginAssetReader. Hosts only
- *     override this for tests; production hosts use the default.
+ * Optional:
+ *   - `telemetry`: telemetry integration for tracking usage and errors.
  */
 export interface WebAdapterOptions {
   readonly fileSystem: IFileSystem;
-  readonly logger?: ILogger;
   readonly telemetry?: ITelemetry;
-  readonly pluginSettings?: Record<string, unknown>;
-  readonly hostBridge?: IHostBridge;
-  readonly pluginAssetReader?: IPluginAssetReader;
 }

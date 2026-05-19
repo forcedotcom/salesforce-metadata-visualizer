@@ -6,7 +6,15 @@
  **/
 
 import { inlineAssets } from '../internal/assetInliner.js';
-import type { IPluginAssetReader } from '@salesforce/metadata-core-sdk';
+import { BundledPluginAssetReader } from '../pluginAssets/BundledPluginAssetReader.js';
+
+/**
+ * Asset reader interface for testing - extracts the public methods we need to mock
+ */
+type AssetReader = Pick<
+  BundledPluginAssetReader,
+  'readPluginIndexHtml' | 'readPluginAsset' | 'readDesignSystemCss'
+>;
 
 describe('assetInliner', () => {
   describe('inlineAssets', () => {
@@ -159,9 +167,9 @@ describe('assetInliner', () => {
 });
 
 /**
- * Create a mock IPluginAssetReader for testing.
+ * Create a mock asset reader for testing.
  */
-function createMockReader(assets: Record<string, string>): IPluginAssetReader {
+function createMockReader(assets: Record<string, string>): AssetReader {
   return {
     async readPluginIndexHtml(): Promise<string> {
       throw new Error('Not implemented in mock');

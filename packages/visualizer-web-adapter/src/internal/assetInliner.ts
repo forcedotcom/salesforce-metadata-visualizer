@@ -5,7 +5,15 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type { IPluginAssetReader } from '@salesforce/metadata-core-sdk';
+import type { BundledPluginAssetReader } from '../pluginAssets/BundledPluginAssetReader.js';
+
+/**
+ * Asset reader interface - the minimal contract needed for asset inlining.
+ */
+type AssetReader = Pick<
+  BundledPluginAssetReader,
+  'readPluginAsset' | 'readPluginIndexHtml' | 'readDesignSystemCss'
+>;
 
 /**
  * Inline all external assets (JS, CSS) referenced in a plugin's HTML into
@@ -26,7 +34,7 @@ import type { IPluginAssetReader } from '@salesforce/metadata-core-sdk';
 export async function inlineAssets(
   html: string,
   pluginId: string,
-  assetReader: IPluginAssetReader,
+  assetReader: AssetReader,
   platformCss?: string
 ): Promise<string> {
   // First, inline platform CSS (@dist/ references)
@@ -61,7 +69,7 @@ function inlinePlatformCss(html: string, platformCss: string): string {
 async function inlineScripts(
   html: string,
   pluginId: string,
-  assetReader: IPluginAssetReader
+  assetReader: AssetReader
 ): Promise<string> {
   // Match: <script ... src="..." ...>
   const scriptPattern = /<script\b([^>]*?\bsrc=["'])([^"']+)(["'][^>]*?)>/gi;
@@ -116,7 +124,7 @@ async function inlineScripts(
 async function inlineStylesheets(
   html: string,
   pluginId: string,
-  assetReader: IPluginAssetReader
+  assetReader: AssetReader
 ): Promise<string> {
   // Match: <link ... rel="stylesheet" ... href="..." ...>
   const linkPattern = /<link\b[^>]*?\brel=["']stylesheet["'][^>]*?\bhref=["']([^"']+)["'][^>]*?>/gi;

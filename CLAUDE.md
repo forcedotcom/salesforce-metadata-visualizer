@@ -220,14 +220,6 @@ if (error) {
 
 **Error categories** map to HTTP status codes: `Configuration` → 400/415, `Runtime` → 500, `Parsing` → 422, etc.
 
-### Documentation
-
-- [`packages/visualizer-web-adapter/API-CONTRACT.md`](packages/visualizer-web-adapter/API-CONTRACT.md) — Complete interface specification with method signatures, error handling, concurrency guarantees
-- [`packages/visualizer-web-adapter/QUICK-REFERENCE.md`](packages/visualizer-web-adapter/QUICK-REFERENCE.md) — Code examples and common patterns
-- [`packages/visualizer-web-adapter/REST-API-CONTRACT.md`](packages/visualizer-web-adapter/REST-API-CONTRACT.md) — HTTP endpoint mappings with cURL examples
-- [`packages/visualizer-web-adapter/README.md`](packages/visualizer-web-adapter/README.md) — Integration guide and architecture overview
-- [`packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md`](packages/visualizer-web-adapter/BUNDLE-VS-SEPARATE-ASSETS.md) — Caching strategies and performance analysis
-
 ## Build & Test
 
 ```bash

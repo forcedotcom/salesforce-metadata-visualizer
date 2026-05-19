@@ -4,19 +4,6 @@ Browser-host platform adapter for the [Salesforce Metadata Visualizer framework]
 
 This package mirrors the role `visualizer-vscode-ext` plays for VS Code: it owns the host-specific plumbing (postMessage bootstrap, plugin asset bundling, `@dist/` URL rewriting) and exposes a small façade so consumers never see plugin internals.
 
----
-
-## Documentation
-
-This package provides comprehensive documentation for different integration needs:
-
-- **[API-CONTRACT.md](./API-CONTRACT.md)** — Complete TypeScript interface specification with method signatures, error handling patterns, concurrency guarantees, and migration guides
-- **[QUICK-REFERENCE.md](./QUICK-REFERENCE.md)** — Quick reference with code examples, common patterns, error codes, and testing approaches
-- **[REST-API-CONTRACT.md](./REST-API-CONTRACT.md)** — REST API mappings with request/response formats, cURL examples, and Express.js implementation
-- **[BUNDLE-VS-SEPARATE-ASSETS.md](./BUNDLE-VS-SEPARATE-ASSETS.md)** — Performance analysis and caching strategies
-
----
-
 ## Interfaces the host must implement
 
 The adapter is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (AppStudio, VS Code, others) implements them. The adapter does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
@@ -110,8 +97,6 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 - Parses file and generates `PluginDataUpdateMessage` ready for iframe postMessage
 - Use with file watchers to push updates to already-loaded visualizations
 - Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
-
-See [API-CONTRACT.md](./API-CONTRACT.md) for detailed method signatures, error handling patterns, and concurrency guarantees. See [QUICK-REFERENCE.md](./QUICK-REFERENCE.md) for code examples and [REST-API-CONTRACT.md](./REST-API-CONTRACT.md) for HTTP endpoint mappings.
 
 ---
 
@@ -291,8 +276,6 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 - `IHostBridge` + `BrowserIframeHostBridge` — postMessage bridge (default: iframe parent window)
 - `IPluginAssetReader` + `BundledPluginAssetReader` — Asset loading (default: bundled dist/)
-
-See [API-CONTRACT.md](./API-CONTRACT.md) for complete interface documentation.
 
 ## License
 

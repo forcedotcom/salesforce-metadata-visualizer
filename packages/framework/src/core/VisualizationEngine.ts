@@ -105,7 +105,10 @@ export class VisualizationEngine {
    * @param filePath - Path to metadata file
    * @returns Complete visualization result (success or failure)
    */
-  async visualize<T = unknown>(filePath: string): Promise<VisualizationResult<T> | null> {
+  async visualize<T = unknown>(
+    filePath: string,
+    invocationId?: string
+  ): Promise<VisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
     const fileExtension = this.context.fileSystem.extname(filePath) || 'unknown';
 
@@ -113,9 +116,6 @@ export class VisualizationEngine {
     let pluginId = 'unknown';
 
     try {
-      // Clear previous error
-      this.errorManager.clearError();
-
       this.logger.info(`Visualizing: ${filePath}`);
 
       // 1. Find plugin
@@ -130,7 +130,8 @@ export class VisualizationEngine {
           new Error(`No visualizer plugin available for file: ${filePath}`),
           ErrorCategory.Configuration,
           pluginId,
-          filePath
+          filePath,
+          invocationId
         );
         return null;
       }
@@ -173,7 +174,8 @@ export class VisualizationEngine {
             new Error(`Validation failed: ${validation.errors.join(', ')}`),
             ErrorCategory.Validation,
             pluginId,
-            filePath
+            filePath,
+            invocationId
           );
           return null;
         }
@@ -209,7 +211,13 @@ export class VisualizationEngine {
 
       // Report error to error manager (don't re-throw)
       // Use Rendering category for catch-all errors during visualization
-      this.reportVisualizationError(error, ErrorCategory.Rendering, pluginId, filePath);
+      this.reportVisualizationError(
+        error,
+        ErrorCategory.Rendering,
+        pluginId,
+        filePath,
+        invocationId
+      );
 
       // Send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {
@@ -335,7 +343,8 @@ export class VisualizationEngine {
     error: unknown,
     category: ErrorCategory,
     pluginId: string,
-    filePath: string
+    filePath: string,
+    invocationId?: string
   ): void {
     let pluginError: PluginError;
 
@@ -356,7 +365,7 @@ export class VisualizationEngine {
       pluginError.filePath = filePath;
     }
 
-    this.errorManager.reportError(pluginError);
+    this.errorManager.reportError(pluginError, invocationId);
   }
 
   /**

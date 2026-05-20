@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { randomUUID } from 'node:crypto';
 import type { PluginError } from '@salesforce/metadata-core-sdk';
 import { WebviewMessageType, ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
@@ -154,20 +155,24 @@ export class WebVisualizationEngine {
     }
 
     const errorManager = this.framework.getErrorManager();
+    const invocationId = randomUUID();
     let captured: PluginError | null = null;
 
-    // Per-request listener isolates errors in concurrent calls (prevents cross-request error bleeding)
-    const unsubscribe: () => void = errorManager.onErrorReported((err: PluginError) => {
-      captured = err;
-    });
+    // Per-invocation filter ensures this listener only sees errors reported by
+    // our own visualize() call, even when other requests run concurrently.
+    const unsubscribe = errorManager.onErrorReported(
+      (err: PluginError) => {
+        captured = err;
+      },
+      { invocationId }
+    );
 
     try {
-      errorManager.clearError();
-      const result = await this.framework.visualize(metadatafilePath);
+      const result = await this.framework.visualize(metadatafilePath, invocationId);
 
       return {
         result,
-        error: result ? null : (captured ?? errorManager.getError()),
+        error: result ? null : captured,
       };
     } finally {
       unsubscribe();
@@ -223,7 +228,7 @@ export class WebVisualizationEngine {
       return;
     }
     this.disposed = true;
-    this.framework.getErrorManager().dispose();
+    // Framework owns the ErrorManager and disposes it as part of framework.dispose().
     this.framework.dispose();
   }
 

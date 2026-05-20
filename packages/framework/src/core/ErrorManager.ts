@@ -13,37 +13,54 @@ import { PluginError } from '@salesforce/metadata-core-sdk';
 export type ErrorListener = (error: PluginError) => void;
 
 /**
+ * Subscription options for {@link ErrorManager.onErrorReported}.
+ *
+ * When `invocationId` is provided, the listener is only invoked for errors
+ * reported with the same `invocationId`. This enables per-call isolation in
+ * concurrent contexts (e.g. multiple HTTP requests sharing one ErrorManager).
+ *
+ * When omitted, the listener receives every reported error — the existing
+ * single-subscriber model used by the VS Code adapter.
+ */
+export interface ErrorListenerOptions {
+  invocationId?: string;
+}
+
+interface ErrorListenerEntry {
+  callback: ErrorListener;
+  invocationId?: string;
+}
+
+/**
  * Central error management service for the visualization framework
  *
- * This service provides:
- * - Single current error storage
- * - Error retrieval
- * - Event-based error notifications for UI updates (supports multiple subscribers)
- * - Error lifecycle management (clear, dispose)
+ * Pure event bus: errors are dispatched to subscribed listeners and not stored.
+ * Listeners can opt into per-invocation filtering for concurrent-safe capture
+ * (used by the web adapter to isolate errors across overlapping HTTP requests).
  *
- * The ErrorManager is platform-agnostic and serves as the single source of truth
- * for the current error in the visualization framework.
+ * The ErrorManager is platform-agnostic.
  */
 export class ErrorManager {
-  /** Current error (one at a time; new report overwrites) */
-  private error: PluginError | null = null;
-
-  /** Set of callbacks invoked when an error is reported */
-  private errorListeners: Set<(error: PluginError) => void> = new Set();
+  /** Set of listener entries invoked when an error is reported */
+  private errorListeners: Set<ErrorListenerEntry> = new Set();
 
   /**
-   * Report a new error to the error manager.
-   * Overwrites any previous error and notifies ALL registered listeners.
+   * Dispatch an error to subscribed listeners.
+   *
+   * Listeners that registered with an `invocationId` filter are only invoked
+   * when `invocationId` matches. Unfiltered listeners receive every error.
    *
    * @param error - The structured error object to report
+   * @param invocationId - Optional invocation ID for routing to filtered listeners
    */
-  reportError(error: PluginError): void {
-    this.error = error;
-
-    // Notify all listeners
-    this.errorListeners.forEach((listener) => {
+  reportError(error: PluginError, invocationId?: string): void {
+    // Notify matching listeners. Unfiltered listeners always run.
+    this.errorListeners.forEach((entry) => {
+      if (entry.invocationId !== undefined && entry.invocationId !== invocationId) {
+        return;
+      }
       try {
-        listener(error);
+        entry.callback(error);
       } catch (err) {
         console.error('[ErrorManager] Error in listener:', err);
       }
@@ -51,56 +68,47 @@ export class ErrorManager {
   }
 
   /**
-   * Clear the current error
-   */
-  clearError(): void {
-    this.error = null;
-  }
-
-  /**
-   * Retrieve the current error
-   *
-   * @returns The current plugin error, or null if none
-   */
-  getError(): PluginError | null {
-    return this.error;
-  }
-
-  /**
    * Subscribe to error events. Returns an unsubscribe function.
    *
-   * This method supports multiple concurrent subscribers, making it safe
-   * for concurrent visualization requests in platform adapters like the
-   * web adapter.
+   * Multiple subscribers are supported. When `options.invocationId` is provided,
+   * the listener is only invoked for errors reported with the same id (used by
+   * the web adapter to isolate errors per concurrent request). When omitted,
+   * the listener receives every reported error.
    *
    * @param callback - Callback to invoke when an error is reported
+   * @param options - Optional subscription options (invocationId filter)
    * @returns Function to unsubscribe this listener
    *
    * @example
    * ```typescript
+   * // Unfiltered: receives all errors
    * const unsubscribe = errorManager.onErrorReported((err) => {
    *   console.log('Got error:', err);
    * });
-   * // Later...
-   * unsubscribe(); // Clean up
+   *
+   * // Filtered: only errors from a specific invocation
+   * const id = randomUUID();
+   * const unsubscribe = errorManager.onErrorReported(
+   *   (err) => { captured = err; },
+   *   { invocationId: id }
+   * );
    * ```
    */
-  onErrorReported(callback: (error: PluginError) => void): () => void {
-    this.errorListeners.add(callback);
+  onErrorReported(callback: ErrorListener, options?: ErrorListenerOptions): () => void {
+    const entry: ErrorListenerEntry = { callback, invocationId: options?.invocationId };
+    this.errorListeners.add(entry);
 
     // Return function to unsubscribe
     return () => {
-      this.errorListeners.delete(callback);
+      this.errorListeners.delete(entry);
     };
   }
 
   /**
-   * Dispose the error manager and clean up resources
-   *
-   * Clears the current error and all registered listeners.
+   * Dispose the error manager and clean up resources.
+   * Removes all registered listeners.
    */
   dispose(): void {
-    this.error = null;
     this.errorListeners.clear();
   }
 }

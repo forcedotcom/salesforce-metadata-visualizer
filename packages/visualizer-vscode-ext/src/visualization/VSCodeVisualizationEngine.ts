@@ -549,22 +549,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.error(`Plugin error [${error.category}]:`, error.message);
 
     // Automatically show error panel when error is reported
-    this.showErrorPanel();
+    this.showErrorPanel(error);
   }
 
   /**
-   * Show error panel with the current error
+   * Show error panel for the given error
    */
-  private showErrorPanel(): void {
+  private showErrorPanel(error: PluginError): void {
     if (!this.currentHost) {
       this.vsCodeLogger.warn('Cannot show error panel: no active visualization');
-      return;
-    }
-
-    const error = this.getErrorManager().getError();
-
-    if (!error) {
-      this.vsCodeLogger.warn('No error found in ErrorManager');
       return;
     }
 
@@ -702,23 +695,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private async retryVisualization(host: WebviewHost, filePath: string): Promise<void> {
     this.vsCodeLogger.info('Retrying visualization...');
 
-    // Clear all errors
-    this.clearError();
-
     // Re-visualize
     const documentUri = vscode.Uri.file(filePath);
     if (this.extensionUriVSCode) {
       await this.visualizeAndRender(documentUri, this.extensionUriVSCode);
     }
-  }
-
-  /**
-   * Clear all errors
-   * @private
-   */
-  private clearError(): void {
-    this.getErrorManager().clearError();
-    this.vsCodeLogger.info('Cleared error');
   }
 
   /**

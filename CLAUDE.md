@@ -74,8 +74,27 @@ Message passing replaces global scope data injection for security and flexibilit
 ## Error Handling
 
 - **ErrorBuilder** (core-sdk) — Fluent builder for `PluginError` with `.category()`, `.message()`, `.build()`. Categories: USER, SYSTEM, NETWORK, PLUGIN
-- **ErrorManager** (framework) — Central error state: stores current error, emits to listeners
+- **ErrorManager** (framework) — Pure event bus: dispatches `PluginError` to subscribed listeners. Does not store errors. Multi-subscriber.
 - **ErrorBoundary** — React error boundary component (moved to plugins repo at `src/shared/components/ErrorBoundary.tsx`)
+
+### ErrorManager API
+
+```typescript
+errorManager.reportError(error, invocationId?)         // dispatch to matching listeners
+errorManager.onErrorReported(callback, options?)       // subscribe; returns unsubscribe fn
+errorManager.dispose()                                 // remove all listeners
+```
+
+`onErrorReported` accepts an optional `{ invocationId }` filter. Filtered listeners only fire for `reportError` calls with the same `invocationId`. Unfiltered listeners (no `options`) receive every error.
+
+### Per-invocation error isolation
+
+`VisualizationEngine.visualize(filePath, invocationId?)` accepts an optional `invocationId` and threads it through every internal `reportError` call. This enables platform adapters with concurrent callers (web adapter HTTP requests) to register a filtered listener and capture only their own errors.
+
+- **VS Code** — single-tenant, calls `visualize(filePath)` without an ID, registers an unfiltered listener at startup. Receives every error.
+- **Web adapter** — generates `randomUUID()` per `getParsedMetadata()` call, registers a filtered listener, passes the ID into `visualize()`. Concurrent requests are fully isolated; errors never bleed across requests.
+
+The framework owns its `ErrorManager` instance — `framework.dispose()` disposes it. Platform adapters should not call `getErrorManager().dispose()` directly.
 
 ## Feature Flag System
 

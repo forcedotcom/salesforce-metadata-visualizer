@@ -22,11 +22,6 @@ describe('ErrorManager', () => {
   });
 
   describe('reportError', () => {
-    it('stores the error', () => {
-      errorManager.reportError(mockError);
-      expect(errorManager.getError()).toBe(mockError);
-    });
-
     it('calls the onErrorReported callback', () => {
       const callback = jest.fn();
       const unsub = errorManager.onErrorReported(callback);
@@ -43,7 +38,7 @@ describe('ErrorManager', () => {
       const unsub = errorManager.onErrorReported(throwingCallback);
       errorManager.reportError(mockError);
 
-      expect(errorManager.getError()).toBe(mockError);
+      expect(throwingCallback).toHaveBeenCalledWith(mockError);
       expect(consoleSpy).toHaveBeenCalledWith(
         '[ErrorManager] Error in listener:',
         expect.any(Error)
@@ -53,33 +48,13 @@ describe('ErrorManager', () => {
     });
   });
 
-  describe('clearError', () => {
-    it('sets error to null', () => {
-      errorManager.reportError(mockError);
-      errorManager.clearError();
-      expect(errorManager.getError()).toBeNull();
-    });
-  });
-
-  describe('getError', () => {
-    it('returns null when no error is reported', () => {
-      expect(errorManager.getError()).toBeNull();
-    });
-
-    it('returns the current error', () => {
-      errorManager.reportError(mockError);
-      expect(errorManager.getError()).toBe(mockError);
-    });
-  });
-
   describe('dispose', () => {
-    it('clears error and all listeners', () => {
+    it('removes all listeners so subsequent reports are no-ops', () => {
       const callback = jest.fn();
-      const _unsub = errorManager.onErrorReported(callback);
+      errorManager.onErrorReported(callback);
       errorManager.reportError(mockError);
       errorManager.dispose();
 
-      expect(errorManager.getError()).toBeNull();
       errorManager.reportError({
         category: ErrorCategory.Runtime,
         message: 'after dispose',
@@ -187,7 +162,7 @@ describe('ErrorManager', () => {
       unsub3();
     });
 
-    it('same function reference subscribed multiple times is deduplicated', () => {
+    it('same function reference subscribed multiple times has independent subscriptions', () => {
       const callback = jest.fn();
 
       const unsub1 = errorManager.onErrorReported(callback);
@@ -195,10 +170,10 @@ describe('ErrorManager', () => {
 
       errorManager.reportError(mockError);
 
-      // Set semantics: same function reference is only stored once
-      expect(callback).toHaveBeenCalledTimes(1);
+      // Each subscription has independent identity, so the callback fires once per registration
+      expect(callback).toHaveBeenCalledTimes(2);
 
-      // First unsubscribe removes it
+      // First unsubscribe only removes the first registration
       unsub1();
 
       errorManager.reportError({
@@ -206,11 +181,19 @@ describe('ErrorManager', () => {
         message: 'second error',
       });
 
-      // Callback not called after unsubscribe
-      expect(callback).toHaveBeenCalledTimes(1);
+      // Second registration still active: 2 (first error) + 1 (second error)
+      expect(callback).toHaveBeenCalledTimes(3);
 
-      // Second unsubscribe is a no-op (already removed)
+      // Second unsubscribe removes the remaining registration
       unsub2();
+
+      errorManager.reportError({
+        category: ErrorCategory.Runtime,
+        message: 'third error',
+      });
+
+      // No registrations left, count unchanged
+      expect(callback).toHaveBeenCalledTimes(3);
     });
 
     it('unsubscribe is idempotent', () => {
@@ -222,6 +205,91 @@ describe('ErrorManager', () => {
 
       errorManager.reportError(mockError);
       expect(callback).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('invocationId filtering', () => {
+    it('routes errors to filtered listeners with matching invocationId', () => {
+      const filteredCallback = jest.fn();
+      const unsub = errorManager.onErrorReported(filteredCallback, { invocationId: 'req-A' });
+
+      errorManager.reportError(mockError, 'req-A');
+
+      expect(filteredCallback).toHaveBeenCalledWith(mockError);
+      unsub();
+    });
+
+    it('does not invoke filtered listener when invocationId differs', () => {
+      const filteredCallback = jest.fn();
+      const unsub = errorManager.onErrorReported(filteredCallback, { invocationId: 'req-A' });
+
+      errorManager.reportError(mockError, 'req-B');
+
+      expect(filteredCallback).not.toHaveBeenCalled();
+      unsub();
+    });
+
+    it('does not invoke filtered listener when reportError omits invocationId', () => {
+      const filteredCallback = jest.fn();
+      const unsub = errorManager.onErrorReported(filteredCallback, { invocationId: 'req-A' });
+
+      errorManager.reportError(mockError);
+
+      expect(filteredCallback).not.toHaveBeenCalled();
+      unsub();
+    });
+
+    it('unfiltered listener receives errors regardless of invocationId', () => {
+      const unfilteredCallback = jest.fn();
+      const unsub = errorManager.onErrorReported(unfilteredCallback);
+
+      errorManager.reportError(mockError, 'req-A');
+      errorManager.reportError(mockError, 'req-B');
+      errorManager.reportError(mockError);
+
+      expect(unfilteredCallback).toHaveBeenCalledTimes(3);
+      unsub();
+    });
+
+    it('isolates concurrent invocations: each filtered listener only sees its own error', () => {
+      const capturedA: PluginError[] = [];
+      const capturedB: PluginError[] = [];
+
+      const unsubA = errorManager.onErrorReported((err) => capturedA.push(err), {
+        invocationId: 'req-A',
+      });
+      const unsubB = errorManager.onErrorReported((err) => capturedB.push(err), {
+        invocationId: 'req-B',
+      });
+
+      const errorA: PluginError = { category: ErrorCategory.Parsing, message: 'A failed' };
+      const errorB: PluginError = { category: ErrorCategory.Runtime, message: 'B failed' };
+
+      errorManager.reportError(errorA, 'req-A');
+      errorManager.reportError(errorB, 'req-B');
+
+      expect(capturedA).toEqual([errorA]);
+      expect(capturedB).toEqual([errorB]);
+
+      unsubA();
+      unsubB();
+    });
+
+    it('mixed listeners: unfiltered sees everything, filtered sees only matches', () => {
+      const unfiltered = jest.fn();
+      const filteredA = jest.fn();
+
+      const unsubAll = errorManager.onErrorReported(unfiltered);
+      const unsubA = errorManager.onErrorReported(filteredA, { invocationId: 'req-A' });
+
+      errorManager.reportError(mockError, 'req-A');
+      errorManager.reportError(mockError, 'req-B');
+
+      expect(unfiltered).toHaveBeenCalledTimes(2);
+      expect(filteredA).toHaveBeenCalledTimes(1);
+
+      unsubAll();
+      unsubA();
     });
   });
 });

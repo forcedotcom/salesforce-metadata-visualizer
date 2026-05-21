@@ -247,4 +247,76 @@ describe('MetadataLabelExtractor', () => {
       });
     });
   });
+
+  describe('masterLabel fallback', () => {
+    it('falls back to masterLabel when label is missing', async () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Business_Account</fullName>
+    <masterLabel>Business Account</masterLabel>
+    <active>true</active>
+</RecordType>`;
+
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: xml,
+      });
+
+      const result = await extractor.extract('/path/to/Business_Account.recordType-meta.xml');
+
+      expect(result).toEqual<MetadataFileInfo>({
+        label: 'Business Account',
+        pluralLabel: undefined,
+      });
+    });
+
+    it('prefers label over masterLabel when both exist', async () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Primary Label</label>
+    <masterLabel>Master Label</masterLabel>
+</CustomObject>`;
+
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: xml,
+      });
+
+      const result = await extractor.extract('/path/to/Custom__c.object-meta.xml');
+
+      expect(result?.label).toBe('Primary Label');
+    });
+
+    it('falls back to masterLabel with CDATA content', async () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel><![CDATA[Sales & Marketing]]></masterLabel>
+</RecordType>`;
+
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: xml,
+      });
+
+      const result = await extractor.extract('/path/to/Sales.recordType-meta.xml');
+
+      expect(result?.label).toBe('Sales & Marketing');
+    });
+
+    it('does not fall back to masterLabel for pluralLabel lookup', async () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>Business Account</masterLabel>
+</RecordType>`;
+
+      mockFileSystem.readFile.mockResolvedValue({
+        success: true,
+        data: xml,
+      });
+
+      const result = await extractor.extract('/path/to/Business_Account.recordType-meta.xml');
+
+      expect(result?.pluralLabel).toBeUndefined();
+    });
+  });
 });

@@ -57,8 +57,21 @@ export class MetadataLabelExtractor {
   /**
    * Simple regex-based XML element extraction.
    * Lightweight alternative to full XML parser for single-element peek.
+   * When looking up `label`, falls back to `masterLabel` (used by some
+   * metadata types like CustomField, RecordType) if `label` is absent.
    */
   private extractXmlElement(xml: string, elementName: string): string | null {
+    const value = this.matchXmlElement(xml, elementName);
+    if (value !== null) {
+      return value;
+    }
+    if (elementName === 'label') {
+      return this.matchXmlElement(xml, 'masterLabel');
+    }
+    return null;
+  }
+
+  private matchXmlElement(xml: string, elementName: string): string | null {
     // Match: <elementName>content</elementName>
     // Handles whitespace, CDATA, and basic XML structure
     const regex = new RegExp(

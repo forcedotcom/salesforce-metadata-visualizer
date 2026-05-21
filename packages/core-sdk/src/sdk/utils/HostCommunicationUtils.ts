@@ -175,11 +175,6 @@ export function onDataUpdate(callback: (data: PluginDataResponse) => void): () =
     if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE) {
       const payload = message.payload as PluginDataResponse;
       callback(payload);
-    } else {
-      console.log('[onDataUpdate] ⏭️  Message type mismatch, skipping', {
-        received: message.type,
-        expected: WebviewMessageType.PLUGIN_DATA_UPDATE,
-      });
     }
   };
 

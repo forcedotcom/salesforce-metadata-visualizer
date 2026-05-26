@@ -20,13 +20,30 @@ import { VersionInfoService } from './VersionInfoService.js';
 import { HtmlVizGenerator } from './HtmlVizGenerator.js';
 import { ErrorManager } from './ErrorManager.js';
 import { RegisteredPlugin } from './types.js';
-import { MetadataLabelExtractor } from './MetadataLabelExtractor.js';
 
 /** Cached set of valid ErrorCategory values for O(1) lookup. */
 const ERROR_CATEGORY_VALUES = new Set<string>(Object.values(ErrorCategory));
 
 function isPlainObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+/**
+ * Coerce a raw `extractMetadataInfo` field into a trimmed string, an empty
+ * string (whitespace-only input), or `null` when the value has the wrong type.
+ *
+ * Returning `''` rather than `null` for whitespace-only input lets callers
+ * distinguish "plugin gave a value but it's empty" (drop silently) from
+ * "plugin gave a wrong-typed value" (warn).
+ */
+function pickLabelString(value: unknown): string | null {
+  if (value === undefined) {
+    return '';
+  }
+  if (typeof value !== 'string') {
+    return null;
+  }
+  return value.trim();
 }
 
 /**
@@ -68,7 +85,6 @@ export class VisualizationEngine {
   private versionInfoService: VersionInfoService;
   private errorManager: ErrorManager;
   private readonly htmlVizGenerator: HtmlVizGenerator;
-  private readonly labelExtractor: MetadataLabelExtractor;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     this.context = context;
@@ -78,7 +94,6 @@ export class VisualizationEngine {
     this.versionInfoService = new VersionInfoService(context.fileSystem);
     this.errorManager = new ErrorManager();
     this.htmlVizGenerator = new HtmlVizGenerator(context.fileSystem);
-    this.labelExtractor = new MetadataLabelExtractor(context.fileSystem);
 
     this.logger.info('VisualizationEngine initialized');
   }
@@ -148,13 +163,7 @@ export class VisualizationEngine {
       this.logger.debug('Collecting version information...');
       const versionInfo = await this.versionInfoService.collectVersionInfo(filePath);
 
-      // 3a. Kick off label extraction concurrently with parsing/rendering.
-      // It does an independent file read + lightweight scan and never throws —
-      // overlapping it with parse + validate + render makes its wall-clock cost
-      // ~0 in the common case. We await it just before assembling the result.
-      const metadataPromise = this.labelExtractor.extract(filePath);
-
-      // 3b. Parse the metadata file (version info always provided)
+      // 3. Parse the metadata file (version info always provided)
       this.logger.debug('Parsing metadata...');
       const data = await telemetry.withSpan(
         'visualization.parse',
@@ -164,6 +173,12 @@ export class VisualizationEngine {
         },
         { pluginId }
       );
+
+      // 3b. Resolve display labels from the parser's already-parsed output via
+      // the optional `extractMetadataInfo` hook. Plugins that don't implement
+      // the hook simply produce no metadata — the framework no longer does a
+      // second file read.
+      const metadata = this.extractMetadataInfoFromParser(plugin, data);
 
       // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
@@ -194,9 +209,6 @@ export class VisualizationEngine {
       // 5. Render visualization
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(plugin, data, filePath);
-
-      // 6. Await label extraction kicked off at step 3a.
-      const metadata = await metadataPromise;
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');
@@ -324,6 +336,77 @@ export class VisualizationEngine {
       buildDir: reactBuildPath,
       pluginId,
     });
+  }
+
+  /**
+   * Derive `MetadataFileInfo` from the parser's already-parsed output.
+   *
+   * Returns the parser's result when its optional `extractMetadataInfo` hook
+   * yields a non-empty info, otherwise `null`. Plugin hooks that throw — or
+   * return malformed values (non-string fields, etc.) — are downgraded to a
+   * warn log + null so visualization is never blocked by label-extraction
+   * issues. Empty / whitespace-only labels are normalized to `undefined`.
+   *
+   * @private
+   */
+  private extractMetadataInfoFromParser<T>(
+    plugin: RegisteredPlugin<T>,
+    data: T
+  ): MetadataFileInfo | null {
+    const parser = plugin.parser.extractMetadataInfo;
+    if (!parser) {
+      return null;
+    }
+    let raw: unknown;
+    try {
+      raw = parser.call(plugin.parser, data);
+    } catch (error) {
+      this.logger.warn(
+        `Plugin ${plugin.metadata.id} extractMetadataInfo threw; metadata will be undefined`,
+        error
+      );
+      return null;
+    }
+    return this.normalizeMetadataInfo(plugin.metadata.id, raw);
+  }
+
+  /**
+   * Validate and normalize a value returned by an `extractMetadataInfo` hook.
+   *
+   * Plugins are typed against `MetadataFileInfo`, but JS plugins or future
+   * shape drift could return non-string fields. Anything other than a plain
+   * object with optional string `label` / `pluralLabel` is rejected; whitespace-
+   * only strings collapse to `undefined`; empty results return `null`.
+   */
+  private normalizeMetadataInfo(pluginId: string, raw: unknown): MetadataFileInfo | null {
+    if (raw === null || raw === undefined) {
+      return null;
+    }
+    if (!isPlainObject(raw)) {
+      this.logger.warn(`Plugin ${pluginId} extractMetadataInfo returned non-object; ignoring`, raw);
+      return null;
+    }
+    const label = pickLabelString(raw.label);
+    const pluralLabel = pickLabelString(raw.pluralLabel);
+    if (raw.label !== undefined && label === null) {
+      this.logger.warn(
+        `Plugin ${pluginId} extractMetadataInfo returned non-string label; ignoring`,
+        raw.label
+      );
+    }
+    if (raw.pluralLabel !== undefined && pluralLabel === null) {
+      this.logger.warn(
+        `Plugin ${pluginId} extractMetadataInfo returned non-string pluralLabel; ignoring`,
+        raw.pluralLabel
+      );
+    }
+    if (!label && !pluralLabel) {
+      return null;
+    }
+    return {
+      label: label || undefined,
+      pluralLabel: pluralLabel || undefined,
+    };
   }
 
   /**

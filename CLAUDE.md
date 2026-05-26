@@ -19,7 +19,7 @@ packages/
 ## Key Interfaces (core-sdk)
 
 - `IVisualizationPlugin` — Plugin contract: `getMetadataPluginInfo()`, `parser`, `canHandle()`, `initialize()`, `dispose()`
-- `IMetadataParser<T>` — Parser contract: `parse(content, context)`
+- `IMetadataParser<T>` — Parser contract: `parse(content, context)`, `extractMetadataInfo(data)` hook that returns `MetadataFileInfo` (display labels) derived from already-parsed data. When omitted or returning `null`, the file produces no metadata labels — the framework reuses the parser's output instead of a second file read + regex scan, and there is no generic XML fallback.
 - `IPlatformContext` — Platform abstraction: `fileSystem`, `logger`, `telemetry`, `reactBuildsBasePath`, optional `pluginSettings`
 - `MetadataPluginInfo` — Plugin metadata: `id`, `name`, `author`, `filePatterns`, `priority`
 - `PluginConfig` — Config passed to `getAllVisualizers()`: `pluginSettings?: Record<string, unknown>`

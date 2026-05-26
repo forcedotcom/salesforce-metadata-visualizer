@@ -62,14 +62,18 @@ Message passing replaces global scope data injection for security and flexibilit
 **Message types** (`WebviewMessageType` from core-sdk):
 
 - `REQUEST_PLUGIN_DATA` — Plugin requests data from host
-- `PLUGIN_DATA_RESPONSE` — Host sends data to plugin
+- `PLUGIN_DATA_RESPONSE` — Host sends data to plugin (payload: `PluginDataResponse<T>`)
+- `PLUGIN_DATA_UPDATE` — Host pushes updated data to a loaded plugin iframe (payload: `PluginDataResponse<T>`). Used by web-adapter `getUpdatedParsedMetadata` for live updates.
 - `PLUGIN_ERROR` — Plugin reports error to host
 - `RETRY_VISUALIZATION` — User requests re-visualization after error
+
+`PluginDataResponse<T = unknown>` is generic so plugin code can opt into typing the parsed data: `PluginDataResponse<MyData>`. Default-typed callers continue to work unchanged.
 
 **Utilities** (`HostCommunicationUtils.ts` in core-sdk):
 
 - `sendToHost(message: WebviewMessage): boolean` — Send message to host (tries `__ExtensionHostPostMessage`, falls back to `window.parent.postMessage`)
 - `getPluginData(timeoutMs?: number): Promise<PluginDataResponse | null>` — Request plugin data with single-flight guard (max one in-flight request)
+- `onDataUpdate(callback): () => void` — Subscribe to `PLUGIN_DATA_UPDATE` messages from the host; returns an unsubscribe function
 
 ## Error Handling
 
@@ -135,25 +139,33 @@ Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web servi
 
 ### Core API
 
-The `WebVisualizationEngine` class exposes three primary methods:
+The API uses a two-step flow: `visualizeMetadata` produces the static plugin UI shell (no parsing), and the loaded iframe requests parsed data separately via postMessage, served from `getParsedMetadata`. Use `getPlugin(filePath)` to resolve a file to its plugin ID before calling `visualizeMetadata`.
 
-1. **`visualizeMetadata(filePath)`** — Returns `{ bundle: HttpAsset | null, error: PluginError | null }`
-   - Generates fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
+The `WebVisualizationEngine` class exposes these methods:
+
+1. **`getPlugin(metadataFilePath)`** — Returns `PluginInfo | null`
+   - Matches a metadata file path against registered plugin file patterns
+   - Returns `{ id, name, ... }` on match, `null` otherwise
+   - Synchronous, side-effect-free
+
+2. **`visualizeMetadata(pluginId)`** — Returns `{ bundle: HttpAsset | null, error: PluginError | null }`
+   - Generates the plugin UI shell as fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
+   - **No metadata parsing occurs** — this is UI-only
    - Zero additional HTTP requests needed
    - Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
-   - Use for single-request "show this file" endpoints
+   - The loaded iframe requests its data via postMessage
 
-2. **`getParsedMetadata(filePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
+3. **`getParsedMetadata(metadataFilePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
    - Parses metadata and returns structured data without HTML generation
    - Plugins request this via postMessage
    - Use for data analysis, validation, REST endpoints
 
-3. **`getUpdatedParsedMetadata(filePath)`** — Returns `{ error, pluginDataUpdateMessage }`
+4. **`getUpdatedParsedMetadata(metadataFilePath)`** — Returns `{ error, pluginDataUpdateMessage }`
    - Generates update message for posting to existing plugin iframe
    - Use with file watchers for live updates without full page reload
    - Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
 
-4. **`dispose()`** — Releases all resources (idempotent, call on shutdown)
+5. **`dispose()`** — Releases all resources (idempotent, call on shutdown)
 
 ### Integration Pattern
 
@@ -162,9 +174,13 @@ The `WebVisualizationEngine` class exposes three primary methods:
 const fileSystem = new AppStudioFileSystem(projectDir);
 const engine = await createWebVisualizationEngine({ fileSystem });
 
-// Route 1: Generate HTML bundle (single request)
+// Route 1: Generate plugin UI shell (resolve file → plugin → bundle)
 app.post('/visualizer/bundle', async (req, res) => {
-  const { bundle, error } = await engine.visualizeMetadata(req.body.filePath);
+  const pluginInfo = engine.getPlugin(req.body.filePath);
+  if (!pluginInfo) {
+    return res.status(415).json({ error: 'No plugin handles this file type' });
+  }
+  const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id);
   if (error) {
     return res
       .status(error.category === 'Configuration' ? 415 : 500)
@@ -173,7 +189,7 @@ app.post('/visualizer/bundle', async (req, res) => {
   res.type(bundle.contentType).send(bundle.body);
 });
 
-// Route 2: Parse metadata only
+// Route 2: Parse metadata only (the loaded iframe calls this via postMessage relay)
 app.post('/visualizer/parse', async (req, res) => {
   const outcome = await engine.getParsedMetadata(req.body.filePath);
   if (outcome.error) {
@@ -197,7 +213,7 @@ app.use(compression());
 
 ### Key Features
 
-- **Single-request bundles** — `visualizeMetadata()` returns fully self-contained HTML with all assets inlined
+- **Self-contained UI shell** — `visualizeMetadata()` returns fully self-contained HTML with all assets inlined; no external requests needed to render the plugin UI
 - **HTTP compression ready** — Host can add compression middleware (e.g., Express `compression`) for significant size reduction
 - **Asset inlining** — All external references (`<script src>`, `<link href>`, `@dist/`) inlined into HTML
 - **Live updates** — `getUpdatedParsedMetadata()` enables push updates to loaded iframes without reload
@@ -208,25 +224,24 @@ app.use(compression());
 
 ### Bundle Generation Flow
 
-`visualizeMetadata()` creates a single HTML file with zero external dependencies:
+`visualizeMetadata(pluginId)` creates a single HTML file with zero external dependencies. It produces the plugin UI shell only — metadata parsing is a separate step (`getParsedMetadata`) requested by the loaded iframe via postMessage.
 
-1. **Find plugin** — Matches file to registered plugin by file pattern
-2. **Parse metadata** — Calls plugin parser to extract structured data
-3. **Read assets** — Loads plugin HTML, JS, CSS, and platform CSS
-4. **Inline assets** (`assetInliner.ts`) — Transforms all external references:
+1. **Look up plugin** — Resolves `pluginId` against the registered plugins
+2. **Read assets** — Loads plugin HTML, JS, CSS, and platform CSS
+3. **Inline assets** (`assetInliner.ts`) — Transforms all external references:
    - `<link href="@dist/platform.css">` → `<style>/* platform CSS */</style>`
    - `<script src="./assets/index.js">` → `<script>/* plugin JS */</script>`
    - `<link href="./assets/index.css">` → `<style>/* plugin CSS */</style>`
-5. **Inject host bridge** — Adds bootstrap script for host-plugin postMessage communication
+4. **Inject host bridge** — Adds bootstrap script for host-plugin postMessage communication
 
-**Result:** Single HTML file ready for iframe embedding with zero additional HTTP requests. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
+**Result:** Single HTML file ready for iframe embedding with zero additional HTTP requests. Once mounted, the iframe requests its parsed data via `REQUEST_PLUGIN_DATA`, which the host serves from `getParsedMetadata`. Host can optionally add HTTP compression middleware (e.g., Express `compression`) for significant size reduction with Brotli.
 
 ### Error Handling
 
 All methods use error-first return pattern (no exceptions thrown):
 
 ```typescript
-const { bundle, error } = await engine.visualizeMetadata(filePath);
+const { bundle, error } = await engine.visualizeMetadata(pluginId);
 if (error) {
   logger.error('Visualization failed', {
     category: error.category, // Configuration | Runtime | Parsing | etc.

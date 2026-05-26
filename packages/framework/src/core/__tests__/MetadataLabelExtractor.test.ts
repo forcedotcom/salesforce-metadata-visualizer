@@ -303,6 +303,74 @@ describe('MetadataLabelExtractor', () => {
       expect(result?.label).toBe('Sales & Marketing');
     });
 
+    it('does not match a nested <label> inside <nameField> when root <label> appears later', async () => {
+      // Real-world hazard: Salesforce metadata doesn't guarantee element ordering.
+      // A naive `xml.match(/<label>...<\/label>/)` would return "Event Name" because
+      // it's the first <label> in document order. We must return the root-level label.
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <nameField>
+        <label>Event Name</label>
+        <type>Text</type>
+    </nameField>
+    <label>Governance Event</label>
+    <pluralLabel>Governance Events</pluralLabel>
+</CustomObject>`;
+
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: xml });
+
+      const result = await extractor.extract('/path/to/Governance_Event.object-meta.xml');
+
+      expect(result?.label).toBe('Governance Event');
+      expect(result?.pluralLabel).toBe('Governance Events');
+    });
+
+    it('preserves ] characters inside CDATA labels (lazy CDATA termination)', async () => {
+      // CDATA ends at `]]>`, not at any lone `]`. Old `[^\]]+` truncated this label
+      // to "Bracket".
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><![CDATA[Bracket]Label]]></label>
+</CustomObject>`;
+
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: xml });
+
+      const result = await extractor.extract('/path/to/Bracket.object-meta.xml');
+
+      expect(result?.label).toBe('Bracket]Label');
+    });
+
+    it('treats element names case-sensitively (no false match on <LABEL>)', async () => {
+      // XML element names are case-sensitive. A `<LABEL>` is not a `<label>`.
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <LABEL>Should Not Match</LABEL>
+</CustomObject>`;
+
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: xml });
+
+      const result = await extractor.extract('/path/to/Case.object-meta.xml');
+
+      expect(result).toBeNull();
+    });
+
+    it('does not match a nested <masterLabel> inside a child element', async () => {
+      // Same depth-tracking guarantee as for <label>.
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <picklistValues>
+        <masterLabel>Nested Should Not Win</masterLabel>
+    </picklistValues>
+    <masterLabel>Top-Level Master</masterLabel>
+</RecordType>`;
+
+      mockFileSystem.readFile.mockResolvedValue({ success: true, data: xml });
+
+      const result = await extractor.extract('/path/to/RT.recordType-meta.xml');
+
+      expect(result?.label).toBe('Top-Level Master');
+    });
+
     it('does not fall back to masterLabel for pluralLabel lookup', async () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <RecordType xmlns="http://soap.sforce.com/2006/04/metadata">

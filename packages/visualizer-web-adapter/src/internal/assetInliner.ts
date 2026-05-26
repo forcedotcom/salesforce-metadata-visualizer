@@ -59,12 +59,34 @@ function inlinePlatformCss(html: string, platformCss: string): string {
   const linkPattern = /<link\b[^>]*?\bhref=["']@dist\/[^"']*["'][^>]*?>/gi;
 
   return html.replace(linkPattern, () => {
-    return `<style data-source="platform-css">\n${platformCss}\n</style>`;
+    return `<style data-source="platform-css">\n${escapeForStyleTag(platformCss)}\n</style>`;
   });
 }
 
 /**
+ * Escape a JS payload so it cannot prematurely close the surrounding <script> tag.
+ * Browsers terminate <script> on the literal substring `</script` (case-insensitive,
+ * regardless of whether a `>` follows), so any occurrence inside the payload — common
+ * in templated HTML strings, regex literals, or React server output — must be broken.
+ * `<\/script` is semantically identical in JS source but invisible to the HTML parser.
+ */
+function escapeForScriptTag(code: string): string {
+  return code.replace(/<\/script/gi, '<\\/script');
+}
+
+/**
+ * Escape a CSS payload so it cannot prematurely close the surrounding <style> tag.
+ * Same hazard as escapeForScriptTag, but for `</style`. Replaced with `<\/style`,
+ * which CSS tokenizers ignore (the backslash is a valid CSS escape character).
+ */
+function escapeForStyleTag(css: string): string {
+  return css.replace(/<\/style/gi, '<\\/style');
+}
+
+/**
  * Inline all <script src="..."> tags that reference relative paths.
+ * Resolves each unique tag to its replacement asynchronously, then runs a single
+ * global regex pass so duplicate tags (e.g. shared vendor chunks) are all rewritten.
  */
 async function inlineScripts(
   html: string,
@@ -74,52 +96,38 @@ async function inlineScripts(
   // Match: <script ... src="..." ...>
   const scriptPattern = /<script\b([^>]*?\bsrc=["'])([^"']+)(["'][^>]*?)>/gi;
 
-  const matches: Array<{ match: string; attrs: string; url: string; trailing: string }> = [];
-  let match: RegExpExecArray | null;
+  const replacements = new Map<string, string>();
 
-  // Reset regex state
-  scriptPattern.lastIndex = 0;
+  for (const tagMatch of html.matchAll(scriptPattern)) {
+    const fullTag = tagMatch[0];
+    const url = tagMatch[2];
 
-  while ((match = scriptPattern.exec(html)) !== null) {
-    matches.push({
-      match: match[0],
-      attrs: match[1],
-      url: match[2],
-      trailing: match[3],
-    });
-  }
-
-  // Process each script tag
-  for (const { match, url } of matches) {
-    if (isAbsoluteOrRooted(url)) {
-      continue; // Skip external scripts
+    if (replacements.has(fullTag) || isAbsoluteOrRooted(url)) {
+      continue;
     }
 
     const assetPath = url.startsWith('./') ? url.slice(2) : url;
-
     try {
       const bytes = await assetReader.readPluginAsset(pluginId, assetPath);
-      const code = new TextDecoder('utf-8').decode(bytes);
-
-      // Replace with inline script (preserve type and other attributes if present)
-      const inlineScript = match.includes('type="module"')
+      const code = escapeForScriptTag(new TextDecoder('utf-8').decode(bytes));
+      const inlineScript = fullTag.includes('type="module"')
         ? `<script type="module">\n${code}\n</script>`
         : `<script>\n${code}\n</script>`;
-
-      // Use replacer function to avoid $ replacement patterns in code
-      html = html.replace(match, () => inlineScript);
+      replacements.set(fullTag, inlineScript);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn(`[assetInliner] Failed to inline script: ${assetPath}`, err);
-      // Keep original tag if asset can't be read
+      // Leave fullTag absent from replacements so the original tag is preserved
     }
   }
 
-  return html;
+  // Single global pass: every occurrence of every resolved tag is rewritten.
+  return html.replace(scriptPattern, (fullTag) => replacements.get(fullTag) ?? fullTag);
 }
 
 /**
  * Inline all <link rel="stylesheet" href="..."> tags that reference relative paths.
+ * Same single-pass strategy as inlineScripts to handle duplicate stylesheet refs.
  */
 async function inlineStylesheets(
   html: string,
@@ -129,43 +137,28 @@ async function inlineStylesheets(
   // Match: <link ... rel="stylesheet" ... href="..." ...>
   const linkPattern = /<link\b[^>]*?\brel=["']stylesheet["'][^>]*?\bhref=["']([^"']+)["'][^>]*?>/gi;
 
-  const matches: Array<{ match: string; url: string }> = [];
-  let match: RegExpExecArray | null;
+  const replacements = new Map<string, string>();
 
-  // Reset regex state
-  linkPattern.lastIndex = 0;
+  for (const tagMatch of html.matchAll(linkPattern)) {
+    const fullTag = tagMatch[0];
+    const url = tagMatch[1];
 
-  while ((match = linkPattern.exec(html)) !== null) {
-    matches.push({
-      match: match[0],
-      url: match[1],
-    });
-  }
-
-  // Process each link tag
-  for (const { match, url } of matches) {
-    if (isAbsoluteOrRooted(url)) {
-      continue; // Skip external stylesheets
+    if (replacements.has(fullTag) || isAbsoluteOrRooted(url)) {
+      continue;
     }
 
     const assetPath = url.startsWith('./') ? url.slice(2) : url;
-
     try {
       const bytes = await assetReader.readPluginAsset(pluginId, assetPath);
-      const css = new TextDecoder('utf-8').decode(bytes);
-
-      // Replace with inline style
-      const inlineStyle = `<style data-source="${assetPath}">\n${css}\n</style>`;
-      // Use replacer function to avoid $ replacement patterns in css
-      html = html.replace(match, () => inlineStyle);
+      const css = escapeForStyleTag(new TextDecoder('utf-8').decode(bytes));
+      replacements.set(fullTag, `<style data-source="${assetPath}">\n${css}\n</style>`);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn(`[assetInliner] Failed to inline stylesheet: ${assetPath}`, err);
-      // Keep original tag if asset can't be read
     }
   }
 
-  return html;
+  return html.replace(linkPattern, (fullTag) => replacements.get(fullTag) ?? fullTag);
 }
 
 function isAbsoluteOrRooted(url: string): boolean {

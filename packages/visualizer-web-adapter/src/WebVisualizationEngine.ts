@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { randomUUID } from 'node:crypto';
 import type { PluginError } from '@salesforce/metadata-core-sdk';
 import { WebviewMessageType, ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
@@ -21,6 +20,8 @@ import type { PluginDataUpdateMessage } from './types/PluginDataUpdateMessage.js
 /**
  * Internal construction parameters used by the factory. Not part of the
  * public API — consumers always go through `createWebVisualizationEngine`.
+ *
+ * @internal
  */
 export interface WebVisualizationEngineDeps {
   framework: VisualizationEngine;
@@ -39,7 +40,26 @@ export class WebVisualizationEngine {
   private readonly assetReader: BundledPluginAssetReader;
   /** Tracks whether dispose() has been called to prevent use-after-dispose */
   private disposed = false;
+  /** Per-file monotonic counter for fileId. Date.now() collides under sub-ms concurrent calls. */
+  private readonly fileIdCounters = new Map<string, number>();
 
+  /**
+   * Construct an engine.
+   *
+   * **Use `createWebVisualizationEngine()` instead.** This constructor is exposed
+   * only for the factory and internal tests, and it asserts an ownership contract
+   * that is easy to misuse:
+   *
+   * - The injected `framework` (and its `ErrorManager`) is **owned** by the
+   *   resulting engine. Calling `dispose()` tears it down — including any error
+   *   listeners registered by other code on the same instance.
+   * - Therefore the framework must be dedicated to this engine. Sharing one
+   *   `VisualizationEngine` between a `WebVisualizationEngine` and another
+   *   adapter (e.g. the VS Code adapter) will break the other adapter when this
+   *   engine is disposed.
+   *
+   * @internal
+   */
   constructor(deps: WebVisualizationEngineDeps) {
     this.framework = deps.framework;
     this.pluginManager = deps.pluginManager;
@@ -87,7 +107,7 @@ export class WebVisualizationEngine {
       return {
         bundle: null,
         error: {
-          message: `No plugin found`,
+          message: `No plugin found for pluginId: ${pluginId}`,
           category: ErrorCategory.Configuration,
         },
       };
@@ -104,7 +124,11 @@ export class WebVisualizationEngine {
         bundle: {
           contentType: 'text/html; charset=utf-8',
           body: html,
-          cacheControl: 'public, max-age=3600',
+          // Bundle is the static plugin UI shell only (no per-user / per-org data —
+          // that flows separately via getParsedMetadata + postMessage). The shell is
+          // an immutable build artifact keyed by pluginId, safe to share across users
+          // and cache for a day. `immutable` lets clients skip revalidation entirely.
+          cacheControl: 'public, max-age=86400, immutable',
         },
         error: null,
       };
@@ -127,7 +151,7 @@ export class WebVisualizationEngine {
    * Finds the appropriate plugin by file pattern, parses the file, and returns structured data.
    * Handles error capturing for concurrent-safe execution (multiple calls won't interfere).
    *
-   * @param metadatafilePath - Path to the metadata file to parse
+   * @param metadataFilePath - Path to the metadata file to parse
    * @returns VisualizeOutcome containing either parsed result or error
    *
    * @example
@@ -140,11 +164,11 @@ export class WebVisualizationEngine {
    * }
    * ```
    */
-  async getParsedMetadata(metadatafilePath: string): Promise<VisualizeOutcome> {
+  async getParsedMetadata(metadataFilePath: string): Promise<VisualizeOutcome> {
     this.assertNotDisposed();
 
     // Fail fast on invalid paths to avoid downstream parsing errors
-    if (!metadatafilePath || metadatafilePath.trim().length === 0) {
+    if (!metadataFilePath || metadataFilePath.trim().length === 0) {
       return {
         result: null,
         error: {
@@ -155,7 +179,9 @@ export class WebVisualizationEngine {
     }
 
     const errorManager = this.framework.getErrorManager();
-    const invocationId = randomUUID();
+    const invocationId = (
+      globalThis as unknown as { crypto: { randomUUID(): string } }
+    ).crypto.randomUUID();
     let captured: PluginError | null = null;
 
     // Per-invocation filter ensures this listener only sees errors reported by
@@ -168,7 +194,7 @@ export class WebVisualizationEngine {
     );
 
     try {
-      const result = await this.framework.visualize(metadatafilePath, invocationId);
+      const result = await this.framework.visualize(metadataFilePath, invocationId);
 
       return {
         result,
@@ -184,7 +210,7 @@ export class WebVisualizationEngine {
    * Use this when file content changes and you need to push updates to a loaded iframe
    * without regenerating the entire bundle. Plugins receive updates via onDataUpdate().
    *
-   * @param metadatafilePath - Path to the metadata file to parse
+   * @param metadataFilePath - Path to the metadata file to parse
    * @returns Object containing error (if any) and pluginDataUpdateMessage (null if parsing failed)
    *
    * @example
@@ -198,14 +224,14 @@ export class WebVisualizationEngine {
    * });
    * ```
    */
-  async getUpdatedParsedMetadata(metadatafilePath: string): Promise<{
+  async getUpdatedParsedMetadata(metadataFilePath: string): Promise<{
     error: PluginError | null;
     pluginDataUpdateMessage: PluginDataUpdateMessage | null;
   }> {
     this.assertNotDisposed();
 
     // Delegates to getParsedMetadata for validation and parsing, then wraps result as update message
-    const outcome = await this.getParsedMetadata(metadatafilePath);
+    const outcome = await this.getParsedMetadata(metadataFilePath);
     const pluginDataUpdateMessage = this.createDataUpdateMessage(outcome);
     return { error: outcome.error, pluginDataUpdateMessage };
   }
@@ -214,6 +240,11 @@ export class WebVisualizationEngine {
    * Release all resources held by the engine.
    * After calling this method, the engine instance should not be used.
    * Safe to call multiple times (idempotent).
+   *
+   * **Disposes the underlying framework.** The engine takes ownership of the
+   * `VisualizationEngine` passed to its constructor (or built by the factory),
+   * including its `ErrorManager`. Do not share that framework with another
+   * adapter — it will be torn down here.
    *
    * @example
    * ```typescript
@@ -234,7 +265,8 @@ export class WebVisualizationEngine {
 
   /**
    * Create a PLUGIN_DATA_UPDATE message for posting to a loaded plugin iframe.
-   * Timestamp-based fileId enables plugins to detect stale data.
+   * Per-file monotonic counter guarantees a unique, ordered fileId per update,
+   * even under sub-millisecond concurrent calls (Date.now() can collide).
    *
    * @param outcome - Visualization outcome with parsed data
    * @returns Message ready to be posted via iframe.contentWindow.postMessage(), or null if parsing failed
@@ -246,6 +278,8 @@ export class WebVisualizationEngine {
 
     // Extract filename from full path (plugins often display just the filename, not full path)
     const fileName = outcome.result.filePath.split('/').pop() || outcome.result.filePath;
+    const nextSeq = (this.fileIdCounters.get(outcome.result.filePath) ?? 0) + 1;
+    this.fileIdCounters.set(outcome.result.filePath, nextSeq);
     return {
       type: WebviewMessageType.PLUGIN_DATA_UPDATE,
       payload: {
@@ -254,8 +288,7 @@ export class WebVisualizationEngine {
           filePath: outcome.result.filePath,
           fileName: fileName,
         },
-        // Timestamp-based fileId ensures plugins detect content changes and re-render
-        fileId: `${outcome.result.filePath}@${Date.now()}`,
+        fileId: `${outcome.result.filePath}@${nextSeq}`,
       },
     };
   }

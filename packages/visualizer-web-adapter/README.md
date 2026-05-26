@@ -69,30 +69,40 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 
 ### Core API Methods
 
-| Method                               | Returns                                                             | Use Case                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `visualizeMetadata(filePath)`        | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML bundle with all assets inlined for iframe embedding |
-| `getParsedMetadata(filePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                        |
-| `getUpdatedParsedMetadata(filePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)             |
-| `dispose()`                          | `void`                                                              | Release all resources (call on shutdown)                                                 |
+| Method                                       | Returns                                                             | Use Case                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `name`, etc.)    |
+| `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only) |
+| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                     |
+| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)          |
+| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                              |
 
 ### Method Details
 
-**`visualizeMetadata(filePath)`** — Single-request visualization:
+**Two-step flow.** UI generation and metadata parsing are separate calls. `visualizeMetadata` produces the static plugin UI shell (no file I/O, no parsing); the loaded iframe then requests parsed data via `postMessage`, which the host serves from `getParsedMetadata`. Use `getPlugin(filePath)` to resolve a metadata file to its plugin ID before calling `visualizeMetadata`.
+
+**`getPlugin(metadataFilePath)`** — Resolve plugin for a file:
+
+- Matches the file path against registered plugin file patterns
+- Returns `PluginInfo` (with `id`) on match, `null` otherwise
+- Synchronous and side-effect-free
+
+**`visualizeMetadata(pluginId)`** — Generate UI shell:
 
 - Returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
+- **No metadata parsing occurs** — this generates the static plugin UI only
 - Zero additional HTTP requests needed
 - Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
+- The loaded plugin iframe requests its data separately via postMessage
 - Error handling: Check `error` field first, then use `bundle`
 
-**`getParsedMetadata(filePath)`** — Parse metadata only:
+**`getParsedMetadata(metadataFilePath)`** — Parse metadata only:
 
 - Returns parsed metadata as structured data
-- Use for REST endpoints, data analysis, validation
+- Use for REST endpoints, data analysis, validation, and as the data source for plugin postMessage requests
 - No HTML generation overhead
-- Plugins can request this data via postMessage
 
-**`getUpdatedParsedMetadata(filePath)`** — Live updates:
+**`getUpdatedParsedMetadata(metadataFilePath)`** — Live updates:
 
 - Parses file and generates `PluginDataUpdateMessage` ready for iframe postMessage
 - Use with file watchers to push updates to already-loaded visualizations
@@ -140,7 +150,14 @@ AppStudio adds visualizer routes to its existing service using the three core `W
 ```ts
 app.post('/v1/projects/:id/visualizer/bundle', async (req, res) => {
   const { filePath } = req.body;
-  const { bundle, error } = await engine.visualizeMetadata(filePath);
+
+  // Resolve file → plugin first; visualizeMetadata takes a pluginId, not a path.
+  const pluginInfo = engine.getPlugin(filePath);
+  if (!pluginInfo) {
+    return res.status(415).json({ error: 'No plugin found for this file type' });
+  }
+
+  const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id);
 
   if (error) {
     const status = error.category === 'Configuration' ? 415 : 500;
@@ -155,7 +172,7 @@ app.post('/v1/projects/:id/visualizer/bundle', async (req, res) => {
 });
 ```
 
-**Use case:** Single-request visualization. Returns fully self-contained HTML with all assets inlined. Perfect for iframe embedding with zero additional HTTP requests.
+**Use case:** Generate the plugin UI shell for iframe embedding. Returns fully self-contained HTML with all assets inlined. Note: this generates the UI only — the loaded iframe requests parsed metadata separately via postMessage, served by the `/parse` route below.
 
 #### Route 2: Parse Metadata
 
@@ -257,10 +274,11 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 ### Core Class
 
-- `WebVisualizationEngine` — Main class with four methods:
-  - `visualizeMetadata(filePath)` — Generate HTML bundle
-  - `getParsedMetadata(filePath)` — Parse metadata only
-  - `getUpdatedParsedMetadata(filePath)` — Generate update message for live updates
+- `WebVisualizationEngine` — Main class with five methods:
+  - `getPlugin(metadataFilePath)` — Resolve a file path to its registered plugin
+  - `visualizeMetadata(pluginId)` — Generate the plugin UI shell (HTML bundle, no parsing)
+  - `getParsedMetadata(metadataFilePath)` — Parse metadata only
+  - `getUpdatedParsedMetadata(metadataFilePath)` — Generate update message for live updates
   - `dispose()` — Release resources
 - `createWebVisualizationEngine(opts)` — Async factory function
 
@@ -269,7 +287,7 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 - `HttpAsset<T>` — Response wrapper: `{ contentType, body, cacheControl }`
 - `PluginError` — Structured error: `{ category, message, stackTrace?, context? }`
 - `VisualizeOutcome` — Parse result: `{ result, error }`
-- `PluginDataUpdateMessage` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload }`
+- `PluginDataUpdateMessage<T = unknown>` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload: PluginDataResponse<T> }`. Generic `T` lets plugin code with a known data shape opt into type-safety; consumers can narrow on `message.type` in a discriminated-union switch.
 - `WebAdapterOptions` — Engine constructor options
 
 ### Optional Customization

@@ -148,7 +148,13 @@ export class VisualizationEngine {
       this.logger.debug('Collecting version information...');
       const versionInfo = await this.versionInfoService.collectVersionInfo(filePath);
 
-      // 3. Parse the metadata file (version info always provided)
+      // 3a. Kick off label extraction concurrently with parsing/rendering.
+      // It does an independent file read + lightweight scan and never throws —
+      // overlapping it with parse + validate + render makes its wall-clock cost
+      // ~0 in the common case. We await it just before assembling the result.
+      const metadataPromise = this.labelExtractor.extract(filePath);
+
+      // 3b. Parse the metadata file (version info always provided)
       this.logger.debug('Parsing metadata...');
       const data = await telemetry.withSpan(
         'visualization.parse',
@@ -189,8 +195,8 @@ export class VisualizationEngine {
       this.logger.debug('Rendering visualization...');
       const rendered = await this.renderVisualization(plugin, data, filePath);
 
-      // 6. Extract metadata labels (non-blocking)
-      const metadata = await this.labelExtractor.extract(filePath);
+      // 6. Await label extraction kicked off at step 3a.
+      const metadata = await metadataPromise;
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');

@@ -160,7 +160,8 @@ describe('WebVisualizationEngine', () => {
       expect(error).toBeNull();
       expect(bundle).not.toBeNull();
       expect(bundle?.contentType).toBe('text/html; charset=utf-8');
-      expect(bundle?.cacheControl).toBe('public, max-age=3600');
+      // Static plugin UI shell — no per-user data, immutable build artifact.
+      expect(bundle?.cacheControl).toBe('public, max-age=86400, immutable');
       // Bootstrap script must be injected so the iframe can postMessage
       expect(bundle?.body).toContain('__ExtensionHostPostMessage');
     });
@@ -323,7 +324,7 @@ describe('WebVisualizationEngine', () => {
       expect(out.error?.message).toBe('bad');
     });
 
-    it('builds a PLUGIN_DATA_UPDATE message with filename and timestamped fileId', async () => {
+    it('builds a PLUGIN_DATA_UPDATE message with filename and monotonic fileId', async () => {
       const errorManager = new FakeErrorManager();
       const filePath = '/some/dir/Home.flexipage';
       const visualize = jest.fn().mockResolvedValue({
@@ -339,9 +340,7 @@ describe('WebVisualizationEngine', () => {
         pluginAssetReader: makeAssetReader(),
       });
 
-      const before = Date.now();
       const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
-      const after = Date.now();
 
       expect(error).toBeNull();
       expect(pluginDataUpdateMessage).not.toBeNull();
@@ -352,12 +351,35 @@ describe('WebVisualizationEngine', () => {
       });
       expect(pluginDataUpdateMessage?.payload.data).toEqual({ regions: [] });
 
-      // fileId is `<filePath>@<timestamp>`
-      const [idPath, tsStr] = pluginDataUpdateMessage!.payload.fileId.split('@');
-      expect(idPath).toBe(filePath);
-      const ts = Number(tsStr);
-      expect(ts).toBeGreaterThanOrEqual(before);
-      expect(ts).toBeLessThanOrEqual(after);
+      // fileId is `<filePath>@<seq>`, starts at 1
+      expect(pluginDataUpdateMessage?.payload.fileId).toBe(`${filePath}@1`);
+    });
+
+    it('produces strictly increasing fileIds per file across concurrent calls', async () => {
+      const errorManager = new FakeErrorManager();
+      const filePath = '/some/dir/Home.flexipage';
+      const visualize = jest.fn().mockResolvedValue({
+        plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
+        data: { regions: [] },
+        filePath,
+        rendered: { html: '' },
+      });
+
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager, visualize }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      const results = await Promise.all([
+        engine.getUpdatedParsedMetadata(filePath),
+        engine.getUpdatedParsedMetadata(filePath),
+        engine.getUpdatedParsedMetadata(filePath),
+      ]);
+
+      const ids = results.map((r) => r.pluginDataUpdateMessage!.payload.fileId);
+      expect(new Set(ids).size).toBe(3);
+      expect(ids).toEqual([`${filePath}@1`, `${filePath}@2`, `${filePath}@3`]);
     });
 
     it('uses the full path as fileName when path has no separators', async () => {

@@ -68,9 +68,7 @@ export interface IMetadataParser<TData> {
    * Optional hook that lets the framework reuse the parser's output instead of
    * doing a second file read + regex scan. When implemented, the framework calls
    * this synchronously after `parse()` returns and uses the result as the file's
-   * `MetadataFileInfo`. When omitted (or returning `null`), the framework falls
-   * back to its generic XML label extractor.
-   *
+   * `MetadataFileInfo`.
    * @param data - Data returned by `parse()`
    * @returns Metadata info, or `null` if no labels can be derived from the data
    */

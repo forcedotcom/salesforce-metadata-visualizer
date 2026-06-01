@@ -6,8 +6,13 @@
  **/
 
 /**
+ * Internal error types thrown by the asset reader. Callers in this package
+ * catch them and convert to PluginError before crossing the public boundary,
+ * so these are not exported from the package entrypoint.
+ */
+
+/**
  * Thrown when the requested pluginId is not registered in the bundled set.
- * Maps to HTTP 404.
  */
 export class PluginNotFoundError extends Error {
   constructor(pluginId: string) {
@@ -17,19 +22,8 @@ export class PluginNotFoundError extends Error {
 }
 
 /**
- * Thrown when a file name doesn't match any registered plugin's filePatterns.
- * The host typically maps this to HTTP 415 (Unsupported Media Type) or 404.
- */
-export class UnknownFileTypeError extends Error {
-  constructor(fileName: string) {
-    super(`No registered plugin handles file: ${fileName}`);
-    this.name = 'UnknownFileTypeError';
-  }
-}
-
-/**
  * Thrown when a plugin asset (JS, CSS, font, etc.) requested by the
- * plugin's HTML doesn't exist in the bundled `dist/`. Maps to HTTP 404.
+ * plugin's HTML doesn't exist in the bundled `dist/`.
  */
 export class AssetNotFoundError extends Error {
   constructor(pluginId: string, relativePath: string) {

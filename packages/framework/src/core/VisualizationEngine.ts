@@ -13,6 +13,7 @@ import {
   PluginError,
   ErrorCategory,
   ErrorBuilder,
+  MetadataFileInfo,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
@@ -25,6 +26,24 @@ const ERROR_CATEGORY_VALUES = new Set<string>(Object.values(ErrorCategory));
 
 function isPlainObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+/**
+ * Coerce a raw `extractMetadataInfo` field into a trimmed string, an empty
+ * string (whitespace-only input), or `null` when the value has the wrong type.
+ *
+ * Returning `''` rather than `null` for whitespace-only input lets callers
+ * distinguish "plugin gave a value but it's empty" (drop silently) from
+ * "plugin gave a wrong-typed value" (warn).
+ */
+function pickLabelString(value: unknown): string | null {
+  if (value === undefined) {
+    return '';
+  }
+  if (typeof value !== 'string') {
+    return null;
+  }
+  return value.trim();
 }
 
 /**
@@ -49,6 +68,8 @@ export interface VisualizationResult<T = unknown> {
   filePath: string;
   /** Required: Rendered content (always present) */
   rendered: RenderedContent;
+  /** Extended metadata information (label, pluralLabel, etc.) */
+  metadata?: MetadataFileInfo;
 }
 
 /**
@@ -99,7 +120,10 @@ export class VisualizationEngine {
    * @param filePath - Path to metadata file
    * @returns Complete visualization result (success or failure)
    */
-  async visualize<T = unknown>(filePath: string): Promise<VisualizationResult<T> | null> {
+  async visualize<T = unknown>(
+    filePath: string,
+    invocationId?: string
+  ): Promise<VisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
     const fileExtension = this.context.fileSystem.extname(filePath) || 'unknown';
 
@@ -107,9 +131,6 @@ export class VisualizationEngine {
     let pluginId = 'unknown';
 
     try {
-      // Clear previous error
-      this.errorManager.clearError();
-
       this.logger.info(`Visualizing: ${filePath}`);
 
       // 1. Find plugin
@@ -124,7 +145,8 @@ export class VisualizationEngine {
           new Error(`No visualizer plugin available for file: ${filePath}`),
           ErrorCategory.Configuration,
           pluginId,
-          filePath
+          filePath,
+          invocationId
         );
         return null;
       }
@@ -152,6 +174,12 @@ export class VisualizationEngine {
         { pluginId }
       );
 
+      // 3b. Resolve display labels from the parser's already-parsed output via
+      // the optional `extractMetadataInfo` hook. Plugins that don't implement
+      // the hook simply produce no metadata — the framework no longer does a
+      // second file read.
+      const metadata = this.extractMetadataInfoFromParser(plugin, data);
+
       // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
@@ -167,7 +195,8 @@ export class VisualizationEngine {
             new Error(`Validation failed: ${validation.errors.join(', ')}`),
             ErrorCategory.Validation,
             pluginId,
-            filePath
+            filePath,
+            invocationId
           );
           return null;
         }
@@ -184,13 +213,14 @@ export class VisualizationEngine {
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');
 
-      // 6. Return complete result
+      // 7. Return complete result
       return {
         plugin: plugin as RegisteredPlugin<T>,
         data: data as T,
         validation,
         filePath,
         rendered,
+        metadata: metadata || undefined,
       };
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);
@@ -199,7 +229,13 @@ export class VisualizationEngine {
 
       // Report error to error manager (don't re-throw)
       // Use Rendering category for catch-all errors during visualization
-      this.reportVisualizationError(error, ErrorCategory.Rendering, pluginId, filePath);
+      this.reportVisualizationError(
+        error,
+        ErrorCategory.Rendering,
+        pluginId,
+        filePath,
+        invocationId
+      );
 
       // Send exception telemetry for error aggregation
       telemetry.sendException('visualization.error', error, {
@@ -303,6 +339,77 @@ export class VisualizationEngine {
   }
 
   /**
+   * Derive `MetadataFileInfo` from the parser's already-parsed output.
+   *
+   * Returns the parser's result when its optional `extractMetadataInfo` hook
+   * yields a non-empty info, otherwise `null`. Plugin hooks that throw — or
+   * return malformed values (non-string fields, etc.) — are downgraded to a
+   * warn log + null so visualization is never blocked by label-extraction
+   * issues. Empty / whitespace-only labels are normalized to `undefined`.
+   *
+   * @private
+   */
+  private extractMetadataInfoFromParser<T>(
+    plugin: RegisteredPlugin<T>,
+    data: T
+  ): MetadataFileInfo | null {
+    const parser = plugin.parser.extractMetadataInfo;
+    if (!parser) {
+      return null;
+    }
+    let raw: unknown;
+    try {
+      raw = parser.call(plugin.parser, data);
+    } catch (error) {
+      this.logger.warn(
+        `Plugin ${plugin.metadata.id} extractMetadataInfo threw; metadata will be undefined`,
+        error
+      );
+      return null;
+    }
+    return this.normalizeMetadataInfo(plugin.metadata.id, raw);
+  }
+
+  /**
+   * Validate and normalize a value returned by an `extractMetadataInfo` hook.
+   *
+   * Plugins are typed against `MetadataFileInfo`, but JS plugins or future
+   * shape drift could return non-string fields. Anything other than a plain
+   * object with optional string `label` / `pluralLabel` is rejected; whitespace-
+   * only strings collapse to `undefined`; empty results return `null`.
+   */
+  private normalizeMetadataInfo(pluginId: string, raw: unknown): MetadataFileInfo | null {
+    if (raw === null || raw === undefined) {
+      return null;
+    }
+    if (!isPlainObject(raw)) {
+      this.logger.warn(`Plugin ${pluginId} extractMetadataInfo returned non-object; ignoring`, raw);
+      return null;
+    }
+    const label = pickLabelString(raw.label);
+    const pluralLabel = pickLabelString(raw.pluralLabel);
+    if (raw.label !== undefined && label === null) {
+      this.logger.warn(
+        `Plugin ${pluginId} extractMetadataInfo returned non-string label; ignoring`,
+        raw.label
+      );
+    }
+    if (raw.pluralLabel !== undefined && pluralLabel === null) {
+      this.logger.warn(
+        `Plugin ${pluginId} extractMetadataInfo returned non-string pluralLabel; ignoring`,
+        raw.pluralLabel
+      );
+    }
+    if (!label && !pluralLabel) {
+      return null;
+    }
+    return {
+      label: label || undefined,
+      pluralLabel: pluralLabel || undefined,
+    };
+  }
+
+  /**
    * Get the error manager instance
    *
    * Allows platform-specific implementations to access and subscribe to errors.
@@ -325,7 +432,8 @@ export class VisualizationEngine {
     error: unknown,
     category: ErrorCategory,
     pluginId: string,
-    filePath: string
+    filePath: string,
+    invocationId?: string
   ): void {
     let pluginError: PluginError;
 
@@ -346,7 +454,7 @@ export class VisualizationEngine {
       pluginError.filePath = filePath;
     }
 
-    this.errorManager.reportError(pluginError);
+    this.errorManager.reportError(pluginError, invocationId);
   }
 
   /**

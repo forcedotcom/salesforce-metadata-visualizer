@@ -113,6 +113,9 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
     let timeoutId = 0;
 
     const messageHandler = (event: MessageEvent) => {
+      if (!isTrustedHostMessage(event)) {
+        return;
+      }
       const message = event.data as WebviewMessage;
 
       if (message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE) {

@@ -1,0 +1,77 @@
+{
+  "name": "@salesforce/metadata-visualizer-web-adapter",
+  "version": "0.1.0-alpha.0",
+  "description": "Browser-host platform adapter for the Salesforce Metadata Visualizer framework. Lets any HTTP server (AppStudio, custom service, etc.) plug a host-supplied IFileSystem into the framework and serve plugin visualizations.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "author": "salesforce",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
+  },
+  "homepage": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support#readme",
+  "bugs": {
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues"
+  },
+  "keywords": [
+    "salesforce",
+    "metadata",
+    "visualizer",
+    "browser",
+    "http",
+    "sfdx"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "LICENSE.txt"
+  ],
+  "scripts": {
+    "build": "npm run clean && tsc && node scripts/copy-plugin-assets.mjs",
+    "watch": "tsc --watch",
+    "test": "jest --coverage",
+    "test:watch": "jest --watch",
+    "test:architecture": "jest architecture.test",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --ext .ts --fix",
+    "format": "prettier --write \"src/**/*.ts\" --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check \"src/**/*.ts\" --ignore-path ../../.prettierignore",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist tsconfig.tsbuildinfo",
+    "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
+  },
+  "dependencies": {
+    "@salesforce/metadata-core-sdk": "^1.2.0",
+    "@salesforce/metadata-visualizer-core": "^1.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "@tony.ganchev/eslint-plugin-header": "^3.1.6",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^18.19.68",
+    "eslint": "^9.15.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-jest": "^28.9.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "jest": "^29.7.0",
+    "prettier": "^3.4.2",
+    "rimraf": "^6.0.1",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.15.0"
+  }
+}

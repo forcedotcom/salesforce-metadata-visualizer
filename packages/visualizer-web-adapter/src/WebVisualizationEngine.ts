@@ -1,0 +1,340 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+import type { PluginError } from '@salesforce/metadata-core-sdk';
+import { WebviewMessageType, ErrorCategory } from '@salesforce/metadata-core-sdk';
+import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
+import { injectBootstrap } from './internal/htmlPipeline.js';
+import { inlineAssets } from './internal/assetInliner.js';
+import { BROWSER_IFRAME_BOOTSTRAP } from './internal/constants.js';
+import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
+import type { HttpAsset } from './types/HttpAsset.js';
+import type { PluginInfo } from './types/PluginInfo.js';
+import type { VisualizeOutcome } from './types/VisualizeOutcome.js';
+import type { PluginDataUpdateMessage } from './types/PluginDataUpdateMessage.js';
+
+/**
+ * Internal construction parameters used by the factory. Not part of the
+ * public API — consumers always go through `createWebVisualizationEngine`.
+ *
+ * @internal
+ */
+export interface WebVisualizationEngineDeps {
+  framework: VisualizationEngine;
+  pluginManager: PluginManager;
+  pluginAssetReader: BundledPluginAssetReader;
+}
+
+/**
+ * Browser/HTTP platform adapter for the visualization framework.
+ * Provides methods to generate self-contained HTML bundles and parse metadata
+ * for embedding in iframes. All methods are safe to call concurrently.
+ */
+export class WebVisualizationEngine {
+  private readonly framework: VisualizationEngine;
+  private readonly pluginManager: PluginManager;
+  private readonly assetReader: BundledPluginAssetReader;
+  /** Tracks whether dispose() has been called to prevent use-after-dispose */
+  private disposed = false;
+  /** Per-file monotonic counter for fileId. Date.now() collides under sub-ms concurrent calls. */
+  private readonly fileIdCounters = new Map<string, number>();
+
+  /**
+   * Construct an engine.
+   *
+   * **Use `createWebVisualizationEngine()` instead.** This constructor is exposed
+   * only for the factory and internal tests, and it asserts an ownership contract
+   * that is easy to misuse:
+   *
+   * - The injected `framework` (and its `ErrorManager`) is **owned** by the
+   *   resulting engine. Calling `dispose()` tears it down — including any error
+   *   listeners registered by other code on the same instance.
+   * - Therefore the framework must be dedicated to this engine. Sharing one
+   *   `VisualizationEngine` between a `WebVisualizationEngine` and another
+   *   adapter (e.g. the VS Code adapter) will break the other adapter when this
+   *   engine is disposed.
+   *
+   * @internal
+   */
+  constructor(deps: WebVisualizationEngineDeps) {
+    this.framework = deps.framework;
+    this.pluginManager = deps.pluginManager;
+    this.assetReader = deps.pluginAssetReader;
+  }
+
+  /**
+   * Generate a complete HTML bundle for a plugin's visualization UI.
+   * Returns a self-contained HTML file with all assets (JS, CSS, platform styles) inlined,
+   * ready to be embedded in an iframe. No metadata parsing occurs — this generates the static UI shell.
+   *
+   * @param pluginId - ID of the registered plugin to generate bundle for
+   * @returns Object containing the bundle (null if failed) and error (null if successful)
+   *
+   * @example
+   * ```typescript
+   * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer');
+   * if (error) {
+   *   console.error('Bundle generation failed:', error.message);
+   *   res.status(error.category === 'Configuration' ? 404 : 500).json({ error: error.message });
+   * } else if (bundle) {
+   *   res.type(bundle.contentType).send(bundle.body);
+   * }
+   * ```
+   */
+  async visualizeMetadata(pluginId: string): Promise<{
+    bundle: HttpAsset<string> | null;
+    error: PluginError | null;
+  }> {
+    this.assertNotDisposed();
+
+    // Fail fast on invalid plugin IDs to avoid downstream errors
+    if (!pluginId || pluginId.trim().length === 0) {
+      return {
+        bundle: null,
+        error: {
+          message: 'pluginId is null or empty',
+          category: ErrorCategory.Validation,
+        },
+      };
+    }
+
+    // Verify plugin is registered before attempting asset read
+    if (!this.requireKnownPlugin(pluginId)) {
+      return {
+        bundle: null,
+        error: {
+          message: `No plugin found for pluginId: ${pluginId}`,
+          category: ErrorCategory.Configuration,
+        },
+      };
+    }
+    try {
+      // Build self-contained HTML bundle: inline all assets to eliminate external requests
+      let html = await this.assetReader.readPluginIndexHtml(pluginId);
+      const platformCss = await this.assetReader.readDesignSystemCss();
+      html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
+      // Bootstrap script enables host-plugin postMessage communication
+      html = injectBootstrap(html, BROWSER_IFRAME_BOOTSTRAP);
+
+      return {
+        bundle: {
+          contentType: 'text/html; charset=utf-8',
+          body: html,
+          // Bundle is the static plugin UI shell only (no per-user / per-org data —
+          // that flows separately via getParsedMetadata + postMessage). The shell is
+          // an immutable build artifact keyed by pluginId, safe to share across users
+          // and cache for a day. `immutable` lets clients skip revalidation entirely.
+          cacheControl: 'public, max-age=86400, immutable',
+        },
+        error: null,
+      };
+    } catch (err) {
+      // Asset reading or inlining failed (missing plugin files, corrupt assets, etc.)
+      return {
+        bundle: null,
+        error: {
+          message: err instanceof Error ? err.message : 'Failed to generate bundle',
+          category: ErrorCategory.Runtime,
+          context: { pluginId: pluginId },
+          stackTrace: err instanceof Error ? err.stack : undefined,
+        },
+      };
+    }
+  }
+
+  /**
+   * Parse a metadata file and return the visualization outcome.
+   * Finds the appropriate plugin by file pattern, parses the file, and returns structured data.
+   * Handles error capturing for concurrent-safe execution (multiple calls won't interfere).
+   *
+   * @param metadataFilePath - Path to the metadata file to parse
+   * @returns VisualizeOutcome containing either parsed result or error
+   *
+   * @example
+   * ```typescript
+   * const outcome = await engine.getParsedMetadata('force-app/main/default/flexipages/Home.flexipage');
+   * if (outcome.error) {
+   *   console.error('Parse failed:', outcome.error.message);
+   * } else {
+   *   console.log('Parsed data:', outcome.result.data);
+   * }
+   * ```
+   */
+  async getParsedMetadata(metadataFilePath: string): Promise<VisualizeOutcome> {
+    this.assertNotDisposed();
+
+    // Fail fast on invalid paths to avoid downstream parsing errors
+    if (!metadataFilePath || metadataFilePath.trim().length === 0) {
+      return {
+        result: null,
+        error: {
+          message: 'Invalid file path',
+          category: ErrorCategory.Validation,
+        },
+      };
+    }
+
+    const errorManager = this.framework.getErrorManager();
+    const invocationId = (
+      globalThis as unknown as { crypto: { randomUUID(): string } }
+    ).crypto.randomUUID();
+    let captured: PluginError | null = null;
+
+    // Per-invocation filter ensures this listener only sees errors reported by
+    // our own visualize() call, even when other requests run concurrently.
+    const unsubscribe = errorManager.onErrorReported(
+      (err: PluginError) => {
+        captured = err;
+      },
+      { invocationId }
+    );
+
+    try {
+      const result = await this.framework.visualize(metadataFilePath, invocationId);
+
+      return {
+        result,
+        error: result ? null : captured,
+      };
+    } finally {
+      unsubscribe();
+    }
+  }
+
+  /**
+   * Parse metadata and generate an update message for posting to an existing plugin iframe.
+   * Use this when file content changes and you need to push updates to a loaded iframe
+   * without regenerating the entire bundle. Plugins receive updates via onDataUpdate().
+   *
+   * @param metadataFilePath - Path to the metadata file to parse
+   * @returns Object containing error (if any) and pluginDataUpdateMessage (null if parsing failed)
+   *
+   * @example
+   * ```typescript
+   * // File watcher integration
+   * watcher.on('change', async (filePath) => {
+   *   const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+   *   if (pluginDataUpdateMessage) {
+   *     iframeWindow.postMessage(pluginDataUpdateMessage, '*');
+   *   }
+   * });
+   * ```
+   */
+  async getUpdatedParsedMetadata(metadataFilePath: string): Promise<{
+    error: PluginError | null;
+    pluginDataUpdateMessage: PluginDataUpdateMessage | null;
+  }> {
+    this.assertNotDisposed();
+
+    // Delegates to getParsedMetadata for validation and parsing, then wraps result as update message
+    const outcome = await this.getParsedMetadata(metadataFilePath);
+    const pluginDataUpdateMessage = this.createDataUpdateMessage(outcome);
+    return { error: outcome.error, pluginDataUpdateMessage };
+  }
+
+  /**
+   * Release all resources held by the engine.
+   * After calling this method, the engine instance should not be used.
+   * Safe to call multiple times (idempotent).
+   *
+   * **Disposes the underlying framework.** The engine takes ownership of the
+   * `VisualizationEngine` passed to its constructor (or built by the factory),
+   * including its `ErrorManager`. Do not share that framework with another
+   * adapter — it will be torn down here.
+   *
+   * @example
+   * ```typescript
+   * process.on('SIGTERM', () => {
+   *   engine.dispose();
+   *   process.exit(0);
+   * });
+   * ```
+   */
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    // Framework owns the ErrorManager and disposes it as part of framework.dispose().
+    this.framework.dispose();
+  }
+
+  /**
+   * Create a PLUGIN_DATA_UPDATE message for posting to a loaded plugin iframe.
+   * Per-file monotonic counter guarantees a unique, ordered fileId per update,
+   * even under sub-millisecond concurrent calls (Date.now() can collide).
+   *
+   * @param outcome - Visualization outcome with parsed data
+   * @returns Message ready to be posted via iframe.contentWindow.postMessage(), or null if parsing failed
+   */
+  private createDataUpdateMessage(outcome: VisualizeOutcome): PluginDataUpdateMessage | null {
+    if (!outcome.result) {
+      return null;
+    }
+
+    // Extract filename from full path (plugins often display just the filename, not full path)
+    const fileName = outcome.result.filePath.split('/').pop() || outcome.result.filePath;
+    const nextSeq = (this.fileIdCounters.get(outcome.result.filePath) ?? 0) + 1;
+    this.fileIdCounters.set(outcome.result.filePath, nextSeq);
+    return {
+      type: WebviewMessageType.PLUGIN_DATA_UPDATE,
+      payload: {
+        data: outcome.result.data,
+        context: {
+          filePath: outcome.result.filePath,
+          fileName: fileName,
+        },
+        fileId: `${outcome.result.filePath}@${nextSeq}`,
+      },
+    };
+  }
+
+  /**
+   * Find the registered plugin that handles a given file.
+   * Matches file against plugin patterns (e.g., *.flexipage, *.object, *-meta.xml).
+   *
+   * @param metadataFile - Filename (e.g., 'Home.flexipage') or full path to match
+   * @returns PluginInfo if a matching plugin is found, null otherwise
+   */
+  getPlugin(metadataFile: string): PluginInfo | null {
+    const match = this.pluginManager.findVisualizerPluginForFile(metadataFile);
+    return match ? toPluginInfo(match.metadata) : null;
+  }
+
+  /**
+   * Verify a plugin is registered before attempting to use it.
+   * Prevents asset read failures for non-existent plugins.
+   */
+  private requireKnownPlugin(pluginId: string): boolean {
+    return this.pluginManager.getAllVisualizerPlugins().some((p) => p.metadata.id === pluginId);
+  }
+
+  /** Guards against use-after-dispose by throwing an error */
+  private assertNotDisposed(): void {
+    if (this.disposed) {
+      throw new Error('WebVisualizationEngine has been disposed');
+    }
+  }
+}
+
+/**
+ * Convert framework plugin metadata to web adapter's PluginInfo format.
+ * Renames 'name' to 'displayName' for consistency with HTTP API conventions.
+ */
+function toPluginInfo(meta: {
+  id: string;
+  name: string;
+  filePatterns?: readonly string[];
+  priority?: number;
+}): PluginInfo {
+  return {
+    id: meta.id,
+    displayName: meta.name,
+    filePatterns: meta.filePatterns ?? [],
+    priority: meta.priority,
+  };
+}

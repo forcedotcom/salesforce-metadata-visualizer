@@ -73,7 +73,7 @@ Message passing replaces global scope data injection for security and flexibilit
 
 - `sendToHost(message: WebviewMessage): boolean` — Send message to host (tries `__ExtensionHostPostMessage`, falls back to `window.parent.postMessage`)
 - `getPluginData(timeoutMs?: number): Promise<PluginDataResponse | null>` — Request plugin data with single-flight guard (max one in-flight request)
-- `onDataUpdate(callback): () => void` — Subscribe to `PLUGIN_DATA_UPDATE` messages from the host; returns an unsubscribe function
+- `onDataUpdate(callback): () => void` — Subscribe to `PLUGIN_DATA_UPDATE` messages from the host; returns an unsubscribe function. Messages whose `event.source` is not `window.parent` or `null` (VS Code / native bridges) are dropped — guards against forged updates from sibling iframes, popups, or same-window self-posts
 
 ## Error Handling
 

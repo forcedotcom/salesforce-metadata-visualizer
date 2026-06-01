@@ -148,12 +148,37 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
 }
 
 /**
+ * Reject `message` events whose source isn't a trusted host.
+ *
+ * Trusted sources:
+ *  - `window.parent` — the iframe host (web adapter case).
+ *  - `null` — native host bridges that synthesize message events without an
+ *    originating window (VS Code webview, some embedders).
+ *
+ * Anything else (sibling iframes, popups, same-window self-posts) is dropped
+ * silently. The check has to live on the receive side because postMessage
+ * targetOrigin only constrains the recipient's origin, not the sender's.
+ */
+function isTrustedHostMessage(event: MessageEvent): boolean {
+  if (event.source === null) {
+    return true;
+  }
+  if (typeof window !== 'undefined' && window.parent !== window && event.source === window.parent) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Subscribe to plugin data updates from the host.
  * Used to receive real-time updates when the underlying file changes.
  *
  * The callback is invoked whenever the host sends a PLUGIN_DATA_UPDATE message.
  * Unlike getPluginData(), this listener persists until the returned unsubscribe
  * function is called.
+ *
+ * Messages from sources other than the iframe host (or null for native
+ * bridges) are dropped — see `isTrustedHostMessage`.
  *
  * Usage in plugin main.tsx:
  * ```typescript
@@ -171,6 +196,9 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
  */
 export function onDataUpdate(callback: (data: PluginDataResponse) => void): () => void {
   const messageHandler = (event: MessageEvent) => {
+    if (!isTrustedHostMessage(event)) {
+      return;
+    }
     const message = event.data as WebviewMessage;
     if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE) {
       const payload = message.payload as PluginDataResponse;

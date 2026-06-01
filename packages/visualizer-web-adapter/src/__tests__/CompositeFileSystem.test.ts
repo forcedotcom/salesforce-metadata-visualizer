@@ -9,7 +9,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { IFileSystem } from '@salesforce/metadata-core-sdk';
-import { CompositeFileSystem } from '../internal/CompositeFileSystem.js';
+import { createCompositeFileSystem } from '../internal/CompositeFileSystem.js';
 
 /**
  * Build an `IFileSystem` mock with all methods stubbed. Tests can override
@@ -41,12 +41,12 @@ function createHostFileSystem(overrides: Partial<IFileSystem> = {}): jest.Mocked
   } as jest.Mocked<IFileSystem>;
 }
 
-describe('CompositeFileSystem', () => {
+describe('createCompositeFileSystem', () => {
   let bundledRoot: string;
   let bundledFile: string;
   let outsideFile: string;
   let host: jest.Mocked<IFileSystem>;
-  let composite: CompositeFileSystem;
+  let composite: IFileSystem;
 
   beforeAll(async () => {
     bundledRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'composite-fs-'));
@@ -62,7 +62,7 @@ describe('CompositeFileSystem', () => {
 
   beforeEach(() => {
     host = createHostFileSystem();
-    composite = new CompositeFileSystem(host, bundledRoot);
+    composite = createCompositeFileSystem(host, bundledRoot);
   });
 
   describe('readFile routing', () => {
@@ -87,21 +87,6 @@ describe('CompositeFileSystem', () => {
     });
   });
 
-  describe('writeFile routing', () => {
-    it('rejects writes to bundled paths as read-only', async () => {
-      const result = await composite.writeFile(bundledFile, 'new');
-
-      expect(result.success).toBe(false);
-      expect(host.writeFile).not.toHaveBeenCalled();
-      expect(result.error?.message).toMatch(/read-only/i);
-    });
-
-    it('routes non-bundled writes to the host', async () => {
-      await composite.writeFile(outsideFile, 'data');
-      expect(host.writeFile).toHaveBeenCalledWith(outsideFile, 'data');
-    });
-  });
-
   describe('exists routing', () => {
     it('reports true for bundled files that exist', async () => {
       expect(await composite.exists(bundledFile)).toBe(true);
@@ -116,53 +101,6 @@ describe('CompositeFileSystem', () => {
     it('routes non-bundled exists checks to the host', async () => {
       await composite.exists(outsideFile);
       expect(host.exists).toHaveBeenCalledWith(outsideFile);
-    });
-  });
-
-  describe('readDirectory routing', () => {
-    it('lists bundled directory entries from disk', async () => {
-      const result = await composite.readDirectory(
-        path.join(bundledRoot, 'plugins', 'schema', 'ui')
-      );
-
-      expect(result.success).toBe(true);
-      const entries = result.data ?? [];
-      const names = entries.map((e) => e.name).sort();
-      expect(names).toContain('index.html');
-      const indexEntry = entries.find((e) => e.name === 'index.html');
-      expect(indexEntry?.isFile).toBe(true);
-      expect(host.readDirectory).not.toHaveBeenCalled();
-    });
-
-    it('returns failure for missing bundled directory', async () => {
-      const missing = path.join(bundledRoot, 'no-such-dir');
-      const result = await composite.readDirectory(missing);
-      expect(result.success).toBe(false);
-    });
-
-    it('routes non-bundled paths to the host', async () => {
-      await composite.readDirectory('/some/host/path');
-      expect(host.readDirectory).toHaveBeenCalledWith('/some/host/path');
-    });
-  });
-
-  describe('getMetadata routing', () => {
-    it('returns metadata for bundled files', async () => {
-      const result = await composite.getMetadata(bundledFile);
-      expect(result.success).toBe(true);
-      expect(result.data?.fileName).toBe('index.html');
-      expect(result.data?.extension).toBe('.html');
-      expect(result.data?.path).toBe(bundledFile);
-    });
-
-    it('returns failure for missing bundled files', async () => {
-      const result = await composite.getMetadata(path.join(bundledRoot, 'missing.txt'));
-      expect(result.success).toBe(false);
-    });
-
-    it('routes non-bundled paths to the host', async () => {
-      await composite.getMetadata(outsideFile);
-      expect(host.getMetadata).toHaveBeenCalledWith(outsideFile);
     });
   });
 
@@ -184,7 +122,26 @@ describe('CompositeFileSystem', () => {
     });
   });
 
-  describe('workspace and path helpers delegate to the host', () => {
+  describe('all other IFileSystem members delegate to the host', () => {
+    // These methods are NOT routed by the composite — even bundled paths flow
+    // through to the host. The framework never calls them with bundled paths,
+    // so we don't pay the routing cost. If a future framework code path needs
+    // bundled-side handling here, add it explicitly.
+    it('writeFile delegates straight to the host (even for bundled paths)', async () => {
+      await composite.writeFile(bundledFile, 'data');
+      expect(host.writeFile).toHaveBeenCalledWith(bundledFile, 'data');
+    });
+
+    it('readDirectory delegates straight to the host (even for bundled paths)', async () => {
+      await composite.readDirectory(bundledRoot);
+      expect(host.readDirectory).toHaveBeenCalledWith(bundledRoot);
+    });
+
+    it('getMetadata delegates straight to the host (even for bundled paths)', async () => {
+      await composite.getMetadata(bundledFile);
+      expect(host.getMetadata).toHaveBeenCalledWith(bundledFile);
+    });
+
     it('findFiles forwards to host with maxResults', async () => {
       await composite.findFiles('**/*.flexipage', 50);
       expect(host.findFiles).toHaveBeenCalledWith('**/*.flexipage', 50);
@@ -196,7 +153,7 @@ describe('CompositeFileSystem', () => {
 
     it('exposes the host separator', () => {
       const winHost = createHostFileSystem({ separator: '\\' });
-      const c = new CompositeFileSystem(winHost, bundledRoot);
+      const c = createCompositeFileSystem(winHost, bundledRoot);
       expect(c.separator).toBe('\\');
     });
 

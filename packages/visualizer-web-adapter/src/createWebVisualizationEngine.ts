@@ -15,7 +15,7 @@ import {
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
-import { CompositeFileSystem } from './internal/CompositeFileSystem.js';
+import { createCompositeFileSystem } from './internal/CompositeFileSystem.js';
 import { WebVisualizationEngine } from './WebVisualizationEngine.js';
 import type { WebAdapterOptions } from './types/WebAdapterOptions.js';
 
@@ -41,7 +41,7 @@ export async function createWebVisualizationEngine(
 ): Promise<WebVisualizationEngine> {
   const bundledPluginsRoot = resolveBundledPluginsRoot();
 
-  const composite = new CompositeFileSystem(opts.fileSystem, resolveBundledRoot());
+  const composite = createCompositeFileSystem(opts.fileSystem, resolveBundledRoot());
 
   const platformContext: IPlatformContext = {
     fileSystem: composite,

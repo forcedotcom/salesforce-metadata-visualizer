@@ -259,6 +259,7 @@ export class WebVisualizationEngine {
       return;
     }
     this.disposed = true;
+    this.fileIdCounters.clear();
     // Framework owns the ErrorManager and disposes it as part of framework.dispose().
     this.framework.dispose();
   }

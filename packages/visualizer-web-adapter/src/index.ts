@@ -24,6 +24,3 @@ export type { PluginInfo } from './types/PluginInfo.js';
 export type { PluginDataUpdateMessage } from './types/PluginDataUpdateMessage.js';
 export type { VisualizeOutcome } from './types/VisualizeOutcome.js';
 export type { WebAdapterOptions } from './types/WebAdapterOptions.js';
-
-// Errors.
-export { AssetNotFoundError, PluginNotFoundError, UnknownFileTypeError } from './errors/index.js';

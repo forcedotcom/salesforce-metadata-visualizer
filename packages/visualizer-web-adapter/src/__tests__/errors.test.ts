@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { AssetNotFoundError, PluginNotFoundError, UnknownFileTypeError } from '../errors/index.js';
+import { AssetNotFoundError, PluginNotFoundError } from '../errors/index.js';
 
 describe('errors', () => {
   describe('PluginNotFoundError', () => {
@@ -28,22 +28,6 @@ describe('errors', () => {
     });
   });
 
-  describe('UnknownFileTypeError', () => {
-    it('embeds the file name in the message', () => {
-      const err = new UnknownFileTypeError('Unknown.foo');
-      expect(err.message).toBe('No registered plugin handles file: Unknown.foo');
-    });
-
-    it('sets a stable name for HTTP error mapping', () => {
-      expect(new UnknownFileTypeError('x').name).toBe('UnknownFileTypeError');
-    });
-
-    it('is distinct from PluginNotFoundError', () => {
-      const err = new UnknownFileTypeError('x');
-      expect(err).not.toBeInstanceOf(PluginNotFoundError);
-    });
-  });
-
   describe('AssetNotFoundError', () => {
     it('embeds plugin id and relative path', () => {
       const err = new AssetNotFoundError('schema', 'assets/index.js');
@@ -57,7 +41,6 @@ describe('errors', () => {
     it('does not collide with the plugin-level error type', () => {
       const err = new AssetNotFoundError('schema', 'a.css');
       expect(err).not.toBeInstanceOf(PluginNotFoundError);
-      expect(err).not.toBeInstanceOf(UnknownFileTypeError);
     });
   });
 });

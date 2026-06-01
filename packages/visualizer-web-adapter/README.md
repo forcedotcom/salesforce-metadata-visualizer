@@ -4,8 +4,6 @@ Browser-host platform adapter for the [Salesforce Metadata Visualizer framework]
 
 This package mirrors the role `visualizer-vscode-ext` plays for VS Code: it owns the host-specific plumbing (postMessage bootstrap, plugin asset bundling, `@dist/` URL rewriting) and exposes a small façade so consumers never see plugin internals.
 
----
-
 ## Interfaces the host must implement
 
 The adapter is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (AppStudio, VS Code, others) implements them. The adapter does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
@@ -67,19 +65,48 @@ Standard platform observability hooks. If AppStudio doesn't supply them, the ada
 
 ## What AppStudio gets back from the adapter
 
-After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. Each one returns plain data the host writes to its HTTP responses — the adapter never opens a socket or imposes a framework.
+After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides three core methods:
 
-| Method                                  | Returns                                                                                        | Host serves it as                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `listPlugins()`                         | `readonly PluginInfo[]` — `{ id, displayName, filePatterns, priority? }` per registered plugin | JSON list, used by the host to drive its file picker / route table |
-| `findPluginForFileName(name)`           | `PluginInfo \| null`                                                                           | Optional helper for routing — match a filename to a plugin         |
-| `visualizeFile(absolutePath)`           | `{ result, error }` — parsed metadata data plus any captured plugin error                      | JSON response for the visualize endpoint                           |
-| `getPluginIndexHtml(pluginId, options)` | `HttpAsset<string>` — bootstrap-injected, `@dist/`-rewritten, asset-URL-rebased HTML           | `Content-Type: text/html`                                          |
-| `getPluginAsset(pluginId, relPath)`     | `HttpAsset<Uint8Array>` — bytes + inferred content-type                                        | Inferred `Content-Type` (JS, CSS, fonts, etc.)                     |
-| `getDesignSystemCss()`                  | `HttpAsset<string>` — the platform CSS                                                         | `Content-Type: text/css`                                           |
-| `dispose()`                             | —                                                                                              | Call on shutdown / host teardown                                   |
+### Core API Methods
 
-The full type definitions are exported from this package's barrel.
+| Method                                       | Returns                                                             | Use Case                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `name`, etc.)    |
+| `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only) |
+| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                     |
+| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)          |
+| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                              |
+
+### Method Details
+
+**Two-step flow.** UI generation and metadata parsing are separate calls. `visualizeMetadata` produces the static plugin UI shell (no file I/O, no parsing); the loaded iframe then requests parsed data via `postMessage`, which the host serves from `getParsedMetadata`. Use `getPlugin(filePath)` to resolve a metadata file to its plugin ID before calling `visualizeMetadata`.
+
+**`getPlugin(metadataFilePath)`** — Resolve plugin for a file:
+
+- Matches the file path against registered plugin file patterns
+- Returns `PluginInfo` (with `id`) on match, `null` otherwise
+- Synchronous and side-effect-free
+
+**`visualizeMetadata(pluginId)`** — Generate UI shell:
+
+- Returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
+- **No metadata parsing occurs** — this generates the static plugin UI only
+- Zero additional HTTP requests needed
+- Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
+- The loaded plugin iframe requests its data separately via postMessage
+- Error handling: Check `error` field first, then use `bundle`
+
+**`getParsedMetadata(metadataFilePath)`** — Parse metadata only:
+
+- Returns parsed metadata as structured data
+- Use for REST endpoints, data analysis, validation, and as the data source for plugin postMessage requests
+- No HTML generation overhead
+
+**`getUpdatedParsedMetadata(metadataFilePath)`** — Live updates:
+
+- Parses file and generates `PluginDataUpdateMessage` ready for iframe postMessage
+- Use with file watchers to push updates to already-loaded visualizations
+- Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
 
 ---
 
@@ -116,16 +143,100 @@ Per-request construction is fine for a POC because plugin loading is cheap. Prod
 
 ### Step 3 — Wire HTTP routes
 
-AppStudio adds visualizer routes to its existing service. The shape is:
+AppStudio adds visualizer routes to its existing service using the three core `WebVisualizationEngine` methods:
 
-- **`GET /v1/projects/:id/visualizer/plugins`** — calls `engine.listPlugins()`. The host returns the array as JSON, used by the AppStudio UI to know which file types are visualizable.
-- **`POST /v1/projects/:id/visualizer/visualize`** — body carries a workspace-relative file path. The host validates it (using its existing `resolveProjectPath`), then calls `engine.visualizeFile(absolutePath)`. The returned `data` is shipped to the browser as JSON; on failure, the captured plugin error becomes a Problem Details response.
-- **`GET /v1/projects/:id/visualizer/ui/:pluginId`** — calls `engine.getPluginIndexHtml(pluginId, options)`. The host supplies two URL prefixes via `options`:
-  - `platformAssetBaseUrl` — where the host serves the platform CSS (e.g. `/v1/projects/:id/visualizer/platform`).
-  - `pluginUiBaseUrl` — where the host mounts the plugin's UI bundle (e.g. `/v1/projects/:id/visualizer/ui/:pluginId`).
-    The returned HTML already has the bootstrap script injected, `@dist/` placeholders rewritten, and plugin asset URLs rebased to absolute URLs underneath the supplied prefixes. The host serves it as `text/html`.
-- **`GET /v1/projects/:id/visualizer/ui/:pluginId/*`** — opaque wildcard. Whatever path the plugin's HTML asked for arrives in the wildcard. The host hands it directly to `engine.getPluginAsset(pluginId, wildcardPath)` and writes the returned bytes + content-type to the response. The host has zero opinion on what's underneath the prefix — that's a plugin-internal concern owned by the adapter.
-- **`GET /v1/projects/:id/visualizer/platform/design-system/platform.css`** — calls `engine.getDesignSystemCss()`. Returns the CSS bytes; host writes them as `text/css`.
+#### Route 1: Generate HTML Bundle
+
+```ts
+app.post('/v1/projects/:id/visualizer/bundle', async (req, res) => {
+  const { filePath } = req.body;
+
+  // Resolve file → plugin first; visualizeMetadata takes a pluginId, not a path.
+  const pluginInfo = engine.getPlugin(filePath);
+  if (!pluginInfo) {
+    return res.status(415).json({ error: 'No plugin found for this file type' });
+  }
+
+  const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id);
+
+  if (error) {
+    const status = error.category === 'Configuration' ? 415 : 500;
+    return res.status(status).json({
+      error: error.message,
+      category: error.category,
+      context: error.context,
+    });
+  }
+
+  res.type(bundle.contentType).set('Cache-Control', bundle.cacheControl).send(bundle.body);
+});
+```
+
+**Use case:** Generate the plugin UI shell for iframe embedding. Returns fully self-contained HTML with all assets inlined. Note: this generates the UI only — the loaded iframe requests parsed metadata separately via postMessage, served by the `/parse` route below.
+
+#### Route 2: Parse Metadata
+
+```ts
+app.post('/v1/projects/:id/visualizer/parse', async (req, res) => {
+  const { filePath } = req.body;
+  const outcome = await engine.getParsedMetadata(filePath);
+
+  if (outcome.error) {
+    return res.status(500).json({
+      error: outcome.error.message,
+      category: outcome.error.category,
+    });
+  }
+
+  res.json({
+    data: outcome.result.data,
+    metadata: outcome.result.metadata,
+    filePath: outcome.result.filePath,
+  });
+});
+```
+
+**Use case:** Data-only endpoint. Plugins request this via postMessage; useful for validation, analysis, and structured data access.
+
+#### Route 3: Live Updates
+
+```ts
+app.post('/v1/projects/:id/visualizer/update', async (req, res) => {
+  const { filePath } = req.body;
+  const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  // Return message for host to post to iframe
+  res.json({ updateMessage: pluginDataUpdateMessage, success: true });
+});
+
+// File watcher integration (server-side)
+fileWatcher.on('change', async (filePath) => {
+  const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+  if (pluginDataUpdateMessage) {
+    // Send to connected clients via WebSocket
+    wss.clients.forEach((client) => {
+      client.send(JSON.stringify(pluginDataUpdateMessage));
+    });
+  }
+});
+```
+
+**Use case:** Push updates to already-loaded iframe when file content changes. Plugins listen via `onDataUpdate`:
+
+```tsx
+import { onDataUpdate } from '@salesforce/metadata-core-sdk/utils/HostCommunicationUtils';
+
+useEffect(() => {
+  const unsubscribe = onDataUpdate((freshData) => {
+    setData(freshData); // Re-render with updated data
+  });
+  return unsubscribe;
+}, []);
+```
 
 ### Step 4 — Wire the browser side
 
@@ -161,12 +272,28 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 ## Public API summary
 
-- `createWebVisualizationEngine(opts)` — async factory.
-- `WebVisualizationEngine` — engine type. Methods: `listPlugins`, `findPluginForFileName`, `visualizeFile`, `getPluginIndexHtml`, `getPluginAsset`, `getDesignSystemCss`, `dispose`.
-- `IHostBridge` + `BrowserIframeHostBridge` — postMessage bridge interface and default browser-iframe implementation.
-- `IPluginAssetReader` (re-exported from `core-sdk`) + `BundledPluginAssetReader` — plugin-asset retrieval interface and default implementation.
-- `WebAdapterOptions`, `HtmlOptions`, `HttpAsset`, `PluginInfo`, `VisualizeOutcome` — public types.
-- `PluginNotFoundError`, `UnknownFileTypeError`, `AssetNotFoundError` — typed errors.
+### Core Class
+
+- `WebVisualizationEngine` — Main class with five methods:
+  - `getPlugin(metadataFilePath)` — Resolve a file path to its registered plugin
+  - `visualizeMetadata(pluginId)` — Generate the plugin UI shell (HTML bundle, no parsing)
+  - `getParsedMetadata(metadataFilePath)` — Parse metadata only
+  - `getUpdatedParsedMetadata(metadataFilePath)` — Generate update message for live updates
+  - `dispose()` — Release resources
+- `createWebVisualizationEngine(opts)` — Async factory function
+
+### Supporting Types
+
+- `HttpAsset<T>` — Response wrapper: `{ contentType, body, cacheControl }`
+- `PluginError` — Structured error: `{ category, message, stackTrace?, context? }`
+- `VisualizeOutcome` — Parse result: `{ result, error }`
+- `PluginDataUpdateMessage<T = unknown>` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload: PluginDataResponse<T> }`. Generic `T` lets plugin code with a known data shape opt into type-safety; consumers can narrow on `message.type` in a discriminated-union switch.
+- `WebAdapterOptions` — Engine constructor options
+
+### Optional Customization
+
+- `IHostBridge` + `BrowserIframeHostBridge` — postMessage bridge (default: iframe parent window)
+- `IPluginAssetReader` + `BundledPluginAssetReader` — Asset loading (default: bundled dist/)
 
 ## License
 

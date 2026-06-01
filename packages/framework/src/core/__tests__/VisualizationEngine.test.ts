@@ -186,6 +186,7 @@ describe('VisualizationEngine', () => {
         rendered: {
           html: '<html>Test HTML</html>',
         },
+        metadata: undefined,
       });
 
       expect(mockPluginManager.findVisualizerPluginForFile).toHaveBeenCalledWith(testFilePath);
@@ -194,6 +195,155 @@ describe('VisualizationEngine', () => {
       expect(mockLogger.info).toHaveBeenCalledWith(`Visualizing: ${testFilePath}`);
       expect(mockLogger.success).toHaveBeenCalledWith(
         'Metadata parsed, validated, and rendered successfully'
+      );
+    });
+
+    it('should surface metadata labels returned by the parser hook', async () => {
+      const objectFilePath = '/test/path/Governance_Event__c.object-meta.xml';
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest
+          .fn()
+          .mockReturnValue({ label: 'Governance Event', pluralLabel: 'Governance Events' }),
+      });
+      const mockData = { name: 'Governance_Event__c', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(objectFilePath);
+
+      expect(result).not.toBeNull();
+      expect(result!.metadata).toEqual({
+        label: 'Governance Event',
+        pluralLabel: 'Governance Events',
+      });
+      expect(mockPlugin.parser.extractMetadataInfo).toHaveBeenCalledWith(mockData);
+      // Engine no longer reads files for label extraction.
+      expect(mockFileSystem.readFile).not.toHaveBeenCalled();
+    });
+
+    it('should leave metadata undefined when the parser does not implement the hook', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
+      const mockData = { name: 'TestObject', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result).not.toBeNull();
+      expect(result!.metadata).toBeUndefined();
+      expect(mockFileSystem.readFile).not.toHaveBeenCalled();
+    });
+
+    it('should leave metadata undefined when the parser hook throws', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest.fn().mockImplementation(() => {
+          throw new Error('hook exploded');
+        }),
+      });
+      const mockData = { name: 'TestObject', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result).not.toBeNull();
+      expect(result!.metadata).toBeUndefined();
+      expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it('should normalize whitespace-only labels from the parser hook to undefined', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest
+          .fn()
+          .mockReturnValue({ label: '   ', pluralLabel: 'Governance Events' }),
+      });
+      const mockData = { name: 'Governance_Event__c', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result!.metadata).toEqual({
+        label: undefined,
+        pluralLabel: 'Governance Events',
+      });
+    });
+
+    it('should drop the parser hook result entirely when both labels are whitespace-only', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest.fn().mockReturnValue({ label: '   ', pluralLabel: '' }),
+      });
+      const mockData = { name: 'TestObject', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result!.metadata).toBeUndefined();
+    });
+
+    it('should reject non-string label / pluralLabel values from a misbehaving plugin', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest
+          .fn()
+          .mockReturnValue({ label: 42, pluralLabel: 'Governance Events' } as unknown as never),
+      });
+      const mockData = { name: 'Governance_Event__c', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      // The bogus label is dropped; the valid pluralLabel survives.
+      expect(result!.metadata).toEqual({
+        label: undefined,
+        pluralLabel: 'Governance Events',
+      });
+      expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('non-string label'), 42);
+    });
+
+    it('should reject a non-object return value from the parser hook', async () => {
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml'], {
+        extractMetadataInfo: jest.fn().mockReturnValue('Governance Event' as unknown as never),
+      });
+      const mockData = { name: 'TestObject', fields: [] };
+
+      mockPluginManager.findVisualizerPluginForFile.mockReturnValue(mockPlugin);
+      (mockPlugin.parser.parse as jest.Mock).mockResolvedValue(mockData);
+      (VersionInfoService.prototype.collectVersionInfo as jest.Mock).mockResolvedValue(
+        mockVersionInfo
+      );
+
+      const result = await engine.visualize(testFilePath);
+
+      expect(result!.metadata).toBeUndefined();
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('non-object'),
+        'Governance Event'
       );
     });
 

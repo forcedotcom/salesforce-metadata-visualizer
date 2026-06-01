@@ -77,6 +77,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     fileId: string;
   };
   private messageHandlerDisposable?: vscode.Disposable;
+  private errorListenerUnsubscribe?: () => void;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -533,7 +534,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @private
    */
   private setupErrorHandling(): void {
-    this.getErrorManager().setOnErrorReported((error) => {
+    // Subscribe to error events with new multi-subscriber API
+    this.errorListenerUnsubscribe = this.getErrorManager().onErrorReported((error: PluginError) => {
       this.handlePluginError(error);
     });
   }
@@ -547,22 +549,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.error(`Plugin error [${error.category}]:`, error.message);
 
     // Automatically show error panel when error is reported
-    this.showErrorPanel();
+    this.showErrorPanel(error);
   }
 
   /**
-   * Show error panel with the current error
+   * Show error panel for the given error
    */
-  private showErrorPanel(): void {
+  private showErrorPanel(error: PluginError): void {
     if (!this.currentHost) {
       this.vsCodeLogger.warn('Cannot show error panel: no active visualization');
-      return;
-    }
-
-    const error = this.getErrorManager().getError();
-
-    if (!error) {
-      this.vsCodeLogger.warn('No error found in ErrorManager');
       return;
     }
 
@@ -700,23 +695,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private async retryVisualization(host: WebviewHost, filePath: string): Promise<void> {
     this.vsCodeLogger.info('Retrying visualization...');
 
-    // Clear all errors
-    this.clearError();
-
     // Re-visualize
     const documentUri = vscode.Uri.file(filePath);
     if (this.extensionUriVSCode) {
       await this.visualizeAndRender(documentUri, this.extensionUriVSCode);
     }
-  }
-
-  /**
-   * Clear all errors
-   * @private
-   */
-  private clearError(): void {
-    this.getErrorManager().clearError();
-    this.vsCodeLogger.info('Cleared error');
   }
 
   /**
@@ -853,6 +836,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Dispose resources
    */
   override dispose(): void {
+    // Unsubscribe from error events
+    if (this.errorListenerUnsubscribe) {
+      this.errorListenerUnsubscribe();
+    }
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
     }

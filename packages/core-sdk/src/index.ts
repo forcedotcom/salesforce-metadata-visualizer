@@ -26,13 +26,13 @@ export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
 export type { PluginError } from './sdk/contracts/types/PluginError.js';
 export { ErrorCategory } from './sdk/contracts/types/PluginError.js';
 export type { PluginConfig } from './sdk/contracts/types/PluginConfig.js';
+export type { MetadataFileInfo } from './sdk/contracts/types/MetadataFileInfo.js';
 
 // Platform Abstractions
 export * from './sdk/abstractions/index.js';
 export type { IPlatformContext } from './sdk/abstractions/core/IPlatformContext.js';
 export type { IFileSystem } from './sdk/abstractions/services/IFileSystem.js';
 export type { ILogger } from './sdk/abstractions/services/ILogger.js';
-export type { IPluginAssetReader } from './sdk/abstractions/services/IPluginAssetReader.js';
 
 // Utilities
 export { SalesforceXMLParser } from './sdk/utils/xmlParser.js';
@@ -45,7 +45,7 @@ export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTyp
 export type { PluginDataResponse, WebviewMessage } from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
-export { getPluginData, sendToHost } from './sdk/utils/HostCommunicationUtils.js';
+export { getPluginData, sendToHost, onDataUpdate } from './sdk/utils/HostCommunicationUtils.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

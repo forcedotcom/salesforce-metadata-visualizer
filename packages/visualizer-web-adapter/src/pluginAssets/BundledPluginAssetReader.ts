@@ -7,11 +7,11 @@
 
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { REACT_UI_DIR_NAME, type IPluginAssetReader } from '@salesforce/metadata-core-sdk';
+import { REACT_UI_DIR_NAME } from '@salesforce/metadata-core-sdk';
 import { AssetNotFoundError, PluginNotFoundError } from '../errors/index.js';
 
 /**
- * Default `IPluginAssetReader` for the web adapter.
+ * Plugin asset reader for the web adapter.
  *
  * Reads plugin React builds and the platform CSS from a bundled `dist/`
  * directory, populated by `scripts/copy-plugin-assets.mjs` at build time.
@@ -24,7 +24,7 @@ import { AssetNotFoundError, PluginNotFoundError } from '../errors/index.js';
  *   <root>/plugins/<pluginId>/ui/assets/...
  *   <root>/design-system/platform.css
  */
-export class BundledPluginAssetReader implements IPluginAssetReader {
+export class BundledPluginAssetReader {
   private readonly bundledRoot: string;
 
   /**

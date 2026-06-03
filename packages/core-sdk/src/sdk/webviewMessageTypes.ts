@@ -24,16 +24,24 @@ export const WebviewMessageType = {
 
   /** Host sends plugin data to plugin (payload: PluginDataResponse) */
   PLUGIN_DATA_RESPONSE: 'PLUGIN_DATA_RESPONSE',
+
+  /** Host pushes updated plugin data to plugin (payload: PluginDataResponse) */
+  PLUGIN_DATA_UPDATE: 'PLUGIN_DATA_UPDATE',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
 
 /**
- * Response payload for PLUGIN_DATA_RESPONSE message
+ * Response payload for PLUGIN_DATA_RESPONSE and PLUGIN_DATA_UPDATE messages.
+ *
+ * Generic in `T` so plugin code that knows its own data shape can opt into
+ * type-safety: `PluginDataResponse<MyParsedData>`. Defaults to `unknown` so
+ * call sites that don't know the shape (host-side message routing, etc.)
+ * keep working unchanged.
  */
-export interface PluginDataResponse {
+export interface PluginDataResponse<T = unknown> {
   /** Plugin data */
-  data: unknown;
+  data: T;
   /** Plugin context (file path, file name) */
   context: {
     filePath: string;

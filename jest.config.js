@@ -93,5 +93,24 @@ export default {
         '^(\\.{1,2}/.*)\\.js$': '$1',
       },
     },
+    {
+      displayName: 'visualizer-web-adapter',
+      rootDir: '<rootDir>/packages/visualizer-web-adapter',
+      ...sharedJestConfig,
+      roots: ['<rootDir>/src'],
+      collectCoverageFrom: [
+        'src/**/*.ts',
+        '!src/**/*.d.ts',
+        '!src/**/__tests__/**',
+        '!src/index.ts',
+        '!src/**/types/**',
+      ],
+      moduleNameMapper: {
+        '^(\\.{1,2}/.*)\\.js$': '$1',
+        '^@salesforce/metadata-core-sdk$': '<rootDir>/../core-sdk/src/index.ts',
+        '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
+        '^@salesforce/metadata-visualizer-core$': '<rootDir>/../framework/src/index.ts',
+      },
+    },
   ],
 };

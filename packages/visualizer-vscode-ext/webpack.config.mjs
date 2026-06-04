@@ -145,17 +145,7 @@ export default {
               '**/__tests__/**',
             ],
           },
-          filter: (resourcePath, absolutePath) => {
-            if (resourcePath.includes('/ui/') || resourcePath.endsWith('/ui')) {
-              return true;
-            }
-            const stat = fs.statSync(absolutePath);
-            if (stat.isDirectory()) {
-              const uiPath = path.join(absolutePath, 'ui');
-              return fs.existsSync(uiPath);
-            }
-            return false;
-          },
+          filter: (resourcePath) => resourcePath.includes('/ui/'),
           noErrorOnMissing: true,
         },
         // Copy platform-specific CSS from design-system package

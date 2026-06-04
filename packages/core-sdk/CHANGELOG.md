@@ -1,3 +1,19 @@
+# Changelog
+
+All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
+
+# 1.2.0
+
+## Added
+
+- We added the **`MetadataFileInfo`** type and the **`extractMetadataInfo`** parser hook on `IMetadataParser`, so plugins can derive display labels (such as title and subtitle) directly from already-parsed metadata.
+- We added **`onDataUpdate`** to `HostCommunicationUtils`, letting plugins subscribe to live `PLUGIN_DATA_UPDATE` messages from the host and refresh their UI without a full reload. Untrusted-origin updates are dropped automatically.
+- We added the **`PLUGIN_DATA_UPDATE`** `WebviewMessageType` and a generic `PluginDataResponse<T>` payload, giving hosts a typed channel for pushing updated parsed metadata to a loaded plugin iframe.
+
+## Fixed
+
+- We fixed a security gap in **`getPluginData`** by applying the same trusted-origin check used by `onDataUpdate`. Sibling iframes, popups, and same-window self-posts can no longer race the host to resolve a plugin's initial data load with attacker-controlled content.
+
 # 1.1.0
 
 ## Added

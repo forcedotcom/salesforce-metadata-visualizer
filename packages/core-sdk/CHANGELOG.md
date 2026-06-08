@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.2.1
+
+## Fixed
+
+- We fixed a regression where **`getPluginData`** could silently time out inside the VS Code webview. The host's `PLUGIN_DATA_RESPONSE` arrives with `event.source` set to a cross-realm `WindowProxy` of the webview itself, which previously failed our trusted-source check. We now accept `Window`-typed sources when running at the top level (no iframe parent), so VS Code plugins receive their initial data again. Sibling iframes and popups in the web-adapter case continue to be rejected.
+
 # 1.2.0
 
 ## Added

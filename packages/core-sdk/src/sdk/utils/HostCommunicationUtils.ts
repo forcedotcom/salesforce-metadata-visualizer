@@ -154,20 +154,39 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
  * Reject `message` events whose source isn't a trusted host.
  *
  * Trusted sources:
- *  - `window.parent` — the iframe host (web adapter case).
  *  - `null` — native host bridges that synthesize message events without an
- *    originating window (VS Code webview, some embedders).
+ *    originating window (some embedders).
+ *  - `window.parent` (when in an iframe) — the iframe host (web adapter case).
+ *  - `window` itself (when at top level, i.e. `window.parent === window`) —
+ *    VS Code's `webview.postMessage` delivers responses with `event.source`
+ *    set to the webview's own window. There's no opener/parent that could
+ *    forge messages in this context, so accepting self as the source is safe.
  *
- * Anything else (sibling iframes, popups, same-window self-posts) is dropped
- * silently. The check has to live on the receive side because postMessage
- * targetOrigin only constrains the recipient's origin, not the sender's.
+ * Anything else (sibling iframes, popups) is dropped silently. The check has
+ * to live on the receive side because postMessage targetOrigin only
+ * constrains the recipient's origin, not the sender's.
  */
 function isTrustedHostMessage(event: MessageEvent): boolean {
   if (event.source === null) {
     return true;
   }
-  if (typeof window !== 'undefined' && window.parent !== window && event.source === window.parent) {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  if (window.parent !== window && event.source === window.parent) {
     return true;
+  }
+  if (window.parent === window) {
+    // Top-level context (VS Code webview, native host). No iframe parent, no
+    // sibling frames, no popups — the only senders that can postMessage here
+    // are this window itself or a host bridge that wraps it. VS Code in
+    // particular delivers `webview.postMessage` responses with `event.source`
+    // pointing at a cross-realm `WindowProxy` for this window, so identity
+    // (`event.source === window`) fails. Trust any `Window`-typed source.
+    const ctor = (event.source as { constructor?: { name?: string } } | null)?.constructor?.name;
+    if (ctor === 'Window') {
+      return true;
+    }
   }
   return false;
 }

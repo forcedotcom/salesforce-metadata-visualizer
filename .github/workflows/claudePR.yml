@@ -1,0 +1,122 @@
+# =============================================================================
+# Claude PR Automation
+# =============================================================================
+# Runs Claude automatically when a PR is opened/updated against main:
+#   - describe: generates the PR description (on open/reopen only) and writes it
+#     to the PR body, following .claude/skills/pr-description/SKILL.md
+#   - review:   posts a code review (on open + every push), following
+#     .claude/skills/pr-review/SKILL.md
+#
+# Both jobs reuse the committed Claude Code skills as their instruction set, so
+# the local `/pr-description` and `/pr-review` commands and this CI automation
+# stay in sync from a single source of truth.
+#
+# Prerequisite: repository secret ANTHROPIC_API_KEY must be set
+#   gh secret set ANTHROPIC_API_KEY --repo forcedotcom/salesforce-metadata-visualizer
+# =============================================================================
+
+name: Claude PR Automation
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+
+# Least privilege: Claude needs to read the code and write back to the PR.
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+# A newer push supersedes an in-flight run for the same PR.
+concurrency:
+  group: claude-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Generate the PR description and write it to the PR body.
+  # Runs only when the PR is first opened/reopened so it never clobbers a
+  # description a human has since edited on subsequent pushes.
+  # ---------------------------------------------------------------------------
+  describe:
+    name: Generate PR Description
+    if: >-
+      github.event.action != 'synchronize' &&
+      github.event.pull_request.user.login != 'svc-idee-bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so diff vs. merge-base works
+
+      - name: Run Claude to write PR description
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You are running in CI for pull request #${{ github.event.pull_request.number }}
+            in repo ${{ github.repository }}. The PR branch is checked out in the
+            current working directory. The base branch is "${{ github.event.pull_request.base.ref }}".
+
+            Follow the instructions in the file `.claude/skills/pr-description/SKILL.md`
+            exactly to generate a PR description. Read that file first, then carry out
+            its workflow:
+              - diff this branch against the base branch to understand the changes
+              - map changes to the affected monorepo packages
+              - extract the GUS work item from the branch name / commits
+              - fill in every section of .github/PULL_REQUEST_TEMPLATE.md
+
+            Then write the finished description to the PR body by running:
+              gh pr edit ${{ github.event.pull_request.number }} --body "<the description>"
+
+            Do NOT change the PR title. Do NOT push commits. Do NOT post any extra
+            comments — your only side effect is updating the PR body.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr edit:*)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # Review the PR and post findings. Runs on open and on every push.
+  # ---------------------------------------------------------------------------
+  review:
+    name: Review PR
+    if: github.event.pull_request.user.login != 'svc-idee-bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude to review the PR
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You are running in CI for pull request #${{ github.event.pull_request.number }}
+            in repo ${{ github.repository }}. The PR branch is checked out in the
+            current working directory. The base branch is "${{ github.event.pull_request.base.ref }}".
+
+            Follow the instructions in the file `.claude/skills/pr-review/SKILL.md`
+            exactly to review this pull request. Read that file first, then carry out
+            its workflow: establish the change set by diffing against the base branch,
+            review across the dimensions it lists (correctness, the repo's
+            dependency-direction and ESM conventions, tests, security), and verify each
+            finding against the code before reporting it.
+
+            Post your review as a single top-level PR comment using:
+              gh pr comment ${{ github.event.pull_request.number }} --body "<the review>"
+            For specific line-level issues, use the inline comment tool
+            mcp__github_inline_comment__create_inline_comment with confirmed: true.
+
+            Do NOT approve or request changes. Do NOT push commits or edit files.
+            Only post comments. If there are no blocking issues, say so plainly.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -23,8 +23,10 @@ import {
   ErrorCategory,
   WebviewMessageType,
   PluginDataResponse,
+  EditRequest,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
+import { AgentBridge } from '../adapters/AgentBridge';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
@@ -78,6 +80,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
+  /** Delivers vibe-edit requests to the embedded coding agent (lazily created). */
+  private agentBridge?: AgentBridge;
+  /** Watches the active visualization's source files for on-disk changes (e.g. agent edits). */
+  private vizFileWatcher?: vscode.FileSystemWatcher;
+  /** Debounce timer for watcher-triggered re-renders. */
+  private vizRerenderTimer?: ReturnType<typeof setTimeout>;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -325,6 +333,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
     }
 
+    // Watch the active visualization's source files for on-disk changes so the
+    // panel re-renders automatically after an external edit (e.g. a coding
+    // agent applying a vibe-edit). This is independent of editor-open state and
+    // the autoLoadVisualization setting, both of which the registerListeners
+    // handlers depend on and which don't hold for agent-driven file writes.
+    this.setupVizFileWatcher(filePath);
+
     // Track file switch within the same session
     this.trackFileVisualized(
       filePath,
@@ -335,8 +350,81 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Clear active path and end session when the host is disposed
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
+      this.disposeVizFileWatcher();
       this.endSession('panelClosed');
     });
+  }
+
+  /**
+   * (Re)create a FileSystemWatcher over the active visualization's source files.
+   *
+   * Re-renders the panel when any tracked file is created/changed/deleted on
+   * disk — the agent-edit case, where the changed file may not be open in an
+   * editor and autoLoadVisualization may be off. Re-renders always target the
+   * original trigger file so the same visualization is rebuilt. Debounced to
+   * coalesce multi-file edits (e.g. an agent touching several field files).
+   * @private
+   */
+  private setupVizFileWatcher(triggerFilePath: string): void {
+    this.disposeVizFileWatcher();
+
+    if (!this.extensionUriVSCode || this.activeVizPaths.length === 0) {
+      return;
+    }
+
+    // Watch exactly the tracked paths. A brace pattern over the absolute paths
+    // keeps the watcher tight (no broad workspace globbing).
+    const pattern =
+      this.activeVizPaths.length === 1
+        ? this.activeVizPaths[0]
+        : `{${this.activeVizPaths.join(',')}}`;
+    const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+
+    const onChange = (uri: vscode.Uri) => this.handleVizSourceChanged(triggerFilePath, uri);
+    watcher.onDidChange(onChange);
+    watcher.onDidCreate(onChange);
+    watcher.onDidDelete(onChange);
+
+    this.vizFileWatcher = watcher;
+  }
+
+  /**
+   * Debounced re-render in response to a tracked source file changing on disk.
+   * @private
+   */
+  private handleVizSourceChanged(triggerFilePath: string, changedUri: vscode.Uri): void {
+    if (!this.extensionUriVSCode) {
+      return;
+    }
+    this.vsCodeLogger.debug(`[VizWatcher] Source changed on disk: ${changedUri.fsPath}`);
+
+    if (this.vizRerenderTimer) {
+      clearTimeout(this.vizRerenderTimer);
+    }
+    this.vizRerenderTimer = setTimeout(() => {
+      const extensionUri = this.extensionUriVSCode;
+      if (!extensionUri) {
+        return;
+      }
+      void this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri).catch((err) => {
+        this.vsCodeLogger.warn('[VizWatcher] Auto re-render failed:', err);
+      });
+    }, 150);
+  }
+
+  /**
+   * Tear down the active file watcher and any pending re-render.
+   * @private
+   */
+  private disposeVizFileWatcher(): void {
+    if (this.vizRerenderTimer) {
+      clearTimeout(this.vizRerenderTimer);
+      this.vizRerenderTimer = undefined;
+    }
+    if (this.vizFileWatcher) {
+      this.vizFileWatcher.dispose();
+      this.vizFileWatcher = undefined;
+    }
   }
 
   /**
@@ -618,6 +706,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
+        case WebviewMessageType.SUBMIT_EDIT:
+          // Plugin handed us a vibe-edit request (prompt + selected elements).
+          // Deliver it to the embedded coding agent via the AgentBridge.
+          if (message.payload && typeof message.payload === 'object') {
+            await this.handleSubmitEdit(message.payload as EditRequest);
+          }
+          break;
+
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
@@ -666,6 +762,43 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
       payload: response,
+    });
+  }
+
+  /**
+   * Handle a vibe-edit request from the plugin webview.
+   *
+   * Validates the payload, then hands it to the AgentBridge which delivers it
+   * to whatever coding agent the host embeds (chat.open → clipboard fallback).
+   * @private
+   */
+  private async handleSubmitEdit(request: EditRequest): Promise<void> {
+    if (typeof request.prompt !== 'string' || !Array.isArray(request.attachments)) {
+      this.vsCodeLogger.warn('Rejected malformed SUBMIT_EDIT payload');
+      return;
+    }
+    if (request.prompt.trim().length === 0) {
+      vscode.window.showWarningMessage(
+        'Enter a description of the change before sending to the agent.'
+      );
+      return;
+    }
+
+    if (!this.agentBridge) {
+      this.agentBridge = new AgentBridge(this.vsCodeLogger);
+    }
+
+    this.telemetry.sendEvent('vibeEdit.submit', {
+      attachmentCount: String(request.attachments.length),
+    });
+
+    const result = await this.agentBridge.submitEdit(request);
+    this.vsCodeLogger.debug(
+      `[VibeEdit] handoff delivered=${result.delivered} channel=${result.channel}`
+    );
+    this.telemetry.sendEvent('vibeEdit.handoff', {
+      delivered: String(result.delivered),
+      channel: result.channel,
     });
   }
 
@@ -843,6 +976,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
     }
+    this.disposeVizFileWatcher();
     super.dispose();
   }
 }

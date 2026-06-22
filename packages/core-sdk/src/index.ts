@@ -42,7 +42,13 @@ export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
-export type { PluginDataResponse, WebviewMessage } from './sdk/webviewMessageTypes.js';
+export type {
+  PluginDataResponse,
+  WebviewMessage,
+  SpatialContext,
+  EditRequest,
+  EditHandoffResult,
+} from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
 export { getPluginData, sendToHost, onDataUpdate } from './sdk/utils/HostCommunicationUtils.js';

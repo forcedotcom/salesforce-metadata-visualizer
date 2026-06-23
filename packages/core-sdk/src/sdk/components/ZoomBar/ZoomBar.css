@@ -1,0 +1,66 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+.mv-zoom-bar {
+  position: relative;
+  background: var(--mv-panel-bg);
+  border-radius: var(--mv-radius-sm);
+  padding: var(--mv-spacing-xs) var(--mv-spacing-sm);
+  box-shadow: var(--mv-shadow-md);
+  border: 1px solid var(--mv-panel-border);
+  display: flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
+}
+
+.mv-zoom-bar__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--mv-radius-md);
+  background: transparent;
+  color: var(--mv-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background var(--mv-transition-fast),
+    color var(--mv-transition-fast);
+}
+
+.mv-zoom-bar__btn:hover {
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-text-primary);
+}
+
+.mv-zoom-bar__btn--active {
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-interactive-primary);
+}
+
+.mv-zoom-bar__btn--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mv-zoom-bar__level {
+  font-size: var(--mv-font-size-sm);
+  font-weight: var(--mv-font-weight-medium);
+  color: var(--mv-text-primary);
+  min-width: 40px;
+  text-align: center;
+  user-select: none;
+}
+
+.mv-zoom-bar__divider {
+  width: 1px;
+  height: 20px;
+  background: var(--mv-separator);
+  margin: 0 var(--mv-spacing-xs);
+}

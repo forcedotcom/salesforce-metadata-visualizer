@@ -1,0 +1,51 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+.legend-panel {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: var(--mv-spacing-xs);
+  width: 200px;
+  background: var(--mv-panel-bg);
+  border: 1px solid var(--mv-panel-border);
+  border-radius: var(--mv-radius-lg);
+  box-shadow: var(--mv-shadow-lg);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.legend-panel__header {
+  padding: var(--mv-spacing-sm) var(--mv-spacing-md);
+  font-size: var(--mv-font-size-xs);
+  font-weight: var(--mv-font-weight-semibold);
+  color: var(--mv-text-secondary);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--mv-separator);
+}
+
+.legend-panel__body {
+  padding: var(--mv-spacing-sm) 0;
+}
+
+.legend-panel__item {
+  display: flex;
+  align-items: center;
+  gap: var(--mv-spacing-md);
+  padding: var(--mv-spacing-sm) var(--mv-spacing-md);
+  font-size: var(--mv-font-size-sm);
+  color: var(--mv-text-primary);
+}
+
+.legend-panel__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  flex-shrink: 0;
+}

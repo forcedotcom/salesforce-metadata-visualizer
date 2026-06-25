@@ -14,6 +14,10 @@
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
     },
+    "./constants": {
+      "types": "./dist/sdk/constants.d.ts",
+      "default": "./dist/sdk/constants.js"
+    },
     "./test-helpers": {
       "types": "./dist/sdk/utils/test-helpers/index.d.ts",
       "default": "./dist/sdk/utils/test-helpers/index.js"
@@ -50,9 +54,23 @@
     "fast-xml-parser": "^5.5.8",
     "glob": "^11.0.0"
   },
+  "peerDependencies": {
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/jest": "^29.5.0",
     "@types/node": "^20.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
     "esbuild": "^0.27.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

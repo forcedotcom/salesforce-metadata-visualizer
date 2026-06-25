@@ -49,22 +49,29 @@ jobs:
     steps:
       - name: Extract package and version
         id: extract
+        env:
+          # Pass github/inputs context through env vars to avoid shell injection
+          # via ${{...}} interpolation in run: steps. The PR head ref is
+          # attacker-controllable, so it must never be inlined into the script.
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "package=${{ inputs.package }}" >> $GITHUB_OUTPUT
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "package=$INPUT_PACKAGE" >> "$GITHUB_OUTPUT"
             # Version will be read from package.json in the validate step
           else
-            BRANCH="${{ github.event.pull_request.head.ref }}"
+            BRANCH="$HEAD_REF"
             # Extract from release/core-sdk@1.2.3 or hotfix/core-sdk@1.2.3
             PACKAGE=$(echo "$BRANCH" | sed 's|^release/||;s|^hotfix/||' | cut -d'@' -f1)
             VERSION=$(echo "$BRANCH" | cut -d'@' -f2)
-            echo "package=$PACKAGE" >> $GITHUB_OUTPUT
-            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           fi
 
           # Map package alias to actual directory name
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            PKG="${{ inputs.package }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            PKG="$INPUT_PACKAGE"
           else
             PKG="$PACKAGE"
           fi

@@ -82,6 +82,7 @@ jobs:
             core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
             viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
             vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            web-adapter) echo "dir=visualizer-web-adapter" >> $GITHUB_OUTPUT ;;
             *) echo "::error::Unknown package: ${{ inputs.package }}"; exit 1 ;;
           esac
 

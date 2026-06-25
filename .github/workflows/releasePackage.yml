@@ -22,6 +22,7 @@ on:
           - core-sdk
           - viz-core
           - vscode-ext
+          - web-adapter
       dry-run:
         description: 'Dry run (skip publishing)'
         required: false
@@ -71,6 +72,7 @@ jobs:
             core-sdk) echo "dir=core-sdk" >> $GITHUB_OUTPUT ;;
             viz-core) echo "dir=framework" >> $GITHUB_OUTPUT ;;
             vscode-ext) echo "dir=visualizer-vscode-ext" >> $GITHUB_OUTPUT ;;
+            web-adapter) echo "dir=visualizer-web-adapter" >> $GITHUB_OUTPUT ;;
             *) echo "::error::Unknown package: $PKG"; exit 1 ;;
           esac
 
@@ -259,6 +261,11 @@ jobs:
             viz-core)
               npm run build:core-sdk
               npm run build:framework
+              ;;
+            web-adapter)
+              npm run build:core-sdk
+              npm run build:framework
+              npm run build:web-adapter
               ;;
           esac
 

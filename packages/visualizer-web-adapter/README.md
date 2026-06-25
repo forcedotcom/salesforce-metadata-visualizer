@@ -1,14 +1,14 @@
 # @salesforce/metadata-visualizer-web-adapter
 
-Browser-host platform adapter for the [Salesforce Metadata Visualizer framework](../framework). Lets any HTTP-style host (AppStudio, custom services, demo pages) plug a host-supplied filesystem into the framework and serve plugin visualizations to a browser.
+Browser-host platform adapter for the Salesforce Metadata Visualizer framework (`@salesforce/metadata-visualizer-core`). Lets any HTTP-based host (custom web services, browser applications, demo pages) plug a host-supplied filesystem into the framework and serve plugin visualizations to a browser.
 
 This package mirrors the role `visualizer-vscode-ext` plays for VS Code: it owns the host-specific plumbing (postMessage bootstrap, plugin asset bundling, `@dist/` URL rewriting) and exposes a small façade so consumers never see plugin internals.
 
 ## Interfaces the host must implement
 
-The adapter is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (AppStudio, VS Code, others) implements them. The adapter does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
+The adapter is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (browser application, VS Code, others) implements them. The adapter does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
 
-There is **exactly one** interface AppStudio must implement. Everything else has a sensible default and only needs custom implementation if the host has unusual requirements.
+There is **exactly one** interface the host must implement. Everything else has a sensible default and only needs custom implementation if the host has unusual requirements.
 
 ### Required: `IFileSystem` (from `@salesforce/metadata-core-sdk`)
 
@@ -16,20 +16,20 @@ This is the only interface the host _must_ implement. It is the host's bridge be
 
 #### Why this is required
 
-Plugin parsers (`SchemaParser`, `FlexipageParser`, future plugins) read the user's metadata files through this interface. The host implements it once against its existing I/O layer. For AppStudio, this means delegating to `sfdx-project-service`'s `domain/files.ts` — which already knows how to enforce path traversal guards, restricted-path rules (`.git`, `.sf`, `node_modules`, dotfiles), `MAX_PATH_LENGTH`, and per-project isolation.
+Plugin parsers (`SchemaParser`, `FlexipageParser`, future plugins) read the user's metadata files through this interface. The host implements it once against its existing I/O layer — delegating to your project service's file operations, which should enforce path traversal guards, restricted-path rules (`.git`, `.sf`, `node_modules`, dotfiles), path length limits, and per-project isolation.
 
 #### Methods to implement
 
-| Method                                                                                                               | What it does                                                    | Notes for AppStudio                                                                                                                       |
+| Method                                                                                                               | What it does                                                    | Implementation notes                                                                                                                      |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `readFile(path)`                                                                                                     | Read a file as a UTF-8 string. Returns `Result<string>`.        | Delegate to `domain/files.ts:readFile`. Wrap thrown `RestrictedPathError`/`PathTraversalError` into `{ success: false, error }`.          |
+| `readFile(path)`                                                                                                     | Read a file as a UTF-8 string. Returns `Result<string>`.        | Delegate to your file I/O layer. Wrap path validation errors into `{ success: false, error }`.                                           |
 | `writeFile(path, content)`                                                                                           | Write a file. Returns `Result<void>`.                           | Plugins do not write today; you can throw or stub.                                                                                        |
-| `exists(path)`                                                                                                       | Whether a file or directory exists. Returns `Promise<boolean>`. | Delegate via `resolveProjectPath` + `fs.stat`.                                                                                            |
-| `getMetadata(path)`                                                                                                  | Returns `{ path, fileName, extension }`.                        | Pure path operations + `stat` for existence.                                                                                              |
-| `readDirectory(path)`                                                                                                | Lists directory entries with `{ name, isFile }`.                | Delegate to your tree builder.                                                                                                            |
+| `exists(path)`                                                                                                       | Whether a file or directory exists. Returns `Promise<boolean>`. | Use your project service's path resolution + file system checks.                                                                          |
+| `getMetadata(path)`                                                                                                  | Returns `{ path, fileName, extension }`.                        | Pure path operations + stat for existence.                                                                                                |
+| `readDirectory(path)`                                                                                                | Lists directory entries with `{ name, isFile }`.                | Delegate to your directory listing implementation.                                                                                        |
 | `findFiles(pattern, maxResults?)`                                                                                    | Workspace-wide glob (e.g. `**/*.object-meta.xml`).              | Pattern language is minimatch with POSIX separators, anchored at the workspace root. Schema plugin uses this to discover related objects. |
 | `getWorkspaceRoot()`                                                                                                 | Absolute path of the project root.                              | One project per `IFileSystem` instance — construct one per request bound to that request's project.                                       |
-| `normalizePath`, `separator`, `basename`, `dirname`, `join`, `extname`, `parse`, `relative`, `resolve`, `isAbsolute` | Pure string operations.                                         | Just delegate to Node's `path` module.                                                                                                    |
+| `normalizePath`, `separator`, `basename`, `dirname`, `join`, `extname`, `parse`, `relative`, `resolve`, `isAbsolute` | Pure string operations.                                         | Delegate to Node's `path` module.                                                                                                         |
 
 The full type definition lives at `@salesforce/metadata-core-sdk` → `IFileSystem`.
 
@@ -37,13 +37,13 @@ The full type definition lives at `@salesforce/metadata-core-sdk` → `IFileSyst
 
 Defines the small `<script>` tag the adapter injects into every plugin `index.html` before plugin scripts run. The injected script must define `window.__ExtensionHostPostMessage(msg)` per the core-sdk `HostCommunicationUtils` contract — that's the global plugins call to send messages back to the host.
 
-The adapter ships **`BrowserIframeHostBridge`** as the default. It defines `__ExtensionHostPostMessage` to forward to `window.parent.postMessage(msg, '*')`, which is exactly what AppStudio needs when the visualization is rendered inside an iframe in the browser.
+The adapter ships **`BrowserIframeHostBridge`** as the default. It defines `__ExtensionHostPostMessage` to forward to `window.parent.postMessage(msg, '*')`, which is correct for standard browser iframe embeddings.
 
 | Method                 | What it returns                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | `getBootstrapScript()` | A `<script>` tag (with surrounding `<script>` markup) that defines `window.__ExtensionHostPostMessage`. |
 
-**AppStudio implements nothing here** — they get the default bridge for free. Hosts only override this for non-iframe embeddings (web component, Electron, Salesforce LWR, etc.).
+**Most hosts implement nothing here** — they get the default bridge for free. Hosts only override this for non-iframe embeddings (web components, Electron, Salesforce LWR, etc.).
 
 ### Optional: `IPluginAssetReader` (from `@salesforce/metadata-core-sdk`)
 
@@ -55,23 +55,23 @@ Defines how plugin React builds and the platform CSS are read. The adapter ships
 | `readPluginAsset(pluginId, relativePath)` | Bytes of an asset (JS, CSS, font, etc.). The relative path comes from the plugin's HTML; the host never normalizes it. |
 | `readDesignSystemCss()`                   | The platform CSS bytes.                                                                                                |
 
-**AppStudio implements nothing here** — they get the default reader for free. Hosts only override this if they need a different storage strategy (e.g. a future browser-only consumer that fetches assets via HTTP, or a CDN-backed reader).
+**Most hosts implement nothing here** — they get the default reader for free. Hosts only override this if they need a different storage strategy (e.g. a browser-only consumer that fetches assets via HTTP, or a CDN-backed reader).
 
 ### Optional: `ILogger` and `ITelemetry` (from `@salesforce/metadata-core-sdk`)
 
-Standard platform observability hooks. If AppStudio doesn't supply them, the adapter falls back to no-op implementations.
+Standard platform observability hooks. If the host doesn't supply them, the adapter falls back to no-op implementations.
 
 ---
 
-## What AppStudio gets back from the adapter
+## What the host gets back from the adapter
 
-After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides three core methods:
+After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods:
 
 ### Core API Methods
 
 | Method                                       | Returns                                                             | Use Case                                                                              |
 | -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `name`, etc.)    |
+| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `displayName`, etc.)    |
 | `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only) |
 | `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                     |
 | `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)          |
@@ -110,20 +110,20 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 
 ---
 
-## Integration walkthrough — what AppStudio's server does
+## Integration walkthrough
 
-This section explains, in prose, how AppStudio's server uses the adapter end-to-end. We deliberately keep code minimal here — the actual route plumbing depends on AppStudio's own framework conventions (Fastify under `/v1`, Problem Details errors, etc.). The shape below is what the integration looks like at the seams.
+This section explains how a web host integrates the adapter end-to-end. The actual route plumbing depends on your framework conventions (Express, Fastify, etc.). The shape below shows the integration pattern at the seams.
 
 ### Step 1 — Implement `IFileSystem`
 
-AppStudio writes a single class — call it `AppStudioFileSystem` — that lives alongside their existing `domain/files.ts`. Each method on the class delegates to AppStudio's existing helpers (`readFile`, `buildTree`, `resolveProjectPath`). The class is constructed per request, bound to that request's project root via `getProjectDir(projectId)`.
+The host writes a single class that wraps its existing file I/O layer. Each method delegates to your existing file operations. The class is constructed per request, bound to that request's project root.
 
 ```ts
-// AppStudio's side — sketch only, actual delegation per AppStudio conventions
-class AppStudioFileSystem implements IFileSystem {
+// Host implementation — sketch only
+class MyHostFileSystem implements IFileSystem {
   constructor(private readonly projectDir: string) {}
   // readFile, findFiles, exists, getMetadata, readDirectory →
-  //     delegate to domain/files.ts
+  //     delegate to your file service
   // pure-string helpers (basename, join, etc.) → delegate to node:path
   // getWorkspaceRoot() → return this.projectDir
 }
@@ -131,24 +131,24 @@ class AppStudioFileSystem implements IFileSystem {
 
 ### Step 2 — Construct the engine per request
 
-For each incoming HTTP request that needs visualization, AppStudio:
+For each incoming HTTP request that needs visualization:
 
 ```ts
-const fileSystem = new AppStudioFileSystem(await getProjectDir(projectId));
+const fileSystem = new MyHostFileSystem(projectDir);
 const engine = await createWebVisualizationEngine({ fileSystem, logger });
 // Use the engine, then dispose when the request ends.
 ```
 
-Per-request construction is fine for a POC because plugin loading is cheap. Production AppStudio can cache engines per project if profiling shows it matters.
+Per-request construction is acceptable for prototypes because plugin loading is cheap. Production hosts can cache engines per project if profiling shows it matters.
 
 ### Step 3 — Wire HTTP routes
 
-AppStudio adds visualizer routes to its existing service using the three core `WebVisualizationEngine` methods:
+The host adds visualizer routes to its service using the five core `WebVisualizationEngine` methods:
 
 #### Route 1: Generate HTML Bundle
 
 ```ts
-app.post('/v1/projects/:id/visualizer/bundle', async (req, res) => {
+app.post('/visualizer/bundle', async (req, res) => {
   const { filePath } = req.body;
 
   // Resolve file → plugin first; visualizeMetadata takes a pluginId, not a path.
@@ -172,12 +172,12 @@ app.post('/v1/projects/:id/visualizer/bundle', async (req, res) => {
 });
 ```
 
-**Use case:** Generate the plugin UI shell for iframe embedding. Returns fully self-contained HTML with all assets inlined. Note: this generates the UI only — the loaded iframe requests parsed metadata separately via postMessage, served by the `/parse` route below.
+**Use case:** Generate the plugin UI shell for iframe embedding. Returns fully self-contained HTML with all assets inlined. Note: this generates the UI only — the loaded iframe requests parsed metadata separately via postMessage, served by the parse route below.
 
 #### Route 2: Parse Metadata
 
 ```ts
-app.post('/v1/projects/:id/visualizer/parse', async (req, res) => {
+app.post('/visualizer/parse', async (req, res) => {
   const { filePath } = req.body;
   const outcome = await engine.getParsedMetadata(filePath);
 
@@ -201,7 +201,7 @@ app.post('/v1/projects/:id/visualizer/parse', async (req, res) => {
 #### Route 3: Live Updates
 
 ```ts
-app.post('/v1/projects/:id/visualizer/update', async (req, res) => {
+app.post('/visualizer/update', async (req, res) => {
   const { filePath } = req.body;
   const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
 
@@ -240,9 +240,9 @@ useEffect(() => {
 
 ### Step 4 — Wire the browser side
 
-AppStudio's UI mounts an `<iframe>` whose `src` is the `/ui/:pluginId` URL above. Because the iframe is same-origin (everything served from AppStudio's domain), the bootstrap script the adapter injected can `postMessage` cleanly to the parent window. AppStudio's parent UI listens for those messages and proxies `REQUEST_PLUGIN_DATA` back to its `/visualize` endpoint, then posts `PLUGIN_DATA_RESPONSE` back into the iframe.
+The host's UI mounts an `<iframe>` whose `src` is the bundle URL above. Because the iframe is same-origin (everything served from your domain), the bootstrap script the adapter injected can `postMessage` cleanly to the parent window. The parent UI listens for those messages and proxies `REQUEST_PLUGIN_DATA` back to the parse endpoint, then posts `PLUGIN_DATA_RESPONSE` back into the iframe.
 
-This relay logic lives entirely on AppStudio's side. The package gives the iframe a working `__ExtensionHostPostMessage` and an HTML document; AppStudio decides what listens to those messages on the parent.
+This relay logic lives entirely on the host's side. The package gives the iframe a working `__ExtensionHostPostMessage` and an HTML document; the host decides what listens to those messages on the parent.
 
 ---
 
@@ -254,8 +254,6 @@ The adapter has two strict architectural rules — both checked at test time:
 2. **No `vscode` import.** This is a browser-host adapter; VS Code-flavored code stays in `visualizer-vscode-ext`.
 
 Both are enforced by `src/__tests__/architecture.test.ts`.
-
-See the [Visualizer Web Adapter Decision Doc](../../../Visualizer-Web-Adapter-Decision-Doc.md) for the architectural rationale.
 
 ---
 
@@ -285,8 +283,8 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 ### Supporting Types
 
 - `HttpAsset<T>` — Response wrapper: `{ contentType, body, cacheControl }`
-- `PluginError` — Structured error: `{ category, message, stackTrace?, context? }`
-- `VisualizeOutcome` — Parse result: `{ result, error }`
+- `PluginInfo` — Plugin metadata: `{ id, displayName, filePatterns, priority? }`
+- `VisualizeOutcome` — Parse result: `{ result, error }`. The `error` field is a `PluginError` from `@salesforce/metadata-core-sdk`.
 - `PluginDataUpdateMessage<T = unknown>` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload: PluginDataResponse<T> }`. Generic `T` lets plugin code with a known data shape opt into type-safety; consumers can narrow on `message.type` in a discriminated-union switch.
 - `WebAdapterOptions` — Engine constructor options
 

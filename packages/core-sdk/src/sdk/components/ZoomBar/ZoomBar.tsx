@@ -27,8 +27,17 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
         setLegendOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLegendOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [legendOpen]);
 
   const zoomPercent = `${Math.round(zoom * 100)}%`;
@@ -42,6 +51,8 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
               className={`mv-zoom-bar__btn ${legendOpen ? 'mv-zoom-bar__btn--active' : ''}`}
               onClick={() => setLegendOpen(!legendOpen)}
               aria-label="Legend"
+              aria-haspopup="true"
+              aria-expanded={legendOpen}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <line

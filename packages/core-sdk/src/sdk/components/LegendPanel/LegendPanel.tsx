@@ -25,12 +25,12 @@ export interface LegendPanelProps {
 }
 
 export const LegendPanel: React.FC<LegendPanelProps> = ({ items, header = 'LEGEND' }) => (
-  <div className="legend-panel">
-    <div className="legend-panel__header">{header}</div>
-    <div className="legend-panel__body">
+  <div className="mv-legend-panel">
+    <div className="mv-legend-panel__header">{header}</div>
+    <div className="mv-legend-panel__body">
       {items.map((item) => (
-        <div key={item.key} className="legend-panel__item">
-          <span className="legend-panel__icon">{item.icon}</span>
+        <div key={item.key} className="mv-legend-panel__item">
+          <span className="mv-legend-panel__icon">{item.icon}</span>
           {item.label}
         </div>
       ))}

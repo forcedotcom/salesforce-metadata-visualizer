@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-.legend-panel {
+.mv-legend-panel {
   position: absolute;
   bottom: 100%;
   right: 0;
@@ -19,7 +19,7 @@
   overflow: hidden;
 }
 
-.legend-panel__header {
+.mv-legend-panel__header {
   padding: var(--mv-spacing-sm) var(--mv-spacing-md);
   font-size: var(--mv-font-size-xs);
   font-weight: var(--mv-font-weight-semibold);
@@ -29,11 +29,11 @@
   border-bottom: 1px solid var(--mv-separator);
 }
 
-.legend-panel__body {
+.mv-legend-panel__body {
   padding: var(--mv-spacing-sm) 0;
 }
 
-.legend-panel__item {
+.mv-legend-panel__item {
   display: flex;
   align-items: center;
   gap: var(--mv-spacing-md);
@@ -42,7 +42,7 @@
   color: var(--mv-text-primary);
 }
 
-.legend-panel__icon {
+.mv-legend-panel__icon {
   display: flex;
   align-items: center;
   justify-content: center;

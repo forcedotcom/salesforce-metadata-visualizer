@@ -42,7 +42,13 @@ export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
-export type { PluginDataResponse, WebviewMessage } from './sdk/webviewMessageTypes.js';
+export type {
+  PluginDataResponse,
+  WebviewMessage,
+  SpatialContext,
+  EditRequest,
+  EditHandoffResult,
+} from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
 export { getPluginData, sendToHost, onDataUpdate } from './sdk/utils/HostCommunicationUtils.js';
@@ -55,3 +61,31 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 
 // Design System
 export * from './sdk/design-system/index.js';
+
+// Vibe-edit selection engine (plugin-side React primitives).
+// Renderer-agnostic marquee selection + the bottom-docked prompt panel. Plugins
+// tag selectable DOM with the data-mv-* attributes and mount these pieces; the
+// useVibeEdit() hook below wires them together end-to-end.
+export {
+  MarqueeSelection,
+  useMarqueeSelection,
+  type MarqueeSelectionApi,
+  itemKey,
+  SELECTABLE_ATTR,
+  TYPE_ATTR,
+  ID_ATTR,
+  COVERAGE_THRESHOLD,
+  CLICK_THRESHOLD_PX,
+  type SelectedItem,
+} from './sdk/hooks/selection/index.js';
+export { VibeEditPanel, type VibeEditChip } from './sdk/hooks/vibeEdit/index.js';
+
+// The drop-in vibe-edit hook: owns marquee state + overlay + panel + toggle +
+// chips + the SUBMIT_EDIT handoff. Plugins supply data + a small spec.map().
+export { useVibeEdit } from './sdk/hooks/useVibeEdit.js';
+export type {
+  VibeEditSpec,
+  UseVibeEditResult,
+  UseVibeEditOptions,
+  SelectableProps,
+} from './sdk/hooks/useVibeEdit.js';

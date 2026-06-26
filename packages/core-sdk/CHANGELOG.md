@@ -2,6 +2,13 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.3.0
+
+## Added
+
+- We added a shared **`LegendPanel`** component that plugins can use to render a consistent legend popover with a header and item rows, each driven by a caller-provided icon node and label.
+- We added a shared **`ZoomBar`** component built on React Flow that provides zoom-in, zoom-out, current-zoom display, and an optional legend toggle, so plugins get a uniform zoom and legend experience without re-implementing it.
+
 # 1.2.1
 
 ## Fixed

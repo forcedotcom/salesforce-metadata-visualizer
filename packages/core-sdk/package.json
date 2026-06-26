@@ -1,6 +1,6 @@
 {
   "name": "@salesforce/metadata-core-sdk",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Core SDK with shared contracts and platform abstractions for visualization plugins",
   "type": "module",
   "main": "dist/index.js",
@@ -13,6 +13,14 @@
     "./design-system": {
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
+    },
+    "./components": {
+      "types": "./dist/sdk/components/index.d.ts",
+      "default": "./dist/sdk/components/index.js"
+    },
+    "./components/*": {
+      "types": "./dist/sdk/components/*",
+      "default": "./dist/sdk/components/*"
     },
     "./test-helpers": {
       "types": "./dist/sdk/utils/test-helpers/index.d.ts",
@@ -50,9 +58,28 @@
     "fast-xml-parser": "^5.5.8",
     "glob": "^11.0.0"
   },
+  "peerDependencies": {
+    "@xyflow/react": "^12.10.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@xyflow/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/jest": "^29.5.0",
     "@types/node": "^20.0.0",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@xyflow/react": "^12.11.0",
     "esbuild": "^0.27.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

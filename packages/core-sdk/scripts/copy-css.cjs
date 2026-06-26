@@ -8,13 +8,35 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC_DIR = path.join('src', 'sdk', 'design-system');
-const DIST_DIR = path.join('dist', 'sdk', 'design-system');
+const DESIGN_SYSTEM_SRC = path.join('src', 'sdk', 'design-system');
+const DESIGN_SYSTEM_DIST = path.join('dist', 'sdk', 'design-system');
 
-fs.mkdirSync(DIST_DIR, { recursive: true });
+fs.mkdirSync(DESIGN_SYSTEM_DIST, { recursive: true });
 
-fs.readdirSync(SRC_DIR)
+fs.readdirSync(DESIGN_SYSTEM_SRC)
   .filter(file => file.endsWith('-design-system.css'))
   .forEach(file => {
-    fs.copyFileSync(path.join(SRC_DIR, file), path.join(DIST_DIR, file));
+    fs.copyFileSync(path.join(DESIGN_SYSTEM_SRC, file), path.join(DESIGN_SYSTEM_DIST, file));
   });
+
+const COMPONENTS_SRC = path.join('src', 'sdk', 'components');
+const COMPONENTS_DIST = path.join('dist', 'sdk', 'components');
+
+if (fs.existsSync(COMPONENTS_SRC)) {
+  // Recursively copy all .css files preserving structure under components/.
+  const walk = dir => {
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(entry => {
+      const srcPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(srcPath);
+        return;
+      }
+      if (!entry.name.endsWith('.css')) return;
+      const relPath = path.relative(COMPONENTS_SRC, srcPath);
+      const destPath = path.join(COMPONENTS_DIST, relPath);
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.copyFileSync(srcPath, destPath);
+    });
+  };
+  walk(COMPONENTS_SRC);
+}

@@ -2,6 +2,17 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.2.0
+
+## Changed
+
+- We rebuilt `ErrorManager` as a pure event bus with multi-subscriber support and optional `invocationId` filtering, so consumers can subscribe to error streams instead of polling state. The previous `getErrors`/`clearErrors` storage API is gone — listeners are now the single way to observe errors.
+- We threaded an optional `invocationId` through `VisualizationEngine.visualize()` and every internal error report, so platform adapters serving concurrent requests (e.g., the web adapter) can isolate errors per call instead of bleeding them across requests.
+
+## Added
+
+- We added metadata label derivation in `VisualizationEngine`: when a parser implements `extractMetadataInfo`, the engine now surfaces those labels back through the visualization result so hosts can render file-specific titles and subtitles without re-parsing.
+
 # 1.1.0
 
 ## Changed

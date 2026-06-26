@@ -9,8 +9,8 @@
  * @salesforce/metadata-visualizer-web — Public API.
  *
  * Web/HTTP SDK for the Salesforce Metadata Visualizer framework. Lets any
- * HTTP-style host (AppStudio, custom services, demo pages) plug a
- * host-supplied IFileSystem into the framework and serve plugin
+ * HTTP-style host (custom web services, browser applications, demo pages)
+ * plug a host-supplied IFileSystem into the framework and serve plugin
  * visualizations to a browser without seeing plugin internals.
  */
 

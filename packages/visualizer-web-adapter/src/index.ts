@@ -6,12 +6,12 @@
  **/
 
 /**
- * @salesforce/metadata-visualizer-web-adapter — Public API.
+ * @salesforce/metadata-visualizer-web — Public API.
  *
- * Browser-host platform adapter for the Salesforce Metadata Visualizer
- * framework. Lets any HTTP-style host (AppStudio, custom services, demo
- * pages) plug a host-supplied IFileSystem into the framework and serve
- * plugin visualizations to a browser without seeing plugin internals.
+ * Web/HTTP SDK for the Salesforce Metadata Visualizer framework. Lets any
+ * HTTP-style host (AppStudio, custom services, demo pages) plug a
+ * host-supplied IFileSystem into the framework and serve plugin
+ * visualizations to a browser without seeing plugin internals.
  */
 
 // Factory + engine.

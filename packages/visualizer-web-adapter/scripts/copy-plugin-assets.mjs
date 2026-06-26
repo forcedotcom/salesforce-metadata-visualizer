@@ -61,7 +61,7 @@ async function main() {
     pluginEntries = await fs.readdir(pluginsSrc, { withFileTypes: true });
   } catch (err) {
     console.error(
-      `[web-adapter] Failed to read plugins source dir at ${pluginsSrc}.\n` +
+      `[metadata-visualizer-web] Failed to read plugins source dir at ${pluginsSrc}.\n` +
       `Make sure @salesforce/metadata-plugins is installed and built.`
     );
     throw err;
@@ -75,12 +75,12 @@ async function main() {
     if (!entry.isDirectory()) continue;
     const fromUi = path.join(pluginsSrc, entry.name, 'ui');
     if (!(await exists(fromUi))) {
-      console.log(`[web-adapter] skipped ${entry.name} (no ui/ dir)`);
+      console.log(`[metadata-visualizer-web] skipped ${entry.name} (no ui/ dir)`);
       continue;
     }
     const toUi = path.join(distPluginsRoot, entry.name, 'ui');
     await copyRecursive(fromUi, toUi);
-    console.log(`[web-adapter] copied plugin: ${entry.name}`);
+    console.log(`[metadata-visualizer-web] copied plugin: ${entry.name}`);
     copied++;
   }
 
@@ -98,7 +98,7 @@ async function main() {
   const cssDistDir = path.join(distRoot, 'design-system');
   await fs.mkdir(cssDistDir, { recursive: true });
   await fs.copyFile(cssSrc, path.join(cssDistDir, 'platform.css'));
-  console.log('[web-adapter] copied design-system/platform.css');
+  console.log('[metadata-visualizer-web] copied design-system/platform.css');
 }
 
 async function exists(p) {
@@ -122,6 +122,6 @@ async function copyRecursive(from, to) {
 }
 
 main().catch((err) => {
-  console.error('[web-adapter] copy-plugin-assets failed:', err);
+  console.error('[metadata-visualizer-web] copy-plugin-assets failed:', err);
   process.exit(1);
 });

@@ -1,12 +1,12 @@
-# @salesforce/metadata-visualizer-web-adapter
+# @salesforce/metadata-visualizer-web
 
-Browser-host platform adapter for the Salesforce Metadata Visualizer framework (`@salesforce/metadata-visualizer-core`). Lets any HTTP-based host (custom web services, browser applications, demo pages) plug a host-supplied filesystem into the framework and serve plugin visualizations to a browser.
+Web/HTTP SDK for the Salesforce Metadata Visualizer framework (`@salesforce/metadata-visualizer-core`). Lets any HTTP-based host (custom web services, browser applications, demo pages) plug a host-supplied filesystem into the framework and serve plugin visualizations to a browser.
 
 This package mirrors the role `visualizer-vscode-ext` plays for VS Code: it owns the host-specific plumbing (postMessage bootstrap, plugin asset bundling, `@dist/` URL rewriting) and exposes a small façade so consumers never see plugin internals.
 
 ## Interfaces the host must implement
 
-The adapter is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (browser application, VS Code, others) implements them. The adapter does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
+The SDK is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (browser application, VS Code, others) implements them. The SDK does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
 
 There is **exactly one** interface the host must implement. Everything else has a sensible default and only needs custom implementation if the host has unusual requirements.
 
@@ -22,7 +22,7 @@ Plugin parsers (`SchemaParser`, `FlexipageParser`, future plugins) read the user
 
 | Method                                                                                                               | What it does                                                    | Implementation notes                                                                                                                      |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `readFile(path)`                                                                                                     | Read a file as a UTF-8 string. Returns `Result<string>`.        | Delegate to your file I/O layer. Wrap path validation errors into `{ success: false, error }`.                                           |
+| `readFile(path)`                                                                                                     | Read a file as a UTF-8 string. Returns `Result<string>`.        | Delegate to your file I/O layer. Wrap path validation errors into `{ success: false, error }`.                                            |
 | `writeFile(path, content)`                                                                                           | Write a file. Returns `Result<void>`.                           | Plugins do not write today; you can throw or stub.                                                                                        |
 | `exists(path)`                                                                                                       | Whether a file or directory exists. Returns `Promise<boolean>`. | Use your project service's path resolution + file system checks.                                                                          |
 | `getMetadata(path)`                                                                                                  | Returns `{ path, fileName, extension }`.                        | Pure path operations + stat for existence.                                                                                                |
@@ -35,9 +35,9 @@ The full type definition lives at `@salesforce/metadata-core-sdk` → `IFileSyst
 
 ### Optional: `IHostBridge`
 
-Defines the small `<script>` tag the adapter injects into every plugin `index.html` before plugin scripts run. The injected script must define `window.__ExtensionHostPostMessage(msg)` per the core-sdk `HostCommunicationUtils` contract — that's the global plugins call to send messages back to the host.
+Defines the small `<script>` tag the SDK injects into every plugin `index.html` before plugin scripts run. The injected script must define `window.__ExtensionHostPostMessage(msg)` per the core-sdk `HostCommunicationUtils` contract — that's the global plugins call to send messages back to the host.
 
-The adapter ships **`BrowserIframeHostBridge`** as the default. It defines `__ExtensionHostPostMessage` to forward to `window.parent.postMessage(msg, '*')`, which is correct for standard browser iframe embeddings.
+The SDK ships **`BrowserIframeHostBridge`** as the default. It defines `__ExtensionHostPostMessage` to forward to `window.parent.postMessage(msg, '*')`, which is correct for standard browser iframe embeddings.
 
 | Method                 | What it returns                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -47,7 +47,7 @@ The adapter ships **`BrowserIframeHostBridge`** as the default. It defines `__Ex
 
 ### Optional: `IPluginAssetReader` (from `@salesforce/metadata-core-sdk`)
 
-Defines how plugin React builds and the platform CSS are read. The adapter ships **`BundledPluginAssetReader`** as the default — it reads from the adapter's own bundled `dist/plugins/` directory (populated at build time via `scripts/copy-plugin-assets.mjs`).
+Defines how plugin React builds and the platform CSS are read. The SDK ships **`BundledPluginAssetReader`** as the default — it reads from the SDK's own bundled `dist/plugins/` directory (populated at build time via `scripts/copy-plugin-assets.mjs`).
 
 | Method                                    | What it returns                                                                                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -59,23 +59,23 @@ Defines how plugin React builds and the platform CSS are read. The adapter ships
 
 ### Optional: `ILogger` and `ITelemetry` (from `@salesforce/metadata-core-sdk`)
 
-Standard platform observability hooks. If the host doesn't supply them, the adapter falls back to no-op implementations.
+Standard platform observability hooks. If the host doesn't supply them, the SDK falls back to no-op implementations.
 
 ---
 
-## What the host gets back from the adapter
+## What the host gets back from the SDK
 
 After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods:
 
 ### Core API Methods
 
-| Method                                       | Returns                                                             | Use Case                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `displayName`, etc.)    |
-| `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only) |
-| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                     |
-| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)          |
-| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                              |
+| Method                                       | Returns                                                             | Use Case                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `displayName`, etc.) |
+| `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only)     |
+| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                         |
+| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)              |
+| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                                  |
 
 ### Method Details
 
@@ -112,7 +112,7 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 
 ## Integration walkthrough
 
-This section explains how a web host integrates the adapter end-to-end. The actual route plumbing depends on your framework conventions (Express, Fastify, etc.). The shape below shows the integration pattern at the seams.
+This section explains how a web host integrates the SDK end-to-end. The actual route plumbing depends on your framework conventions (Express, Fastify, etc.). The shape below shows the integration pattern at the seams.
 
 ### Step 1 — Implement `IFileSystem`
 
@@ -240,7 +240,7 @@ useEffect(() => {
 
 ### Step 4 — Wire the browser side
 
-The host's UI mounts an `<iframe>` whose `src` is the bundle URL above. Because the iframe is same-origin (everything served from your domain), the bootstrap script the adapter injected can `postMessage` cleanly to the parent window. The parent UI listens for those messages and proxies `REQUEST_PLUGIN_DATA` back to the parse endpoint, then posts `PLUGIN_DATA_RESPONSE` back into the iframe.
+The host's UI mounts an `<iframe>` whose `src` is the bundle URL above. Because the iframe is same-origin (everything served from your domain), the bootstrap script the SDK injected can `postMessage` cleanly to the parent window. The parent UI listens for those messages and proxies `REQUEST_PLUGIN_DATA` back to the parse endpoint, then posts `PLUGIN_DATA_RESPONSE` back into the iframe.
 
 This relay logic lives entirely on the host's side. The package gives the iframe a working `__ExtensionHostPostMessage` and an HTML document; the host decides what listens to those messages on the parent.
 
@@ -248,10 +248,10 @@ This relay logic lives entirely on the host's side. The package gives the iframe
 
 ## Architecture rules enforced by tests
 
-The adapter has two strict architectural rules — both checked at test time:
+The SDK has two strict architectural rules — both checked at test time:
 
-1. **No runtime dependency on `@salesforce/metadata-plugins`.** Plugin React builds are bundled into the adapter's own `dist/plugins/` at build time via `scripts/copy-plugin-assets.mjs` — same pattern the VS Code adapter uses with webpack `CopyPlugin`. The plugins package is referenced only at the workspace root's `devDependencies`. Consumers' `npm install` never pulls plugins in directly.
-2. **No `vscode` import.** This is a browser-host adapter; VS Code-flavored code stays in `visualizer-vscode-ext`.
+1. **No runtime dependency on `@salesforce/metadata-plugins`.** Plugin React builds are bundled into the SDK's own `dist/plugins/` at build time via `scripts/copy-plugin-assets.mjs` — same pattern the VS Code adapter uses with webpack `CopyPlugin`. The plugins package is referenced only at the workspace root's `devDependencies`. Consumers' `npm install` never pulls plugins in directly.
+2. **No `vscode` import.** This is a browser-host SDK; VS Code-flavored code stays in `visualizer-vscode-ext`.
 
 Both are enforced by `src/__tests__/architecture.test.ts`.
 

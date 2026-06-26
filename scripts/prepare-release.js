@@ -32,9 +32,9 @@ const PACKAGE_MAP = {
     dir: 'visualizer-vscode-ext',
     name: 'salesforcedx-metadata-visualizer-vscode',
   },
-  'web-adapter': {
+  'metadata-visualizer-web': {
     dir: 'visualizer-web-adapter',
-    name: '@salesforce/metadata-visualizer-web-adapter',
+    name: '@salesforce/metadata-visualizer-web',
   },
 };
 
@@ -108,14 +108,14 @@ function main() {
 
   if (!args.package) {
     console.error(
-      'Error: --package is required. Must be one of: core-sdk, viz-core, vscode-ext, web-adapter'
+      'Error: --package is required. Must be one of: core-sdk, viz-core, vscode-ext, metadata-visualizer-web'
     );
     process.exit(1);
   }
 
   if (!PACKAGE_MAP[args.package]) {
     console.error(
-      `Error: Unknown package "${args.package}". Must be one of: core-sdk, viz-core, vscode-ext, web-adapter`
+      `Error: Unknown package "${args.package}". Must be one of: core-sdk, viz-core, vscode-ext, metadata-visualizer-web`
     );
     process.exit(1);
   }
@@ -171,7 +171,7 @@ function main() {
     }
   }
 
-  // If bumping viz-core, update dependency reference in vscode-ext and web-adapter
+  // If bumping viz-core, update dependency reference in vscode-ext and web
   if (args.package === 'viz-core') {
     for (const depDir of ['visualizer-vscode-ext', 'visualizer-web-adapter']) {
       const dep = readPackageJson(depDir);

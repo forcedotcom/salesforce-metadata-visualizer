@@ -8,7 +8,7 @@ This package mirrors the role `visualizer-vscode-ext` plays for VS Code: it owns
 
 The SDK is built around the principle of _interface inversion_: we define small contracts in `core-sdk`, and each host (browser application, VS Code, others) implements them. The SDK does not impose a transport, a router, or a filesystem layout — it just consumes what the host supplies and returns blobs the host can serve.
 
-There is **exactly one** interface the host must implement. Everything else has a sensible default and only needs custom implementation if the host has unusual requirements.
+There is **exactly one** interface the host must implement: `IFileSystem`. The engine also accepts an optional `telemetry` hook; everything else is handled internally by the SDK.
 
 ### Required: `IFileSystem` (from `@salesforce/metadata-core-sdk`)
 
@@ -33,33 +33,9 @@ Plugin parsers (`SchemaParser`, `FlexipageParser`, future plugins) read the user
 
 The full type definition lives at `@salesforce/metadata-core-sdk` → `IFileSystem`.
 
-### Optional: `IHostBridge`
+### Optional: `telemetry` (`ITelemetry` from `@salesforce/metadata-core-sdk`)
 
-Defines the small `<script>` tag the SDK injects into every plugin `index.html` before plugin scripts run. The injected script must define `window.__ExtensionHostPostMessage(msg)` per the core-sdk `HostCommunicationUtils` contract — that's the global plugins call to send messages back to the host.
-
-The SDK ships **`BrowserIframeHostBridge`** as the default. It defines `__ExtensionHostPostMessage` to forward to `window.parent.postMessage(msg, '*')`, which is correct for standard browser iframe embeddings.
-
-| Method                 | What it returns                                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `getBootstrapScript()` | A `<script>` tag (with surrounding `<script>` markup) that defines `window.__ExtensionHostPostMessage`. |
-
-**Most hosts implement nothing here** — they get the default bridge for free. Hosts only override this for non-iframe embeddings (web components, Electron, Salesforce LWR, etc.).
-
-### Optional: `IPluginAssetReader` (from `@salesforce/metadata-core-sdk`)
-
-Defines how plugin React builds and the platform CSS are read. The SDK ships **`BundledPluginAssetReader`** as the default — it reads from the SDK's own bundled `dist/plugins/` directory (populated at build time via `scripts/copy-plugin-assets.mjs`).
-
-| Method                                    | What it returns                                                                                                        |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `readPluginIndexHtml(pluginId)`           | The plugin's `index.html` content.                                                                                     |
-| `readPluginAsset(pluginId, relativePath)` | Bytes of an asset (JS, CSS, font, etc.). The relative path comes from the plugin's HTML; the host never normalizes it. |
-| `readDesignSystemCss()`                   | The platform CSS bytes.                                                                                                |
-
-**Most hosts implement nothing here** — they get the default reader for free. Hosts only override this if they need a different storage strategy (e.g. a browser-only consumer that fetches assets via HTTP, or a CDN-backed reader).
-
-### Optional: `ILogger` and `ITelemetry` (from `@salesforce/metadata-core-sdk`)
-
-Standard platform observability hooks. If the host doesn't supply them, the SDK falls back to no-op implementations.
+A telemetry hook for tracking usage and errors, passed to `createWebVisualizationEngine` alongside `fileSystem`. If the host doesn't supply it, the SDK falls back to a no-op implementation.
 
 ---
 
@@ -135,7 +111,7 @@ For each incoming HTTP request that needs visualization:
 
 ```ts
 const fileSystem = new MyHostFileSystem(projectDir);
-const engine = await createWebVisualizationEngine({ fileSystem, logger });
+const engine = await createWebVisualizationEngine({ fileSystem });
 // Use the engine, then dispose when the request ends.
 ```
 
@@ -286,12 +262,7 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 - `PluginInfo` — Plugin metadata: `{ id, displayName, filePatterns, priority? }`
 - `VisualizeOutcome` — Parse result: `{ result, error }`. The `error` field is a `PluginError` from `@salesforce/metadata-core-sdk`.
 - `PluginDataUpdateMessage<T = unknown>` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload: PluginDataResponse<T> }`. Generic `T` lets plugin code with a known data shape opt into type-safety; consumers can narrow on `message.type` in a discriminated-union switch.
-- `WebAdapterOptions` — Engine constructor options
-
-### Optional Customization
-
-- `IHostBridge` + `BrowserIframeHostBridge` — postMessage bridge (default: iframe parent window)
-- `IPluginAssetReader` + `BundledPluginAssetReader` — Asset loading (default: bundled dist/)
+- `WebAdapterOptions` — Engine constructor options: `{ fileSystem, telemetry? }`
 
 ## License
 

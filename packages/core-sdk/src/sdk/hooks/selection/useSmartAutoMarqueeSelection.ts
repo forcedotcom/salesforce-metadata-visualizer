@@ -61,12 +61,16 @@ export interface VibeEditChip {
 
 /**
  * SpatialContext for submission to host.
+ *
+ * Note: `fileName` should always be available; `filePath` is optional as not all
+ * host environments (e.g., web-based IDEs) may have access to file system paths.
  */
 export interface SpatialContext {
   elementType: string;
   apiName: string;
   parent?: string;
   attributes?: Record<string, unknown>;
+  fileName?: string;
   filePath?: string;
 }
 

@@ -85,7 +85,11 @@ export function buildContextsForSelection(
  * - apiName: item.id
  * - parent: from DOM hierarchy (first ancestor with data-object-id, data-field-id, etc.)
  * - attributes: all data-* attributes from element
- * - filePath: from plugin data if available (heuristic)
+ * - fileName: from plugin data context (always available, portable across all hosts)
+ *
+ * Note: `filePath` is NOT included in the default context as not all host environments
+ * (e.g., web-based IDEs) have access to the file system. Plugins that need to include
+ * file paths should use custom context builders via SelectableElementDescriptor.buildContext.
  */
 function buildDefaultContext(
   element: HTMLElement,
@@ -109,10 +113,10 @@ function buildDefaultContext(
     context.attributes = attributes;
   }
 
-  // Try to extract filePath from plugin data
-  const filePath = extractFilePath(item.id, data);
-  if (filePath) {
-    context.filePath = filePath;
+  // Try to extract fileName from plugin data (always try, should be available)
+  const fileName = extractFileName(item.id, data);
+  if (fileName) {
+    context.fileName = fileName;
   }
 
   return context;
@@ -171,13 +175,99 @@ function extractAttributes(element: HTMLElement): Record<string, unknown> {
 }
 
 /**
- * Heuristic: try to extract filePath from plugin data.
+ * Heuristic: try to extract fileName from plugin data.
  *
  * For example, in Schema plugin data might be structured as:
  * {
  *   objects: {
  *     'Account': {
  *       label: 'Account',
+ *       fileName: 'Account.object-meta.xml',
+ *       filePath: 'src/metadata/Account.ts',
+ *       fields: { ... }
+ *     }
+ *   }
+ * }
+ *
+ * This tries common patterns to find file name information.
+ */
+function extractFileName(id: string, data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') {
+    return undefined;
+  }
+
+  // For nested IDs like 'Account::Name', try parent first
+  if (id.includes('::')) {
+    const [parentId] = id.split('::');
+
+    // Look for file name in nested structure
+    const dataObj = data as Record<string, unknown>;
+    if (dataObj.objects && typeof dataObj.objects === 'object' && parentId in dataObj.objects) {
+      const parentData = (dataObj.objects as Record<string, unknown>)[parentId];
+      if (
+        parentData &&
+        typeof parentData === 'object' &&
+        'fileName' in parentData &&
+        typeof (parentData as Record<string, unknown>).fileName === 'string'
+      ) {
+        return (parentData as Record<string, unknown>).fileName as string;
+      }
+    }
+  }
+
+  const dataObj = data as Record<string, unknown>;
+
+  // Look for file name in flat structure
+  if (id in dataObj) {
+    const entry = dataObj[id];
+    if (
+      entry &&
+      typeof entry === 'object' &&
+      'fileName' in entry &&
+      typeof (entry as Record<string, unknown>).fileName === 'string'
+    ) {
+      return (entry as Record<string, unknown>).fileName as string;
+    }
+  }
+
+  // Look for file name in objects collection
+  if (dataObj.objects && typeof dataObj.objects === 'object' && id in dataObj.objects) {
+    const entry = (dataObj.objects as Record<string, unknown>)[id];
+    if (
+      entry &&
+      typeof entry === 'object' &&
+      'fileName' in entry &&
+      typeof (entry as Record<string, unknown>).fileName === 'string'
+    ) {
+      return (entry as Record<string, unknown>).fileName as string;
+    }
+  }
+
+  // Look for file name in items collection
+  if (dataObj.items && typeof dataObj.items === 'object' && id in dataObj.items) {
+    const entry = (dataObj.items as Record<string, unknown>)[id];
+    if (
+      entry &&
+      typeof entry === 'object' &&
+      'fileName' in entry &&
+      typeof (entry as Record<string, unknown>).fileName === 'string'
+    ) {
+      return (entry as Record<string, unknown>).fileName as string;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Heuristic: try to extract filePath from plugin data (optional).
+ *
+ * For example, in Schema plugin data might be structured as:
+ * {
+ *   objects: {
+ *     'Account': {
+ *       label: 'Account',
+ *       fileName: 'Account.object-meta.xml',
  *       filePath: 'src/metadata/Account.ts',
  *       fields: { ... }
  *     }
@@ -185,6 +275,7 @@ function extractAttributes(element: HTMLElement): Record<string, unknown> {
  * }
  *
  * This tries common patterns to find file path information.
+ * Returns undefined if not available (e.g., web-based IDEs may not have file paths).
  */
 function extractFilePath(id: string, data: unknown): string | undefined {
   if (!data || typeof data !== 'object') {

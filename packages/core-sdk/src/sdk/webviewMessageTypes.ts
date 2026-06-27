@@ -64,10 +64,14 @@ export interface PluginDataResponse<T = unknown> {
  *
  * This is the "what and where" the coding agent needs to locate the element
  * in the underlying metadata. The POC populates semantic identity only
- * (`elementType`, `apiName`, `parent`, `attributes`, `filePath`); the agent
- * finds the element by name in the XML. `sourceLocation` is intentionally
+ * (`elementType`, `apiName`, `parent`, `attributes`, `fileName`); the agent
+ * finds the element by name in the metadata. `sourceLocation` is intentionally
  * optional so parsers can later emit precise line/xpath ranges without a
  * contract change.
+ *
+ * Note: `filePath` is optional because not all host environments (e.g., web-based
+ * IDEs like CodysStudio) may have access to file system paths. `fileName` should
+ * always be available as it comes from the plugin data context.
  */
 export interface SpatialContext {
   /** Kind of element, e.g. 'object' | 'field' | 'region'. Plugin-defined. */
@@ -78,8 +82,10 @@ export interface SpatialContext {
   parent?: string;
   /** Salient attributes worth surfacing to the agent (type, label, etc.). */
   attributes?: Record<string, unknown>;
-  /** Path of the metadata file this element lives in. */
-  filePath: string;
+  /** Name of the metadata file this element lives in (e.g., 'Account.object-meta.xml'). Always available. */
+  fileName?: string;
+  /** Optional full path of the metadata file (may not be available in all host environments). */
+  filePath?: string;
   /** Optional precise source location. Not populated by the POC. */
   sourceLocation?: {
     lineStart: number;

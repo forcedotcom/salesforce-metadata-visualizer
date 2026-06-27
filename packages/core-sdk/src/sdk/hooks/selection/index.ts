@@ -10,9 +10,21 @@
  * elements with data-mv-selectable / data-mv-type / data-mv-id, render the
  * MarqueeSelection overlay driven by useMarqueeSelection, and map the resulting
  * SelectedItem[] to their own context. See types.ts for the contract.
+ *
+ * Smart Auto-Discovery: For plugins with semantic data attributes (data-object-id,
+ * data-field-id, etc.), use useSmartAutoMarqueeSelection() which automatically
+ * discovers, tags, and builds context with ZERO plugin code.
  */
 export { MarqueeSelection } from './MarqueeSelection.js';
 export { useMarqueeSelection, type MarqueeSelectionApi } from './useMarqueeSelection.js';
+export {
+  useSmartAutoMarqueeSelection,
+  type UseSmartAutoMarqueeSelectionOptions,
+  type SelectableElementDescriptor,
+  type AutoMarqueeSelectionApi,
+  type VibeEditChip,
+  type SpatialContext,
+} from './useSmartAutoMarqueeSelection.js';
 export { itemKey } from './hitTest.js';
 export {
   SELECTABLE_ATTR,

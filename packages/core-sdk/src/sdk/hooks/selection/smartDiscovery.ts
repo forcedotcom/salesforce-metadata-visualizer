@@ -77,10 +77,11 @@ export function smartDiscoverElements(
     try {
       // Get all elements with data-*-id attributes
       const allElements = document.querySelectorAll('[data-id]');
-      for (const el of allElements) {
+      for (let i = 0; i < allElements.length; i++) {
+        const el = allElements.item(i);
         // Look for data-*-id pattern
 
-        for (const attr of (el as Record<string, unknown>).attributes as Iterable<Attr>) {
+        for (const attr of (el as unknown as { attributes: Iterable<Attr> }).attributes) {
           if (attr.name.startsWith('data-') && attr.name.endsWith('-id')) {
             const type = attr.name.slice(5, -3); // Remove 'data-' and '-id'
 

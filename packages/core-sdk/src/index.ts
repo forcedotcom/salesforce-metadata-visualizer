@@ -69,7 +69,11 @@ export * from './sdk/design-system/index.js';
 export {
   MarqueeSelection,
   useMarqueeSelection,
+  useSmartAutoMarqueeSelection,
   type MarqueeSelectionApi,
+  type AutoMarqueeSelectionApi,
+  type SelectableElementDescriptor,
+  type UseSmartAutoMarqueeSelectionOptions,
   itemKey,
   SELECTABLE_ATTR,
   TYPE_ATTR,

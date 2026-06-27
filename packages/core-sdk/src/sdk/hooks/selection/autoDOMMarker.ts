@@ -43,8 +43,8 @@ export function autoTagElements(
         // Find all elements matching this descriptor's selector
         const matches = root.querySelectorAll(descriptor.selector);
 
-        for (const element of matches) {
-          const htmlElement = element as HTMLElement;
+        for (let i = 0; i < matches.length; i++) {
+          const htmlElement = matches.item(i) as HTMLElement;
 
           // Skip if element matches any exclude selector
           let shouldExclude = false;

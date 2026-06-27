@@ -130,7 +130,7 @@ function extractParent(element: HTMLElement): string | undefined {
   while (parent && parent !== document.documentElement) {
     // Check for any data-*-id attribute
 
-    for (const attr of (parent as Record<string, unknown>).attributes as Iterable<Attr>) {
+    for (const attr of (parent as unknown as { attributes: Iterable<Attr> }).attributes) {
       if (attr.name.startsWith('data-') && attr.name.endsWith('-id')) {
         return attr.value;
       }
@@ -149,7 +149,7 @@ function extractParent(element: HTMLElement): string | undefined {
 function extractAttributes(element: HTMLElement): Record<string, unknown> {
   const attributes: Record<string, unknown> = {};
 
-  for (const attr of (element as Record<string, unknown>).attributes as Iterable<Attr>) {
+  for (const attr of (element as unknown as { attributes: Iterable<Attr> }).attributes) {
     // Skip data-mv-* attributes (selection framework internals)
     if (attr.name.startsWith('data-mv-')) {
       continue;

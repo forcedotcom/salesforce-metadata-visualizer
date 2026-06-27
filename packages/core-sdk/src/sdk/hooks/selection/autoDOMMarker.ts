@@ -110,3 +110,76 @@ export function autoTagElements(
 
   return elementMap;
 }
+
+/**
+ * Remove the data-mv-* tags this module applies, from every element in `map`,
+ * then empty the map. Used on teardown (select-mode off / unmount) so tags
+ * never linger into normal navigation.
+ */
+export function clearAutoTags(map: Map<string, HTMLElement>): void {
+  for (const element of map.values()) {
+    element.removeAttribute(SELECTABLE_ATTR);
+    element.removeAttribute(TYPE_ATTR);
+    element.removeAttribute(ID_ATTR);
+  }
+  map.clear();
+}
+
+/**
+ * Keep elements auto-tagged across DOM churn. Plugins re-render their selectable
+ * DOM constantly (React Flow mounts/unmounts nodes on pan/filter/relayout, tree
+ * views expand/collapse), and the marquee hit-test reads `[data-mv-selectable]`
+ * *live* at gesture time — so a one-shot {@link autoTagElements} pass is not
+ * enough: freshly-mounted elements would be untagged and therefore unselectable.
+ *
+ * This sets up a MutationObserver that re-runs tagging whenever nodes are added
+ * or removed under the document root. The shared `elementMap` is mutated in
+ * place so the caller can read it for context building.
+ *
+ * IMPORTANT: the observer watches childList/subtree only — NOT attributes.
+ * Watching attributes would observe our own setAttribute calls and loop forever.
+ *
+ * @param descriptors - Element type descriptors
+ * @param elementMap  - Caller-owned map, kept in sync with the live DOM
+ * @param exclude     - CSS selectors to exclude from tagging
+ * @returns a cleanup function that disconnects the observer and clears all tags.
+ */
+export function autoTagElementsLive(
+  descriptors: SelectableElementDescriptor[],
+  elementMap: Map<string, HTMLElement>,
+  exclude: string[] = []
+): () => void {
+  const syncMap = (next: Map<string, HTMLElement>): void => {
+    // Untag elements no longer discovered (e.g. filtered out / unmounted), so a
+    // stale id can't be hit-tested after its element changed identity.
+    for (const [key, el] of elementMap) {
+      if (next.get(key) !== el) {
+        el.removeAttribute(SELECTABLE_ATTR);
+        el.removeAttribute(TYPE_ATTR);
+        el.removeAttribute(ID_ATTR);
+      }
+    }
+    elementMap.clear();
+    next.forEach((el, key) => elementMap.set(key, el));
+  };
+
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    // SSR / non-DOM: tag once best-effort, nothing to observe.
+    syncMap(autoTagElements(descriptors, exclude));
+    return () => clearAutoTags(elementMap);
+  }
+
+  // Re-tagging is idempotent: setAttribute on an already-tagged element is a
+  // no-op and ancestor-wins is recomputed from scratch each pass.
+  const retag = (): void => syncMap(autoTagElements(descriptors, exclude));
+
+  retag();
+
+  const observer = new MutationObserver(() => retag());
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  return () => {
+    observer.disconnect();
+    clearAutoTags(elementMap);
+  };
+}

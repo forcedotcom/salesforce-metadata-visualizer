@@ -5,7 +5,10 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type { SelectableElementDescriptor } from './useSmartAutoMarqueeSelection.js';
+import type {
+  SelectableElementDescriptor,
+  SpatialContext,
+} from './useSmartAutoMarqueeSelection.js';
 
 /**
  * Smart attribute inference: discover selectable element types from DOM.
@@ -21,15 +24,23 @@ import type { SelectableElementDescriptor } from './useSmartAutoMarqueeSelection
  * - data-component-id → type: 'component', getId: () => el.dataset.componentId
  * - And any data-*-id pattern
  *
- * @param customExtractors - Optional: override default extraction for specific types
+ * @param customExtractors - Optional: override default id extraction for specific types
+ * @param customBuildContext - Optional: per-type plugin context builders. The
+ *   discovery layer never knows a plugin's semantic context, so without this the
+ *   built context is purely DOM-derived. Supplying a builder per type lets a
+ *   plugin inject rich, data-backed context (e.g. a computed source file path)
+ *   while still getting auto-discovery + auto-tagging for free.
  * @returns Array of inferred descriptors
  */
 export function smartDiscoverElements(
   options: {
     customExtractors?: { [type: string]: (element: HTMLElement) => string };
+    customBuildContext?: {
+      [type: string]: (element: HTMLElement, data: unknown) => SpatialContext | null | undefined;
+    };
   } = {}
 ): SelectableElementDescriptor[] {
-  const { customExtractors = {} } = options;
+  const { customExtractors = {}, customBuildContext = {} } = options;
 
   // Standard semantic patterns to look for
   const standardPatterns = [
@@ -67,6 +78,7 @@ export function smartDiscoverElements(
       getId: extractId,
       getLabel: (el: HTMLElement) => el.textContent?.trim() || '',
       getVariant: () => 'default',
+      buildContext: customBuildContext[pattern],
     });
 
     discovered.add(pattern);
@@ -101,6 +113,7 @@ export function smartDiscoverElements(
                 getId: extractId,
                 getLabel: (el: HTMLElement) => el.textContent?.trim() || '',
                 getVariant: () => 'default',
+                buildContext: customBuildContext[type],
               });
 
               discovered.add(type);

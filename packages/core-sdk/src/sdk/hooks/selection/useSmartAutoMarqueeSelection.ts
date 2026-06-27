@@ -49,6 +49,15 @@ export interface UseSmartAutoMarqueeSelectionOptions<T = unknown> {
   customExtractors?: {
     [type: string]: (element: HTMLElement) => string;
   };
+  /**
+   * Optional: per-type plugin context builders. Lets a plugin inject rich,
+   * data-backed SpatialContext (e.g. a computed source file path) for a type
+   * while still getting auto-discovery + auto-tagging for free. Without it the
+   * context for that type is purely DOM-derived.
+   */
+  customBuildContext?: {
+    [type: string]: (element: HTMLElement, data: unknown) => SpatialContext | null | undefined;
+  };
 }
 
 /**
@@ -116,7 +125,13 @@ export interface AutoMarqueeSelectionApi extends MarqueeSelectionApi {
 export function useSmartAutoMarqueeSelection<T = unknown>(
   options: UseSmartAutoMarqueeSelectionOptions<T>
 ): AutoMarqueeSelectionApi {
-  const { data, selectMode, exclude = [], customExtractors = {} } = options;
+  const {
+    data,
+    selectMode,
+    exclude = [],
+    customExtractors = {},
+    customBuildContext = {},
+  } = options;
 
   // Get base marquee selection API
   const marquee = useMarqueeSelection();
@@ -130,8 +145,8 @@ export function useSmartAutoMarqueeSelection<T = unknown>(
     if (!selectMode) {
       return [];
     }
-    return smartDiscoverElements({ customExtractors });
-  }, [selectMode, customExtractors]);
+    return smartDiscoverElements({ customExtractors, customBuildContext });
+  }, [selectMode, customExtractors, customBuildContext]);
 
   // Store descriptors for later use
   useEffect(() => {

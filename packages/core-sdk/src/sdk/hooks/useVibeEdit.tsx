@@ -28,10 +28,13 @@
  * this logic (ARCHITECTURE.md §3).
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarqueeSelection } from './selection/MarqueeSelection.js';
 import { useMarqueeSelection } from './selection/useMarqueeSelection.js';
 import { SELECTABLE_ATTR, TYPE_ATTR, ID_ATTR, type SelectedItem } from './selection/types.js';
+import { autoTagElementsLive } from './selection/autoDOMMarker.js';
+import { buildContextsForSelection } from './selection/autoContextBuilder.js';
+import type { SelectableElementDescriptor } from './selection/useSmartAutoMarqueeSelection.js';
 import { VibeEditPanel, type VibeEditChip } from './vibeEdit/VibeEditPanel.js';
 import { sendToHost } from '../utils/HostCommunicationUtils.js';
 import { WebviewMessageType } from '../webviewMessageTypes.js';
@@ -39,19 +42,35 @@ import type { EditRequest, SpatialContext } from '../webviewMessageTypes.js';
 import './useVibeEdit.css';
 
 /**
- * The plugin-specific selection spec. PR 1/2 ship the code-mapper form only;
- * the declarative descriptor (ARCHITECTURE.md §6) is deferred.
+ * The plugin-specific selection spec. Two mutually-exclusive forms:
+ *
+ *  - `map` (manual) — the plugin tags its own DOM via getSelectableProps(...) and
+ *    supplies a mapper turning the raw selection into SpatialContext[]. This is
+ *    the original form (ARCHITECTURE.md §5).
+ *
+ *  - `descriptors` (smart, Phase 3) — the plugin instead declares, per element
+ *    type, a CSS selector + an id extractor (over semantic data-*-id attributes
+ *    it already renders) + an optional buildContext. The hook then auto-tags the
+ *    matching DOM with data-mv-* (kept live across re-renders) and builds context
+ *    from each descriptor's buildContext. With this form the plugin no longer
+ *    hand-stamps data-mv-* and getSelectableProps() is a no-op.
+ *
+ * Provide exactly one of `map` or `descriptors`. If both are present,
+ * `descriptors` wins.
  */
 export interface VibeEditSpec<TData> {
   /**
-   * Code escape-hatch — the form PR 1/2 implement. Maps the raw selection (in
+   * Code escape-hatch (manual tagging). Maps the raw selection (in
    * selection/insertion order) plus the plugin's data into one SpatialContext
-   * per selected element. This is where the plugin encodes element identity,
-   * salient attributes, and the source file path (ARCHITECTURE.md §5).
+   * per selected element.
    */
-  map: (selected: SelectedItem[], data: TData) => SpatialContext[];
-  /** DEFERRED (ARCHITECTURE.md §6): declarative descriptor; mutually exclusive with `map`. */
-  // descriptor?: SelectionDescriptor;
+  map?: (selected: SelectedItem[], data: TData) => SpatialContext[];
+  /**
+   * Smart auto-discovery descriptors (Phase 3). Each describes one selectable
+   * element type; the hook auto-tags + auto-builds context from them, so the
+   * plugin drops its manual data-mv-* tagging.
+   */
+  descriptors?: SelectableElementDescriptor[];
 }
 
 /** The props the plugin spreads onto each selectable element to tag it. */
@@ -141,7 +160,8 @@ export function useVibeEdit<TData>(args: {
   options?: UseVibeEditOptions;
 }): UseVibeEditResult {
   const { data, spec, options } = args;
-  const { map } = spec;
+  const { map, descriptors } = spec;
+  const smart = !!descriptors && descriptors.length > 0;
   const placeholder = options?.placeholder;
   const selectLabel = options?.selectLabel ?? 'Select';
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
@@ -150,12 +170,33 @@ export function useVibeEdit<TData>(args: {
   const [selectMode, setSelectMode] = useState(false);
   const marquee = useMarqueeSelection();
 
+  // Smart path: auto-tag the plugin's DOM with data-mv-* while select-mode is on,
+  // kept live across the plugin's re-renders (React Flow node churn, tree
+  // expand/collapse) so the marquee hit-test always sees current elements. The
+  // map is the source of truth for which elements exist + their context.
+  const elementMapRef = useRef<Map<string, HTMLElement>>(new Map());
+  useEffect(() => {
+    if (!smart || !selectMode) {
+      return;
+    }
+    const cleanup = autoTagElementsLive(descriptors!, elementMapRef.current);
+    return cleanup;
+  }, [smart, selectMode, descriptors]);
+
   // Map the raw selection → SpatialContext[] once; both chips and the handoff
-  // derive from it so they never drift.
-  const contexts = useMemo<SpatialContext[]>(
-    () => map(marquee.items, data),
-    [map, marquee.items, data]
-  );
+  // derive from it so they never drift. Smart path builds from descriptors'
+  // buildContext (via the auto-tagged element map); manual path calls spec.map.
+  const contexts = useMemo<SpatialContext[]>(() => {
+    if (smart) {
+      return buildContextsForSelection(
+        marquee.items,
+        elementMapRef.current,
+        descriptors!,
+        data
+      );
+    }
+    return map ? map(marquee.items, data) : [];
+  }, [smart, descriptors, map, marquee.items, data]);
 
   const chips = useMemo<VibeEditChip[]>(() => contexts.map(chipFor), [contexts, chipFor]);
 
@@ -186,10 +227,13 @@ export function useVibeEdit<TData>(args: {
 
   const getSelectableProps = useCallback(
     (type: string, id: string): SelectableProps | Record<string, never> =>
-      selectMode
+      // In smart mode the hook auto-tags the DOM, so this is inert (the plugin
+      // may still spread it harmlessly during migration). In manual mode it
+      // stamps the data-mv-* contract while select-mode is on.
+      selectMode && !smart
         ? { [SELECTABLE_ATTR]: '', [TYPE_ATTR]: type, [ID_ATTR]: id }
         : {},
-    [selectMode]
+    [selectMode, smart]
   );
 
   const toggleButton = (

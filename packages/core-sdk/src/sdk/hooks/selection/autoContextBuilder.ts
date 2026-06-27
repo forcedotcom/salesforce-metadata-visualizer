@@ -119,6 +119,12 @@ function buildDefaultContext(
     context.fileName = fileName;
   }
 
+  // filePath is best-effort: present in IDE hosts, absent in web hosts.
+  const filePath = extractFilePath(item.id, data);
+  if (filePath) {
+    context.filePath = filePath;
+  }
+
   return context;
 }
 
@@ -175,88 +181,95 @@ function extractAttributes(element: HTMLElement): Record<string, unknown> {
 }
 
 /**
+ * Find an entry in a collection that may be either a keyed object
+ * (`{ Account: {...} }`) or an array of records each carrying an identity field
+ * (`[{ apiName: 'Account', ... }]`). Schema's data uses the array form
+ * (`objects: SObject[]`), so a plain `id in collection` check misses it.
+ *
+ * @param collection the keyed object or array to search
+ * @param id         the identity to match (object key, or value of an id field)
+ * @returns the matching record, or undefined
+ */
+function findRecord(collection: unknown, id: string): Record<string, unknown> | undefined {
+  if (!collection || typeof collection !== 'object') {
+    return undefined;
+  }
+
+  if (Array.isArray(collection)) {
+    // Match on the common identity fields a record might carry.
+    const idFields = ['apiName', 'name', 'id'];
+    for (const entry of collection) {
+      if (!entry || typeof entry !== 'object') {
+        continue;
+      }
+      const rec = entry as Record<string, unknown>;
+      if (idFields.some((f) => rec[f] === id)) {
+        return rec;
+      }
+    }
+    return undefined;
+  }
+
+  const keyed = collection as Record<string, unknown>;
+  if (id in keyed && keyed[id] && typeof keyed[id] === 'object') {
+    return keyed[id] as Record<string, unknown>;
+  }
+  return undefined;
+}
+
+/** Read a string-valued property from a record, or undefined. */
+function readString(record: Record<string, unknown> | undefined, key: string): string | undefined {
+  if (record && typeof record[key] === 'string') {
+    return record[key] as string;
+  }
+  return undefined;
+}
+
+/**
  * Heuristic: try to extract fileName from plugin data.
  *
- * For example, in Schema plugin data might be structured as:
- * {
- *   objects: {
- *     'Account': {
- *       label: 'Account',
- *       fileName: 'Account.object-meta.xml',
- *       filePath: 'src/metadata/Account.ts',
- *       fields: { ... }
- *     }
- *   }
- * }
+ * Plugin data may key its records by id (`{ objects: { Account: {...} } }`) or
+ * hold them in an array (`{ objects: [{ apiName: 'Account', ... }] }` — Schema's
+ * shape). Both are handled via {@link findRecord}.
  *
  * This tries common patterns to find file name information.
  */
 function extractFileName(id: string, data: unknown): string | undefined {
+  return extractFileProp(id, data, 'fileName');
+}
+
+/**
+ * Shared lookup for a string file property ('fileName' | 'filePath') across the
+ * common plugin data shapes: nested id ('Account::Name' → parent record),
+ * flat top-level, and the `objects` / `items` collections (keyed or array).
+ */
+function extractFileProp(
+  id: string,
+  data: unknown,
+  prop: 'fileName' | 'filePath'
+): string | undefined {
   if (!data || typeof data !== 'object') {
     return undefined;
   }
 
-  // For nested IDs like 'Account::Name', try parent first
-  if (id.includes('::')) {
-    const [parentId] = id.split('::');
-
-    // Look for file name in nested structure
-    const dataObj = data as Record<string, unknown>;
-    if (dataObj.objects && typeof dataObj.objects === 'object' && parentId in dataObj.objects) {
-      const parentData = (dataObj.objects as Record<string, unknown>)[parentId];
-      if (
-        parentData &&
-        typeof parentData === 'object' &&
-        'fileName' in parentData &&
-        typeof (parentData as Record<string, unknown>).fileName === 'string'
-      ) {
-        return (parentData as Record<string, unknown>).fileName as string;
-      }
-    }
-  }
-
   const dataObj = data as Record<string, unknown>;
 
-  // Look for file name in flat structure
-  if (id in dataObj) {
-    const entry = dataObj[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'fileName' in entry &&
-      typeof (entry as Record<string, unknown>).fileName === 'string'
-    ) {
-      return (entry as Record<string, unknown>).fileName as string;
+  // For nested IDs like 'Account::Name', the file lives on the parent record.
+  if (id.includes('::')) {
+    const [parentId] = id.split('::');
+    const parentRec = findRecord(dataObj.objects, parentId) ?? findRecord(dataObj, parentId);
+    const value = readString(parentRec, prop);
+    if (value) {
+      return value;
     }
   }
 
-  // Look for file name in objects collection
-  if (dataObj.objects && typeof dataObj.objects === 'object' && id in dataObj.objects) {
-    const entry = (dataObj.objects as Record<string, unknown>)[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'fileName' in entry &&
-      typeof (entry as Record<string, unknown>).fileName === 'string'
-    ) {
-      return (entry as Record<string, unknown>).fileName as string;
-    }
-  }
-
-  // Look for file name in items collection
-  if (dataObj.items && typeof dataObj.items === 'object' && id in dataObj.items) {
-    const entry = (dataObj.items as Record<string, unknown>)[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'fileName' in entry &&
-      typeof (entry as Record<string, unknown>).fileName === 'string'
-    ) {
-      return (entry as Record<string, unknown>).fileName as string;
-    }
-  }
-
-  return undefined;
+  // Flat top-level, then the objects / items collections (keyed or array).
+  return (
+    readString(findRecord(dataObj, id), prop) ??
+    readString(findRecord(dataObj.objects, id), prop) ??
+    readString(findRecord(dataObj.items, id), prop)
+  );
 }
 
 /**
@@ -278,69 +291,5 @@ function extractFileName(id: string, data: unknown): string | undefined {
  * Returns undefined if not available (e.g., web-based IDEs may not have file paths).
  */
 function extractFilePath(id: string, data: unknown): string | undefined {
-  if (!data || typeof data !== 'object') {
-    return undefined;
-  }
-
-  // For nested IDs like 'Account::Name', try parent first
-  if (id.includes('::')) {
-    const [parentId] = id.split('::');
-
-    // Look for file path in nested structure
-    const dataObj = data as Record<string, unknown>;
-    if (dataObj.objects && typeof dataObj.objects === 'object' && parentId in dataObj.objects) {
-      const parentData = (dataObj.objects as Record<string, unknown>)[parentId];
-      if (
-        parentData &&
-        typeof parentData === 'object' &&
-        'filePath' in parentData &&
-        typeof (parentData as Record<string, unknown>).filePath === 'string'
-      ) {
-        return (parentData as Record<string, unknown>).filePath as string;
-      }
-    }
-  }
-
-  const dataObj = data as Record<string, unknown>;
-
-  // Look for file path in flat structure
-  if (id in dataObj) {
-    const entry = dataObj[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'filePath' in entry &&
-      typeof (entry as Record<string, unknown>).filePath === 'string'
-    ) {
-      return (entry as Record<string, unknown>).filePath as string;
-    }
-  }
-
-  // Look for file path in objects collection
-  if (dataObj.objects && typeof dataObj.objects === 'object' && id in dataObj.objects) {
-    const entry = (dataObj.objects as Record<string, unknown>)[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'filePath' in entry &&
-      typeof (entry as Record<string, unknown>).filePath === 'string'
-    ) {
-      return (entry as Record<string, unknown>).filePath as string;
-    }
-  }
-
-  // Look for file path in items collection
-  if (dataObj.items && typeof dataObj.items === 'object' && id in dataObj.items) {
-    const entry = (dataObj.items as Record<string, unknown>)[id];
-    if (
-      entry &&
-      typeof entry === 'object' &&
-      'filePath' in entry &&
-      typeof (entry as Record<string, unknown>).filePath === 'string'
-    ) {
-      return (entry as Record<string, unknown>).filePath as string;
-    }
-  }
-
-  return undefined;
+  return extractFileProp(id, data, 'filePath');
 }

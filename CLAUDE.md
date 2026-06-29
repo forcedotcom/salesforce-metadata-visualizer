@@ -11,10 +11,10 @@ packages/
   core-sdk/              # Shared contracts, types, utilities (no framework/vscode deps)
   framework/             # Plugin lifecycle management, visualization engine (platform-agnostic)
   visualizer-vscode-ext/ # VS Code extension (platform adapter)
-  visualizer-web-adapter/# Browser/HTTP platform adapter (for AppStudio, web hosts)
+  visualizer-web-adapter/# Web/HTTP SDK (@salesforce/metadata-visualizer-web; for AppStudio, web hosts)
 ```
 
-**Dependency direction:** core-sdk <- framework <- vscode-ext / web-adapter. Architecture tests enforce no cross-package violations.
+**Dependency direction:** core-sdk <- framework <- vscode-ext / visualizer-web-adapter. Architecture tests enforce no cross-package violations.
 
 ## Key Interfaces (core-sdk)
 
@@ -63,7 +63,7 @@ Message passing replaces global scope data injection for security and flexibilit
 
 - `REQUEST_PLUGIN_DATA` — Plugin requests data from host
 - `PLUGIN_DATA_RESPONSE` — Host sends data to plugin (payload: `PluginDataResponse<T>`)
-- `PLUGIN_DATA_UPDATE` — Host pushes updated data to a loaded plugin iframe (payload: `PluginDataResponse<T>`). Used by web-adapter `getUpdatedParsedMetadata` for live updates.
+- `PLUGIN_DATA_UPDATE` — Host pushes updated data to a loaded plugin iframe (payload: `PluginDataResponse<T>`). Used by the web SDK's `getUpdatedParsedMetadata` for live updates.
 - `PLUGIN_ERROR` — Plugin reports error to host
 - `RETRY_VISUALIZATION` — User requests re-visualization after error
 
@@ -133,9 +133,9 @@ Pattern: `<pluginId>.<flagName>`. Plugin teams use this to expose custom flags f
 
 External repo (`salesforce-metadata-plugins`) published as `@salesforce/metadata-plugins` on npm. Exports `getAllVisualizers()` which returns `IVisualizationPlugin[]`. CI workflows install plugins from the npm registry — no cross-repo checkout needed for build/test.
 
-## Web Adapter (`visualizer-web-adapter`)
+## Web SDK (`visualizer-web-adapter` → `@salesforce/metadata-visualizer-web`)
 
-Browser/HTTP platform adapter for non-VS Code hosts (AppStudio, custom web services). Enables the framework to run in any HTTP environment with a single required interface: `IFileSystem`.
+Web/HTTP SDK for non-VS Code hosts (AppStudio, custom web services). Enables the framework to run in any HTTP environment with a single required interface: `IFileSystem`.
 
 ### Core API
 

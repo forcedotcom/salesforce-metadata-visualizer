@@ -18,7 +18,7 @@ import type { IFileSystem, Result } from '@salesforce/metadata-core-sdk';
  * `IPlatformContext.fileSystem` to BOTH parse the user's metadata file AND
  * read the plugin's `index.html` (via HtmlVizGenerator). The web adapter
  * needs the parser-side reads to go through the host's filesystem (so
- * AppStudio's restricted-path rules apply), and the plugin-asset reads to
+ * the host's restricted-path rules apply), and the plugin-asset reads to
  * come from the adapter's bundle (so the host's filesystem is never asked
  * for paths it doesn't know about).
  *

@@ -206,12 +206,21 @@ export function useVibeEdit<TData>(args: {
         prompt: prompt.trim(),
         attachments: contexts,
       };
-      return sendToHost({
+      const sent = sendToHost({
         type: WebviewMessageType.SUBMIT_EDIT,
         payload: request,
       });
+      // Reset locally as soon as the request is handed off — the user gets
+      // immediate feedback (overlay + panel disappear, selection cleared) rather
+      // than waiting on the host's async edit to complete. Only reset on a
+      // successful send so a failed handoff leaves the selection intact to retry.
+      if (sent) {
+        marquee.clear();
+        setSelectMode(false);
+      }
+      return sent;
     },
-    [contexts]
+    [contexts, marquee]
   );
 
   const handleToggleSelectMode = useCallback(() => {

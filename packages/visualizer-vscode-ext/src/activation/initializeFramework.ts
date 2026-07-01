@@ -11,6 +11,7 @@ import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
+import { displayNameToPluginId } from '../generated/pluginDisplayNameMapping';
 
 /**
  * Result of framework initialization
@@ -36,11 +37,6 @@ export async function initializeFramework(
   const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
 
   // Map user-facing display names to internal plugin IDs
-  const displayNameToPluginId: Record<string, string> = {
-    'Flexipages (Beta)': 'flexipage',
-    'Data Model': 'schema',
-  };
-
   const enabledPluginsByIds: Record<string, boolean> = {};
   for (const [displayName, enabled] of Object.entries(enabledPlugins ?? {})) {
     const pluginId = displayNameToPluginId[displayName];

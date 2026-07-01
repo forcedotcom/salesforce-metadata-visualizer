@@ -11,7 +11,7 @@ import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
-import { displayNameToPluginId } from '../generated/pluginDisplayNameMapping';
+import { displayNameToPluginId } from '../generated/pluginDisplayNameToIdMapping';
 
 /**
  * Result of framework initialization

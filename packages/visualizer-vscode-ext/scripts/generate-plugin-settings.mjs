@@ -30,6 +30,10 @@ const MAPPING_FILE_PATH = join(__dirname, '..', 'src', 'generated', 'pluginDispl
  * @returns {string} File content
  */
 function generateMappingContent(mapping) {
+  const entries = Object.entries(mapping)
+    .map(([key, value]) => `  '${key}': '${value}'`)
+    .join(',\n');
+
   return `/**
  * Copyright (c) 2025, Salesforce, Inc.
  * All rights reserved.
@@ -43,7 +47,9 @@ function generateMappingContent(mapping) {
  *
  * Maps plugin display names to internal plugin IDs
  */
-export const displayNameToPluginId: Record<string, string> = ${JSON.stringify(mapping, null, 2)};
+export const displayNameToPluginId: Record<string, string> = {
+${entries}
+};
 `;
 }
 

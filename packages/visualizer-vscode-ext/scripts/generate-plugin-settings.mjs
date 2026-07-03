@@ -22,7 +22,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
 const PACKAGE_JSON_PATH = join(__dirname, '..', 'package.json');
-const MAPPING_FILE_PATH = join(__dirname, '..', 'src', 'generated', 'pluginDisplayNameToIdMapping.ts');
+const MAPPING_FILE_PATH = join(
+  __dirname,
+  '..',
+  'src',
+  'generated',
+  'pluginDisplayNameToIdMapping.ts'
+);
 
 /**
  * Generates the displayNameToPluginId mapping file and it's content
@@ -31,8 +37,8 @@ const MAPPING_FILE_PATH = join(__dirname, '..', 'src', 'generated', 'pluginDispl
  */
 function generateMappingContent(mapping) {
   const entries = Object.entries(mapping)
-    .map(([key, value]) => `  '${key}': '${value}'`)
-    .join(',\n');
+    .map(([key, value]) => `  '${key}': '${value}',`)
+    .join('\n');
 
   return `/**
  * Copyright (c) 2025, Salesforce, Inc.
@@ -70,7 +76,6 @@ function writeGeneratedFiles(packageJsonContent, mappingContent) {
 
     renameSync(tempPackageJson, PACKAGE_JSON_PATH);
     renameSync(tempMappingFile, MAPPING_FILE_PATH);
-
   } catch (error) {
     // Clean up temp files on failure
     try {
@@ -129,13 +134,17 @@ async function main() {
   }
 
   if (!packageJson.contributes?.configuration?.properties) {
-    console.warn('Warning: package.json is missing contributes.configuration.properties — scaffolding the structure before generating settings');
+    console.warn(
+      'Warning: package.json is missing contributes.configuration.properties — scaffolding the structure before generating settings'
+    );
     packageJson.contributes ??= {};
     packageJson.contributes.configuration ??= { title: 'Metadata Visualizer' };
     packageJson.contributes.configuration.properties ??= {};
   }
 
-  const properties = {}, defaults = {}, displayNameToPluginId = {};
+  const properties = {},
+    defaults = {},
+    displayNameToPluginId = {};
 
   for (const plugin of plugins) {
     properties[plugin.displayName] = {
@@ -165,7 +174,6 @@ async function main() {
 
   writeGeneratedFiles(packageJsonContent, mappingContent);
 }
-
 
 main().catch((error) => {
   console.error('Error:', error.message);

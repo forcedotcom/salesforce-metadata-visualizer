@@ -27,6 +27,14 @@ export const WebviewMessageType = {
 
   /** Host pushes updated plugin data to plugin (payload: PluginDataResponse) */
   PLUGIN_DATA_UPDATE: 'PLUGIN_DATA_UPDATE',
+
+  /**
+   * Plugin asks the host to hand a natural-language edit request, plus the
+   * spatial context of the user's current selection, to the IDE's coding
+   * agent (payload: EditRequest). The host owns delivery to whatever agent
+   * the platform embeds.
+   */
+  SUBMIT_EDIT: 'SUBMIT_EDIT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -49,6 +57,68 @@ export interface PluginDataResponse<T = unknown> {
   };
   /** Unique file ID for tracking file changes */
   fileId: string;
+}
+
+/**
+ * Spatial / semantic context for a single selected visualization element.
+ *
+ * This is the "what and where" the coding agent needs to locate the element
+ * in the underlying metadata. The POC populates semantic identity only
+ * (`elementType`, `apiName`, `parent`, `attributes`, `fileName`); the agent
+ * finds the element by name in the metadata. `sourceLocation` is intentionally
+ * optional so parsers can later emit precise line/xpath ranges without a
+ * contract change.
+ *
+ * Note: `filePath` is optional because not all host environments (e.g., web-based
+ * IDEs like CodysStudio) may have access to file system paths. `fileName` should
+ * always be available as it comes from the plugin data context.
+ */
+export interface SpatialContext {
+  /** Kind of element, e.g. 'object' | 'field' | 'region'. Plugin-defined. */
+  elementType: string;
+  /** API name / stable identifier of the element (e.g. 'Account', 'Industry__c'). */
+  apiName: string;
+  /** API name of the containing element, if any (e.g. the parent object of a field). */
+  parent?: string;
+  /** Salient attributes worth surfacing to the agent (type, label, etc.). */
+  attributes?: Record<string, unknown>;
+  /** Name of the metadata file this element lives in (e.g., 'Account.object-meta.xml'). Always available. */
+  fileName?: string;
+  /** Optional full path of the metadata file (may not be available in all host environments). */
+  filePath?: string;
+  /** Optional precise source location. Not populated by the POC. */
+  sourceLocation?: {
+    lineStart: number;
+    lineEnd: number;
+    xpath?: string;
+  };
+}
+
+/**
+ * Payload for SUBMIT_EDIT: the user's instruction plus one SpatialContext per
+ * selected element. The host assembles this into an agent prompt.
+ */
+export interface EditRequest {
+  /** The user's natural-language instruction. */
+  prompt: string;
+  /** Spatial context for each selected element (one entry per element). */
+  attachments: SpatialContext[];
+}
+
+/**
+ * Result of a host's attempt to deliver an EditRequest to the embedded agent.
+ *
+ * `channel` records which delivery mechanism actually fired (see the fallback
+ * chain in the design doc): the standard chat command, an MCP resource, or the
+ * universal clipboard floor.
+ */
+export interface EditHandoffResult {
+  /** Whether the request was delivered to (or staged for) the agent. */
+  delivered: boolean;
+  /** Which delivery channel was used. */
+  channel: 'vibes.inject' | 'chat.open' | 'mcp' | 'clipboard' | 'none';
+  /** Optional human-readable detail (e.g. why a channel was skipped). */
+  detail?: string;
 }
 
 /** Set of all valid message types for whitelist validation */

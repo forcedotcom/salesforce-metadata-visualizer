@@ -4,7 +4,7 @@ import { createRequire } from 'module';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
 import CleanCSS from 'clean-css';
 import fs from 'fs';
-import { PLUGINS_DIST_DIR, PLUGINS_DIR } from '@salesforce/metadata-core-sdk';
+import { PLUGINS_DIST_DIR, PLUGINS_DIR } from '@salesforce/metadata-core-sdk/constants';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);

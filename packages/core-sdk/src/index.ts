@@ -42,7 +42,13 @@ export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 
 // Webview message contract (single source of truth for postMessage types)
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
-export type { PluginDataResponse, WebviewMessage } from './sdk/webviewMessageTypes.js';
+export type {
+  PluginDataResponse,
+  WebviewMessage,
+  SpatialContext,
+  EditRequest,
+  EditHandoffResult,
+} from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
 export { getPluginData, sendToHost, onDataUpdate } from './sdk/utils/HostCommunicationUtils.js';
@@ -55,3 +61,10 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 
 // Design System
 export * from './sdk/design-system/index.js';
+
+// NOTE: the vibe-edit selection engine (useVibeEdit + marquee/panel primitives)
+// used to be exported here. It has been promoted into the dedicated plugin-side
+// package @salesforce/metadata-visualizer-selection so core-sdk stays
+// contracts-only (no React runtime / CSS in the barrel). The canonical selection
+// CONTRACTS — SpatialContext, EditRequest, WebviewMessageType, sendToHost — still
+// live in core-sdk and are exported above; the selection package re-exports them.

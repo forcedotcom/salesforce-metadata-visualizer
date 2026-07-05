@@ -1,0 +1,82 @@
+{
+  "name": "@salesforce/metadata-visualizer-selection",
+  "version": "1.0.0",
+  "description": "Plugin-side vibe-edit selection engine (marquee/click selection, zero-code auto-discovery, SUBMIT_EDIT handoff) for Salesforce Metadata Visualizer plugins",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "author": "salesforce",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "salesforce",
+    "metadata",
+    "visualizer",
+    "vibe-edit",
+    "selection",
+    "sdk"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
+  },
+  "homepage": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support#readme",
+  "bugs": {
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support/issues"
+  },
+  "scripts": {
+    "build": "npm run clean && npm run build:js && npm run build:css",
+    "build:js": "tsc",
+    "build:css": "node scripts/copy-css.cjs",
+    "clean": "rimraf dist",
+    "test": "jest --config ../../jest.config.js",
+    "test:watch": "jest --config ../../jest.config.js --watch",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@salesforce/metadata-core-sdk": "*"
+  },
+  "peerDependencies": {
+    "@xyflow/react": "^12.10.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@xyflow/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.0",
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@xyflow/react": "^12.11.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "rimraf": "^6.1.3",
+    "typescript": "^5.7.2"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "LICENSE.txt"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 
+// Design-system platform CSS.
 const DESIGN_SYSTEM_SRC = path.join('src', 'sdk', 'design-system');
 const DESIGN_SYSTEM_DIST = path.join('dist', 'sdk', 'design-system');
 
@@ -19,6 +20,7 @@ fs.readdirSync(DESIGN_SYSTEM_SRC)
     fs.copyFileSync(path.join(DESIGN_SYSTEM_SRC, file), path.join(DESIGN_SYSTEM_DIST, file));
   });
 
+// Shared component CSS (LegendPanel, ZoomBar, …).
 const COMPONENTS_SRC = path.join('src', 'sdk', 'components');
 const COMPONENTS_DIST = path.join('dist', 'sdk', 'components');
 
@@ -40,3 +42,7 @@ if (fs.existsSync(COMPONENTS_SRC)) {
   };
   walk(COMPONENTS_SRC);
 }
+
+// NOTE: the vibe-edit hook CSS (MarqueeSelection/VibeEditPanel/useVibeEdit) that
+// used to be copied here now ships from @salesforce/metadata-visualizer-selection,
+// which has its own scripts/copy-css.cjs. core-sdk no longer carries that CSS.

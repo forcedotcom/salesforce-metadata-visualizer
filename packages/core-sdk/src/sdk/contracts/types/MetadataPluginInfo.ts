@@ -20,6 +20,12 @@ export interface MetadataPluginInfo {
   /** Display name */
   name: string;
 
+  /**
+   * VS Code settings display name
+   * If not provided, falls back to `name`
+   */
+  displayName?: string;
+
   /** Description */
   description?: string;
 
@@ -35,6 +41,12 @@ export interface MetadataPluginInfo {
    * Default: 0
    */
   priority?: number;
+
+  /**
+   * Whether this plugin is enabled by default in VS Code settings
+   * If not specified, defaults to true
+   */
+  defaultEnabled?: boolean;
 
   /**
    * Trusted external sources for CSP directives.

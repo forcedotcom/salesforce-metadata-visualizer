@@ -31,6 +31,24 @@ export class PluginManager {
   }
 
   /**
+   * Retrieves a map of plugin display names to their IDs
+   *
+   * @returns Map where keys are plugin display names (or names if displayName is absent) and values are plugin IDs
+   */
+  static getPluginDisplayNameToIdMap(): Map<string, string> {
+    const visualizers = getAllVisualizers();
+    const pluginDisplayNameToIdMap = new Map<string, string>();
+
+    for (const plugin of visualizers) {
+      const metadata = plugin.getMetadataPluginInfo();
+      const displayName = metadata.displayName ?? metadata.name;
+      pluginDisplayNameToIdMap.set(displayName, metadata.id);
+    }
+
+    return pluginDisplayNameToIdMap;
+  }
+
+  /**
    * Load plugins from plugin package
    *
    * Framework is responsible for:

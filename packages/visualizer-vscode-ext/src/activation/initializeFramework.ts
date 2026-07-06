@@ -36,14 +36,10 @@ export async function initializeFramework(
   const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
 
   // Map user-facing display names to internal plugin IDs
-  const displayNameToPluginId: Record<string, string> = {
-    'Flexipages (Beta)': 'flexipage',
-    'Data Model': 'schema',
-  };
-
+  const pluginDisplayNameToIdMap: Map<string, string> = PluginManager.getPluginDisplayNameToIdMap();
   const enabledPluginsByIds: Record<string, boolean> = {};
   for (const [displayName, enabled] of Object.entries(enabledPlugins ?? {})) {
-    const pluginId = displayNameToPluginId[displayName];
+    const pluginId = pluginDisplayNameToIdMap.get(displayName);
     if (pluginId) {
       enabledPluginsByIds[pluginId] = enabled;
     }

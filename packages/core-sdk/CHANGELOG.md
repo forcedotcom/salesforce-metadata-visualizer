@@ -2,6 +2,13 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.4.0
+
+## Added
+
+- We added a `displayName` field to **MetadataPluginInfo** so plugins can present a friendly, VS Code settings–specific label that differs from their internal `name` (falls back to `name` when omitted).
+- We added a `defaultEnabled` field to **MetadataPluginInfo**, letting plugins declare whether they are enabled by default in VS Code settings (defaults to `true` when unspecified).
+
 # 1.3.0
 
 ## Added

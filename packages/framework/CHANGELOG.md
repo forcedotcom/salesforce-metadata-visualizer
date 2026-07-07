@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.3.0
+
+## Added
+
+- We added `PluginManager.getPluginDisplayNameToIdMap()`, a static method that returns a map of plugin display names (falling back to the plugin name when no display name is set) to their plugin IDs. This lets hosts resolve user-facing plugin labels back to plugin IDs — for example, to auto-generate the `enabledPlugins` settings from the registered plugins.
+
 # 1.2.0
 
 ## Changed

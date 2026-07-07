@@ -21,7 +21,9 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!legendOpen) return;
+    if (!legendOpen) {
+      return;
+    }
     const handleClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as HTMLElement)) {
         setLegendOpen(false);

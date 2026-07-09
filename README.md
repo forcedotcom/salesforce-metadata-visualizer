@@ -288,4 +288,4 @@ This project is licensed under the **BSD 3-Clause License**.
 
 See the [LICENSE.txt](./LICENSE.txt) file for full license text.
 
-Copyright (c) 2025, Salesforce, Inc. All rights reserved.
+Copyright (c) 2026, Salesforce, Inc. All rights reserved.

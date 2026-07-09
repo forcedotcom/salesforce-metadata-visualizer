@@ -190,6 +190,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "AI Agents": {
+              "type": "boolean"
+            },
             "Data Model": {
               "type": "boolean"
             },
@@ -198,8 +201,9 @@
             }
           },
           "default": {
-            "Flexipages (Beta)": false,
-            "Data Model": true
+            "AI Agents": true,
+            "Data Model": true,
+            "Flexipages (Beta)": false
           },
           "description": "To show or hide visualizations for a plugin, select or clear the corresponding checkbox and then reload the window.",
           "scope": "resource",

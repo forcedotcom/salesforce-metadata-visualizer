@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.1.0
+
+## Added
+
+- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually.
+
 # 1.0.1 (2026-06-29)
 
 First public release of the Web/HTTP SDK for the Salesforce Metadata Visualizer framework. It lets any HTTP-based host (custom web services, browser applications, demo pages) serve interactive plugin visualizations of Salesforce metadata by implementing a single filesystem interface.

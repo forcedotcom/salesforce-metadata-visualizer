@@ -1,4 +1,29 @@
-# [1.1.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/metadata-visualizer-web@1.0.1...metadata-visualizer-web@1.1.0) (2026-07-10)
+# Changelog
 
+All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.1.0
 
+## Added
+
+- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
+
+## Changed
+
+- We picked up `@salesforce/metadata-visualizer-core` 1.4.0, which delivers **per-invocation error isolation** (concurrent HTTP requests no longer bleed errors across each other), **`postMessage`-based plugin data delivery** so loaded iframes fetch their data at runtime instead of receiving it baked into the HTML, and **metadata label derivation** so hosts can render file-specific titles and subtitles surfaced by plugin parsers.
+
+# 1.0.1 (2026-06-29)
+
+First public release of the Web/HTTP SDK for the Salesforce Metadata Visualizer framework. It lets any HTTP-based host (custom web services, browser applications, demo pages) serve interactive plugin visualizations of Salesforce metadata by implementing a single filesystem interface.
+
+## Added
+
+- We added the **`WebVisualizationEngine`**, constructed through the async **`createWebVisualizationEngine({ fileSystem, telemetry? })`** factory, which loads and wires the visualization plugins so the engine is ready to use as soon as it resolves.
+- We added a **single-interface integration model**: hosts implement only `IFileSystem` (from `@salesforce/metadata-core-sdk`) to bridge their project files into the framework. An optional `telemetry` hook is supported; everything else is handled internally.
+- We added **`getPlugin(filePath)`** to resolve a metadata file path to its registered plugin synchronously, returning `PluginInfo` (or `null`) so hosts can decide what is visualizable before doing any work.
+- We added **`visualizeMetadata(pluginId)`**, which generates a fully self-contained HTML UI shell with all assets (plugin JS/CSS and platform styles) inlined — ready for `<iframe>` embedding with zero additional HTTP requests. UI generation performs no metadata parsing.
+- We added **`getParsedMetadata(filePath)`** to parse a metadata file into structured data without generating HTML — useful for REST endpoints, validation, and as the data source the loaded iframe requests over postMessage.
+- We added **`getUpdatedParsedMetadata(filePath)`** to produce a ready-to-post update message, enabling live updates to an already-loaded visualization (e.g. from a file watcher) without a full reload.
+- We added **`dispose()`** to release all engine resources on shutdown.
+- We added **bundled plugin assets**: the React builds for the **FlexiPage Visualizer** and the **Schema (Data Model) Visualizer**, plus the platform design-system CSS, ship inside the package — so consumers get working visualizations with no runtime dependency on the plugins package.
+- We added an **error-first API**: methods return structured `PluginError` values (with category, message, context, and stack trace) instead of throwing, and each call is concurrency-safe with per-request error isolation.

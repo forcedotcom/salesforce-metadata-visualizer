@@ -145,17 +145,15 @@ export default {
               '**/__tests__/**',
             ],
           },
-          filter: (resourcePath, absolutePath) => {
-            if (resourcePath.includes('/ui/') || resourcePath.endsWith('/ui')) {
-              return true;
-            }
-            const stat = fs.statSync(absolutePath);
-            if (stat.isDirectory()) {
-              const uiPath = path.join(absolutePath, 'ui');
-              return fs.existsSync(uiPath);
-            }
-            return false;
-          },
+          // copy-webpack-plugin@13 invokes filter with a single argument: the
+          // absolute path of each globbed file (it never yields directories).
+          // Copy only files under a plugin's `ui/` directory — those are the
+          // React builds the webview loads via reactBuildsBasePath. The
+          // server-side parser/visualizer files that live at the plugin root
+          // are loaded by the framework from node_modules and must not be
+          // copied into the extension bundle.
+          filter: (resourcePath) =>
+            resourcePath.includes(`${path.sep}ui${path.sep}`) || resourcePath.includes('/ui/'),
           noErrorOnMissing: true,
         },
         // Copy platform-specific CSS from design-system package

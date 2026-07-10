@@ -1,3 +1,19 @@
+# Changelog
+
+All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
+
+# 1.1.0
+
+## Added
+
+- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
+- We added a build-time generator that expands **`salesforce.metadataVisualizer.enabledPlugins`** in your VS Code settings to include every registered plugin, so newly added visualizers show up automatically as toggleable settings without editing `package.json` by hand.
+
+## Changed
+
+- We switched host-to-webview plugin data delivery to **`postMessage`**, replacing global-scope injection. Visualizations now request their data at runtime, which is more secure and lets plugins receive live updates without a full reload.
+- We isolated errors on a per-invocation basis so concurrent visualizations no longer bleed error state across each other, and plugins can surface file-specific titles and subtitles derived from the parsed metadata via the new `extractMetadataInfo` hook.
+
 # 1.0.2
 
 ## Fixed

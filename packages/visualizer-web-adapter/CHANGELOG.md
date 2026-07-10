@@ -8,10 +8,6 @@ All notable changes to `@salesforce/metadata-visualizer-web` will be documented 
 
 - We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
 
-## Changed
-
-- We picked up `@salesforce/metadata-visualizer-core` 1.4.0, which delivers **per-invocation error isolation** (concurrent HTTP requests no longer bleed errors across each other), **`postMessage`-based plugin data delivery** so loaded iframes fetch their data at runtime instead of receiving it baked into the HTML, and **metadata label derivation** so hosts can render file-specific titles and subtitles surfaced by plugin parsers.
-
 # 1.0.1 (2026-06-29)
 
 First public release of the Web/HTTP SDK for the Salesforce Metadata Visualizer framework. It lets any HTTP-based host (custom web services, browser applications, demo pages) serve interactive plugin visualizations of Salesforce metadata by implementing a single filesystem interface.

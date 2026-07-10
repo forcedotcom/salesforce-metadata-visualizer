@@ -6,7 +6,7 @@ All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documen
 
 ## Added
 
-- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the XML.
+- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
 - We added a build-time generator that expands **`salesforce.metadataVisualizer.enabledPlugins`** in your VS Code settings to include every registered plugin, so newly added visualizers show up automatically as toggleable settings without editing `package.json` by hand.
 
 ## Changed

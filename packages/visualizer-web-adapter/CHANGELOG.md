@@ -6,7 +6,7 @@ All notable changes to `@salesforce/metadata-visualizer-web` will be documented 
 
 ## Added
 
-- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
+- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually.
 
 # 1.0.1 (2026-06-29)
 

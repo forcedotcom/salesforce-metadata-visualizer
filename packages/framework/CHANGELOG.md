@@ -2,6 +2,10 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.4.0
+
+Maintenance release. No user-facing changes.
+
 # 1.3.0
 
 ## Added

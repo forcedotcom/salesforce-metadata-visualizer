@@ -52,6 +52,7 @@ export default {
         '^(\\.{1,2}/.*)\\.js$': '$1',
         '^@salesforce/metadata-core-sdk$': '<rootDir>/../core-sdk/src/index.ts',
         '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
+        '\\.css$': '<rootDir>/../../scripts/jest/styleMock.cjs',
       },
     },
     {
@@ -91,6 +92,7 @@ export default {
       ],
       moduleNameMapper: {
         '^(\\.{1,2}/.*)\\.js$': '$1',
+        '\\.css$': '<rootDir>/../../scripts/jest/styleMock.cjs',
       },
     },
     {
@@ -111,6 +113,7 @@ export default {
         '^@salesforce/metadata-core-sdk/design-system$': '<rootDir>/../core-sdk/src/sdk/design-system/index.ts',
         '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
         '^@salesforce/metadata-visualizer-core$': '<rootDir>/../framework/src/index.ts',
+        '\\.css$': '<rootDir>/../../scripts/jest/styleMock.cjs',
       },
     },
   ],

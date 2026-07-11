@@ -1,0 +1,135 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+.vibe-edit-panel {
+  position: absolute;
+  bottom: var(--mv-spacing-md);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(560px, calc(100% - 2 * var(--mv-spacing-md)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mv-spacing-sm);
+  padding: var(--mv-spacing-md);
+  background: var(--mv-panel-bg);
+  border: 1px solid var(--mv-panel-border);
+  border-radius: var(--mv-radius-lg);
+  box-shadow: var(--mv-shadow-xl);
+  font-family: var(--mv-font-family);
+}
+
+.vibe-edit-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vibe-edit-panel__title {
+  font-size: var(--mv-font-size-sm);
+  font-weight: var(--mv-font-weight-semibold);
+  color: var(--mv-text-primary);
+}
+
+.vibe-edit-panel__close {
+  border: none;
+  background: transparent;
+  color: var(--mv-text-secondary);
+  cursor: pointer;
+  font-size: var(--mv-font-size-sm);
+  line-height: 1;
+  padding: var(--mv-spacing-xs);
+  border-radius: var(--mv-radius-sm);
+  transition: background var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__close:hover {
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-text-primary);
+}
+
+.vibe-edit-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mv-spacing-xs);
+  max-height: 64px;
+  overflow-y: auto;
+}
+
+.vibe-edit-panel__chip {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--mv-spacing-sm);
+  font-size: var(--mv-font-size-2xs);
+  font-family: var(--mv-font-family-mono);
+  color: var(--mv-text-primary);
+  background: var(--mv-bg-surface);
+  border: 1px solid var(--mv-border-default);
+  border-radius: var(--mv-radius-full);
+}
+
+/* Field chips read as a sub-selection: tinted with the primary accent. */
+.vibe-edit-panel__chip--field {
+  color: var(--mv-interactive-primary);
+  border-color: color-mix(in srgb, var(--mv-interactive-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--mv-interactive-primary) 12%, transparent);
+}
+
+.vibe-edit-panel__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 48px;
+  padding: var(--mv-spacing-sm);
+  font-family: var(--mv-font-family);
+  font-size: var(--mv-font-size-sm);
+  line-height: var(--mv-line-height-normal);
+  color: var(--mv-text-primary);
+  background: var(--mv-bg-input);
+  border: 1px solid var(--mv-border-input);
+  border-radius: var(--mv-radius-md);
+  box-sizing: border-box;
+}
+
+.vibe-edit-panel__input:focus {
+  outline: none;
+  border-color: var(--mv-border-focus);
+}
+
+.vibe-edit-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vibe-edit-panel__hint {
+  font-size: var(--mv-font-size-2xs);
+  color: var(--mv-text-muted);
+}
+
+.vibe-edit-panel__submit {
+  padding: var(--mv-spacing-xs) var(--mv-spacing-md);
+  font-size: var(--mv-font-size-sm);
+  font-weight: var(--mv-font-weight-medium);
+  color: var(--mv-button-primary-fg);
+  background: var(--mv-interactive-primary);
+  border: none;
+  border-radius: var(--mv-radius-md);
+  cursor: pointer;
+  transition: opacity var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vibe-edit-panel__submit:not(:disabled):hover {
+  opacity: 0.9;
+}

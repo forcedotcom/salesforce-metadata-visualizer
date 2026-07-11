@@ -9,6 +9,7 @@ import { ValidationResult } from '../types/ValidationResult.js';
 import { VersionInfo } from '../types/VersionInfo.js';
 import { MetadataFileInfo } from '../types/MetadataFileInfo.js';
 import { IPlatformContext } from '../../abstractions/core/IPlatformContext.js';
+import { SelectableNode } from '../../hooks/selection/selectionGraph.js';
 
 /**
  * Contract for parsing metadata files
@@ -73,4 +74,26 @@ export interface IMetadataParser<TData> {
    * @returns Metadata info, or `null` if no labels can be derived from the data
    */
   extractMetadataInfo?(data: TData): MetadataFileInfo | null;
+
+  /**
+   * Emit the vibe-edit SelectionGraph — a flat, normalized list of the selectable
+   * elements in this parsed data (SelectionGraph / C1).
+   *
+   * Optional, opt-in per plugin. When implemented, the parser projects its own
+   * bespoke shape into uniform {@link SelectableNode}s as it walks the data it
+   * already traverses to render. The framework/host caches this array and the
+   * generic selection engine resolves a selected DOM element to its node by
+   * `id` alone — it never introspects the plugin's opaque parsed shape (dissolves
+   * the consumption side of shape-opacity). Assign each node's `id` via
+   * {@link structuralId} and set `filePath` via {@link sfdxPath} so ids are
+   * deterministic (host + render agree) and file paths follow SFDX conventions
+   * without the plugin hand-writing path strings.
+   *
+   * Plugins that don't implement this fall back to the descriptor / buildContext
+   * paths; nothing breaks.
+   *
+   * @param data - Data returned by `parse()`
+   * @returns The selectable nodes for this file (empty array if none)
+   */
+  getSelectableNodes?(data: TData): SelectableNode[];
 }

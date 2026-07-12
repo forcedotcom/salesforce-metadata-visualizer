@@ -14,7 +14,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
+    "build": "npm run build:core-sdk && npm run build:framework && npm run build:web && npm run build:visualizer",
     "build:core-sdk": "npm run build --workspace=packages/core-sdk",
     "build:framework": "npm run build --workspace=packages/framework",
     "build:visualizer": "npm run build --workspace=packages/visualizer-vscode-ext",

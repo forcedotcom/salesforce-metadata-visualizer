@@ -86,9 +86,9 @@ function clearTags(tagged: Map<string, HTMLElement>): void {
 }
 
 /**
- * Keep the hit-test contract live across the plugin's DOM churn. Mirrors
- * autoDOMMarker's proven pattern: a MutationObserver on childList+subtree ONLY
- * (never attributes — that would observe our own setAttribute and loop).
+ * Keep the hit-test contract live across the plugin's DOM churn via a
+ * MutationObserver on childList+subtree ONLY (never attributes — that would
+ * observe our own setAttribute and loop).
  *
  * @param nodes   the SelectableNode[] for the current data
  * @param tagged  caller-owned map of {id -> tagged element}, kept in sync

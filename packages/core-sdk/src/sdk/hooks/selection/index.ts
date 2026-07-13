@@ -6,25 +6,14 @@
  **/
 
 /**
- * Shared, renderer-agnostic marquee selection. Plugins tag selectable DOM
- * elements with data-mv-selectable / data-mv-type / data-mv-id, render the
- * MarqueeSelection overlay driven by useMarqueeSelection, and map the resulting
- * SelectedItem[] to their own context. See types.ts for the contract.
- *
- * Smart Auto-Discovery: For plugins with semantic data attributes (data-object-id,
- * data-field-id, etc.), use useSmartAutoMarqueeSelection() which automatically
- * discovers, tags, and builds context with ZERO plugin code.
+ * Shared, renderer-agnostic marquee selection primitives, plus the SelectionGraph
+ * (C1 + C4) engine — the single, final selection path. A plugin's parser emits a
+ * normalized SelectableNode[]; the engine stamps the hit-test contract onto the
+ * elements the plugin rendered with data-mv-id={node.id} and builds SpatialContext
+ * by a pure Map.get(id). See selectionGraph.ts / selectionGraphEngine.ts.
  */
 export { MarqueeSelection } from './MarqueeSelection.js';
 export { useMarqueeSelection, type MarqueeSelectionApi } from './useMarqueeSelection.js';
-export {
-  useSmartAutoMarqueeSelection,
-  type UseSmartAutoMarqueeSelectionOptions,
-  type SelectableElementDescriptor,
-  type AutoMarqueeSelectionApi,
-  type VibeEditChip,
-  type SpatialContext,
-} from './useSmartAutoMarqueeSelection.js';
 export { itemKey } from './hitTest.js';
 export {
   SELECTABLE_ATTR,

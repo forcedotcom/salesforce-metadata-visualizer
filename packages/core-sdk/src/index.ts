@@ -69,11 +69,7 @@ export * from './sdk/design-system/index.js';
 export {
   MarqueeSelection,
   useMarqueeSelection,
-  useSmartAutoMarqueeSelection,
   type MarqueeSelectionApi,
-  type AutoMarqueeSelectionApi,
-  type SelectableElementDescriptor,
-  type UseSmartAutoMarqueeSelectionOptions,
   itemKey,
   SELECTABLE_ATTR,
   TYPE_ATTR,
@@ -91,11 +87,7 @@ export {
 export { VibeEditPanel, type VibeEditChip } from './sdk/hooks/vibeEdit/index.js';
 
 // The drop-in vibe-edit hook: owns marquee state + overlay + panel + toggle +
-// chips + the SUBMIT_EDIT handoff. Plugins supply data + a small spec.map().
+// chips + the SUBMIT_EDIT handoff. Plugins pass the SelectableNode[] their parser
+// emitted (SelectionGraph); the hook does the rest generically.
 export { useVibeEdit } from './sdk/hooks/useVibeEdit.js';
-export type {
-  VibeEditSpec,
-  UseVibeEditResult,
-  UseVibeEditOptions,
-  SelectableProps,
-} from './sdk/hooks/useVibeEdit.js';
+export type { UseVibeEditResult, UseVibeEditOptions } from './sdk/hooks/useVibeEdit.js';

@@ -27,6 +27,10 @@ describe('BundledPluginAssetReader', () => {
       path.join(bundledRoot, 'design-system', 'platform.css'),
       'body { color: red; }'
     );
+    await fs.writeFile(
+      path.join(bundledRoot, 'design-system', 'light-design-system.css'),
+      'body { color: black; }'
+    );
   });
 
   afterAll(async () => {
@@ -59,5 +63,28 @@ describe('BundledPluginAssetReader', () => {
   it('reads the platform CSS', async () => {
     const r = new BundledPluginAssetReader(bundledRoot);
     await expect(r.readDesignSystemCss()).resolves.toBe('body { color: red; }');
+  });
+
+  it('reads the default platform CSS when no theme is passed', async () => {
+    const r = new BundledPluginAssetReader(bundledRoot);
+    await expect(r.readDesignSystemCss(undefined)).resolves.toBe('body { color: red; }');
+  });
+
+  it("reads the composed light sheet for theme 'light'", async () => {
+    const r = new BundledPluginAssetReader(bundledRoot);
+    await expect(r.readDesignSystemCss('light')).resolves.toBe('body { color: black; }');
+  });
+
+  it('throws a descriptive error naming the theme when its sheet is missing', async () => {
+    // Point at a root that has no design-system sheets at all.
+    const emptyRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'web-adapter-empty-'));
+    try {
+      const r = new BundledPluginAssetReader(emptyRoot);
+      await expect(r.readDesignSystemCss('light')).rejects.toThrow(
+        /Platform CSS for theme 'light' not found/
+      );
+    } finally {
+      await fs.rm(emptyRoot, { recursive: true, force: true });
+    }
   });
 });

@@ -17,6 +17,9 @@
     "paths": {
       "@salesforce/metadata-core-sdk/test-helpers": [
         "packages/core-sdk/src/sdk/utils/test-helpers/index.ts"
+      ],
+      "@salesforce/metadata-core-sdk/design-system": [
+        "packages/core-sdk/dist/sdk/design-system/index.d.ts"
       ]
     }
   }

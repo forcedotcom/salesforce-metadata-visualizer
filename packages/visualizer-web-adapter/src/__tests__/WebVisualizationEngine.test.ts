@@ -160,10 +160,95 @@ describe('WebVisualizationEngine', () => {
       expect(error).toBeNull();
       expect(bundle).not.toBeNull();
       expect(bundle?.contentType).toBe('text/html; charset=utf-8');
-      // Static plugin UI shell — no per-user data, immutable build artifact.
-      expect(bundle?.cacheControl).toBe('public, max-age=86400, immutable');
+      // Body varies by (pluginId, theme) at a stable URL, so the bundle is
+      // cacheable for a day but must stay revalidatable — no `immutable`.
+      expect(bundle?.cacheControl).toBe('public, max-age=86400');
       // Bootstrap script must be injected so the iframe can postMessage
       expect(bundle?.body).toContain('__ExtensionHostPostMessage');
+    });
+
+    it('reads the default (unthemed) design system CSS when no theme is given', async () => {
+      const errorManager = new FakeErrorManager();
+      const readDesignSystemCss = jest.fn().mockResolvedValue('/* platform css */');
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readDesignSystemCss,
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      const { bundle, error } = await engine.visualizeMetadata('schema');
+
+      expect(error).toBeNull();
+      expect(bundle).not.toBeNull();
+      // Undefined theme preserves the pre-theme dark-fallback path.
+      expect(readDesignSystemCss).toHaveBeenCalledWith(undefined);
+    });
+
+    it('threads a valid theme through to the design system CSS reader', async () => {
+      const errorManager = new FakeErrorManager();
+      const readDesignSystemCss = jest.fn().mockResolvedValue('/* light css */');
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readDesignSystemCss,
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      const { bundle, error } = await engine.visualizeMetadata('schema', { theme: 'light' });
+
+      expect(error).toBeNull();
+      expect(bundle).not.toBeNull();
+      expect(readDesignSystemCss).toHaveBeenCalledWith('light');
+    });
+
+    it('rejects an unknown theme with a Validation error before touching assets', async () => {
+      const errorManager = new FakeErrorManager();
+      const readPluginIndexHtml = jest.fn();
+      const readDesignSystemCss = jest.fn();
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readPluginIndexHtml,
+          readDesignSystemCss,
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      // `theme` is typed, so an invalid runtime value must be cast to reach the guard.
+      const { bundle, error } = await engine.visualizeMetadata('schema', {
+        theme: 'foo',
+      } as never);
+
+      expect(bundle).toBeNull();
+      expect(error?.category).toBe(ErrorCategory.Validation);
+      expect(error?.message).toBe('Invalid theme: foo');
+      // Short-circuit: no asset read is attempted for an invalid theme.
+      expect(readPluginIndexHtml).not.toHaveBeenCalled();
+      expect(readDesignSystemCss).not.toHaveBeenCalled();
+    });
+
+    it('validates the theme before plugin verification', async () => {
+      const errorManager = new FakeErrorManager();
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        // No plugin named 'unknown-plugin' is registered.
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      // Both the theme and the plugin are invalid; the theme error must win,
+      // proving theme validation runs first (an unknown plugin would otherwise
+      // surface a Configuration error).
+      const { bundle, error } = await engine.visualizeMetadata('unknown-plugin', {
+        theme: 'foo',
+      } as never);
+
+      expect(bundle).toBeNull();
+      expect(error?.category).toBe(ErrorCategory.Validation);
+      expect(error?.message).toBe('Invalid theme: foo');
     });
 
     it('wraps asset-read failures as Runtime errors with stack and context', async () => {

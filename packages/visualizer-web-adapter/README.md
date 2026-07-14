@@ -45,13 +45,13 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 
 ### Core API Methods
 
-| Method                                       | Returns                                                             | Use Case                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `displayName`, etc.) |
-| `visualizeMetadata(pluginId)`                | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only)     |
-| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                         |
-| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)              |
-| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                                  |
+| Method                                       | Returns                                                             | Use Case                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `getPlugin(metadataFilePath)`                | `PluginInfo \| null`                                                | Resolve a metadata file path to its registered plugin (returns `id`, `displayName`, etc.)                                            |
+| `visualizeMetadata(pluginId, options?)`      | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only); `options.theme` selects a design-system theme |
+| `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                                                                    |
+| `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)                                                         |
+| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                                                                             |
 
 ### Method Details
 
@@ -63,7 +63,7 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 - Returns `PluginInfo` (with `id`) on match, `null` otherwise
 - Synchronous and side-effect-free
 
-**`visualizeMetadata(pluginId)`** — Generate UI shell:
+**`visualizeMetadata(pluginId, options?)`** — Generate UI shell:
 
 - Returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
 - **No metadata parsing occurs** — this generates the static plugin UI only
@@ -71,6 +71,15 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 - Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
 - The loaded plugin iframe requests its data separately via postMessage
 - Error handling: Check `error` field first, then use `bundle`
+- **Theming:** Pass `{ theme: 'light' }` to inline the light design-system sheet. Omitting `options` (or `options.theme`) yields the default dark-fallback bundle, byte-for-byte identical to the pre-theme behavior. An unknown theme returns a `Validation` error (no silent fallback), reported before any asset read. Valid theme names come from `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme` (re-exported from `@salesforce/metadata-core-sdk/design-system`).
+- **Caching:** The bundle body varies by `(pluginId, theme)` at a stable URL, so its `cacheControl` is `public, max-age=86400` (no `immutable`). Multi-theme callers should vary their own cache key by theme.
+
+```ts
+// Light theme bundle
+const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id, { theme: 'light' });
+```
+
+> **Known limitation:** React Flow chrome elements (canvas dots, minimap, attribution) in plugin UIs remain dark-mode styled. Those elements are rendered by the external `@salesforce/metadata-plugins` package and are not reached by the design-system theme layer. Closing this gap requires a separate plugins-repo change.
 
 **`getParsedMetadata(metadataFilePath)`** — Parse metadata only:
 
@@ -250,7 +259,7 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 - `WebVisualizationEngine` — Main class with five methods:
   - `getPlugin(metadataFilePath)` — Resolve a file path to its registered plugin
-  - `visualizeMetadata(pluginId)` — Generate the plugin UI shell (HTML bundle, no parsing)
+  - `visualizeMetadata(pluginId, options?)` — Generate the plugin UI shell (HTML bundle, no parsing); `options.theme` selects a design-system theme
   - `getParsedMetadata(metadataFilePath)` — Parse metadata only
   - `getUpdatedParsedMetadata(metadataFilePath)` — Generate update message for live updates
   - `dispose()` — Release resources
@@ -263,6 +272,8 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 - `VisualizeOutcome` — Parse result: `{ result, error }`. The `error` field is a `PluginError` from `@salesforce/metadata-core-sdk`.
 - `PluginDataUpdateMessage<T = unknown>` — Update message for postMessage: `{ type: 'PLUGIN_DATA_UPDATE', payload: PluginDataResponse<T> }`. Generic `T` lets plugin code with a known data shape opt into type-safety; consumers can narrow on `message.type` in a discriminated-union switch.
 - `WebAdapterOptions` — Engine constructor options: `{ fileSystem, telemetry? }`
+- `VisualizeMetadataOptions` — `visualizeMetadata` options: `{ theme?: DesignSystemTheme }`
+- `DesignSystemTheme` / `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme` — Theme catalog re-exported from `@salesforce/metadata-core-sdk/design-system`
 
 ## License
 

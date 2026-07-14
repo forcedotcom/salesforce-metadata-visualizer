@@ -188,7 +188,9 @@ export class WebVisualizationEngine {
         error: {
           message: err instanceof Error ? err.message : 'Failed to generate bundle',
           category: ErrorCategory.Runtime,
-          context: { pluginId: pluginId },
+          // Include the theme so a themed-read failure (e.g. a missing theme
+          // sheet) is distinguishable from a default-read failure by context.
+          context: { pluginId: pluginId, theme: options?.theme ?? 'default' },
           stackTrace: err instanceof Error ? err.stack : undefined,
         },
       };

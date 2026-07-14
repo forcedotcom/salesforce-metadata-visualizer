@@ -106,14 +106,65 @@ describe('Light theme parity and WCAG compliance', () => {
     expect([...declaredVars].filter((v) => !referencedVars.has(v))).toEqual([]);
   });
 
-  test('body text meets WCAG-AA (>= 4.5:1)', () => {
-    const bg = extractColorValue(lightCss, '--vscode-editor-background');
-    const fg = extractColorValue(lightCss, '--vscode-foreground');
-    expect(calculateContrast(bg, fg)).toBeGreaterThanOrEqual(4.5);
+  // The canvas the visualization actually paints on. Read it rather than
+  // hardcoding #ffffff so a future off-white canvas re-validates automatically.
+  const CANVAS = () => extractColorValue(lightCss, '--vscode-editor-background');
+  // A node/surface is where syntax primitives and node text are rendered.
+  const NODE_BG = () => extractColorValue(lightCss, '--vscode-editorWidget-background');
+
+  test('body and shell text meet WCAG-AA (>= 4.5:1)', () => {
+    const bg = CANVAS();
+    // fg on the canvas, plus secondary text and node text on the node surface.
+    const textPairs: Array<[string, string]> = [
+      ['--vscode-foreground', bg],
+      ['--vscode-descriptionForeground', bg],
+      ['--vscode-foreground', NODE_BG()],
+      ['--vscode-descriptionForeground', NODE_BG()],
+      ['--vscode-textLink-foreground', bg],
+      ['--vscode-textPreformat-foreground', bg],
+      ['--vscode-errorForeground', bg],
+    ];
+    for (const [fgVar, against] of textPairs) {
+      const fg = extractColorValue(lightCss, fgVar);
+      expect(calculateContrast(fg, against)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
-  test('chart colors meet WCAG 1.4.11 non-text contrast (>= 3:1 on white)', () => {
-    const chartVars = [
+  test('foreground-on-background text pairs meet WCAG-AA (>= 4.5:1)', () => {
+    // Colors used as text ON a colored fill (button label, badge, selected row).
+    const pairs: Array<[string, string]> = [
+      ['--vscode-button-foreground', '--vscode-button-background'],
+      ['--vscode-button-secondaryForeground', '--vscode-button-secondaryBackground'],
+      ['--vscode-badge-foreground', '--vscode-badge-background'],
+      ['--vscode-list-activeSelectionForeground', '--vscode-list-activeSelectionBackground'],
+    ];
+    for (const [fgVar, bgVar] of pairs) {
+      const fg = extractColorValue(lightCss, fgVar);
+      const bg = extractColorValue(lightCss, bgVar);
+      expect(calculateContrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('syntax primitives rendered as text meet WCAG-AA on the node surface (>= 4.5:1)', () => {
+    const nodeBg = NODE_BG();
+    const syntaxTextVars = [
+      '--vscode-debugTokenExpression-string',
+      '--vscode-debugTokenExpression-number', // tightest margin in the sheet (~4.95:1)
+      '--vscode-debugTokenExpression-boolean',
+      '--vscode-debugTokenExpression-name',
+      '--vscode-symbolIcon-propertyForeground',
+    ];
+    for (const varName of syntaxTextVars) {
+      const color = extractColorValue(lightCss, varName);
+      expect(calculateContrast(color, nodeBg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test('graphical colors meet WCAG 1.4.11 non-text contrast (>= 3:1)', () => {
+    const canvas = CANVAS();
+    const nodeBg = NODE_BG();
+    // Charts/accents/edges/status dots on the canvas — meaningful non-text graphics.
+    const onCanvas = [
       '--vscode-charts-blue',
       '--vscode-charts-green',
       '--vscode-charts-red',
@@ -121,11 +172,17 @@ describe('Light theme parity and WCAG compliance', () => {
       '--vscode-charts-purple',
       '--vscode-charts-yellow',
       '--vscode-charts-lines',
+      '--vscode-terminal-ansiGreen',
+      '--vscode-terminal-ansiCyan',
+      '--vscode-terminal-ansiYellow',
     ];
-
-    for (const varName of chartVars) {
+    for (const varName of onCanvas) {
       const color = extractColorValue(lightCss, varName);
-      expect(calculateContrast('#ffffff', color)).toBeGreaterThanOrEqual(3.0);
+      expect(calculateContrast(color, canvas)).toBeGreaterThanOrEqual(3.0);
     }
+    // The class icon is a graphical glyph rendered on the node surface.
+    expect(
+      calculateContrast(extractColorValue(lightCss, '--vscode-symbolIcon-classForeground'), nodeBg)
+    ).toBeGreaterThanOrEqual(3.0);
   });
 });

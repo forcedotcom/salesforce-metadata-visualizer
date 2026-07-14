@@ -99,6 +99,19 @@ async function main() {
   await fs.mkdir(cssDistDir, { recursive: true });
   await fs.copyFile(cssSrc, path.join(cssDistDir, 'platform.css'));
   console.log('[metadata-visualizer-web] copied design-system/platform.css');
+
+  // 3. Copy each authored theme sheet (e.g. light-design-system.css) that core-sdk
+  // composed into its dist/. These are served as-is when a caller requests a theme
+  // via visualizeMetadata(pluginId, { theme }). We exclude vscode-design-system.css
+  // because it is the source of platform.css (already copied above), not a theme.
+  const allDsFiles = await fs.readdir(dsDir);
+  const themeSheets = allDsFiles.filter(
+    (f) => f.endsWith('-design-system.css') && f !== 'vscode-design-system.css'
+  );
+  for (const sheet of themeSheets) {
+    await fs.copyFile(path.join(dsDir, sheet), path.join(cssDistDir, sheet));
+    console.log(`[metadata-visualizer-web] copied design-system/${sheet}`);
+  }
 }
 
 async function exists(p) {

@@ -19,6 +19,33 @@ fs.readdirSync(DESIGN_SYSTEM_SRC)
     fs.copyFileSync(path.join(DESIGN_SYSTEM_SRC, file), path.join(DESIGN_SYSTEM_DIST, file));
   });
 
+// Compose authored themes into dist/ ONLY: themes/<name>.css + vscode-design-system.css
+// -> dist/.../<name>-design-system.css. We never write the composed sheet back into
+// src/ — it is a generated artifact and would otherwise be committed and drift out of
+// sync with the authored theme layer.
+const THEMES_DIR = path.join(DESIGN_SYSTEM_SRC, 'themes');
+if (fs.existsSync(THEMES_DIR)) {
+  const baseSheet = fs.readFileSync(
+    path.join(DESIGN_SYSTEM_SRC, 'vscode-design-system.css'),
+    'utf-8'
+  );
+
+  fs.readdirSync(THEMES_DIR)
+    .filter(file => file.endsWith('.css'))
+    .forEach(file => {
+      const themeName = file.replace('.css', '');
+      const themeSheet = fs.readFileSync(path.join(THEMES_DIR, file), 'utf-8');
+      // Theme layer first, then base sheet. Order is for readability only — CSS
+      // custom properties resolve dynamically per element, and the base sheet
+      // declares no --vscode-* of its own, so the theme layer is the single
+      // declaration site regardless of concatenation order.
+      const composed = `${themeSheet}\n\n${baseSheet}`;
+      const outName = `${themeName}-design-system.css`;
+      fs.writeFileSync(path.join(DESIGN_SYSTEM_DIST, outName), composed, 'utf-8');
+      console.log(`[core-sdk] composed theme: ${outName}`);
+    });
+}
+
 const COMPONENTS_SRC = path.join('src', 'sdk', 'components');
 const COMPONENTS_DIST = path.join('dist', 'sdk', 'components');
 

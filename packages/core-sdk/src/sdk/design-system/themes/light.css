@@ -1,0 +1,99 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/* Light theme — VS Code "Light Modern" aligned, tuned so every meaningful
+   color clears its WCAG floor on a light canvas. This sheet declares the full
+   `--vscode-*` layer that vscode-design-system.css reads for its `--mv-*`
+   tokens; without it, a plain browser iframe falls to the base sheet's dark
+   fallbacks. Body text clears WCAG-AA (4.5:1) and every graphical color clears
+   WCAG 1.4.11 (3:1) on white. Ratios in the trailing comments are measured
+   with the WCAG 2.x relative-luminance formula (the same math the parity test
+   uses). Dark is NOT re-authored here — dark remains the base sheet's inline
+   fallbacks, so the default (no-theme) bundle stays byte-identical. */
+:root {
+  /* ===== Canvas / shell ===== */
+  --vscode-editor-background: #ffffff;
+  --vscode-foreground: #3b3b3b; /* 11.2:1 on white — deliberately not pure black */
+  --vscode-descriptionForeground: #5f6368; /* 6.05:1 on white */
+  --vscode-disabledForeground: #a1a1a1; /* 2.58:1 — disabled text is WCAG-exempt, not asserted */
+
+  /* ===== Node / surface backgrounds (near-white so foreground stays >= 4.5:1) ===== */
+  --vscode-editorWidget-background: #f8f8f8;
+  --vscode-sideBar-background: #f8f8f8;
+  --vscode-panel-background: #ffffff;
+  --vscode-dropdown-background: #ffffff;
+  --vscode-input-background: #ffffff;
+  --vscode-minimap-background: #f8f8f8;
+  --vscode-widget-background: rgba(255, 255, 255, 0.9);
+
+  /* ===== Interactive / chrome (text pairs >= 4.5:1) ===== */
+  --vscode-textLink-foreground: #005fb8; /* 6.31:1 on white */
+  --vscode-textLink-activeForeground: #005fb8; /* 6.31:1 on white */
+  --vscode-button-background: #005fb8;
+  --vscode-button-foreground: #ffffff; /* 6.31:1 on the button background */
+  --vscode-button-secondaryBackground: #e5e5e5;
+  --vscode-button-secondaryForeground: #3b3b3b; /* 8.89:1 on the secondary background */
+  --vscode-badge-background: #005fb8;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-list-activeSelectionBackground: #0060c0;
+  --vscode-list-activeSelectionForeground: #ffffff; /* 6.11:1 on the selection background */
+  --vscode-textPreformat-foreground: #0a5c79; /* 7.45:1 on white */
+  --vscode-focusBorder: #005fb8;
+
+  /* ===== Borders / separators (structural, visible on white) ===== */
+  --vscode-editorGroup-border: #d4d4d4;
+  --vscode-widget-border: #d4d4d4;
+  --vscode-panel-border: #d4d4d4;
+  --vscode-input-border: #d4d4d4;
+  --vscode-dropdown-border: #d4d4d4;
+  --vscode-editorRuler-foreground: #d4d4d4;
+  --vscode-contrastBorder: transparent; /* High-contrast mode only; stays transparent otherwise */
+
+  /* ===== Charts / accents / edges (>= 3:1 on white) =====
+     Darkened from the SLDS bright hues so they clear the non-text floor on a
+     light canvas. The bright #4bca81 / #fe9339 / #e4a201 fail 3:1 on white and
+     are intentionally NOT used. These feed accent, status, and ERD-edge tokens
+     that color meaningful non-text graphics. */
+  --vscode-charts-blue: #0b66c2; /* 5.69:1 on white */
+  --vscode-charts-green: #137a3c; /* 5.42:1 on white — darkened from the bright green */
+  --vscode-charts-red: #d13438; /* 4.93:1 on white */
+  --vscode-charts-orange: #b5620a; /* 4.45:1 on white — darkened from the bright orange */
+  --vscode-charts-yellow: #946a00; /* 4.86:1 on white — a dark amber; bright yellow cannot clear 3:1 */
+  --vscode-charts-purple: #8250df; /* 5.05:1 on white */
+  --vscode-charts-lines: #767676; /* 4.54:1 on white — edges are meaningful; a faint ruler line fails */
+
+  /* ===== Status / ANSI (graphical >= 3:1, error text >= 4.5:1) ===== */
+  --vscode-terminal-ansiGreen: #137a3c; /* 5.42:1 on white */
+  --vscode-terminal-ansiCyan: #0a7c8c; /* 4.91:1 on white */
+  --vscode-terminal-ansiYellow: #946a00; /* 4.86:1 on white */
+  --vscode-errorForeground: #c4291c; /* 5.70:1 on white */
+  --vscode-inputValidation-errorBackground: #fdedeb;
+  --vscode-inputValidation-errorBorder: #c4291c;
+
+  /* ===== Syntax primitives (rendered as text inside nodes on #f8f8f8) ===== */
+  --vscode-debugTokenExpression-string: #a31515; /* 7.39:1 on #f8f8f8 */
+  --vscode-debugTokenExpression-number: #0a7d33; /* 4.95:1 on #f8f8f8 */
+  --vscode-debugTokenExpression-boolean: #0000ff; /* 8.09:1 on #f8f8f8 */
+  --vscode-debugTokenExpression-name: #001080; /* 14.27:1 on #f8f8f8 */
+  --vscode-symbolIcon-propertyForeground: #3b3b3b;
+  --vscode-symbolIcon-classForeground: #9a6700; /* 4.58:1 on #f8f8f8 — class icon is graphical */
+
+  /* ===== Selection / hover tints ===== */
+  --vscode-editor-selectionBackground: rgba(0, 95, 184, 0.15);
+  --vscode-list-hoverBackground: #f0f0f0;
+  --vscode-scrollbarSlider-background: rgba(100, 100, 100, 0.4);
+  --vscode-scrollbarSlider-hoverBackground: rgba(100, 100, 100, 0.7);
+  --vscode-widget-shadow: rgba(0, 0, 0, 0.16);
+
+  /* ===== Fonts (environmental, not color — carried over from the base sheet's
+     own fallbacks so the light bundle stays self-contained and all vars are
+     declared for parity) ===== */
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --vscode-editor-font-family: "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace;
+  --vscode-editor-font-size: 13px;
+  --vscode-editor-font-weight: 400;
+}

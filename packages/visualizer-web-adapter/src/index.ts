@@ -24,3 +24,11 @@ export type { PluginInfo } from './types/PluginInfo.js';
 export type { PluginDataUpdateMessage } from './types/PluginDataUpdateMessage.js';
 export type { VisualizeOutcome } from './types/VisualizeOutcome.js';
 export type { WebAdapterOptions } from './types/WebAdapterOptions.js';
+
+// Bundle options + design-system theme catalog (re-exported from core-sdk for convenience).
+export type { VisualizeMetadataOptions } from './WebVisualizationEngine.js';
+export {
+  DESIGN_SYSTEM_THEMES,
+  isDesignSystemTheme,
+} from '@salesforce/metadata-core-sdk/design-system';
+export type { DesignSystemTheme } from '@salesforce/metadata-core-sdk/design-system';

@@ -112,6 +112,24 @@ async function main() {
     await fs.copyFile(path.join(dsDir, sheet), path.join(cssDistDir, sheet));
     console.log(`[metadata-visualizer-web] copied design-system/${sheet}`);
   }
+
+  // Fail the build loudly if the catalog advertises a theme whose composed sheet
+  // is absent. Without this, a caller requesting a "valid" theme would get a
+  // runtime 500 from the asset reader (ENOENT) instead of a build-time error.
+  const { DESIGN_SYSTEM_THEMES, designSystemCssFileName } = await import(
+    '@salesforce/metadata-core-sdk/design-system'
+  );
+  const copiedThemeSheets = new Set(themeSheets);
+  const missing = DESIGN_SYSTEM_THEMES.map((t) => designSystemCssFileName(t)).filter(
+    (name) => !copiedThemeSheets.has(name)
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Theme catalog advertises ${missing.join(', ')} but core-sdk's dist did not ` +
+        `provide the composed sheet(s). Build core-sdk (which composes themes into its ` +
+        `dist/) before this package.`
+    );
+  }
 }
 
 async function exists(p) {

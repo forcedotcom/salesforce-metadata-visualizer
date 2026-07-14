@@ -266,8 +266,26 @@ describe('WebVisualizationEngine', () => {
       expect(bundle).toBeNull();
       expect(error?.category).toBe(ErrorCategory.Runtime);
       expect(error?.message).toBe('boom');
-      expect(error?.context).toEqual({ pluginId: 'schema' });
+      // A default (no-theme) read records theme: 'default' so it is
+      // distinguishable from a themed-read failure by context alone.
+      expect(error?.context).toEqual({ pluginId: 'schema', theme: 'default' });
       expect(error?.stackTrace).toBeDefined();
+    });
+
+    it('records the requested theme in the error context on a themed-read failure', async () => {
+      const errorManager = new FakeErrorManager();
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readPluginIndexHtml: jest.fn().mockRejectedValue(new Error('boom')),
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      const { error } = await engine.visualizeMetadata('schema', { theme: 'light' });
+
+      expect(error?.category).toBe(ErrorCategory.Runtime);
+      expect(error?.context).toEqual({ pluginId: 'schema', theme: 'light' });
     });
 
     it('throws after dispose', async () => {

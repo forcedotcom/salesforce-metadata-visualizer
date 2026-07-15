@@ -145,16 +145,12 @@ export default {
               '**/__tests__/**',
             ],
           },
-          filter: (resourcePath, absolutePath) => {
-            if (resourcePath.includes('/ui/') || resourcePath.endsWith('/ui')) {
-              return true;
-            }
-            const stat = fs.statSync(absolutePath);
-            if (stat.isDirectory()) {
-              const uiPath = path.join(absolutePath, 'ui');
-              return fs.existsSync(uiPath);
-            }
-            return false;
+          filter: (resourcePath) => {
+            // copy-webpack-plugin@13 invokes filter with a single absolute path
+            // per globbed file (globs never yield bare directories here). Only
+            // the built plugin UIs (…/<plugin>/ui/…) should be copied into the
+            // extension; everything else under dist/plugins is filtered out.
+            return resourcePath.includes('/ui/') || resourcePath.endsWith('/ui');
           },
           noErrorOnMissing: true,
         },

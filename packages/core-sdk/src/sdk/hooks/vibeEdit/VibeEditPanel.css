@@ -61,10 +61,11 @@
 }
 
 .vibe-edit-panel__chip {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
   max-width: 180px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   padding: 2px var(--mv-spacing-sm);
   font-size: var(--mv-font-size-2xs);
@@ -73,6 +74,30 @@
   background: var(--mv-bg-surface);
   border: 1px solid var(--mv-border-default);
   border-radius: var(--mv-radius-full);
+}
+
+/* Per-chip remove (✕) — the reliable, gesture-free deselect path. */
+.vibe-edit-panel__chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mv-radius-full);
+  background: transparent;
+  color: var(--mv-text-secondary);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--mv-transition-fast), color var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__chip-remove:hover {
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-text-primary);
 }
 
 /* Field chips read as a sub-selection: tinted with the primary accent. */

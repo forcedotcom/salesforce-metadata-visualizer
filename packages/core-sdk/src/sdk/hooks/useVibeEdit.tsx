@@ -35,6 +35,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarqueeSelection } from './selection/MarqueeSelection.js';
 import { useMarqueeSelection } from './selection/useMarqueeSelection.js';
+import { ID_ATTR, TYPE_ATTR } from './selection/types.js';
 import type { SelectableNode } from './selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
@@ -59,6 +60,12 @@ export interface UseVibeEditOptions {
    * `${elementType}: ${apiName}`, variant = 'primary' for `field` elements.
    */
   chipFor?: (ctx: SpatialContext) => VibeEditChip;
+  /**
+   * Called when the user double-clicks a selectable element while in select-mode.
+   * Lets the plugin drill into a nested view (e.g. open a subagent's detail) WITHOUT
+   * leaving select-mode. Receives the node id (data-mv-id) of the activated element.
+   */
+  onActivate?: (nodeId: string) => void;
 }
 
 export interface UseVibeEditResult {
@@ -124,6 +131,7 @@ export function useVibeEdit(args: {
   const selectLabel = options?.selectLabel ?? 'Select';
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
   const chipFor = options?.chipFor ?? defaultChipFor;
+  const onActivate = options?.onActivate;
 
   const [selectMode, setSelectMode] = useState(false);
   const marquee = useMarqueeSelection();
@@ -138,6 +146,37 @@ export function useVibeEdit(args: {
     }
     return tagSelectionGraphLive(nodes, graphTagRef.current);
   }, [selectMode, nodes]);
+
+  // Reflect the current selection onto the DOM as `data-mv-selected` so the
+  // plugin's CSS can render a visible selected state (issue: selection was
+  // invisible, so click-to-deselect had no feedback). Keyed off the selection
+  // map + selectMode; when select-mode turns off, all marks are removed. Uses
+  // data-mv-id to find the elements — the same ids the marquee selection holds.
+  useEffect(() => {
+    if (typeof document === 'undefined') {
+      return undefined;
+    }
+    const marked: HTMLElement[] = [];
+    if (selectMode) {
+      const els = document.querySelectorAll(`[${ID_ATTR}]`);
+      for (let i = 0; i < els.length; i++) {
+        const el = els.item(i) as HTMLElement;
+        const id = el.getAttribute(ID_ATTR) ?? '';
+        const type = el.getAttribute(TYPE_ATTR) ?? '';
+        // Selection is keyed by `type::id`; an element only counts as selected
+        // when both match (guards against id collisions across node types).
+        if (id && marquee.isSelected(type, id)) {
+          el.setAttribute('data-mv-selected', '');
+          marked.push(el);
+        }
+      }
+    }
+    return () => {
+      for (const el of marked) {
+        el.removeAttribute('data-mv-selected');
+      }
+    };
+  }, [selectMode, marquee.selected, nodes]);
 
   // Map the raw selection → SpatialContext[] once by a pure Map.get(id) over the
   // nodes; both chips and the handoff derive from it so they never drift.
@@ -169,6 +208,21 @@ export function useVibeEdit(args: {
       return sent;
     },
     [contexts, marquee]
+  );
+
+  // Explicit, gesture-free deselect: remove one selected element by its chip
+  // index. chips/contexts are derived from marquee.items in order, so the chip
+  // index maps directly to marquee.items[index]. toggle() removes it (it's
+  // already selected). This is the reliable deselect path — canvas click-timing
+  // competes with double-click-to-drill-in, so the chip ✕ is authoritative.
+  const handleRemove = useCallback(
+    (index: number) => {
+      const item = marquee.items[index];
+      if (item) {
+        marquee.toggle(item);
+      }
+    },
+    [marquee]
   );
 
   const handleToggleSelectMode = useCallback(() => {
@@ -203,6 +257,7 @@ export function useVibeEdit(args: {
       onAdd={marquee.add}
       onToggle={marquee.toggle}
       onClear={marquee.clear}
+      onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
     />
   );
 
@@ -211,6 +266,7 @@ export function useVibeEdit(args: {
       chips={chips}
       onSubmit={handleSubmit}
       onClear={marquee.clear}
+      onRemove={handleRemove}
       placeholder={placeholder}
     />
   );

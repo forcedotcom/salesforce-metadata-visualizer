@@ -25,6 +25,12 @@ interface VibeEditPanelProps {
   onSubmit: (prompt: string) => boolean;
   /** Clear the current selection (also dismisses the panel). */
   onClear: () => void;
+  /**
+   * Remove a single selected element by its chip index — an explicit,
+   * gesture-free deselect path (the chip's ✕). Optional; when omitted the chips
+   * render without a remove button.
+   */
+  onRemove?: (index: number) => void;
   /** Optional placeholder for the prompt textarea. */
   placeholder?: string;
 }
@@ -40,6 +46,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   chips,
   onSubmit,
   onClear,
+  onRemove,
   placeholder,
 }) => {
   const [prompt, setPrompt] = useState('');
@@ -114,6 +121,16 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
             title={chip.title ?? chip.label}
           >
             {chip.label}
+            {onRemove && (
+              <button
+                type="button"
+                className="vibe-edit-panel__chip-remove"
+                aria-label={`Remove ${chip.label} from selection`}
+                onClick={() => onRemove(i)}
+              >
+                ✕
+              </button>
+            )}
           </span>
         ))}
       </div>

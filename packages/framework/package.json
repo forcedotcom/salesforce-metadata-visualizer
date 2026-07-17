@@ -47,8 +47,8 @@
     "LICENSE.txt"
   ],
   "scripts": {
-    "build": "npm run clean && tsc",
-    "watch": "tsc --watch",
+    "build": "npm run clean && tsc -b",
+    "watch": "tsc -b --watch",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "test:architecture": "jest architecture.test",

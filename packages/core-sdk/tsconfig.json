@@ -6,7 +6,8 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "lib": ["ES2020", "DOM"],
-    "jsx": "react"
+    "jsx": "react",
+    "composite": true
   },
   "include": ["src/**/*"],
   "exclude": ["dist", "src/**/__tests__/**"]

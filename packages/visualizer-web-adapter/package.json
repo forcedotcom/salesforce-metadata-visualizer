@@ -41,8 +41,8 @@
     "LICENSE.txt"
   ],
   "scripts": {
-    "build": "npm run clean && tsc && node scripts/copy-plugin-assets.mjs",
-    "watch": "tsc --watch",
+    "build": "npm run clean && tsc -b && node scripts/copy-plugin-assets.mjs",
+    "watch": "tsc -b --watch",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "test:architecture": "jest architecture.test",

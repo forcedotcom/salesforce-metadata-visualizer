@@ -116,6 +116,31 @@ import {
 } from '@salesforce/metadata-core-sdk/design-system';
 ```
 
+#### Theme Catalog
+
+The design system provides a small catalog of authored themes. Each theme is a full `--vscode-*` variable layer that the base sheet (`vscode-design-system.css`) reads for its `--mv-*` token definitions. When no theme is supplied, the base sheet falls back to its inline dark defaults.
+
+- `DESIGN_SYSTEM_THEMES` — Readonly array of available theme names (currently `['light']`).
+- `DesignSystemTheme` — Literal type union of valid theme names.
+- `isDesignSystemTheme(val: unknown): val is DesignSystemTheme` — Type guard for runtime validation.
+- `designSystemCssFileName(theme?: DesignSystemTheme): string` — Resolves a theme to its CSS filename (`undefined` → `'platform.css'`, `'light'` → `'light-design-system.css'`).
+
+```typescript
+import {
+  DESIGN_SYSTEM_THEMES,
+  isDesignSystemTheme,
+  designSystemCssFileName,
+} from '@salesforce/metadata-core-sdk/design-system';
+
+// Validate user input
+if (!isDesignSystemTheme(userTheme)) {
+  throw new Error(`Invalid theme: ${userTheme}`);
+}
+
+// Resolve to a bundled CSS filename
+const cssFile = designSystemCssFileName(userTheme);
+```
+
 ## API
 
 ### Plugin Contracts

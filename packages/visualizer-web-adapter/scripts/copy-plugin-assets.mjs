@@ -99,6 +99,37 @@ async function main() {
   await fs.mkdir(cssDistDir, { recursive: true });
   await fs.copyFile(cssSrc, path.join(cssDistDir, 'platform.css'));
   console.log('[metadata-visualizer-web] copied design-system/platform.css');
+
+  // 3. Copy each authored theme sheet (e.g. light-design-system.css) that core-sdk
+  // composed into its dist/. These are served as-is when a caller requests a theme
+  // via visualizeMetadata(pluginId, { theme }). We exclude vscode-design-system.css
+  // because it is the source of platform.css (already copied above), not a theme.
+  const allDsFiles = await fs.readdir(dsDir);
+  const themeSheets = allDsFiles.filter(
+    (f) => f.endsWith('-design-system.css') && f !== 'vscode-design-system.css'
+  );
+  for (const sheet of themeSheets) {
+    await fs.copyFile(path.join(dsDir, sheet), path.join(cssDistDir, sheet));
+    console.log(`[metadata-visualizer-web] copied design-system/${sheet}`);
+  }
+
+  // Fail the build loudly if the catalog advertises a theme whose composed sheet
+  // is absent. Without this, a caller requesting a "valid" theme would get a
+  // runtime 500 from the asset reader (ENOENT) instead of a build-time error.
+  const { DESIGN_SYSTEM_THEMES, designSystemCssFileName } = await import(
+    '@salesforce/metadata-core-sdk/design-system'
+  );
+  const copiedThemeSheets = new Set(themeSheets);
+  const missing = DESIGN_SYSTEM_THEMES.map((t) => designSystemCssFileName(t)).filter(
+    (name) => !copiedThemeSheets.has(name)
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Theme catalog advertises ${missing.join(', ')} but core-sdk's dist did not ` +
+        `provide the composed sheet(s). Build core-sdk (which composes themes into its ` +
+        `dist/) before this package.`
+    );
+  }
 }
 
 async function exists(p) {

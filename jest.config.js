@@ -108,6 +108,7 @@ export default {
       moduleNameMapper: {
         '^(\\.{1,2}/.*)\\.js$': '$1',
         '^@salesforce/metadata-core-sdk$': '<rootDir>/../core-sdk/src/index.ts',
+        '^@salesforce/metadata-core-sdk/design-system$': '<rootDir>/../core-sdk/src/sdk/design-system/index.ts',
         '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
         '^@salesforce/metadata-visualizer-core$': '<rootDir>/../framework/src/index.ts',
       },

@@ -8,6 +8,10 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { REACT_UI_DIR_NAME } from '@salesforce/metadata-core-sdk';
+import {
+  designSystemCssFileName,
+  type DesignSystemTheme,
+} from '@salesforce/metadata-core-sdk/design-system';
 import { AssetNotFoundError, PluginNotFoundError } from '../errors/index.js';
 
 /**
@@ -67,14 +71,20 @@ export class BundledPluginAssetReader {
     }
   }
 
-  async readDesignSystemCss(): Promise<string> {
-    const cssPath = path.join(this.bundledRoot, 'design-system', 'platform.css');
+  async readDesignSystemCss(theme?: DesignSystemTheme): Promise<string> {
+    // Default (no theme) resolves to platform.css (the dark-fallback sheet);
+    // a named theme resolves to its composed sheet (e.g. light-design-system.css).
+    const fileName = designSystemCssFileName(theme);
+    const cssPath = path.join(this.bundledRoot, 'design-system', fileName);
     try {
       return await fs.readFile(cssPath, 'utf-8');
     } catch (err) {
       throw mapEnoent(
         err,
-        () => new Error(`Platform CSS not found in bundled dist (looked at ${cssPath})`)
+        () =>
+          new Error(
+            `Platform CSS for theme '${theme ?? 'default'}' not found in bundled dist (looked at ${cssPath})`
+          )
       );
     }
   }

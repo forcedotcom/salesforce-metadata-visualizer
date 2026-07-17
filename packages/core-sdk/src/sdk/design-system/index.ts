@@ -16,3 +16,7 @@ export {
 
 // Runtime utilities for resolving design tokens to actual values
 export { getCSSVariableValue, getCSSVariableValues, resolveTokens, cssVar } from './utils.js';
+
+// Theme catalog: authored `--vscode-*` layers consumed by theme-aware hosts (e.g. the web adapter)
+export { DESIGN_SYSTEM_THEMES, isDesignSystemTheme, designSystemCssFileName } from './themes.js';
+export type { DesignSystemTheme } from './themes.js';

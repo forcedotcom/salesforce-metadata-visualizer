@@ -7,6 +7,10 @@
 
 import type { PluginError } from '@salesforce/metadata-core-sdk';
 import { WebviewMessageType, ErrorCategory } from '@salesforce/metadata-core-sdk';
+import {
+  isDesignSystemTheme,
+  type DesignSystemTheme,
+} from '@salesforce/metadata-core-sdk/design-system';
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import { injectBootstrap } from './internal/htmlPipeline.js';
 import { inlineAssets } from './internal/assetInliner.js';
@@ -27,6 +31,19 @@ export interface WebVisualizationEngineDeps {
   framework: VisualizationEngine;
   pluginManager: PluginManager;
   pluginAssetReader: BundledPluginAssetReader;
+}
+
+/**
+ * Options for {@link WebVisualizationEngine.visualizeMetadata}.
+ */
+export interface VisualizeMetadataOptions {
+  /**
+   * Optional theme name. If omitted, returns the default (dark-fallback)
+   * bundle — byte-for-byte identical to the pre-theme behavior. A value that
+   * is not a known theme is rejected with a `Validation` error rather than
+   * silently falling back.
+   */
+  theme?: DesignSystemTheme;
 }
 
 /**
@@ -72,20 +89,34 @@ export class WebVisualizationEngine {
    * ready to be embedded in an iframe. No metadata parsing occurs — this generates the static UI shell.
    *
    * @param pluginId - ID of the registered plugin to generate bundle for
+   * @param options - Optional bundle options. `theme` selects a design-system
+   *   theme (e.g. `'light'`); omitting it yields the default dark-fallback bundle.
    * @returns Object containing the bundle (null if failed) and error (null if successful)
    *
    * @example
    * ```typescript
+   * // Default (dark-fallback) bundle
    * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer');
+   *
+   * // Light theme bundle
+   * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer', { theme: 'light' });
+   *
    * if (error) {
    *   console.error('Bundle generation failed:', error.message);
-   *   res.status(error.category === 'Configuration' ? 404 : 500).json({ error: error.message });
+   *   res
+   *     .status(
+   *       error.category === 'Validation' ? 400 : error.category === 'Configuration' ? 404 : 500
+   *     )
+   *     .json({ error: error.message });
    * } else if (bundle) {
    *   res.type(bundle.contentType).send(bundle.body);
    * }
    * ```
    */
-  async visualizeMetadata(pluginId: string): Promise<{
+  async visualizeMetadata(
+    pluginId: string,
+    options?: VisualizeMetadataOptions
+  ): Promise<{
     bundle: HttpAsset<string> | null;
     error: PluginError | null;
   }> {
@@ -97,6 +128,19 @@ export class WebVisualizationEngine {
         bundle: null,
         error: {
           message: 'pluginId is null or empty',
+          category: ErrorCategory.Validation,
+        },
+      };
+    }
+
+    // Reject an unknown theme up front — before any plugin verification or asset
+    // read — so a bad theme never touches the filesystem. No silent fallback:
+    // an invalid theme is a caller error, consistent with the error-first boundary.
+    if (options?.theme !== undefined && !isDesignSystemTheme(options.theme)) {
+      return {
+        bundle: null,
+        error: {
+          message: `Invalid theme: ${options.theme}`,
           category: ErrorCategory.Validation,
         },
       };
@@ -115,7 +159,7 @@ export class WebVisualizationEngine {
     try {
       // Build self-contained HTML bundle: inline all assets to eliminate external requests
       let html = await this.assetReader.readPluginIndexHtml(pluginId);
-      const platformCss = await this.assetReader.readDesignSystemCss();
+      const platformCss = await this.assetReader.readDesignSystemCss(options?.theme);
       html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
       // Bootstrap script enables host-plugin postMessage communication
       html = injectBootstrap(html, BROWSER_IFRAME_BOOTSTRAP);
@@ -124,11 +168,16 @@ export class WebVisualizationEngine {
         bundle: {
           contentType: 'text/html; charset=utf-8',
           body: html,
-          // Bundle is the static plugin UI shell only (no per-user / per-org data —
-          // that flows separately via getParsedMetadata + postMessage). The shell is
-          // an immutable build artifact keyed by pluginId, safe to share across users
-          // and cache for a day. `immutable` lets clients skip revalidation entirely.
-          cacheControl: 'public, max-age=86400, immutable',
+          // Bundle is the static plugin UI shell + themed CSS (no per-user / per-org
+          // data — that flows separately via getParsedMetadata + postMessage). The
+          // shell is keyed by (pluginId, theme), but the theme is chosen via the
+          // options parameter, not the URL — so the same URL can yield different
+          // bodies. We therefore drop `immutable`: with it, a client that fetched the
+          // default bundle and later requests light for the same plugin would be
+          // served the stale cached copy. `public, max-age=86400` still allows a day
+          // of caching but lets the client revalidate after that or on hard refresh.
+          // Multi-theme callers should vary their own cache key by theme.
+          cacheControl: 'public, max-age=86400',
         },
         error: null,
       };
@@ -139,7 +188,9 @@ export class WebVisualizationEngine {
         error: {
           message: err instanceof Error ? err.message : 'Failed to generate bundle',
           category: ErrorCategory.Runtime,
-          context: { pluginId: pluginId },
+          // Include the theme so a themed-read failure (e.g. a missing theme
+          // sheet) is distinguishable from a default-read failure by context.
+          context: { pluginId: pluginId, theme: options?.theme ?? 'default' },
           stackTrace: err instanceof Error ? err.stack : undefined,
         },
       };

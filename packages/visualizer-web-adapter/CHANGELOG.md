@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.2.0
+
+## Added
+
+- We added a **light theme option** to `visualizeMetadata`, so hosts can render plugin visualizations in light mode to match their application's appearance instead of the default dark theme.
+
 # 1.1.0
 
 ## Added

@@ -18,12 +18,14 @@
       "@salesforce/metadata-core-sdk/test-helpers": [
         "packages/core-sdk/src/sdk/utils/test-helpers/index.ts"
       ],
-      // Points at built .d.ts (not src) on purpose: this subpath is imported by
-      // web-adapter's production source, and core-sdk's design-system src uses DOM
-      // globals (Document/getComputedStyle) under a composite rootDir. Aliasing to
-      // src pulls that source into DOM-free consumers and fails tsc; the emitted
-      // .d.ts is DOM-clean and stays within rootDir. Requires core-sdk to be built
-      // first (CI build order + copy-plugin-assets guard already enforce this).
+      // Resolve this subpath to core-sdk's built .d.ts, not its src. web-adapter's
+      // production code imports it, and the design-system src uses DOM globals
+      // (Document/getComputedStyle). Without project references, a src alias would
+      // drag that source into DOM-free consumers and fail tsc two independent ways:
+      // the file sits outside the consumer's rootDir, and its DOM globals aren't in
+      // the consumer's lib. The built .d.ts avoids both — declaration files aren't
+      // subject to rootDir, and the emitted types are DOM-clean. Trade-off: core-sdk
+      // must be built first (enforced by CI build order + the copy-plugin-assets guard).
       "@salesforce/metadata-core-sdk/design-system": [
         "packages/core-sdk/dist/sdk/design-system/index.d.ts"
       ]

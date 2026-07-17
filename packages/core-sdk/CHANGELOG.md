@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.5.0
+
+## Added
+
+- We added a **design-system theme catalog** to core-sdk (`DESIGN_SYSTEM_THEMES`, `DesignSystemTheme`, `isDesignSystemTheme`, `designSystemCssFileName`) plus an authored **light theme** stylesheet. This lets non–VS Code hosts request light-mode visualizations while the dark theme remains the default. The light chart palette is tuned so every color clears WCAG contrast floors (graphical colors ≥ 3:1, body text ≥ 4.5:1 on white).
+
 # 1.4.0
 
 ## Added

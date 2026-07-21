@@ -1,0 +1,27 @@
+team_id: a00EE00001KeYVDYA3
+agent_user_id: 005EE00000VlFBTYA3
+slack_channel_id: D084306R14L
+escalation_channel_id: C09KYPJ0Z32
+slack_mention_handle: ""
+slack_subteam_id: ""
+allowed_channels: []
+gus_target_org: gus
+record_type_id: 012T00000004MUHIA2
+found_in_build: a06900000009Q0dAAE
+impact: a0O900000004EEzEAM
+frequency_p1: a0L9000000000usEAA
+frequency_p3: a0L9000000000uuEAA
+product_tag: a1aEE000000wqELYAY
+default_base_branch: main
+validation_command: npm run lint && npm run typecheck && npm test
+compute_budget:
+  trivial: sonnet
+  small: sonnet
+  medium: opus
+  large: opus
+domain_references:
+  - ./README.md
+  - ./CLAUDE.md
+lifecycle:
+  max_concurrent_agent_stories: 3
+  sprint_duration_weeks: 2

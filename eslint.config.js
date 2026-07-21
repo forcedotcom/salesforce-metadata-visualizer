@@ -43,6 +43,9 @@ export default tseslint.config(
       'packages/visualizer-vscode-ext/out/**',
       'packages/visualizer-vscode-ext/dist/**',
       '**/.vscode-test/**',
+      // Docs site is a self-contained Docusaurus app with its own toolchain;
+      // it is not part of the monorepo workspaces and must not be linted here.
+      'docs-site/**',
     ],
   },
 

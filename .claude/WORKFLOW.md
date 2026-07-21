@@ -158,8 +158,10 @@ When a rule changes, change the canonical source (and, for a rubric change, the 
 
 ## Guardrails baked in
 
-- **`.claude/settings.json`** allows the repo's safe read/build/test commands without prompting and wires a
-  **PreToolUse hook** (`.claude/hooks/block-npm-install.sh`) that blocks `npm install` and aliases — dependency
-  changes are a human decision (supply-chain hygiene).
+- **`.claude/settings.json`** allow-lists the repo's safe read/build/test commands (scoped `npm run build:*` /
+  `lint` / `typecheck` / `test:*`, `npx jest`/`tsc`/`eslint`, read-only `git`/`gh`, `ls`/`cat`) so they run without
+  prompting. It is an allow-list only — there is no `deny` list and no hook. Anything not on the list (including
+  `npm install`) still prompts for approval, which is the intended supply-chain gate: dependency changes are a human
+  decision.
 - Agents are told **not** to run never-exit / e2e commands (`npm run dev`, `watch`, `automation-test`, `verify`) and
   **not** to push or open PRs — those stay human-gated.

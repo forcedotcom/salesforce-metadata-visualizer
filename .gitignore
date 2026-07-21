@@ -93,6 +93,20 @@ _test-data-backup
 .docz
 docs/api
 
+# Docs site (Docusaurus) build artifacts — the app lives in docs-site/,
+# the authored markdown lives in docs/ and IS tracked.
+docs-site/build
+docs-site/.docusaurus
+docs-site/node_modules
+
+# Agentic dev tooling — per-developer / transient / secret-bearing state
+.agentiq/user.yaml
+.agentiq/state.json
+.agentiq/status-*.json
+.agentiq/worktrees/
+.gus/
+.claude/settings.local.json
+
 # Misc
 *.pid
 *.seed

@@ -2,6 +2,16 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.3.0
+
+## Added
+
+- We added a **Flow Visualizer** that renders Salesforce Flow metadata as an interactive diagram, so you can inspect flow elements, connectors, and decision paths visually.
+
+## Changed
+
+- We bumped the minimum required Node.js version to 22. Hosts embedding `@salesforce/metadata-visualizer-web` must run on Node.js 22 or later.
+
 # 1.2.0
 
 ## Added

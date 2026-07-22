@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.5.0
+
+## Changed
+
+- We bumped the minimum required Node.js version to 22. Hosts embedding `@salesforce/metadata-visualizer-core` must run on Node.js 22 or later.
+
 # 1.4.0
 
 Maintenance release. No user-facing changes.

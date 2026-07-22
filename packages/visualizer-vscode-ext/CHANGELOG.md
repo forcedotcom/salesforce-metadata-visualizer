@@ -2,6 +2,16 @@
 
 All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
+# 1.2.0
+
+## Added
+
+- We added a **Flow Visualizer** that renders Salesforce Flow metadata as an interactive diagram, so you can inspect flow elements, connectors, and decision paths visually.
+
+## Changed
+
+- We raised the minimum required Node.js version to **22**. If you build or contribute to the extension locally, make sure your environment runs Node.js 22 or later.
+
 # 1.1.0
 
 ## Added

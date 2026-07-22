@@ -6,12 +6,12 @@ title: Features
 # Features
 
 What the Metadata Visualizer does today. The framework itself is metadata-type
-agnostic — the actual visualizations come from the two shipped plugins in the
-external [plugins repo](../plugins/index.md). This page covers both.
+agnostic — the actual visualizations come from the shipped plugins in the
+external [plugins repo](../plugins/index.md). This page covers all of them.
 
 ## Shipped visualizations
 
-`@salesforce/metadata-plugins`'s `getAllVisualizers()` returns exactly **two**
+`@salesforce/metadata-plugins`'s `getAllVisualizers()` returns exactly **three**
 plugins today:
 
 ### Schema (Data Model) visualizer
@@ -29,14 +29,30 @@ plugins today:
 
 - **Plugin id:** `flexipage`
 - **File patterns:** `*.flexipage-meta.xml`
+- **Default:** **disabled** (`defaultEnabled: false`) — turn it on via
+  `enabledPlugins` (display name "Flexipages (Beta)").
 - **What it does:** renders a **page-layout view** of a Lightning FlexiPage. Its
   parser reads the file and runs it through a transformer registry to produce a
   UEM (a normalized UI model the React layer draws).
 
+### Agent Script visualizer
+
+- **Plugin id:** `agent`
+- **File patterns:** `*.agent`
+- **Priority:** `10`
+- **What it does:** renders an **interactive topic/overview graph** of an
+  AgentScript (`.agent`) file — a three-tier layout of **meta → start_agent →
+  subagents** drawn with React Flow + dagre. Clicking a subagent opens a detail
+  panel with its actions and reasoning. Parsing is done **host-side** with the
+  official `@sf-agentscript/agentforce` parser (the pure-JS backend — no WASM),
+  which ships a small pre-built JSON graph to the webview so it boots fast. It
+  accepts both v66 `subagent` and the deprecated v65 `topic` keywords; a file
+  with parse errors fails the plugin rather than rendering an empty graph.
+
 :::note The manifest can look stale
-`dist/plugin-manifest.json` in the plugins repo may list more types (flow,
-permissionset, …). Ignore it — the authoritative list is whatever
-`getAllVisualizers()` returns, which is the two plugins above.
+`dist/plugin-manifest.json` in the plugins repo may list other types (flow,
+object, permissionset, …). Ignore it — the authoritative list is whatever
+`getAllVisualizers()` returns, which is the three plugins above.
 :::
 
 ## Extension capabilities

@@ -10,19 +10,20 @@ canonical internal docs.
 
 ## Glossary
 
-| Term                      | Meaning                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Metadata**              | Salesforce configuration serialized as XML (`*.object-meta.xml`, `*.flexipage-meta.xml`, …). The input the visualizer reads. |
-| **FlexiPage**             | A Lightning page layout metadata type; the FlexiPage plugin renders it as a page-layout view.                                |
-| **Schema / Data Model**   | Objects + fields + relationships; the Schema plugin renders them as an ERD.                                                  |
-| **Plugin**                | A per-metadata-type renderer implementing `IVisualizationPlugin`, living in the external plugins repo.                       |
-| **Visualizer**            | A plugin's user-facing name (e.g. "Schema (Data Model) Visualizer").                                                         |
-| **Framework / viz-core**  | `@salesforce/metadata-visualizer-core` — plugin lifecycle + the engine.                                                      |
-| **Host**                  | The platform adapter that runs the framework: the VS Code extension or the web adapter.                                      |
-| **Webview**               | The VS Code iframe surface a plugin's React UI renders into.                                                                 |
-| **UEM**                   | The normalized UI model the FlexiPage plugin produces for its React layer to draw.                                           |
-| **`getAllVisualizers()`** | The single entry point the framework calls to load plugins from the external repo.                                           |
-| **UI shell**              | The self-contained plugin HTML the web adapter produces (no data yet); it requests data over postMessage.                    |
+| Term                      | Meaning                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Metadata**              | Salesforce configuration the visualizer reads — usually XML (`*.object-meta.xml`, `*.flexipage-meta.xml`, …), but also the `.agent` text DSL. |
+| **FlexiPage**             | A Lightning page layout metadata type; the FlexiPage plugin renders it as a page-layout view.                                                 |
+| **Schema / Data Model**   | Objects + fields + relationships; the Schema plugin renders them as an ERD.                                                                   |
+| **AgentScript**           | A `.agent` text-DSL defining an Agentforce agent; the Agent plugin renders it as a topic/overview graph.                                      |
+| **Plugin**                | A per-metadata-type renderer implementing `IVisualizationPlugin`, living in the external plugins repo.                                        |
+| **Visualizer**            | A plugin's user-facing name (e.g. "Schema (Data Model) Visualizer").                                                                          |
+| **Framework / viz-core**  | `@salesforce/metadata-visualizer-core` — plugin lifecycle + the engine.                                                                       |
+| **Host**                  | The platform adapter that runs the framework: the VS Code extension or the web adapter.                                                       |
+| **Webview**               | The VS Code iframe surface a plugin's React UI renders into.                                                                                  |
+| **UEM**                   | The normalized UI model the FlexiPage plugin produces for its React layer to draw.                                                            |
+| **`getAllVisualizers()`** | The single entry point the framework calls to load plugins from the external repo.                                                            |
+| **UI shell**              | The self-contained plugin HTML the web adapter produces (no data yet); it requests data over postMessage.                                     |
 
 ## VS Code settings
 
@@ -80,7 +81,7 @@ Contributed under the `sf.metadata.viz.*` namespace: `listPlugins`,
 | framework          | `@salesforce/metadata-visualizer-core`    | Engine + lifecycle.                               |
 | vscode-ext         | `salesforcedx-metadata-visualizer-vscode` | Publisher `salesforce`; `engines.vscode ^1.86.0`. |
 | web-adapter        | `@salesforce/metadata-visualizer-web`     | ESM; `engines.node >= 22`.                        |
-| plugins (external) | `@salesforce/metadata-plugins`            | FlexiPage + Schema.                               |
+| plugins (external) | `@salesforce/metadata-plugins`            | FlexiPage + Schema + Agent Script.                |
 
 ## Canonical internal links
 

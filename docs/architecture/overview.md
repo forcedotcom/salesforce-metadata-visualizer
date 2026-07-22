@@ -9,6 +9,15 @@ The Metadata Visualizer is a monorepo of four packages plus one **external**
 plugins repo loaded at runtime. This page explains the pieces, the strict
 dependency direction, and how a metadata file becomes a diagram.
 
+:::info Canonical design doc
+The full design rationale — the previewer-vs-visualizer distinction, design
+goals, the seven end-to-end execution phases, plugin bundling strategy, and
+third-party visualizer support — lives in the
+**[Metadata-Visualizer Framework Design](https://docs.google.com/document/d/1llfetMZeeLjodnp1pC8Amnov7UJQY1EJy5HuR-brf9Y/edit)**
+Google Doc. This page distills the parts you need day-to-day and stays verified
+against the code; the design doc is the deeper "why."
+:::
+
 ## The four packages
 
 | Package                           | npm name                                  | Role                                                                                           |
@@ -20,9 +29,9 @@ dependency direction, and how a metadata file becomes a diagram.
 
 Plus the external repo:
 
-| Repo                          | npm name                       | Role                                                                                              |
-| ----------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `salesforce-metadata-plugins` | `@salesforce/metadata-plugins` | The per-metadata-type renderers (FlexiPage, Schema). Loaded at runtime via `getAllVisualizers()`. |
+| Repo                                                                                        | npm name                       | Role                                                                                                            |
+| ------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [`salesforce-metadata-plugins`](https://github.com/forcedotcom/salesforce-metadata-plugins) | `@salesforce/metadata-plugins` | The per-metadata-type renderers (FlexiPage, Schema, Agent Script). Loaded at runtime via `getAllVisualizers()`. |
 
 ## Dependency direction
 
@@ -35,7 +44,7 @@ flowchart TD
   FW["framework (viz-core)<br/><i>PluginManager, VisualizationEngine, ErrorManager</i>"]
   EXT["visualizer-vscode-ext<br/><i>extends the engine</i>"]
   WEB["visualizer-web-adapter<br/><i>composes the engine</i>"]
-  PL["@salesforce/metadata-plugins<br/><i>external — FlexiPage, Schema</i>"]
+  PL["@salesforce/metadata-plugins<br/><i>external — FlexiPage, Schema, Agent Script</i>"]
 
   FW --> CS
   EXT --> FW
@@ -92,3 +101,5 @@ into global scope.
 - **[Error Handling](error-handling.md)** — `ErrorBuilder`, the `ErrorManager` event bus, and per-request isolation.
 - **[Visualization Modes](visualization-modes.md)** — Pro Code vs Easy mode, and the webview templates.
 - **[Web SDK](web-sdk.md)** — running the whole thing headless in any HTTP host.
+- **[Packaging & Bundling](packaging-and-bundling.md)** — how the external plugins repo is consumed and shipped inside the `.vsix` and the npm package.
+- **[Telemetry](telemetry.md)** — the `ITelemetry` contract, delegation to the Salesforce Core Extension, and what events we capture.

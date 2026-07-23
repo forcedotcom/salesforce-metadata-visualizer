@@ -1,0 +1,53 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/**
+ * Vibe-edit feature barrel.
+ *
+ * ONE consumer-facing hook — `useVibeEdit` — owns the whole flow: it composes
+ * the internal selection machinery (state machine + overlay + graph engine +
+ * geometry) with the prompt panel and the APPLY_EDIT handoff. Everything else
+ * exported here is a lower-level primitive kept public for advanced callers.
+ *
+ * Layout (separation of concern, and the whole feature removable as one dir):
+ *   ui/         — the JSX/CSS layer (useVibeEdit, VibeEditPanel, MarqueeSelection)
+ *   selection/  — the logic layer (SelectionGraph contract + engine, geometry,
+ *                 selection state machine, shared types)
+ */
+
+// --- ui layer ---
+export { useVibeEdit } from './ui/useVibeEdit.js';
+export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js';
+export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
+export { MarqueeSelection } from './ui/MarqueeSelection.js';
+
+// --- selection layer (logic) ---
+export { useMarqueeSelection, type MarqueeSelectionApi } from './selection/useMarqueeSelection.js';
+export { itemKey } from './selection/selectionGeometry.js';
+export {
+  SELECTABLE_ATTR,
+  TYPE_ATTR,
+  ID_ATTR,
+  COVERAGE_THRESHOLD,
+  CLICK_THRESHOLD_PX,
+  type SelectedItem,
+} from './selection/types.js';
+// SelectionGraph (C1 + C4): the normalized SelectableNode contract + the shared
+// deterministic-id and SFDX-path helpers a plugin parser uses to emit it.
+export {
+  type SelectableNode,
+  type SfdxPathInput,
+  sfdxPath,
+  hashString,
+  structuralId,
+} from './selection/selectionGraph.js';
+export {
+  tagSelectionGraphLive,
+  buildContextsFromNodes,
+  nodeToSpatialContext,
+  indexNodes,
+} from './selection/selectionGraphEngine.js';

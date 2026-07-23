@@ -29,12 +29,12 @@ export const WebviewMessageType = {
   PLUGIN_DATA_UPDATE: 'PLUGIN_DATA_UPDATE',
 
   /**
-   * Plugin asks the host to hand a natural-language edit request, plus the
-   * spatial context of the user's current selection, to the IDE's coding
-   * agent (payload: EditRequest). The host owns delivery to whatever agent
-   * the platform embeds.
+   * Plugin asks the host to apply a natural-language edit, plus the spatial
+   * context of the user's current selection, via the IDE's coding agent
+   * (payload: EditRequest). The host owns delivery to whatever agent the
+   * platform embeds.
    */
-  SUBMIT_EDIT: 'SUBMIT_EDIT',
+  APPLY_EDIT: 'APPLY_EDIT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -110,7 +110,7 @@ export interface SpatialContext {
 }
 
 /**
- * Payload for SUBMIT_EDIT: the user's instruction plus one SpatialContext per
+ * Payload for APPLY_EDIT: the user's instruction plus one SpatialContext per
  * selected element. The host assembles this into an agent prompt.
  */
 export interface EditRequest {

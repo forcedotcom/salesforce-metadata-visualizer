@@ -62,11 +62,19 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 // Design System
 export * from './sdk/design-system/index.js';
 
-// Vibe-edit selection engine (plugin-side React primitives).
-// Renderer-agnostic marquee selection + the bottom-docked prompt panel. Plugins
-// tag selectable DOM with the data-mv-* attributes and mount these pieces; the
-// useVibeEdit() hook below wires them together end-to-end.
+// Vibe-edit feature (plugin-side, SelectionGraph). ONE hook — useVibeEdit — owns
+// the whole flow: it composes the internal selection machinery (state machine +
+// marquee overlay + graph engine + geometry) with the prompt panel and the
+// APPLY_EDIT handoff. Plugins pass the SelectableNode[] their parser emitted and
+// render data-mv-id on each selectable element; the hook does the rest
+// generically. The lower-level primitives are re-exported for advanced callers.
+// See sdk/hooks/vibe-edit/ (ui/ = JSX layer, selection/ = logic layer).
 export {
+  useVibeEdit,
+  type UseVibeEditResult,
+  type UseVibeEditOptions,
+  VibeEditPanel,
+  type VibeEditChip,
   MarqueeSelection,
   useMarqueeSelection,
   type MarqueeSelectionApi,
@@ -83,11 +91,4 @@ export {
   sfdxPath,
   hashString,
   structuralId,
-} from './sdk/hooks/selection/index.js';
-export { VibeEditPanel, type VibeEditChip } from './sdk/hooks/vibeEdit/index.js';
-
-// The drop-in vibe-edit hook: owns marquee state + overlay + panel + toggle +
-// chips + the SUBMIT_EDIT handoff. Plugins pass the SelectableNode[] their parser
-// emitted (SelectionGraph); the hook does the rest generically.
-export { useVibeEdit } from './sdk/hooks/useVibeEdit.js';
-export type { UseVibeEditResult, UseVibeEditOptions } from './sdk/hooks/useVibeEdit.js';
+} from './sdk/hooks/vibe-edit/index.js';

@@ -23,10 +23,9 @@ import {
   ErrorCategory,
   WebviewMessageType,
   PluginDataResponse,
-  EditRequest,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
-import { AgentBridge } from '../adapters/AgentBridge';
+import { VibeEditHost } from './VibeEditHost';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
@@ -82,8 +81,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
-  /** Delivers vibe-edit requests to the embedded coding agent (lazily created). */
-  private agentBridge?: AgentBridge;
+  /**
+   * Vibe-edit feature orchestration (SelectionGraph node projection + agent
+   * handoff), kept isolated so the feature is a minimal, removable seam here.
+   */
+  private readonly vibeEdit: VibeEditHost;
   /** Watches the active visualization's source files for on-disk changes (e.g. agent edits). */
   private vizFileWatcher?: vscode.FileSystemWatcher;
   /** Debounce timer for watcher-triggered re-renders. */
@@ -95,6 +97,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.configStore = new VisualizerConfigStore();
     this.fileSystem = new VisualizerFileSystem();
     this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
+    this.vibeEdit = new VibeEditHost(this.vsCodeLogger, this.telemetry);
 
     // Subscribe to error events from the framework
     this.setupErrorHandling();
@@ -289,26 +292,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const timestamp = Date.now();
     const fileId = `${filePath}_${timestamp}`;
     const fileName = this.fileSystem.basename(filePath);
-    // SelectionGraph (C1): if the plugin's parser opts in via getSelectableNodes(),
-    // compute the normalized nodes once here (host-side) and carry them to the
-    // iframe with the data. Guarded so a throwing/absent hook never breaks render.
-    let selectableNodes: PluginDataResponse['selectableNodes'];
-    try {
-      const parser = plugin.parser as {
-        getSelectableNodes?: (d: unknown) => PluginDataResponse['selectableNodes'];
-      };
-      if (typeof parser.getSelectableNodes === 'function') {
-        selectableNodes = parser.getSelectableNodes(data);
-      }
-    } catch (err) {
-      this.vsCodeLogger.warn('getSelectableNodes() failed; selection graph unavailable', err);
-    }
     this.currentPluginDataContext = {
       data,
       filePath,
       fileName,
       fileId,
-      selectableNodes,
+      // Vibe-edit (SelectionGraph): normalized nodes when the parser opts in.
+      selectableNodes: this.vibeEdit.computeSelectableNodes(plugin.parser, data),
     };
 
     // Show validation errors if any
@@ -723,12 +713,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
-        case WebviewMessageType.SUBMIT_EDIT:
-          // Plugin handed us a vibe-edit request (prompt + selected elements).
-          // Deliver it to the embedded coding agent via the AgentBridge.
-          if (message.payload && typeof message.payload === 'object') {
-            await this.handleSubmitEdit(message.payload as EditRequest);
-          }
+        case WebviewMessageType.APPLY_EDIT:
+          // Plugin handed us a vibe-edit request (prompt + selected elements);
+          // the VibeEditHost validates it and delivers it to the coding agent.
+          await this.vibeEdit.handleApplyEdit(message.payload);
           break;
 
         default:
@@ -780,43 +768,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
       payload: response,
-    });
-  }
-
-  /**
-   * Handle a vibe-edit request from the plugin webview.
-   *
-   * Validates the payload, then hands it to the AgentBridge which delivers it
-   * to whatever coding agent the host embeds (chat.open → clipboard fallback).
-   * @private
-   */
-  private async handleSubmitEdit(request: EditRequest): Promise<void> {
-    if (typeof request.prompt !== 'string' || !Array.isArray(request.attachments)) {
-      this.vsCodeLogger.warn('Rejected malformed SUBMIT_EDIT payload');
-      return;
-    }
-    if (request.prompt.trim().length === 0) {
-      vscode.window.showWarningMessage(
-        'Enter a description of the change before sending to the agent.'
-      );
-      return;
-    }
-
-    if (!this.agentBridge) {
-      this.agentBridge = new AgentBridge(this.vsCodeLogger);
-    }
-
-    this.telemetry.sendEvent('vibeEdit.submit', {
-      attachmentCount: String(request.attachments.length),
-    });
-
-    const result = await this.agentBridge.submitEdit(request);
-    this.vsCodeLogger.debug(
-      `[VibeEdit] handoff delivered=${result.delivered} channel=${result.channel}`
-    );
-    this.telemetry.sendEvent('vibeEdit.handoff', {
-      delivered: String(result.delivered),
-      channel: result.channel,
     });
   }
 

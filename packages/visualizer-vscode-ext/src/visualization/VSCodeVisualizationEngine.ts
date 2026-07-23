@@ -26,6 +26,7 @@ import {
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VibeEditHost } from './VibeEditHost';
+import { DebouncedPathWatcher } from './DebouncedPathWatcher';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
@@ -86,10 +87,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * handoff), kept isolated so the feature is a minimal, removable seam here.
    */
   private readonly vibeEdit: VibeEditHost;
-  /** Watches the active visualization's source files for on-disk changes (e.g. agent edits). */
-  private vizFileWatcher?: vscode.FileSystemWatcher;
-  /** Debounce timer for watcher-triggered re-renders. */
-  private vizRerenderTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Watches the active visualization's source files for on-disk changes (e.g. an
+   * agent applying an edit) and re-renders. A generic mechanism owned here; the
+   * engine only supplies which paths to watch and what re-render means.
+   */
+  private readonly vizWatcher: DebouncedPathWatcher;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -98,6 +101,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.fileSystem = new VisualizerFileSystem();
     this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
     this.vibeEdit = new VibeEditHost(this.vsCodeLogger, this.telemetry);
+    this.vizWatcher = new DebouncedPathWatcher(this.vsCodeLogger);
 
     // Subscribe to error events from the framework
     this.setupErrorHandling();
@@ -180,14 +184,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     if (existingPanel) {
       host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath, pluginsReactBuildUri);
+      this.registerPanelCleanup(host);
     } else {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
 
-      // Start a new session if this is a fresh panel (not reused)
+      // Start a new session if this is a fresh panel (not reused). Re-renders
+      // (including watcher-driven auto re-renders) reuse the panel and skip this,
+      // so panel-scoped setup registers exactly once per panel — no stacking.
       if (!hadExistingPanel) {
         this.startSession(filePath);
+        this.registerPanelCleanup(host);
         // Delay tracking to skip automatic layout moves during panel creation (~90ms of repositioning)
         setTimeout(() => this.trackPanelLayout(host), 200);
       }
@@ -345,7 +353,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // agent applying a vibe-edit). This is independent of editor-open state and
     // the autoLoadVisualization setting, both of which the registerListeners
     // handlers depend on and which don't hold for agent-driven file writes.
-    this.setupVizFileWatcher(filePath);
+    // Re-render always targets this trigger file so the same visualization is
+    // rebuilt; extensionUri is captured now so a later re-render can't read a
+    // stale/cleared field.
+    const extensionUri = this.extensionUriVSCode;
+    if (extensionUri) {
+      this.vizWatcher.watch(this.activeVizPaths, () =>
+        this.visualizeAndRender(vscode.Uri.file(filePath), extensionUri)
+      );
+    }
 
     // Track file switch within the same session
     this.trackFileVisualized(
@@ -353,85 +369,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.fileSystem.extname(filePath) || 'unknown',
       pluginId ?? 'unknown'
     );
+  }
 
-    // Clear active path and end session when the host is disposed
+  /**
+   * Register panel-scoped teardown exactly once for a freshly established panel.
+   *
+   * Must NOT be called on re-renders — re-renders reuse the panel, and stacking
+   * an `onDidDispose` listener per render would leak listeners and multiply the
+   * dispose side effects (now that the file watcher drives frequent auto
+   * re-renders). Callers gate this on the fresh-panel path.
+   * @private
+   */
+  private registerPanelCleanup(host: WebviewHost): void {
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
-      this.disposeVizFileWatcher();
+      this.vizWatcher.dispose();
       this.endSession('panelClosed');
     });
-  }
-
-  /**
-   * (Re)create a FileSystemWatcher over the active visualization's source files.
-   *
-   * Re-renders the panel when any tracked file is created/changed/deleted on
-   * disk — the agent-edit case, where the changed file may not be open in an
-   * editor and autoLoadVisualization may be off. Re-renders always target the
-   * original trigger file so the same visualization is rebuilt. Debounced to
-   * coalesce multi-file edits (e.g. an agent touching several field files).
-   * @private
-   */
-  private setupVizFileWatcher(triggerFilePath: string): void {
-    this.disposeVizFileWatcher();
-
-    if (!this.extensionUriVSCode || this.activeVizPaths.length === 0) {
-      return;
-    }
-
-    // Watch exactly the tracked paths. A brace pattern over the absolute paths
-    // keeps the watcher tight (no broad workspace globbing).
-    const pattern =
-      this.activeVizPaths.length === 1
-        ? this.activeVizPaths[0]
-        : `{${this.activeVizPaths.join(',')}}`;
-    const watcher = vscode.workspace.createFileSystemWatcher(pattern);
-
-    const onChange = (uri: vscode.Uri) => this.handleVizSourceChanged(triggerFilePath, uri);
-    watcher.onDidChange(onChange);
-    watcher.onDidCreate(onChange);
-    watcher.onDidDelete(onChange);
-
-    this.vizFileWatcher = watcher;
-  }
-
-  /**
-   * Debounced re-render in response to a tracked source file changing on disk.
-   * @private
-   */
-  private handleVizSourceChanged(triggerFilePath: string, changedUri: vscode.Uri): void {
-    if (!this.extensionUriVSCode) {
-      return;
-    }
-    this.vsCodeLogger.debug(`[VizWatcher] Source changed on disk: ${changedUri.fsPath}`);
-
-    if (this.vizRerenderTimer) {
-      clearTimeout(this.vizRerenderTimer);
-    }
-    this.vizRerenderTimer = setTimeout(() => {
-      const extensionUri = this.extensionUriVSCode;
-      if (!extensionUri) {
-        return;
-      }
-      void this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri).catch((err) => {
-        this.vsCodeLogger.warn('[VizWatcher] Auto re-render failed:', err);
-      });
-    }, 150);
-  }
-
-  /**
-   * Tear down the active file watcher and any pending re-render.
-   * @private
-   */
-  private disposeVizFileWatcher(): void {
-    if (this.vizRerenderTimer) {
-      clearTimeout(this.vizRerenderTimer);
-      this.vizRerenderTimer = undefined;
-    }
-    if (this.vizFileWatcher) {
-      this.vizFileWatcher.dispose();
-      this.vizFileWatcher = undefined;
-    }
   }
 
   /**
@@ -945,7 +899,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
     }
-    this.disposeVizFileWatcher();
+    this.vizWatcher.dispose();
     super.dispose();
   }
 }

@@ -71,13 +71,13 @@ if (fs.existsSync(COMPONENTS_SRC)) {
 }
 
 // Component CSS for the React hooks shipped by core-sdk (MarqueeSelection,
-// VibeEditPanel, useVibeEdit). tsc does not emit `.css`, so copy each file
-// next to its compiled module in dist so the plugin bundler can resolve the
-// side-effect `import './x.css'`.
+// VibeEditPanel, useVibeEdit — all under the vibe-edit feature's ui/ layer).
+// tsc does not emit `.css`, so copy each file next to its compiled module in
+// dist so the plugin bundler can resolve the side-effect `import './x.css'`.
 const HOOK_CSS = [
-  path.join('selection', 'MarqueeSelection.css'),
-  path.join('vibeEdit', 'VibeEditPanel.css'),
-  path.join('useVibeEdit.css'),
+  path.join('vibe-edit', 'ui', 'MarqueeSelection.css'),
+  path.join('vibe-edit', 'ui', 'VibeEditPanel.css'),
+  path.join('vibe-edit', 'ui', 'useVibeEdit.css'),
 ];
 const HOOKS_SRC_DIR = path.join('src', 'sdk', 'hooks');
 const HOOKS_DIST_DIR = path.join('dist', 'sdk', 'hooks');

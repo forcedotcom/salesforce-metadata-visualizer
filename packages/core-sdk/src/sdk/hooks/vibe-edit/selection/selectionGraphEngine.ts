@@ -25,7 +25,7 @@
  */
 
 import { SELECTABLE_ATTR, TYPE_ATTR, ID_ATTR, type SelectedItem } from './types.js';
-import type { SpatialContext } from '../../webviewMessageTypes.js';
+import type { SpatialContext } from '../../../webviewMessageTypes.js';
 import type { SelectableNode } from './selectionGraph.js';
 
 /** Build the `id -> node` lookup the inverter uses. First-wins on duplicate ids. */

@@ -25,7 +25,7 @@
  * MarqueeSelection overlay (active when select-mode is on), the VibeEditPanel,
  * a select-mode toggle button, chip generation from the current selection, and
  * the handoff — building the EditRequest and calling
- * sendToHost({ type: SUBMIT_EDIT, payload }).
+ * sendToHost({ type: APPLY_EDIT, payload }).
  *
  * Because plugins render their own React DOM inside an iframe the framework
  * cannot reach, a plugin-side hook is the only architecturally valid home for
@@ -33,18 +33,18 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MarqueeSelection } from './selection/MarqueeSelection.js';
-import { useMarqueeSelection } from './selection/useMarqueeSelection.js';
-import { ID_ATTR, TYPE_ATTR } from './selection/types.js';
-import type { SelectableNode } from './selection/selectionGraph.js';
+import { MarqueeSelection } from './MarqueeSelection.js';
+import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
+import { ID_ATTR, TYPE_ATTR } from '../selection/types.js';
+import type { SelectableNode } from '../selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
   buildContextsFromNodes,
-} from './selection/selectionGraphEngine.js';
-import { VibeEditPanel, type VibeEditChip } from './vibeEdit/VibeEditPanel.js';
-import { sendToHost } from '../utils/HostCommunicationUtils.js';
-import { WebviewMessageType } from '../webviewMessageTypes.js';
-import type { EditRequest, SpatialContext } from '../webviewMessageTypes.js';
+} from '../selection/selectionGraphEngine.js';
+import { VibeEditPanel, type VibeEditChip } from './VibeEditPanel.js';
+import { sendToHost } from '../../../utils/HostCommunicationUtils.js';
+import { WebviewMessageType } from '../../../webviewMessageTypes.js';
+import type { EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
 import './useVibeEdit.css';
 
 /** Optional ergonomics for the hook's built-in UI pieces. */
@@ -194,7 +194,7 @@ export function useVibeEdit(args: {
         attachments: contexts,
       };
       const sent = sendToHost({
-        type: WebviewMessageType.SUBMIT_EDIT,
+        type: WebviewMessageType.APPLY_EDIT,
         payload: request,
       });
       // Reset locally as soon as the request is handed off — the user gets

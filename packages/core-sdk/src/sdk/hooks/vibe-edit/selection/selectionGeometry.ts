@@ -81,7 +81,7 @@ export function itemKey(item: SelectedItem): string {
  * of the card) selects those fields. This gives intuitive granularity from a
  * single gesture.
  */
-export function hitTestMarquee(
+export function selectInMarquee(
   root: ParentNode,
   marquee: Rect,
   threshold: number = COVERAGE_THRESHOLD
@@ -124,7 +124,7 @@ export function hitTestMarquee(
  * Resolve the most-specific selectable element at a point (for click): the
  * innermost tagged element containing the point. Returns null if none.
  */
-export function hitTestPoint(root: ParentNode, x: number, y: number): SelectedItem | null {
+export function selectAtPoint(root: ParentNode, x: number, y: number): SelectedItem | null {
   const els = Array.from(root.querySelectorAll(`[${SELECTABLE_ATTR}]`));
   let best: { el: Element; area: number } | null = null;
   for (const el of els) {

@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   selectInMarquee,
   selectAtPoint,
@@ -15,6 +15,33 @@ import {
 } from '../selection/selectionGeometry.js';
 import { CLICK_THRESHOLD_PX, type SelectedItem } from '../selection/types.js';
 import './MarqueeSelection.css';
+
+/**
+ * Pure hover-funnel step. Given the previously-hovered key (`type::id` or null),
+ * the item now under the pointer (or null), and whether a marquee drag is in
+ * progress, decides whether the hover target changed and what to emit:
+ *
+ *   - during a drag → never emit (hover is suppressed while rubber-banding);
+ *   - moving within the same element → no change (dedup by hover key);
+ *   - moving onto a new element / off all elements → change, emit the item/null.
+ *
+ * Extracted so the transition/dedup/suppression contract is unit-testable
+ * without a DOM. The component owns the RAF throttle + the hoverKey ref.
+ */
+export function nextHover(
+  prevKey: string | null,
+  hit: SelectedItem | null,
+  dragging: boolean
+): { changed: boolean; key: string | null; item: SelectedItem | null } {
+  if (dragging) {
+    return { changed: false, key: prevKey, item: null };
+  }
+  const key = hit ? itemKey(hit) : null;
+  if (key === prevKey) {
+    return { changed: false, key, item: hit };
+  }
+  return { changed: true, key, item: hit };
+}
 
 interface MarqueeSelectionProps {
   /** When false, the overlay is inert and pointer events pass through. */
@@ -36,6 +63,15 @@ interface MarqueeSelectionProps {
    * that have nothing to drill into simply omit it.
    */
   onActivate?: (item: SelectedItem) => void;
+  /**
+   * Hover changed: the most-specific selectable element now under the pointer,
+   * or null when the pointer is over empty space / has left the overlay. Fires
+   * only on hover-target transitions (RAF-throttled, deduped by `type::id`),
+   * and is suppressed during a marquee drag. Optional; overlays with no hover
+   * affordance simply omit it. Intra-core-sdk child->parent callback — never
+   * crosses a wire boundary.
+   */
+  onHover?: (item: SelectedItem | null) => void;
 }
 
 /**
@@ -58,10 +94,18 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   onToggle,
   onClear,
   onActivate,
+  onHover,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number; additive: boolean } | null>(null);
   const [box, setBox] = useState<Rect | null>(null);
+
+  // Hover funnel state. rafRef throttles hit-testing to one probe per frame;
+  // lastPointRef holds the most recent pointer coords the scheduled probe reads;
+  // hoverKeyRef dedups so onHover fires only when the target element changes.
+  const rafRef = useRef<number | null>(null);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverKeyRef = useRef<string | null>(null);
 
   // Resolve the DOM root to hit-test against: the overlay's positioned parent,
   // which contains the rendered visualization.
@@ -77,17 +121,53 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       startRef.current = { x: e.clientX, y: e.clientY, additive: e.shiftKey || e.metaKey || e.ctrlKey };
       setBox(rectFromPoints(e.clientX, e.clientY, e.clientX, e.clientY));
       overlayRef.current?.setPointerCapture(e.pointerId);
+      // A drag is starting: drop any hover so the outline doesn't linger under
+      // the marquee, and cancel a pending hover probe.
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (hoverKeyRef.current !== null) {
+        hoverKeyRef.current = null;
+        onHover?.(null);
+      }
     },
-    [active]
+    [active, onHover]
   );
 
-  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!startRef.current) {
-      return;
-    }
-    const s = startRef.current;
-    setBox(rectFromPoints(s.x, s.y, e.clientX, e.clientY));
-  }, []);
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (startRef.current) {
+        // Active drag: update the marquee box; hover is suppressed.
+        const s = startRef.current;
+        setBox(rectFromPoints(s.x, s.y, e.clientX, e.clientY));
+        return;
+      }
+      // No drag: hit-test for hover, throttled to one probe per animation frame.
+      if (!onHover) {
+        return;
+      }
+      lastPointRef.current = { x: e.clientX, y: e.clientY };
+      if (rafRef.current !== null) {
+        return;
+      }
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const pt = lastPointRef.current;
+        const root = getRoot();
+        if (!pt || !root) {
+          return;
+        }
+        const hit = selectAtPoint(root, pt.x, pt.y);
+        const step = nextHover(hoverKeyRef.current, hit, startRef.current !== null);
+        if (step.changed) {
+          hoverKeyRef.current = step.key;
+          onHover(step.item);
+        }
+      });
+    },
+    [onHover, getRoot]
+  );
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -150,6 +230,29 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     [active, onActivate, getRoot]
   );
 
+  // Pointer left the overlay: clear any pending probe and drop the hover.
+  const handlePointerLeave = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (hoverKeyRef.current !== null) {
+      hoverKeyRef.current = null;
+      onHover?.(null);
+    }
+  }, [onHover]);
+
+  // On unmount, cancel any in-flight hover probe so its callback can't run
+  // against a torn-down tree.
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
   if (!active) {
     return null;
   }
@@ -173,6 +276,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerLeave}
       onDoubleClick={handleDoubleClick}
     >
       {boxStyle && <div className="mv-marquee-box" style={boxStyle} />}

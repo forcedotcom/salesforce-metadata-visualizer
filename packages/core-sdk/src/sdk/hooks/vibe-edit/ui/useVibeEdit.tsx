@@ -35,7 +35,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
-import { ID_ATTR, TYPE_ATTR } from '../selection/types.js';
+import { ID_ATTR, TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
@@ -134,6 +134,7 @@ export function useVibeEdit(args: {
   const onActivate = options?.onActivate;
 
   const [selectMode, setSelectMode] = useState(false);
+  const [hovered, setHovered] = useState<SelectedItem | null>(null);
   const marquee = useMarqueeSelection();
 
   // The plugin rendered data-mv-id={node.id}; the engine stamps the hit-test
@@ -166,17 +167,42 @@ export function useVibeEdit(args: {
         // Selection is keyed by `type::id`; an element only counts as selected
         // when both match (guards against id collisions across node types).
         if (id && marquee.isSelected(type, id)) {
-          el.setAttribute('data-mv-selected', '');
+          el.setAttribute(SELECTED_ATTR, '');
           marked.push(el);
         }
       }
     }
     return () => {
       for (const el of marked) {
-        el.removeAttribute('data-mv-selected');
+        el.removeAttribute(SELECTED_ATTR);
       }
     };
   }, [selectMode, marquee.selected, nodes]);
+
+  // Reflect the hovered element onto the DOM as `data-mv-hover` so the plugin's
+  // CSS renders a hover outline (mirrors the data-mv-selected effect above).
+  // Marks the single [data-mv-id] element whose id AND type match the hovered
+  // item; cleared when hover leaves or select-mode turns off.
+  useEffect(() => {
+    if (typeof document === 'undefined' || !selectMode || !hovered) {
+      return undefined;
+    }
+    const els = document.querySelectorAll(`[${ID_ATTR}]`);
+    let marked: HTMLElement | null = null;
+    for (let i = 0; i < els.length; i++) {
+      const el = els.item(i) as HTMLElement;
+      const id = el.getAttribute(ID_ATTR) ?? '';
+      const type = el.getAttribute(TYPE_ATTR) ?? '';
+      if (id === hovered.id && type === hovered.type) {
+        el.setAttribute(HOVER_ATTR, '');
+        marked = el;
+        break;
+      }
+    }
+    return () => {
+      marked?.removeAttribute(HOVER_ATTR);
+    };
+  }, [selectMode, hovered, nodes]);
 
   // Map the raw selection → SpatialContext[] once by a pure Map.get(id) over the
   // nodes; both chips and the handoff derive from it so they never drift.
@@ -228,9 +254,11 @@ export function useVibeEdit(args: {
   const handleToggleSelectMode = useCallback(() => {
     setSelectMode((prev) => {
       const next = !prev;
-      // Leaving select-mode clears the selection (matches prior plugin behavior).
+      // Leaving select-mode clears the selection (matches prior plugin behavior)
+      // and drops any lingering hover so its outline doesn't persist.
       if (!next) {
         marquee.clear();
+        setHovered(null);
       }
       return next;
     });
@@ -258,6 +286,7 @@ export function useVibeEdit(args: {
       onToggle={marquee.toggle}
       onClear={marquee.clear}
       onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
+      onHover={setHovered}
     />
   );
 

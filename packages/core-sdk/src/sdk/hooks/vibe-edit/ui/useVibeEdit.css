@@ -34,3 +34,13 @@
   background: var(--mv-interactive-primary);
   border-color: var(--mv-interactive-primary);
 }
+
+/* Hover + selection outline reflected by useVibeEdit onto the matching
+   [data-mv-id] element. The literals MUST mirror HOVER_ATTR / SELECTED_ATTR in
+   selection/types.ts. outline (not border) avoids layout shift. */
+[data-mv-hover],
+[data-mv-selected] {
+  outline: 2px solid var(--mv-interactive-primary);
+  outline-offset: 1px;
+  border-radius: var(--mv-radius-sm);
+}

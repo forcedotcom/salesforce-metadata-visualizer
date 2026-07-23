@@ -27,6 +27,16 @@ export const SELECTABLE_ATTR = 'data-mv-selectable';
 export const TYPE_ATTR = 'data-mv-type';
 export const ID_ATTR = 'data-mv-id';
 
+/**
+ * DOM attributes reflected onto the matching `[data-mv-id]` element by
+ * useVibeEdit to drive the selected/hover outline. These are DOM-internal.
+ * IMPORTANT: the CSS attribute selectors in `useVibeEdit.css`
+ * (`[data-mv-selected]`, `[data-mv-hover]`) are string literals that must
+ * mirror these exact values — keep them in sync.
+ */
+export const SELECTED_ATTR = 'data-mv-selected';
+export const HOVER_ATTR = 'data-mv-hover';
+
 /** A single selected element resolved from the DOM. */
 export interface SelectedItem {
   /** Plugin-defined element kind, from data-mv-type (e.g. 'object', 'field'). */

@@ -9,7 +9,7 @@ import { ValidationResult } from '../types/ValidationResult.js';
 import { VersionInfo } from '../types/VersionInfo.js';
 import { MetadataFileInfo } from '../types/MetadataFileInfo.js';
 import { IPlatformContext } from '../../abstractions/core/IPlatformContext.js';
-import { SelectableNode } from '../../hooks/selection/selectionGraph.js';
+import { SelectableNode } from '../../hooks/vibe-edit/selection/selectionGraph.js';
 
 /**
  * Contract for parsing metadata files

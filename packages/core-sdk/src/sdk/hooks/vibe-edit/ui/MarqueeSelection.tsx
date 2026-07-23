@@ -7,13 +7,13 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import {
-  hitTestMarquee,
-  hitTestPoint,
+  selectInMarquee,
+  selectAtPoint,
   itemKey,
   rectFromPoints,
   type Rect,
-} from './hitTest.js';
-import { CLICK_THRESHOLD_PX, type SelectedItem } from './types.js';
+} from '../selection/selectionGeometry.js';
+import { CLICK_THRESHOLD_PX, type SelectedItem } from '../selection/types.js';
 import './MarqueeSelection.css';
 
 interface MarqueeSelectionProps {
@@ -108,7 +108,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
 
       if (dist < CLICK_THRESHOLD_PX) {
         // Click gesture: toggle the most-specific element, or clear empty space.
-        const hit = hitTestPoint(root, e.clientX, e.clientY);
+        const hit = selectAtPoint(root, e.clientX, e.clientY);
         if (hit) {
           onToggle(hit);
         } else if (!s.additive) {
@@ -119,7 +119,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
 
       // Drag gesture: marquee hit-test with the >=50% coverage rule.
       const marquee = rectFromPoints(s.x, s.y, e.clientX, e.clientY);
-      const items = hitTestMarquee(root, marquee);
+      const items = selectInMarquee(root, marquee);
       if (s.additive) {
         onAdd(items);
       } else {
@@ -142,7 +142,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       if (!root) {
         return;
       }
-      const hit = hitTestPoint(root, e.clientX, e.clientY);
+      const hit = selectAtPoint(root, e.clientX, e.clientY);
       if (hit) {
         onActivate(hit);
       }

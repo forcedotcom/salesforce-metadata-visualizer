@@ -6,7 +6,7 @@
  **/
 
 import { useCallback, useMemo, useState } from 'react';
-import { itemKey } from './hitTest.js';
+import { itemKey } from './selectionGeometry.js';
 import type { SelectedItem } from './types.js';
 
 export interface MarqueeSelectionApi {

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -74,5 +74,19 @@ describe('MarqueeSelection hover funnel (nextHover)', () => {
 
   it('reflects hover under the HOVER_ATTR attribute name', () => {
     expect(HOVER_ATTR).toBe('data-mv-hover');
+  });
+
+  it('returns item: null in every no-emit branch (consistent shape)', () => {
+    // Both no-emit paths — drag-suppressed and same-key dedup — carry item null,
+    // so a caller never reads a stale item off a `changed: false` step.
+    const dragStep = nextHover('field::field_industry', FIELD, true);
+    expect(dragStep).toEqual({ changed: false, key: 'field::field_industry', item: null });
+
+    const sameKeyStep = nextHover('field::field_industry', FIELD, false);
+    expect(sameKeyStep).toEqual({ changed: false, key: 'field::field_industry', item: null });
+
+    // The one emitting branch still carries the resolved item.
+    const changedStep = nextHover(null, FIELD, false);
+    expect(changedStep).toEqual({ changed: true, key: 'field::field_industry', item: FIELD });
   });
 });

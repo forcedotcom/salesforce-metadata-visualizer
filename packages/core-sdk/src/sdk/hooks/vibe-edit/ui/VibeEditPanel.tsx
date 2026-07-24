@@ -120,7 +120,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
             key={`${chip.title ?? chip.label}:${i}`}
             title={chip.title ?? chip.label}
           >
-            {chip.label}
+            <span className="vibe-edit-panel__chip-label">{chip.label}</span>
             {onRemove && (
               <button
                 type="button"

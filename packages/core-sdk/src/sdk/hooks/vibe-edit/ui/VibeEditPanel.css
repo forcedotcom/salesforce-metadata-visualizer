@@ -65,9 +65,7 @@
   align-items: center;
   gap: var(--mv-spacing-xs);
   max-width: 180px;
-  overflow: hidden;
-  white-space: nowrap;
-  padding: 2px var(--mv-spacing-sm);
+  padding: 2px 2px 2px var(--mv-spacing-sm);
   font-size: var(--mv-font-size-2xs);
   font-family: var(--mv-font-family-mono);
   color: var(--mv-text-primary);
@@ -76,18 +74,27 @@
   border-radius: var(--mv-radius-full);
 }
 
-/* Per-chip remove (✕) — the reliable, gesture-free deselect path. */
+/* The label truncates; the ✕ never does — it's a fixed-size sibling below. */
+.vibe-edit-panel__chip-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Per-chip remove (✕) — the reliable, gesture-free deselect path. Always fully
+   visible: it sits outside the label's truncation and can never shrink away. */
 .vibe-edit-panel__chip-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
   border-radius: var(--mv-radius-full);
-  background: transparent;
+  background: var(--mv-bg-surface-hover);
   color: var(--mv-text-secondary);
   font-size: 10px;
   line-height: 1;
@@ -96,8 +103,13 @@
 }
 
 .vibe-edit-panel__chip-remove:hover {
-  background: var(--mv-bg-surface-hover);
-  color: var(--mv-text-primary);
+  background: var(--mv-interactive-primary);
+  color: var(--mv-button-primary-fg);
+}
+
+.vibe-edit-panel__chip-remove:focus-visible {
+  outline: 2px solid var(--mv-border-focus);
+  outline-offset: 1px;
 }
 
 /* Field chips read as a sub-selection: tinted with the primary accent. */

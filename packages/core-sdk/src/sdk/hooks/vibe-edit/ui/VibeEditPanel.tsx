@@ -99,7 +99,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
     <div className="vibe-edit-panel" role="dialog" aria-label="Edit selected metadata with AI">
       <div className="vibe-edit-panel__header">
         <span className="vibe-edit-panel__title">
-          Edit {count} {count === 1 ? 'element' : 'elements'} with AI
+          Edit Element ({count} Selected)
         </span>
         <button
           className="vibe-edit-panel__close"
@@ -155,7 +155,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
           disabled={!canSubmit}
           type="button"
         >
-          Send to agent
+          Send to Agent
         </button>
       </div>
     </div>

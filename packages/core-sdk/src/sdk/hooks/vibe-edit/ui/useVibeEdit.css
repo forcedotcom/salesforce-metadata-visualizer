@@ -5,27 +5,30 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-/* Select-mode toggle button shipped by useVibeEdit(). */
+/* Select-mode toggle button shipped by useVibeEdit(). Rendered as a
+   blue-tinted "Select to Edit" pill in the visualization toolbar. */
 .mv-vibe-edit-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--mv-spacing-xs);
-  padding: 2px var(--mv-spacing-sm);
-  font-size: var(--mv-font-size-2xs);
+  padding: var(--mv-spacing-xs) var(--mv-spacing-md);
+  font-size: var(--mv-font-size-xs);
   font-weight: var(--mv-font-weight-medium);
-  color: var(--mv-text-secondary);
-  background: var(--mv-bg-surface);
-  border: 1px solid var(--mv-border-default);
-  border-radius: var(--mv-radius-md);
+  /* Blue tint in the resting state so the pill reads as the primary
+     call-to-action, not a neutral secondary button. */
+  color: var(--mv-interactive-primary);
+  background: var(--mv-interactive-primary-subtle, color-mix(in srgb, var(--mv-interactive-primary) 12%, transparent));
+  border: 1px solid var(--mv-interactive-primary);
+  border-radius: var(--mv-radius-full);
   cursor: pointer;
   transition: all var(--mv-transition-fast);
 }
 
 .mv-vibe-edit-toggle:hover {
-  background: var(--mv-bg-surface-hover);
-  color: var(--mv-text-primary);
+  background: color-mix(in srgb, var(--mv-interactive-primary) 20%, transparent);
 }
 
+/* Active (selecting) state: solid fill for a clear on/off contrast. */
 .mv-vibe-edit-toggle--active {
   color: var(--mv-button-primary-fg);
   background: var(--mv-interactive-primary);

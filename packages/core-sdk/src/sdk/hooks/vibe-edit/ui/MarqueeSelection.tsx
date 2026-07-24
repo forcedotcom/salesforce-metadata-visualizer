@@ -38,7 +38,11 @@ export function nextHover(
   }
   const key = hit ? itemKey(hit) : null;
   if (key === prevKey) {
-    return { changed: false, key, item: hit };
+    // No transition — nothing is emitted, so keep `item` null in every no-emit
+    // branch (matches the dragging case above). Callers only read `item` when
+    // `changed` is true; a consistent null here just makes the shape easier to
+    // reason about.
+    return { changed: false, key, item: null };
   }
   return { changed: true, key, item: hit };
 }
@@ -243,12 +247,21 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   }, [onHover]);
 
   // On unmount, cancel any in-flight hover probe so its callback can't run
-  // against a torn-down tree.
+  // against a torn-down tree, and drop a still-active hover so the parent's
+  // hovered state isn't left stale (e.g. select-mode toggled off with the
+  // pointer still over an element). `onHover` is read via a ref so this effect
+  // stays mount/unmount-only and the callback identity can't stale it.
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
+      }
+      if (hoverKeyRef.current !== null) {
+        hoverKeyRef.current = null;
+        onHoverRef.current?.(null);
       }
     };
   }, []);

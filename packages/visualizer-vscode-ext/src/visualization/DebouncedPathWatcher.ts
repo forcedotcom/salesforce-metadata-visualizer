@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -36,6 +36,14 @@ function splitPath(filePath: string): { dir: string; base: string } {
  * tears everything down and leaves the instance re-armable via {@link watch}.
  */
 export class DebouncedPathWatcher {
+  /**
+   * Upper bound on how many paths we'll arm watchers for in a single {@link watch}
+   * call. One VS Code FileSystemWatcher is created per path, so a plugin that
+   * (mistakenly) returns thousands of dependent paths could otherwise exhaust
+   * watcher handles. Paths beyond this cap are dropped with a warning.
+   */
+  private static readonly MAX_WATCHED_PATHS = 500;
+
   private watchers: vscode.FileSystemWatcher[] = [];
   private debounceTimer?: ReturnType<typeof setTimeout>;
 
@@ -63,11 +71,21 @@ export class DebouncedPathWatcher {
       return;
     }
 
+    // Bound the number of watchers a single call can arm (see MAX_WATCHED_PATHS).
+    let watchPaths = paths;
+    if (paths.length > DebouncedPathWatcher.MAX_WATCHED_PATHS) {
+      this.logger.warn(
+        `[PathWatcher] ${paths.length} paths requested; capping at ` +
+          `${DebouncedPathWatcher.MAX_WATCHED_PATHS}. Remaining paths will not be watched.`
+      );
+      watchPaths = paths.slice(0, DebouncedPathWatcher.MAX_WATCHED_PATHS);
+    }
+
     // One watcher per path via RelativePattern(<dir>, <basename>). A
     // RelativePattern with an absolute base reliably fires for files outside the
     // open workspace folder (a bare absolute-path glob string does not), and one
     // watcher per path avoids brace-glob metacharacter pitfalls in the paths.
-    for (const filePath of paths) {
+    for (const filePath of watchPaths) {
       const { dir, base } = splitPath(filePath);
       const pattern = new vscode.RelativePattern(vscode.Uri.file(dir), base);
       const watcher = vscode.workspace.createFileSystemWatcher(pattern);

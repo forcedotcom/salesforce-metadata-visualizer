@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
 /**
- * SelectionGraph — the normalized, self-describing node contract (C1 + C4).
+ * SelectionGraph — the runtime helpers over the normalized node contract (C1 + C4).
  *
  * A plugin's parser emits `SelectableNode[]` as it walks its own tree (which it
  * already does to render). The framework/host holds this flat, uniform array and
@@ -23,50 +23,17 @@
  * production side) and supply a few Salesforce convention primitives (B2) —
  * `sfdxPath` below turns those primitives into the file path so the plugin never
  * hand-writes path strings.
+ *
+ * The node TYPES ({@link SelectableNode}, {@link SfdxPathInput}) live in the
+ * contracts layer (`contracts/types/SelectableNode.ts`) because
+ * `IMetadataParser.getSelectableNodes()` returns them and contracts must not
+ * import from hooks/. They're re-exported here so the selection layer stays the
+ * one-stop import for both the types and the helpers that operate on them.
  */
 
-/**
- * One selectable element, normalized. `id` is stable + deterministic (see
- * {@link structuralId}) and is what the plugin renders as `data-mv-id`, so the
- * host can resolve a selection to its node without any plugin-side inverse.
- */
-export interface SelectableNode {
-  /** Stable, deterministic id. Rendered as data-mv-id; the selection key. */
-  id: string;
-  /** Semantic element kind, e.g. 'object' | 'field' | 'region' | 'component'. */
-  type: string;
-  /** API name / human identifier surfaced to the agent (e.g. 'Account', 'Industry__c'). */
-  apiName: string;
-  /** id of the containing node, if any (the parent object of a field, etc.). */
-  parentId?: string;
-  /** Salient attributes worth surfacing to the agent (dataType, label, …). */
-  attributes?: Record<string, unknown>;
-  /** Metadata file this node lives in. Prefer computing via {@link sfdxPath}. */
-  filePath?: string;
-}
+import type { SelectableNode, SfdxPathInput } from '../../../contracts/types/SelectableNode.js';
 
-/**
- * Inputs for the shared, plugin-agnostic SFDX source-layout resolver. These are
- * the convention PRIMITIVES a plugin emits per node (data, not a callback); the
- * SFDX layout rule itself is universal and owned here, so the file-path string
- * is computed once in core-sdk rather than hand-built in each plugin (B2 paid
- * once).
- */
-export interface SfdxPathInput {
-  /** Node kind — drives which SFDX file the node belongs to. */
-  type: string;
-  /** The node's own api name. */
-  apiName: string;
-  /** The parent object's api name (for fields attributed to their object file). */
-  parentApiName?: string;
-  /**
-   * True if this is a decomposed field with its own `.field-meta.xml`. When
-   * false/absent, a field inherits its parent object's `.object-meta.xml`.
-   */
-  decomposed?: boolean;
-  /** Root of the objects tree in the SFDX source layout. Default: 'objects'. */
-  objectsRoot?: string;
-}
+export type { SelectableNode, SfdxPathInput };
 
 /**
  * Compute the SFDX metadata file path for a node from its convention primitives.

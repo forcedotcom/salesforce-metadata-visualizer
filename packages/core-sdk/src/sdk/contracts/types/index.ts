@@ -12,3 +12,4 @@ export * from './VersionInfo.js';
 export * from './PluginError.js';
 export * from './PluginConfig.js';
 export * from './MetadataFileInfo.js';
+export * from './SelectableNode.js';

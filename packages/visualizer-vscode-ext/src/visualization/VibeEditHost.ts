@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -9,10 +9,18 @@ import * as vscode from 'vscode';
 import {
   ILogger,
   ITelemetry,
+  IMetadataParser,
   PluginDataResponse,
   EditRequest,
+  SpatialContext,
 } from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../adapters/AgentBridge';
+
+/** Caps for the untrusted APPLY_EDIT payload from the iframe. */
+const MAX_PROMPT_LEN = 8192;
+const MAX_FIELD_LEN = 512;
+const MAX_ATTRS_JSON_LEN = 4096;
+const MAX_ATTACHMENTS = 200;
 
 /**
  * Host-side orchestration for the vibe-edit feature, kept OUT of
@@ -40,13 +48,13 @@ export class VibeEditHost {
    * compute the normalized nodes once (host-side) so they can be carried to the
    * iframe with the data. Guarded so a throwing/absent hook never breaks render.
    */
-  computeSelectableNodes(parser: unknown, data: unknown): PluginDataResponse['selectableNodes'] {
+  computeSelectableNodes(
+    parser: IMetadataParser<unknown>,
+    data: unknown
+  ): PluginDataResponse['selectableNodes'] {
     try {
-      const p = parser as {
-        getSelectableNodes?: (d: unknown) => PluginDataResponse['selectableNodes'];
-      };
-      if (typeof p.getSelectableNodes === 'function') {
-        return p.getSelectableNodes(data);
+      if (typeof parser.getSelectableNodes === 'function') {
+        return parser.getSelectableNodes(data);
       }
     } catch (err) {
       this.logger.warn('getSelectableNodes() failed; selection graph unavailable', err);
@@ -60,12 +68,8 @@ export class VibeEditHost {
    * the host embeds (chat.open → clipboard fallback). Never throws.
    */
   async handleApplyEdit(payload: unknown): Promise<void> {
-    if (!payload || typeof payload !== 'object') {
-      return;
-    }
-    const request = payload as EditRequest;
-    if (typeof request.prompt !== 'string' || !Array.isArray(request.attachments)) {
-      this.logger.warn('Rejected malformed APPLY_EDIT payload');
+    const request = this.sanitizeEditRequest(payload);
+    if (!request) {
       return;
     }
     if (request.prompt.trim().length === 0) {
@@ -89,5 +93,91 @@ export class VibeEditHost {
       delivered: String(result.delivered),
       channel: result.channel,
     });
+  }
+
+  /**
+   * Validate + defensively bound an untrusted APPLY_EDIT payload from the iframe.
+   *
+   * The iframe is a plugin UI we don't fully control and its data derives from
+   * user-authored metadata, so every field is treated as hostile: we type-check
+   * each one, length-cap strings (a runaway `attributes` blob is `JSON.stringify`d
+   * downstream and pasted into an agent prompt), and cap the attachment count.
+   * Returns a normalized {@link EditRequest} (extra properties dropped), or null
+   * if the payload can't be trusted — the caller then silently ignores it.
+   */
+  private sanitizeEditRequest(payload: unknown): EditRequest | null {
+    if (!payload || typeof payload !== 'object') {
+      return null;
+    }
+    const raw = payload as Record<string, unknown>;
+    if (typeof raw.prompt !== 'string' || !Array.isArray(raw.attachments)) {
+      this.logger.warn('Rejected malformed APPLY_EDIT payload');
+      return null;
+    }
+    if (raw.attachments.length > MAX_ATTACHMENTS) {
+      this.logger.warn(
+        `Rejected APPLY_EDIT payload: ${raw.attachments.length} attachments exceeds cap of ${MAX_ATTACHMENTS}`
+      );
+      return null;
+    }
+    const attachments: SpatialContext[] = [];
+    for (const item of raw.attachments) {
+      const ctx = this.sanitizeContext(item);
+      if (ctx) {
+        attachments.push(ctx);
+      }
+    }
+    return { prompt: this.cap(raw.prompt, MAX_PROMPT_LEN), attachments };
+  }
+
+  /** Validate + bound one SpatialContext; returns null if required fields are missing. */
+  private sanitizeContext(item: unknown): SpatialContext | null {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
+    const raw = item as Record<string, unknown>;
+    if (typeof raw.elementType !== 'string' || typeof raw.apiName !== 'string') {
+      return null;
+    }
+    const ctx: SpatialContext = {
+      elementType: this.cap(raw.elementType, MAX_FIELD_LEN),
+      apiName: this.cap(raw.apiName, MAX_FIELD_LEN),
+    };
+    if (typeof raw.parent === 'string') {
+      ctx.parent = this.cap(raw.parent, MAX_FIELD_LEN);
+    }
+    if (typeof raw.fileName === 'string') {
+      ctx.fileName = this.cap(raw.fileName, MAX_FIELD_LEN);
+    }
+    if (typeof raw.filePath === 'string') {
+      ctx.filePath = this.cap(raw.filePath, MAX_FIELD_LEN);
+    }
+    if (raw.attributes && typeof raw.attributes === 'object' && !Array.isArray(raw.attributes)) {
+      // Keep attributes only if the serialized blob is within the cap — this is
+      // what gets JSON.stringify'd into the agent prompt downstream.
+      const json = JSON.stringify(raw.attributes);
+      if (json.length <= MAX_ATTRS_JSON_LEN) {
+        ctx.attributes = raw.attributes as Record<string, unknown>;
+      } else {
+        this.logger.warn('Dropped oversized attributes blob on APPLY_EDIT context');
+      }
+    }
+    const loc = raw.sourceLocation;
+    if (loc && typeof loc === 'object') {
+      const l = loc as Record<string, unknown>;
+      if (typeof l.lineStart === 'number' && typeof l.lineEnd === 'number') {
+        ctx.sourceLocation = {
+          lineStart: l.lineStart,
+          lineEnd: l.lineEnd,
+          ...(typeof l.xpath === 'string' ? { xpath: this.cap(l.xpath, MAX_FIELD_LEN) } : {}),
+        };
+      }
+    }
+    return ctx;
+  }
+
+  /** Length-cap a string field (defense against unbounded prompt growth). */
+  private cap(value: string, max: number): string {
+    return value.length > max ? value.slice(0, max) : value;
   }
 }

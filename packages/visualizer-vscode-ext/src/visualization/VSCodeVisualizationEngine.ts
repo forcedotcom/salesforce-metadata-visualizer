@@ -667,10 +667,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
-        case WebviewMessageType.APPLY_EDIT:
+        case WebviewMessageType.SUBMIT_EDIT:
           // Plugin handed us a vibe-edit request (prompt + selected elements);
           // the VibeEditHost validates it and delivers it to the coding agent.
-          await this.vibeEdit.handleApplyEdit(message.payload);
+          await this.vibeEdit.handleSubmitEdit(message.payload);
           break;
 
         default:

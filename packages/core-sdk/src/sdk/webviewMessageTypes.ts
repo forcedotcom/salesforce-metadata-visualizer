@@ -34,7 +34,7 @@ export const WebviewMessageType = {
    * (payload: EditRequest). The host owns delivery to whatever agent the
    * platform embeds.
    */
-  APPLY_EDIT: 'APPLY_EDIT',
+  SUBMIT_EDIT: 'SUBMIT_EDIT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -110,7 +110,7 @@ export interface SpatialContext {
 }
 
 /**
- * Payload for APPLY_EDIT: the user's instruction plus one SpatialContext per
+ * Payload for SUBMIT_EDIT: the user's instruction plus one SpatialContext per
  * selected element. The host assembles this into an agent prompt.
  */
 export interface EditRequest {

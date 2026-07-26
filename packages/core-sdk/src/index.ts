@@ -65,7 +65,7 @@ export * from './sdk/design-system/index.js';
 // Vibe-edit feature (plugin-side, SelectionGraph). ONE hook — useVibeEdit — owns
 // the whole flow: it composes the internal selection machinery (state machine +
 // marquee overlay + graph engine + geometry) with the prompt panel and the
-// APPLY_EDIT handoff. Plugins pass the SelectableNode[] their parser emitted and
+// SUBMIT_EDIT handoff. Plugins pass the SelectableNode[] their parser emitted and
 // render data-mv-id on each selectable element; the hook does the rest
 // generically. The lower-level primitives are re-exported for advanced callers.
 // See sdk/hooks/vibe-edit/ (ui/ = JSX layer, selection/ = logic layer).

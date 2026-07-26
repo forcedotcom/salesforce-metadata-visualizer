@@ -16,7 +16,7 @@ import {
 } from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../adapters/AgentBridge';
 
-/** Caps for the untrusted APPLY_EDIT payload from the iframe. */
+/** Caps for the untrusted SUBMIT_EDIT payload from the iframe. */
 const MAX_PROMPT_LEN = 8192;
 const MAX_FIELD_LEN = 512;
 const MAX_ATTRS_JSON_LEN = 4096;
@@ -31,7 +31,7 @@ const MAX_ATTACHMENTS = 200;
  * It owns two responsibilities and the AgentBridge lifecycle:
  *   1. SelectionGraph (C1): projecting a plugin's parsed data into normalized
  *      selectable nodes (when the parser opts in via `getSelectableNodes`).
- *   2. Delivering an APPLY_EDIT request from the iframe to the embedded coding
+ *   2. Delivering a SUBMIT_EDIT request from the iframe to the embedded coding
  *      agent via the AgentBridge (with validation + telemetry).
  */
 export class VibeEditHost {
@@ -63,11 +63,11 @@ export class VibeEditHost {
   }
 
   /**
-   * Handle an APPLY_EDIT message payload from the plugin iframe: validate it,
+   * Handle a SUBMIT_EDIT message payload from the plugin iframe: validate it,
    * then hand it to the AgentBridge which delivers it to whatever coding agent
    * the host embeds (chat.open → clipboard fallback). Never throws.
    */
-  async handleApplyEdit(payload: unknown): Promise<void> {
+  async handleSubmitEdit(payload: unknown): Promise<void> {
     const request = this.sanitizeEditRequest(payload);
     if (!request) {
       return;
@@ -96,7 +96,7 @@ export class VibeEditHost {
   }
 
   /**
-   * Validate + defensively bound an untrusted APPLY_EDIT payload from the iframe.
+   * Validate + defensively bound an untrusted SUBMIT_EDIT payload from the iframe.
    *
    * The iframe is a plugin UI we don't fully control and its data derives from
    * user-authored metadata, so every field is treated as hostile: we type-check
@@ -111,12 +111,12 @@ export class VibeEditHost {
     }
     const raw = payload as Record<string, unknown>;
     if (typeof raw.prompt !== 'string' || !Array.isArray(raw.attachments)) {
-      this.logger.warn('Rejected malformed APPLY_EDIT payload');
+      this.logger.warn('Rejected malformed SUBMIT_EDIT payload');
       return null;
     }
     if (raw.attachments.length > MAX_ATTACHMENTS) {
       this.logger.warn(
-        `Rejected APPLY_EDIT payload: ${raw.attachments.length} attachments exceeds cap of ${MAX_ATTACHMENTS}`
+        `Rejected SUBMIT_EDIT payload: ${raw.attachments.length} attachments exceeds cap of ${MAX_ATTACHMENTS}`
       );
       return null;
     }
@@ -159,7 +159,7 @@ export class VibeEditHost {
       if (json.length <= MAX_ATTRS_JSON_LEN) {
         ctx.attributes = raw.attributes as Record<string, unknown>;
       } else {
-        this.logger.warn('Dropped oversized attributes blob on APPLY_EDIT context');
+        this.logger.warn('Dropped oversized attributes blob on SUBMIT_EDIT context');
       }
     }
     const loc = raw.sourceLocation;

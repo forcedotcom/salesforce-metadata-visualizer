@@ -10,7 +10,7 @@
  *
  * ONE consumer-facing hook — `useVibeEdit` — owns the whole flow: it composes
  * the internal selection machinery (state machine + overlay + graph engine +
- * geometry) with the prompt panel and the APPLY_EDIT handoff. Everything else
+ * geometry) with the prompt panel and the SUBMIT_EDIT handoff. Everything else
  * exported here is a lower-level primitive kept public for advanced callers.
  *
  * Layout (separation of concern, and the whole feature removable as one dir):

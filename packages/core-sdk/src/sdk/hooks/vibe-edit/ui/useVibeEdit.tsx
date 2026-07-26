@@ -25,7 +25,7 @@
  * MarqueeSelection overlay (active when select-mode is on), the VibeEditPanel,
  * a select-mode toggle button, chip generation from the current selection, and
  * the handoff — building the EditRequest and calling
- * sendToHost({ type: APPLY_EDIT, payload }).
+ * sendToHost({ type: SUBMIT_EDIT, payload }).
  *
  * Because plugins render their own React DOM inside an iframe the framework
  * cannot reach, a plugin-side hook is the only architecturally valid home for
@@ -194,7 +194,7 @@ export function useVibeEdit(args: {
         attachments: contexts,
       };
       const sent = sendToHost({
-        type: WebviewMessageType.APPLY_EDIT,
+        type: WebviewMessageType.SUBMIT_EDIT,
         payload: request,
       });
       // Reset locally as soon as the request is handed off — the user gets

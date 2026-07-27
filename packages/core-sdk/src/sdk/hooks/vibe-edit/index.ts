@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -20,7 +20,7 @@
  */
 
 // --- ui layer ---
-export { useVibeEdit } from './ui/useVibeEdit.js';
+export { useVibeEdit, isVibeEditAvailable } from './ui/useVibeEdit.js';
 export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js';
 export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
 export { MarqueeSelection } from './ui/MarqueeSelection.js';

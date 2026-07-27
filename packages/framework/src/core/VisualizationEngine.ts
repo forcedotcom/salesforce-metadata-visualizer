@@ -14,6 +14,7 @@ import {
   ErrorCategory,
   ErrorBuilder,
   MetadataFileInfo,
+  type SelectableNode,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager } from './PluginManager.js';
 import { VersionInfoService } from './VersionInfoService.js';
@@ -70,6 +71,17 @@ export interface VisualizationResult<T = unknown> {
   rendered: RenderedContent;
   /** Extended metadata information (label, pluralLabel, etc.) */
   metadata?: MetadataFileInfo;
+  /**
+   * SelectionGraph (vibe-edit): the flat, normalized selectable nodes for this
+   * file, produced by the plugin parser's optional `getSelectableNodes(data)`.
+   * The framework is the platform-agnostic producer, so both the VS Code host
+   * and the web/App Studio path get nodes from one seam; platform adapters
+   * forward this verbatim onto `PLUGIN_DATA_RESPONSE.selectableNodes`. Absent
+   * when the parser doesn't opt into the SelectionGraph path. A host/SPA that
+   * gates vibe-edit off drops the field downstream, so its absence is the
+   * feature-off signal the plugin's `useVibeEdit` degrades on.
+   */
+  selectableNodes?: SelectableNode[];
 }
 
 /**
@@ -180,6 +192,14 @@ export class VisualizationEngine {
       // second file read.
       const metadata = this.extractMetadataInfoFromParser(plugin, data);
 
+      // 3c. SelectionGraph (vibe-edit): project the parsed data into normalized
+      // selectable nodes if the parser opts in via `getSelectableNodes()`. This
+      // is the single, platform-agnostic producer — both the VS Code host and
+      // the web/App Studio path read nodes from the returned result. A throwing
+      // or absent hook simply yields no nodes (feature stays off) rather than
+      // failing the whole visualization.
+      const selectableNodes = this.computeSelectableNodes(plugin, data);
+
       // 4. Validate if validator is provided
       let validation: ValidationResult | undefined;
       if (plugin.parser.validate) {
@@ -221,6 +241,7 @@ export class VisualizationEngine {
         filePath,
         rendered,
         metadata: metadata || undefined,
+        selectableNodes,
       };
     } catch (error) {
       this.logger.error(`Failed to visualize ${filePath}:`, error);
@@ -368,6 +389,37 @@ export class VisualizationEngine {
       return null;
     }
     return this.normalizeMetadataInfo(plugin.metadata.id, raw);
+  }
+
+  /**
+   * SelectionGraph (vibe-edit): project the parser's already-parsed output into
+   * normalized `SelectableNode[]` via its optional `getSelectableNodes()` hook.
+   *
+   * Returns `undefined` when the parser doesn't opt in (so the result field is
+   * simply omitted and vibe-edit stays off downstream). A hook that throws is
+   * downgraded to a warn log + `undefined` so a selection-graph bug never blocks
+   * the visualization itself. This is the single platform-agnostic producer —
+   * both the VS Code host and the web/App Studio path consume the result.
+   *
+   * @private
+   */
+  private computeSelectableNodes<T>(
+    plugin: RegisteredPlugin<T>,
+    data: T
+  ): SelectableNode[] | undefined {
+    const getNodes = plugin.parser.getSelectableNodes;
+    if (!getNodes) {
+      return undefined;
+    }
+    try {
+      return getNodes.call(plugin.parser, data);
+    } catch (error) {
+      this.logger.warn(
+        `Plugin ${plugin.metadata.id} getSelectableNodes threw; selection graph will be unavailable`,
+        error
+      );
+      return undefined;
+    }
   }
 
   /**

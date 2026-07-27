@@ -81,6 +81,22 @@ export interface UseVibeEditResult {
   isSelected: (type: string, id: string) => boolean;
 }
 
+/**
+ * Vibe-edit availability predicate — the feature-gate contract.
+ *
+ * The host (VS Code engine / framework web path) forwards `SelectableNode[]`
+ * ONLY when vibe-edit is wired end-to-end AND enabled: it withholds them when
+ * the feature is gated off (e.g. App Studio's SPA drops `selectableNodes` when
+ * the `vibeEdit` gate is closed). So the presence of nodes IS the on-signal and
+ * their absence is graceful degradation — no separate flag rides the wire.
+ *
+ * Pure so it can be unit-tested in core-sdk's node-env jest project (no DOM /
+ * testing-library); the hook branches on it to render no selection UI when off.
+ */
+export function isVibeEditAvailable(nodes: SelectableNode[]): boolean {
+  return nodes.length > 0;
+}
+
 /** Default chip projection from a SpatialContext. */
 function defaultChipFor(ctx: SpatialContext): VibeEditChip {
   return {
@@ -263,6 +279,21 @@ export function useVibeEdit(args: {
       return next;
     });
   }, [marquee]);
+
+  // Graceful degradation: when the host forwarded no selectable nodes, vibe-edit
+  // is gated off (or unsupported) for this host/file — render NOTHING (no toggle,
+  // overlay, or panel) so the visualization is a plain diagram. Placed after all
+  // hook calls above to keep hook order stable across renders (rules of hooks);
+  // only the returned UI is withheld.
+  if (!isVibeEditAvailable(nodes)) {
+    return {
+      toggleButton: null,
+      overlay: null,
+      panel: null,
+      selectMode: false,
+      isSelected: () => false,
+    };
+  }
 
   const toggleButton = (
     <button

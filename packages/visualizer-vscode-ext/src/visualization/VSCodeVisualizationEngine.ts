@@ -25,6 +25,8 @@ import {
   PluginDataResponse,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
+import { VibeEditHost } from './VibeEditHost';
+import { DebouncedPathWatcher } from './DebouncedPathWatcher';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
@@ -75,9 +77,22 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     filePath: string;
     fileName: string;
     fileId: string;
+    /** SelectionGraph (C1): nodes emitted by the parser's optional getSelectableNodes(). */
+    selectableNodes?: PluginDataResponse['selectableNodes'];
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
+  /**
+   * Vibe-edit feature orchestration (SelectionGraph node projection + agent
+   * handoff), kept isolated so the feature is a minimal, removable seam here.
+   */
+  private readonly vibeEdit: VibeEditHost;
+  /**
+   * Watches the active visualization's source files for on-disk changes (e.g. an
+   * agent applying an edit) and re-renders. A generic mechanism owned here; the
+   * engine only supplies which paths to watch and what re-render means.
+   */
+  private readonly vizWatcher: DebouncedPathWatcher;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -85,6 +100,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.configStore = new VisualizerConfigStore();
     this.fileSystem = new VisualizerFileSystem();
     this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
+    this.vibeEdit = new VibeEditHost(this.vsCodeLogger, this.telemetry);
+    this.vizWatcher = new DebouncedPathWatcher(this.vsCodeLogger);
 
     // Subscribe to error events from the framework
     this.setupErrorHandling();
@@ -167,14 +184,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     if (existingPanel) {
       host = WebviewHost.fromExisting(existingPanel, extensionUri, filePath, pluginsReactBuildUri);
+      this.registerPanelCleanup(host);
     } else {
       const modeImpl = VisualizerModeFactory.getMode(mode);
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
 
-      // Start a new session if this is a fresh panel (not reused)
+      // Start a new session if this is a fresh panel (not reused). Re-renders
+      // (including watcher-driven auto re-renders) reuse the panel and skip this,
+      // so panel-scoped setup registers exactly once per panel — no stacking.
       if (!hadExistingPanel) {
         this.startSession(filePath);
+        this.registerPanelCleanup(host);
         // Delay tracking to skip automatic layout moves during panel creation (~90ms of repositioning)
         setTimeout(() => this.trackPanelLayout(host), 200);
       }
@@ -284,6 +305,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       filePath,
       fileName,
       fileId,
+      // Vibe-edit (SelectionGraph): normalized nodes when the parser opts in.
+      selectableNodes: this.vibeEdit.computeSelectableNodes(plugin.parser, data),
     };
 
     // Show validation errors if any
@@ -325,16 +348,42 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
     }
 
+    // Watch the active visualization's source files for on-disk changes so the
+    // panel re-renders automatically after an external edit (e.g. a coding
+    // agent applying a vibe-edit). This is independent of editor-open state and
+    // the autoLoadVisualization setting, both of which the registerListeners
+    // handlers depend on and which don't hold for agent-driven file writes.
+    // Re-render always targets this trigger file so the same visualization is
+    // rebuilt; extensionUri is captured now so a later re-render can't read a
+    // stale/cleared field.
+    const extensionUri = this.extensionUriVSCode;
+    if (extensionUri) {
+      this.vizWatcher.watch(this.activeVizPaths, () =>
+        this.visualizeAndRender(vscode.Uri.file(filePath), extensionUri)
+      );
+    }
+
     // Track file switch within the same session
     this.trackFileVisualized(
       filePath,
       this.fileSystem.extname(filePath) || 'unknown',
       pluginId ?? 'unknown'
     );
+  }
 
-    // Clear active path and end session when the host is disposed
+  /**
+   * Register panel-scoped teardown exactly once for a freshly established panel.
+   *
+   * Must NOT be called on re-renders — re-renders reuse the panel, and stacking
+   * an `onDidDispose` listener per render would leak listeners and multiply the
+   * dispose side effects (now that the file watcher drives frequent auto
+   * re-renders). Callers gate this on the fresh-panel path.
+   * @private
+   */
+  private registerPanelCleanup(host: WebviewHost): void {
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
+      this.vizWatcher.dispose();
       this.endSession('panelClosed');
     });
   }
@@ -618,6 +667,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
+        case WebviewMessageType.SUBMIT_EDIT:
+          // Plugin handed us a vibe-edit request (prompt + selected elements);
+          // the VibeEditHost validates it and delivers it to the coding agent.
+          await this.vibeEdit.handleSubmitEdit(message.payload);
+          break;
+
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
@@ -662,6 +717,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         fileName: pluginDataContext.fileName,
       },
       fileId: pluginDataContext.fileId,
+      selectableNodes: pluginDataContext.selectableNodes,
     };
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
@@ -843,6 +899,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
     }
+    this.vizWatcher.dispose();
     super.dispose();
   }
 }

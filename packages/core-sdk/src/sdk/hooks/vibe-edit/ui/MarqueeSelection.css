@@ -9,7 +9,9 @@
   position: absolute;
   inset: 0;
   z-index: 15;
-  cursor: crosshair;
+  /* Hand cursor while select-mode is active (per design) — reads as
+     "clickable/selectable", not the crosshair's precision-draw affordance. */
+  cursor: pointer;
   /* Transparent catch-all for pointer gestures while select mode is active. */
   background: transparent;
 }

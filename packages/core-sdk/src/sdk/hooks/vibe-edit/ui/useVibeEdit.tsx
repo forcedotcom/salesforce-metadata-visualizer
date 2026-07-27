@@ -106,30 +106,37 @@ function defaultChipFor(ctx: SpatialContext): VibeEditChip {
   };
 }
 
-/** SVG marquee glyph for the default toggle button. */
+/**
+ * Toggle glyph: a pointer/cursor arrow sitting inside a dashed marquee box —
+ * "select (drag a box) to edit". Matches the design's Select-to-Edit icon
+ * (cursor + marquee), replacing the earlier dashed-box-with-checkmark.
+ */
 function ToggleIcon(): React.ReactElement {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {/* dashed marquee box */}
       <rect
-        x="2"
-        y="2"
-        width="12"
-        height="12"
-        rx="1.5"
+        x="1.5"
+        y="1.5"
+        width="9"
+        height="9"
+        rx="1"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeDasharray="2.5 2"
+        strokeWidth="1.25"
+        strokeDasharray="2 1.75"
       />
+      {/* cursor / pointer arrow, tip near the box's lower-right */}
       <path
-        d="M6.5 8.5l1.5 1.5 3-3.5"
+        d="M7 7l7 2.6-2.9 0.9-0.9 2.9L7 7z"
+        fill="currentColor"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        strokeWidth="0.5"
         strokeLinejoin="round"
       />
     </svg>
   );
 }
+
 
 /**
  * The vibe-edit hook. Mount the three returned nodes (toggleButton, overlay,
@@ -151,6 +158,10 @@ export function useVibeEdit(args: {
 
   const [selectMode, setSelectMode] = useState(false);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
+  // Elements the in-progress marquee currently covers (bulk-selection preview).
+  // Keyed by `type::id`; reflected onto the DOM as the dotted hover mark so the
+  // user sees what WILL be selected while still dragging. Empty when not dragging.
+  const [previewed, setPreviewed] = useState<SelectedItem[]>([]);
   const marquee = useMarqueeSelection();
 
   // The plugin rendered data-mv-id={node.id}; the engine stamps the hit-test
@@ -195,30 +206,46 @@ export function useVibeEdit(args: {
     };
   }, [selectMode, marquee.selected, nodes]);
 
-  // Reflect the hovered element onto the DOM as `data-mv-hover` so the plugin's
-  // CSS renders a hover outline (mirrors the data-mv-selected effect above).
-  // Marks the single [data-mv-id] element whose id AND type match the hovered
-  // item; cleared when hover leaves or select-mode turns off.
+  // Reflect the hover affordance onto the DOM as `data-mv-hover` (the dotted
+  // outline) so the plugin's CSS renders it. Marks the union of:
+  //   - the single element under the pointer (`hovered`), and
+  //   - every element the in-progress marquee covers (`previewed`) — the
+  //     bulk-selection preview, so the user sees what WILL be selected mid-drag.
+  // Keyed by `type::id`; all marks cleared when the set changes, hover leaves,
+  // or select-mode turns off. (Single hover and drag preview are mutually
+  // exclusive in practice — hover is suppressed during a drag — but marking the
+  // union keeps this one effect the sole owner of the hover attribute.)
   useEffect(() => {
-    if (typeof document === 'undefined' || !selectMode || !hovered) {
+    if (typeof document === 'undefined' || !selectMode) {
+      return undefined;
+    }
+    const wanted = new Set<string>();
+    if (hovered) {
+      wanted.add(`${hovered.type}::${hovered.id}`);
+    }
+    for (const p of previewed) {
+      wanted.add(`${p.type}::${p.id}`);
+    }
+    if (wanted.size === 0) {
       return undefined;
     }
     const els = document.querySelectorAll(`[${ID_ATTR}]`);
-    let marked: HTMLElement | null = null;
+    const marked: HTMLElement[] = [];
     for (let i = 0; i < els.length; i++) {
       const el = els.item(i) as HTMLElement;
       const id = el.getAttribute(ID_ATTR) ?? '';
       const type = el.getAttribute(TYPE_ATTR) ?? '';
-      if (id === hovered.id && type === hovered.type) {
+      if (id && wanted.has(`${type}::${id}`)) {
         el.setAttribute(HOVER_ATTR, '');
-        marked = el;
-        break;
+        marked.push(el);
       }
     }
     return () => {
-      marked?.removeAttribute(HOVER_ATTR);
+      for (const el of marked) {
+        el.removeAttribute(HOVER_ATTR);
+      }
     };
-  }, [selectMode, hovered, nodes]);
+  }, [selectMode, hovered, previewed, nodes]);
 
   // Map the raw selection → SpatialContext[] once by a pure Map.get(id) over the
   // nodes; both chips and the handoff derive from it so they never drift.
@@ -271,10 +298,11 @@ export function useVibeEdit(args: {
     setSelectMode((prev) => {
       const next = !prev;
       // Leaving select-mode clears the selection (matches prior plugin behavior)
-      // and drops any lingering hover so its outline doesn't persist.
+      // and drops any lingering hover / marquee preview so no outline persists.
       if (!next) {
         marquee.clear();
         setHovered(null);
+        setPreviewed([]);
       }
       return next;
     });
@@ -318,6 +346,7 @@ export function useVibeEdit(args: {
       onClear={marquee.clear}
       onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
       onHover={setHovered}
+      onMarqueePreview={setPreviewed}
     />
   );
 

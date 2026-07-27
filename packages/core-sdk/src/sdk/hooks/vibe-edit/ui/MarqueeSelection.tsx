@@ -76,6 +76,15 @@ interface MarqueeSelectionProps {
    * crosses a wire boundary.
    */
   onHover?: (item: SelectedItem | null) => void;
+  /**
+   * Marquee preview changed: the full set of elements the drag box currently
+   * covers (same >=coverage + ancestor-wins rule applied on release), so the
+   * owner can show the dotted hover affordance on everything that WILL be
+   * selected while the user is still dragging. RAF-throttled; fires with `[]`
+   * when the drag ends or is cancelled. Optional; overlays that don't want a
+   * bulk-selection preview simply omit it.
+   */
+  onMarqueePreview?: (items: SelectedItem[]) => void;
 }
 
 /**
@@ -99,6 +108,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   onClear,
   onActivate,
   onHover,
+  onMarqueePreview,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number; additive: boolean } | null>(null);
@@ -142,9 +152,29 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (startRef.current) {
-        // Active drag: update the marquee box; hover is suppressed.
+        // Active drag: update the marquee box. Single-element hover is suppressed
+        // (see nextHover's `dragging` guard), but if the owner wants a bulk
+        // preview we recompute the covered set — throttled to one probe/frame —
+        // so every element that WILL be selected gets the dotted hover mark live.
         const s = startRef.current;
-        setBox(rectFromPoints(s.x, s.y, e.clientX, e.clientY));
+        const marqueeRect = rectFromPoints(s.x, s.y, e.clientX, e.clientY);
+        setBox(marqueeRect);
+        if (onMarqueePreview) {
+          lastPointRef.current = { x: e.clientX, y: e.clientY };
+          if (rafRef.current === null) {
+            rafRef.current = requestAnimationFrame(() => {
+              rafRef.current = null;
+              const start = startRef.current;
+              const pt = lastPointRef.current;
+              const root = getRoot();
+              // Guard: the drag may have ended before this frame ran.
+              if (!start || !pt || !root) {
+                return;
+              }
+              onMarqueePreview(selectInMarquee(root, rectFromPoints(start.x, start.y, pt.x, pt.y)));
+            });
+          }
+        }
         return;
       }
       // No drag: hit-test for hover, throttled to one probe per animation frame.
@@ -170,7 +200,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
         }
       });
     },
-    [onHover, getRoot]
+    [onHover, onMarqueePreview, getRoot]
   );
 
   const handlePointerUp = useCallback(
@@ -178,6 +208,13 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       const s = startRef.current;
       startRef.current = null;
       setBox(null);
+      // Drag is over: cancel a pending preview probe and clear the preview marks
+      // (the covered elements become the actual selection via onReplace/onAdd).
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      onMarqueePreview?.([]);
       if (!s) {
         return;
       }
@@ -210,7 +247,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
         onReplace(items);
       }
     },
-    [getRoot, onAdd, onReplace, onToggle, onClear]
+    [getRoot, onAdd, onReplace, onToggle, onClear, onMarqueePreview]
   );
 
   // Double-click drills into the item under the pointer without leaving
@@ -234,8 +271,14 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     [active, onActivate, getRoot]
   );
 
-  // Pointer left the overlay: clear any pending probe and drop the hover.
+  // Pointer left the overlay: clear any pending probe and drop the hover. During
+  // an active drag the marquee keeps rubber-banding (pointer capture), so we do
+  // NOT clear the preview here — only the single-element hover, which is already
+  // suppressed mid-drag. pointerup owns the preview teardown.
   const handlePointerLeave = useCallback(() => {
+    if (startRef.current) {
+      return;
+    }
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -253,6 +296,8 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   // stays mount/unmount-only and the callback identity can't stale it.
   const onHoverRef = useRef(onHover);
   onHoverRef.current = onHover;
+  const onMarqueePreviewRef = useRef(onMarqueePreview);
+  onMarqueePreviewRef.current = onMarqueePreview;
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) {
@@ -263,6 +308,9 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
         hoverKeyRef.current = null;
         onHoverRef.current?.(null);
       }
+      // Drop any live preview so the parent's covered set isn't left stale if
+      // the overlay unmounts mid-drag (e.g. select-mode toggled off).
+      onMarqueePreviewRef.current?.([]);
     };
   }, []);
 

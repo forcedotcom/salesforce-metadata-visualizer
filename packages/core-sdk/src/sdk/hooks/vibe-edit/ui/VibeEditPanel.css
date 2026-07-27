@@ -12,10 +12,16 @@
   transform: translateX(-50%);
   z-index: 20;
   width: min(560px, calc(100% - 2 * var(--mv-spacing-md)));
+  /* Never grow past the canvas: cap to the space above the bottom dock so a
+     large selection / long content scrolls WITHIN the panel instead of pushing
+     the panel off the top of the viewport. The chips region is the flexible
+     scroll area (below); the header, textarea and footer stay pinned. */
+  max-height: calc(100% - 2 * var(--mv-spacing-md));
   display: flex;
   flex-direction: column;
   gap: var(--mv-spacing-sm);
   padding: var(--mv-spacing-md);
+  overflow: hidden;
   background: var(--mv-panel-bg);
   border: 1px solid var(--mv-panel-border);
   border-radius: var(--mv-radius-lg);
@@ -56,7 +62,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--mv-spacing-xs);
-  max-height: 64px;
+  /* The flexible region: chips take whatever height is left after the pinned
+     header/textarea/footer and scroll internally when the selection is large.
+     min-height:0 lets this flex child actually shrink so overflow-y engages. */
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 96px;
   overflow-y: auto;
 }
 
@@ -112,11 +123,21 @@
   outline-offset: 1px;
 }
 
-/* Field chips read as a sub-selection: tinted with the primary accent. */
+/* Field chips read as a sub-selection. Per the design spec the prominent blue
+   tint is dropped for a subtle, integrated look that matches the surrounding
+   surface — differentiated from default chips only by a slightly stronger
+   border + a mono-tinted label, not an accent fill. */
 .vibe-edit-panel__chip--field {
-  color: var(--mv-interactive-primary);
-  border-color: color-mix(in srgb, var(--mv-interactive-primary) 45%, transparent);
-  background: color-mix(in srgb, var(--mv-interactive-primary) 12%, transparent);
+  color: var(--mv-text-secondary);
+  border-color: var(--mv-border-hover, var(--mv-border-default));
+  background: var(--mv-bg-surface);
+}
+
+/* Wraps the textarea so the submit CTA can sit inside the input box, docked to
+   its bottom-right corner (matches the design). */
+.vibe-edit-panel__input-wrap {
+  position: relative;
+  display: flex;
 }
 
 .vibe-edit-panel__input {
@@ -124,6 +145,9 @@
   resize: vertical;
   min-height: 48px;
   padding: var(--mv-spacing-sm);
+  /* Reserve room at the bottom for the docked Send CTA so typed text never runs
+     underneath it. */
+  padding-bottom: calc(var(--mv-spacing-md) + 24px);
   font-family: var(--mv-font-family);
   font-size: var(--mv-font-size-sm);
   line-height: var(--mv-line-height-normal);
@@ -150,9 +174,16 @@
   color: var(--mv-text-muted);
 }
 
+/* Docked inside the input box at the bottom-right corner. */
 .vibe-edit-panel__submit {
-  padding: var(--mv-spacing-xs) var(--mv-spacing-md);
-  font-size: var(--mv-font-size-sm);
+  position: absolute;
+  right: var(--mv-spacing-sm);
+  bottom: var(--mv-spacing-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
+  padding: var(--mv-spacing-2xs, 4px) var(--mv-spacing-sm);
+  font-size: var(--mv-font-size-xs);
   font-weight: var(--mv-font-weight-medium);
   color: var(--mv-button-primary-fg);
   background: var(--mv-interactive-primary);

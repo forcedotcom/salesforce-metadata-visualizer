@@ -8,6 +8,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './VibeEditPanel.css';
 
+/** Paper-plane send glyph for the "Send to Agent" CTA (matches the design). */
+function SendIcon(): React.ReactElement {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M14.5 1.5L7 9M14.5 1.5L10 14.5l-3-5.5-5.5-3L14.5 1.5z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** A single selected element shown as a chip in the panel. */
 export interface VibeEditChip {
   /** Text shown on the chip. */
@@ -135,28 +150,34 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
         ))}
       </div>
 
-      <textarea
-        ref={textareaRef}
-        className="vibe-edit-panel__input"
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder ?? 'Describe the change you want…'}
-        rows={3}
-      />
-
-      <div className="vibe-edit-panel__footer">
-        <span className="vibe-edit-panel__hint">
-          {sent ? '✓ Sent to agent' : '⌘/Ctrl + Enter to send'}
-        </span>
+      {/* The submit CTA lives INSIDE the input box (bottom-right), matching the
+          design — the textarea reserves bottom padding so typed text never runs
+          under the button. */}
+      <div className="vibe-edit-panel__input-wrap">
+        <textarea
+          ref={textareaRef}
+          className="vibe-edit-panel__input"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder ?? 'Describe the change you want…'}
+          rows={3}
+        />
         <button
           className="vibe-edit-panel__submit"
           onClick={handleSubmit}
           disabled={!canSubmit}
           type="button"
         >
-          Send to Agent
+          <SendIcon />
+          <span>Send to Agent</span>
         </button>
+      </div>
+
+      <div className="vibe-edit-panel__footer">
+        <span className="vibe-edit-panel__hint">
+          {sent ? '✓ Sent to agent' : '⌘/Ctrl + Enter to send'}
+        </span>
       </div>
     </div>
   );

@@ -114,13 +114,13 @@ function defaultChipFor(ctx: SpatialContext): VibeEditChip {
 function ToggleIcon(): React.ReactElement {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      {/* dashed marquee box */}
+      {/* dashed marquee box — square corners (no rx) per design: the dashes
+          stay, the rounded corners do not. */}
       <rect
         x="1.5"
         y="1.5"
         width="9"
         height="9"
-        rx="1"
         stroke="currentColor"
         strokeWidth="1.25"
         strokeDasharray="2 1.75"

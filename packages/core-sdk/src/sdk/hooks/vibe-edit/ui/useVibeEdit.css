@@ -44,25 +44,36 @@
    selection/types.ts. outline (not border) avoids layout shift.
 
    Hover and selected are DELIBERATELY distinct (design spec):
-     - hover    → subtle DOTTED 1px line (interactivity hint)
-     - selected → prominent SOLID 1px line (committed selection)
-   Both are 1px per the design ("the selection line need only be 1 pixel").
+     - hover / bulk-preview → prominent DASHED 2px line (what WILL be selected)
+     - selected             → bold SOLID 2px line + light-blue fill (committed)
+   The earlier 1px lines read as "almost invisible" over the busy canvas, and
+   the dotted bulk-preview was too faint to see mid-drag; both are now 2px and
+   the committed selection gets a translucent blue fill so it reads clearly
+   (matching the desired Image #4 selection style).
 
    outline-offset is NEGATIVE so the line is drawn just INSIDE the element edge.
    A positive offset draws the outline OUTSIDE the box, where an ancestor with
    overflow:hidden (e.g. a React Flow node card / scroll container) clips its
    left & right sides — the "selection box cut off on the sides" rendering bug.
-   Insetting the line by 1px keeps it fully within the clipping rect. */
+   Insetting the line by 2px keeps it fully within the clipping rect. */
 [data-mv-hover] {
-  outline: 1px dotted var(--mv-interactive-primary);
-  outline-offset: -1px;
+  outline: 2px dashed var(--mv-interactive-primary);
+  outline-offset: -2px;
   border-radius: var(--mv-radius-sm);
+  /* Faint tint so the bulk-selection preview is visible mid-drag, not just an
+     outline that gets lost against node chrome. */
+  background-color: color-mix(in srgb, var(--mv-interactive-primary) 8%, transparent);
 }
 
 /* Selected wins over hover on an element that is both: this rule follows the
    hover rule, so at equal specificity the solid outline takes precedence. */
 [data-mv-selected] {
-  outline: 1px solid var(--mv-interactive-primary);
-  outline-offset: -1px;
+  outline: 2px solid var(--mv-interactive-primary);
+  outline-offset: -2px;
   border-radius: var(--mv-radius-sm);
+  /* Bold blue border + light-blue fill — the prominent committed-selection look
+     from the design (Image #4). color-mix keeps it theme-driven off the single
+     interactive-primary token, so it tracks light/dark automatically. */
+  background-color: color-mix(in srgb, var(--mv-interactive-primary) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mv-interactive-primary) 40%, transparent);
 }

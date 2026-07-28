@@ -80,7 +80,10 @@
   font-size: var(--mv-font-size-2xs);
   font-family: var(--mv-font-family-mono);
   color: var(--mv-text-primary);
-  background: var(--mv-bg-surface);
+  /* Match the panel's own background so a chip reads as part of the box, not a
+     stark white pill on a gray surface (the border + label still delineate it).
+     Was --mv-bg-surface (#fff), which stood out against --mv-panel-bg (#f8f8f8). */
+  background: var(--mv-panel-bg);
   border: 1px solid var(--mv-border-default);
   border-radius: var(--mv-radius-full);
 }
@@ -130,7 +133,8 @@
 .vibe-edit-panel__chip--field {
   color: var(--mv-text-secondary);
   border-color: var(--mv-border-hover, var(--mv-border-default));
-  background: var(--mv-bg-surface);
+  /* Same panel-matched fill as the default chip (see .vibe-edit-panel__chip). */
+  background: var(--mv-panel-bg);
 }
 
 /* Wraps the textarea so the submit CTA can sit inside the input box, docked to

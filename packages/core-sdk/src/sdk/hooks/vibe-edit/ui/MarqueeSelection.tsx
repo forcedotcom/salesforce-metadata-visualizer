@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -132,7 +132,11 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       if (!active || e.button !== 0) {
         return;
       }
-      startRef.current = { x: e.clientX, y: e.clientY, additive: e.shiftKey || e.metaKey || e.ctrlKey };
+      startRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        additive: e.shiftKey || e.metaKey || e.ctrlKey,
+      };
       setBox(rectFromPoints(e.clientX, e.clientY, e.clientX, e.clientY));
       overlayRef.current?.setPointerCapture(e.pointerId);
       // A drag is starting: drop any hover so the outline doesn't linger under

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -94,7 +94,9 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   const canSubmit = prompt.trim().length > 0;
 
   const handleSubmit = () => {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     const ok = onSubmit(prompt);
     if (ok) {
       setSent(true);
@@ -113,9 +115,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   return (
     <div className="vibe-edit-panel" role="dialog" aria-label="Edit selected metadata with AI">
       <div className="vibe-edit-panel__header">
-        <span className="vibe-edit-panel__title">
-          Edit Element ({count} Selected)
-        </span>
+        <span className="vibe-edit-panel__title">Edit Element ({count} Selected)</span>
         <button
           className="vibe-edit-panel__close"
           onClick={onClear}

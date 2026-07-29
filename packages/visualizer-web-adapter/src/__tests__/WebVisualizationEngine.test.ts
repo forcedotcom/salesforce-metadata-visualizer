@@ -458,6 +458,57 @@ describe('WebVisualizationEngine', () => {
       expect(pluginDataUpdateMessage?.payload.fileId).toBe(`${filePath}@1`);
     });
 
+    it('forwards selectableNodes on the update payload (vibe-edit survives file-watch updates)', async () => {
+      // Regression: the live-update path used to drop selectableNodes, so a host
+      // driving getUpdatedParsedMetadata saw vibe-edit ON at first render then the
+      // selection UI vanished on the next file change (isVibeEditAvailable([]) === false).
+      const errorManager = new FakeErrorManager();
+      const filePath = '/some/dir/Home.flexipage';
+      const selectableNodes = [
+        { id: 'region-1', type: 'region', apiName: 'Header' },
+        { id: 'field-1', type: 'field', apiName: 'Name', parentId: 'region-1' },
+      ];
+      const visualize = jest.fn().mockResolvedValue({
+        plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
+        data: { regions: [] },
+        filePath,
+        rendered: { html: '' },
+        selectableNodes,
+      });
+
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager, visualize }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+
+      expect(pluginDataUpdateMessage?.payload.selectableNodes).toEqual(selectableNodes);
+    });
+
+    it('leaves selectableNodes undefined for plugins that do not opt into SelectionGraph', async () => {
+      const errorManager = new FakeErrorManager();
+      const filePath = '/some/dir/Home.flexipage';
+      const visualize = jest.fn().mockResolvedValue({
+        plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
+        data: { regions: [] },
+        filePath,
+        rendered: { html: '' },
+        // no selectableNodes emitted
+      });
+
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager, visualize }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+
+      expect(pluginDataUpdateMessage?.payload.selectableNodes).toBeUndefined();
+    });
+
     it('produces strictly increasing fileIds per file across concurrent calls', async () => {
       const errorManager = new FakeErrorManager();
       const filePath = '/some/dir/Home.flexipage';

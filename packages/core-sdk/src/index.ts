@@ -62,33 +62,41 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 // Design System
 export * from './sdk/design-system/index.js';
 
-// Vibe-edit feature (plugin-side, SelectionGraph). ONE hook — useVibeEdit — owns
-// the whole flow: it composes the internal selection machinery (state machine +
-// marquee overlay + graph engine + geometry) with the prompt panel and the
-// SUBMIT_EDIT handoff. Plugins pass the SelectableNode[] their parser emitted and
-// render data-mv-id on each selectable element; the hook does the rest
-// generically. The lower-level primitives are re-exported for advanced callers.
+// Vibe-edit feature (plugin-side, SelectionGraph). The feature is split across
+// two entry points so that importing this MAIN barrel in a plain Node/ESM
+// context never pulls a CSS side-effect import into a loader that can't handle
+// it (the vscode-ext `generate:settings` script does `await import()` on the
+// plugins package, which evaluates this barrel — a bare `import './x.css'` from
+// the JSX layer would crash it with ERR_UNKNOWN_FILE_EXTENSION):
+//
+//   - MAIN ('.')          → the pure, Node-safe SelectionGraph LOGIC layer only
+//     (the SelectableNode contract, deterministic-id / SFDX helpers, the marquee
+//     state hook, hit-test/geometry constants, and the tagger/inverter engine).
+//     This is all a plugin PARSER and the framework need; none of it imports CSS.
+//   - SUBPATH ('./vibe-edit') → the JSX/CSS UI layer (`useVibeEdit`, `VibeEditPanel`,
+//     `MarqueeSelection`). Only a plugin's Vite-bundled `ui/` code imports these,
+//     where CSS side-effects are handled by the bundler. See the './vibe-edit'
+//     export in package.json.
+//
 // See sdk/hooks/vibe-edit/ (ui/ = JSX layer, selection/ = logic layer).
 export {
-  useVibeEdit,
-  type UseVibeEditResult,
-  type UseVibeEditOptions,
-  VibeEditPanel,
-  type VibeEditChip,
-  MarqueeSelection,
   useMarqueeSelection,
   type MarqueeSelectionApi,
-  itemKey,
+} from './sdk/hooks/vibe-edit/selection/useMarqueeSelection.js';
+export { itemKey } from './sdk/hooks/vibe-edit/selection/selectionGeometry.js';
+export {
   SELECTABLE_ATTR,
   TYPE_ATTR,
   ID_ATTR,
   COVERAGE_THRESHOLD,
   CLICK_THRESHOLD_PX,
   type SelectedItem,
-  // SelectionGraph (C1 + C4): normalized node contract + deterministic-id / SFDX helpers.
+} from './sdk/hooks/vibe-edit/selection/types.js';
+// SelectionGraph (C1 + C4): normalized node contract + deterministic-id / SFDX helpers.
+export {
   type SelectableNode,
   type SfdxPathInput,
   sfdxPath,
   hashString,
   structuralId,
-} from './sdk/hooks/vibe-edit/index.js';
+} from './sdk/hooks/vibe-edit/selection/selectionGraph.js';

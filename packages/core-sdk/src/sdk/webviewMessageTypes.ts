@@ -9,6 +9,8 @@
  * Message types for webview <-> extension host communication.
  * Single source of truth: used by plugin iframes (postMessage), ErrorBuilder, and extension host (message handler).
  */
+import type { SelectableNode } from './contracts/types/SelectableNode.js';
+
 export const WebviewMessageType = {
   /** Plugin reports an error to the extension (payload: PluginError) */
   PLUGIN_ERROR: 'PLUGIN_ERROR',
@@ -60,18 +62,13 @@ export interface PluginDataResponse<T = unknown> {
   /**
    * SelectionGraph (C1): the flat, normalized selectable nodes for this file,
    * emitted by the parser's optional `getSelectableNodes()`. Optional — absent
-   * for plugins that don't opt into the SelectionGraph path. Typed structurally
-   * here (the canonical `SelectableNode` type lives in the selection layer) to
-   * keep this message-contract module free of a hooks-layer import.
+   * for plugins that don't opt into the SelectionGraph path. Uses the canonical
+   * `SelectableNode` (now in `contracts/types/`, the lowest SDK layer) so this
+   * message contract can't drift from the parser's return type. The old inline
+   * structural duplicate existed only to avoid a hooks-layer import, which the
+   * contracts-layer home removes.
    */
-  selectableNodes?: Array<{
-    id: string;
-    type: string;
-    apiName: string;
-    parentId?: string;
-    attributes?: Record<string, unknown>;
-    filePath?: string;
-  }>;
+  selectableNodes?: SelectableNode[];
 }
 
 /**
@@ -124,14 +121,14 @@ export interface EditRequest {
  * Result of a host's attempt to deliver an EditRequest to the embedded agent.
  *
  * `channel` records which delivery mechanism actually fired (see the fallback
- * chain in the design doc): the standard chat command, an MCP resource, or the
- * universal clipboard floor.
+ * chain in the design doc): the Agentforce Vibes inject command, the standard
+ * chat command, or the universal clipboard floor.
  */
 export interface EditHandoffResult {
   /** Whether the request was delivered to (or staged for) the agent. */
   delivered: boolean;
   /** Which delivery channel was used. */
-  channel: 'vibes.inject' | 'chat.open' | 'mcp' | 'clipboard' | 'none';
+  channel: 'vibes.inject' | 'chat.open' | 'clipboard' | 'none';
   /** Optional human-readable detail (e.g. why a channel was skipped). */
   detail?: string;
 }

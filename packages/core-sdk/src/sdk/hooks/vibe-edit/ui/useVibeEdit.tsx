@@ -35,7 +35,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
-import { ID_ATTR, TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
+import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
@@ -186,10 +186,12 @@ export function useVibeEdit(args: {
     }
     const marked: HTMLElement[] = [];
     if (selectMode) {
-      const els = document.querySelectorAll(`[${ID_ATTR}]`);
-      for (let i = 0; i < els.length; i++) {
-        const el = els.item(i) as HTMLElement;
-        const id = el.getAttribute(ID_ATTR) ?? '';
+      // Iterate the tagged-element map the engine already maintains
+      // (id -> element, kept live by the MutationObserver) rather than
+      // re-scanning the whole document on every selection change — this effect
+      // fires per pointer event during a drag, so a full querySelectorAll here
+      // is O(DOM) per mousemove.
+      for (const [id, el] of graphTagRef.current) {
         const type = el.getAttribute(TYPE_ATTR) ?? '';
         // Selection is keyed by `type::id`; an element only counts as selected
         // when both match (guards against id collisions across node types).
@@ -229,11 +231,11 @@ export function useVibeEdit(args: {
     if (wanted.size === 0) {
       return undefined;
     }
-    const els = document.querySelectorAll(`[${ID_ATTR}]`);
+    // Same optimization as the selection effect: walk the engine's tagged map
+    // (id -> element) instead of re-querying the document. This effect fires on
+    // every hover/preview change — i.e. per mousemove during a marquee drag.
     const marked: HTMLElement[] = [];
-    for (let i = 0; i < els.length; i++) {
-      const el = els.item(i) as HTMLElement;
-      const id = el.getAttribute(ID_ATTR) ?? '';
+    for (const [id, el] of graphTagRef.current) {
       const type = el.getAttribute(TYPE_ATTR) ?? '';
       if (id && wanted.has(`${type}::${id}`)) {
         el.setAttribute(HOVER_ATTR, '');

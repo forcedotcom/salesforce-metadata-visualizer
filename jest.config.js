@@ -92,6 +92,9 @@ export default {
       ],
       moduleNameMapper: {
         '^(\\.{1,2}/.*)\\.js$': '$1',
+        // Required: the vibe-edit UI tests (MarqueeSelection.hover, useVibeEdit.availability)
+        // import modules that do a side-effect `import './x.css'`; without this stub
+        // ts-jest tries to parse the stylesheet as JS and the suite fails to run.
         '\\.css$': '<rootDir>/../../scripts/jest/styleMock.cjs',
       },
     },

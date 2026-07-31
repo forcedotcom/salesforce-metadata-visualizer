@@ -64,25 +64,26 @@ export * from './sdk/design-system/index.js';
 
 // Vibe-edit feature (plugin-side, SelectionGraph). The feature is split across
 // two entry points so that importing this MAIN barrel in a plain Node/ESM
-// context never pulls a CSS side-effect import into a loader that can't handle
-// it (the vscode-ext `generate:settings` script does `await import()` on the
-// plugins package, which evaluates this barrel — a bare `import './x.css'` from
-// the JSX layer would crash it with ERR_UNKNOWN_FILE_EXTENSION):
+// context that lacks `react` (a filesystem-only consumer such as the App Studio
+// visualization service — react/react-dom are only OPTIONAL peers) never fails
+// to resolve, and so a CSS side-effect import never reaches a loader that can't
+// handle it (the vscode-ext `generate:settings` script does `await import()` on
+// the plugins package, which evaluates this barrel — a bare `import './x.css'`
+// from the JSX layer would crash it with ERR_UNKNOWN_FILE_EXTENSION):
 //
-//   - MAIN ('.')          → the pure, Node-safe SelectionGraph LOGIC layer only
-//     (the SelectableNode contract, deterministic-id / SFDX helpers, the marquee
-//     state hook, hit-test/geometry constants, and the tagger/inverter engine).
-//     This is all a plugin PARSER and the framework need; none of it imports CSS.
-//   - SUBPATH ('./vibe-edit') → the JSX/CSS UI layer (`useVibeEdit`, `VibeEditPanel`,
-//     `MarqueeSelection`). Only a plugin's Vite-bundled `ui/` code imports these,
-//     where CSS side-effects are handled by the bundler. See the './vibe-edit'
-//     export in package.json.
+//   - MAIN ('.')          → the pure, Node-safe SelectionGraph LOGIC only: the
+//     SelectableNode contract, deterministic-id / SFDX helpers, hit-test/geometry
+//     constants + `itemKey`, and the tagger/inverter engine. This is all a plugin
+//     PARSER and the framework need; NONE of it imports `react` or CSS. (The
+//     marquee state hook `useMarqueeSelection` is React, so it is NOT re-exported
+//     here — pulling it in would make `react` a hard requirement of the main
+//     entry; it lives on the subpath below.)
+//   - SUBPATH ('./vibe-edit') → the React layer (`useVibeEdit`, `VibeEditPanel`,
+//     `MarqueeSelection`, `useMarqueeSelection`). Only a plugin's Vite-bundled
+//     `ui/` code imports these, where react and CSS side-effects are handled by
+//     the bundler. See the './vibe-edit' export in package.json.
 //
 // See sdk/hooks/vibe-edit/ (ui/ = JSX layer, selection/ = logic layer).
-export {
-  useMarqueeSelection,
-  type MarqueeSelectionApi,
-} from './sdk/hooks/vibe-edit/selection/useMarqueeSelection.js';
 export { itemKey } from './sdk/hooks/vibe-edit/selection/selectionGeometry.js';
 export {
   SELECTABLE_ATTR,

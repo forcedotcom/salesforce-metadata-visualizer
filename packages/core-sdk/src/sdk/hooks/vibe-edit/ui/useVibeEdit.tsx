@@ -145,10 +145,18 @@ function ToggleIcon(): React.ReactElement {
 export function useVibeEdit(args: {
   /** The normalized node list emitted by the plugin's parser (SelectionGraph). */
   nodes: SelectableNode[];
+  /**
+   * File-level name of the current metadata file (from the plugin data
+   * context's `fileName`). Stamped onto every SpatialContext as the fallback so
+   * the always-available `fileName` contract holds even for nodes that carry no
+   * per-node `filePath` (e.g. flexipage region/component nodes). Optional; when
+   * omitted, only nodes with their own `filePath` surface a fileName.
+   */
+  fileName?: string;
   /** Optional UI ergonomics. */
   options?: UseVibeEditOptions;
 }): UseVibeEditResult {
-  const { nodes, options } = args;
+  const { nodes, fileName, options } = args;
   const placeholder = options?.placeholder;
   const selectLabel = options?.selectLabel ?? 'Select';
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
@@ -251,8 +259,8 @@ export function useVibeEdit(args: {
   // Map the raw selection → SpatialContext[] once by a pure Map.get(id) over the
   // nodes; both chips and the handoff derive from it so they never drift.
   const contexts = useMemo<SpatialContext[]>(
-    () => buildContextsFromNodes(marquee.items, nodes),
-    [nodes, marquee.items]
+    () => buildContextsFromNodes(marquee.items, nodes, fileName),
+    [nodes, marquee.items, fileName]
   );
 
   const chips = useMemo<VibeEditChip[]>(() => contexts.map(chipFor), [contexts, chipFor]);

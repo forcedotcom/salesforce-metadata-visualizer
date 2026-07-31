@@ -17,6 +17,16 @@
  *   ui/         — the JSX/CSS layer (useVibeEdit, VibeEditPanel, MarqueeSelection)
  *   selection/  — the logic layer (SelectionGraph contract + engine, geometry,
  *                 selection state machine, shared types)
+ *
+ * This subpath is a BROWSER/BUNDLER-ONLY entry: it transitively imports React and
+ * a side-effect `.css`, so importing it in a plain Node ESM runtime throws. The
+ * inverter (`buildContextsFromNodes` / `nodeToSpatialContext`) runs in the plugin
+ * iframe against live marquee selection — there is no server-side inversion. The
+ * framework/web-adapter only PRODUCE `SelectableNode[]` and forward them verbatim
+ * as postMessage data; they never construct a SpatialContext. So do NOT import
+ * from here in a headless/server consumer — the react-free node helpers a parser
+ * needs (`SelectableNode`, `sfdxPath`, `structuralId`, `hashString`) are also on
+ * the main barrel, which stays React/CSS-free.
  */
 
 // --- ui layer ---

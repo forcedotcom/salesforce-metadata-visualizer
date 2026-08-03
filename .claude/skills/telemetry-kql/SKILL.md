@@ -24,7 +24,7 @@ plugin / framework code
 Key locations (verify against these — do not re-document them):
 
 - `packages/core-sdk/src/sdk/abstractions/services/ITelemetry.ts` — the `ITelemetry` / `ITelemetrySpan` contract, `TelemetrySpan` (auto-emits an event on `end()` with `durationMs` + `status`), and the `NoOp*` fallbacks.
-- `packages/visualizer-vscode-ext/src/telemetry/VSCodeTelemetryProvider.ts` — implements `ITelemetry`; `sendEvent` delegates to `telemetryService.sendCommandEvent(eventName, undefined, mergedProps, measurements)`. `sendException` also emits a `${exceptionName}.context` event so properties reach App Insights.
+- `packages/visualizer-vscode-ext/src/telemetry/VSCodeTelemetryProvider.ts` — implements `ITelemetry`; `sendEvent` delegates to `telemetryService.sendCommandEvent(eventName, undefined, mergedProps, measurements)`. `sendException` also emits a `${exceptionName}.context` event so properties reach App Insights — but **only when `properties` is non-empty** ([VSCodeTelemetryProvider.ts:83](../../../packages/visualizer-vscode-ext/src/telemetry/VSCodeTelemetryProvider.ts#L83)), so don't expect a `*.context` row for every exception.
 - `packages/visualizer-vscode-ext/src/services/CoreExtensionService.ts` — obtains `TelemetryService` from the Core extension (`CORE_EXTENSION_ID = 'salesforce.salesforcedx-vscode-core'`, a hard `extensionDependencies` entry).
 
 **Consequences worth knowing:**
@@ -123,13 +123,13 @@ All events in one panel's lifecycle share the same `sessionId` (format `viz_{uui
 
 When adding telemetry in code, use the `ITelemetry` API (see `ITelemetry.ts`):
 
-| Method                                        | Purpose                                                                                   |
-| :-------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| `sendEvent(name, properties?, measurements?)` | Discrete event. `properties` → `customDimensions`, `measurements` → `customMeasurements`. |
-| `sendException(name, error, properties?)`     | Error/exception tracking; also emits `${name}.context` with the properties.               |
-| `startSpan(name, properties?)`                | Manual timing; call `span.end()` in a `finally`.                                          |
-| `withSpan(name, fn, properties?)`             | Timed async op with automatic `end()` + error recording (preferred).                      |
-| `createChild(defaultProps)`                   | Child instance that tags every event with default properties.                             |
+| Method                                        | Purpose                                                                                                             |
+| :-------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `sendEvent(name, properties?, measurements?)` | Discrete event. `properties` → `customDimensions`, `measurements` → `customMeasurements`.                           |
+| `sendException(name, error, properties?)`     | Error/exception tracking; also emits `${name}.context` with the properties **only when `properties` is non-empty**. |
+| `startSpan(name, properties?)`                | Manual timing; call `span.end()` in a `finally`.                                                                    |
+| `withSpan(name, fn, properties?)`             | Timed async op with automatic `end()` + error recording (preferred).                                                |
+| `createChild(defaultProps)`                   | Child instance that tags every event with default properties.                                                       |
 
 Existing emit call-sites (the pattern to follow):
 

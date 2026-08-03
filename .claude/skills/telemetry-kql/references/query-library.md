@@ -45,7 +45,7 @@ customEvents
 
 ## 3. Auto-Open Adoption — % of users with the setting on
 
-Event: `settings.snapshot` + `autoLoadVisualization` (one snapshot per VS Code window open). Technique: a `toscalar` subquery to compute a percentage of the total.
+Event: `settings.snapshot` + `autoLoadVisualization` (one snapshot per VS Code window open). Technique: `dcount(user_Id)` for a per-user rate (not per-activation), with a `toscalar` subquery for the total. Assumes Core populates `user_Id`.
 
 ```kql
 // Auto-Open adoption rate (% of users)
@@ -53,12 +53,12 @@ customEvents
 | where customDimensions['common.extname'] == 'salesforcedx-metadata-visualizer-vscode'
 | where customDimensions['commandName'] == "settings.snapshot"
 | extend autoLoad = tostring(customDimensions['autoLoadVisualization'])
-| summarize Users = count() by autoLoad
+| summarize Users = dcount(user_Id) by autoLoad
 | extend Percentage = round(100.0 * Users / toscalar(
     customEvents
     | where customDimensions['common.extname'] == 'salesforcedx-metadata-visualizer-vscode'
     | where customDimensions['commandName'] == "settings.snapshot"
-    | count
+    | summarize dcount(user_Id)
   ), 1)
 | project autoLoad, Users, Percentage
 ```

@@ -121,6 +121,39 @@ export function selectInMarquee(
 }
 
 /**
+ * Every selectable element under `root` whose area is >= threshold-covered by
+ * the marquee — WITHOUT the ancestor-wins collapse. Where {@link selectInMarquee}
+ * returns only the outermost covered element (what actually gets selected), this
+ * returns the full covered set including the finer nested elements (a card's
+ * label / description rows as well as the card itself).
+ *
+ * Used only for the live drag preview highlight: while dragging a box over a
+ * whole tile, the user sees the tile AND its inner label/description light up,
+ * making the finer selectables visible — even though release still selects just
+ * the tile (ancestor-wins). Purely visual; never fed to the edit handoff.
+ */
+export function coveredInMarquee(
+  root: ParentNode,
+  marquee: Rect,
+  threshold: number = COVERAGE_THRESHOLD
+): SelectedItem[] {
+  const els = Array.from(root.querySelectorAll(`[${SELECTABLE_ATTR}]`));
+  const result: SelectedItem[] = [];
+  for (const el of els) {
+    const r = el.getBoundingClientRect();
+    if (
+      coverage(marquee, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) >= threshold
+    ) {
+      const item = itemOf(el);
+      if (item) {
+        result.push(item);
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Resolve the most-specific selectable element at a point (for click): the
  * innermost tagged element containing the point. Returns null if none.
  */

@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   selectInMarquee,
+  coveredInMarquee,
   selectAtPoint,
   itemKey,
   rectFromPoints,
@@ -78,10 +79,13 @@ interface MarqueeSelectionProps {
   onHover?: (item: SelectedItem | null) => void;
   /**
    * Marquee preview changed: the full set of elements the drag box currently
-   * covers (same >=coverage + ancestor-wins rule applied on release), so the
-   * owner can show the dotted hover affordance on everything that WILL be
-   * selected while the user is still dragging. RAF-throttled; fires with `[]`
-   * when the drag ends or is cancelled. Optional; overlays that don't want a
+   * covers, INCLUDING finer nested elements (a tile's label / description rows
+   * as well as the tile), so the owner can show the dotted hover affordance on
+   * every selectable the box touches while the user is still dragging. This uses
+   * the raw covered set (coveredInMarquee) — NOT the ancestor-wins collapse — so
+   * the finer selectables are visible mid-drag even though release selects just
+   * the outermost element per {@link selectInMarquee}. RAF-throttled; fires with
+   * `[]` when the drag ends or is cancelled. Optional; overlays that don't want a
    * bulk-selection preview simply omit it.
    */
   onMarqueePreview?: (items: SelectedItem[]) => void;
@@ -159,7 +163,8 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
         // Active drag: update the marquee box. Single-element hover is suppressed
         // (see nextHover's `dragging` guard), but if the owner wants a bulk
         // preview we recompute the covered set — throttled to one probe/frame —
-        // so every element that WILL be selected gets the dotted hover mark live.
+        // so every selectable the box touches (tile AND its finer label /
+        // description rows) gets the dotted hover mark live.
         const s = startRef.current;
         const marqueeRect = rectFromPoints(s.x, s.y, e.clientX, e.clientY);
         setBox(marqueeRect);
@@ -175,7 +180,11 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
               if (!start || !pt || !root) {
                 return;
               }
-              onMarqueePreview(selectInMarquee(root, rectFromPoints(start.x, start.y, pt.x, pt.y)));
+              // Preview shows the FULL covered set (incl. finer nested
+              // elements); release still selects via the ancestor-wins rule.
+              onMarqueePreview(
+                coveredInMarquee(root, rectFromPoints(start.x, start.y, pt.x, pt.y))
+              );
             });
           }
         }

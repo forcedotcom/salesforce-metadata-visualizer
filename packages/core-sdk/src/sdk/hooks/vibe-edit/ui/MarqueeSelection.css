@@ -9,9 +9,10 @@
   position: absolute;
   inset: 0;
   z-index: 15;
-  /* Hand cursor while select-mode is active (per design) — reads as
-     "clickable/selectable", not the crosshair's precision-draw affordance. */
-  cursor: pointer;
+  /* Crosshair cursor while select-mode is active — the marquee/rubber-band
+     draw affordance, signalling a drag-to-select gesture rather than a plain
+     click. */
+  cursor: crosshair;
   /* Transparent catch-all for pointer gestures while select mode is active. */
   background: transparent;
 }

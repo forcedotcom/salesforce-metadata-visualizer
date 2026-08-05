@@ -79,6 +79,20 @@ export interface UseVibeEditResult {
   selectMode: boolean;
   /** True if a given type::id is currently selected. */
   isSelected: (type: string, id: string) => boolean;
+  /**
+   * Imperatively toggle a node's membership in the current selection by its
+   * `type` + `id` (the same `data-mv-type` / `data-mv-id` the node renders).
+   *
+   * The marquee overlay only covers the positioned canvas, so selectable
+   * elements rendered OUTSIDE it (e.g. the flow inspector sidebar's
+   * detail rows, a sibling flex column) can never be reached by a click/drag
+   * hit-test. Those elements are still tagged (the engine's tagger scans the
+   * whole document) and still get the `[data-mv-selected]` CSS, but they need
+   * this explicit write path to actually join the one unified selection set —
+   * so a single SUBMIT_EDIT carries canvas + sidebar picks together. A no-op
+   * when select-mode is off.
+   */
+  toggle: (type: string, id: string) => void;
 }
 
 /**
@@ -303,6 +317,22 @@ export function useVibeEdit(args: {
     [marquee]
   );
 
+  // Imperative select/deselect for selectable elements that live OUTSIDE the
+  // marquee overlay's reach (e.g. the flow inspector sidebar's detail rows).
+  // Routes through the same `marquee.toggle` the overlay's click gesture uses,
+  // so canvas and off-canvas picks share one selection set and one handoff.
+  // Gated on select-mode so a stray sidebar click while NOT selecting can't
+  // silently build a hidden selection.
+  const toggle = useCallback(
+    (type: string, id: string) => {
+      if (!selectMode) {
+        return;
+      }
+      marquee.toggle({ type, id });
+    },
+    [selectMode, marquee]
+  );
+
   const handleToggleSelectMode = useCallback(() => {
     setSelectMode((prev) => {
       const next = !prev;
@@ -329,6 +359,7 @@ export function useVibeEdit(args: {
       panel: null,
       selectMode: false,
       isSelected: () => false,
+      toggle: () => {},
     };
   }
 
@@ -375,5 +406,6 @@ export function useVibeEdit(args: {
     panel,
     selectMode,
     isSelected: marquee.isSelected,
+    toggle,
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "@salesforce/metadata-visualizer-core",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Platform agnostic framework for visualizing Salesforce metadata with extensible plugin system",
   "type": "module",
   "main": "./dist/index.js",
@@ -77,6 +77,6 @@
   },
   "dependencies": {
     "@salesforce/metadata-core-sdk": "^1.6.0",
-    "@salesforce/metadata-plugins": "^1.5.0"
+    "@salesforce/metadata-plugins": "^1.6.0"
   }
 }

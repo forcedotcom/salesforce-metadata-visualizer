@@ -1,9 +1,17 @@
-# [1.6.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/viz-core@1.5.0...viz-core@1.6.0) (2026-08-06)
+# Changelog
 
+All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
-### Features
+# 1.6.0
 
-* **vibe-edit:** produce selectableNodes + degrade useVibeEdit when absent @W-23038638@ ([fa23f9a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fa23f9a48055206ff111b740e89b31cba194715a))
+## Added
+
+- We added the **SelectionGraph (vibe-edit) producer** to the visualization engine. When a plugin parser opts in via the new `getSelectableNodes()` hook, the framework projects the parsed metadata into a normalized `selectableNodes` list and returns it on the visualization result — a single, platform-agnostic source that both the VS Code host and the web/App Studio path forward verbatim, so plugins adopt Select-to-Edit selection with almost no host-side wiring.
+- We made the selection path **degrade gracefully and never break rendering**: a parser that doesn't implement the hook simply produces no nodes (the field is omitted and vibe-edit stays off downstream), and a hook that throws is downgraded to a warning rather than failing the whole visualization.
+
+## Changed
+
+- We updated the bundled **@salesforce/metadata-plugins** to `^1.6.0`, which is the release that adopts the SelectionGraph `getSelectableNodes()` hook across the Schema, FlexiPage, Agent, and Flow visualizers.
 
 
 

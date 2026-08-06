@@ -1,0 +1,207 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+.vibe-edit-panel {
+  position: absolute;
+  bottom: var(--mv-spacing-md);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(560px, calc(100% - 2 * var(--mv-spacing-md)));
+  /* Never grow past the canvas: cap to the space above the bottom dock so a
+     large selection / long content scrolls WITHIN the panel instead of pushing
+     the panel off the top of the viewport. The chips region is the flexible
+     scroll area (below); the header, textarea and footer stay pinned. */
+  max-height: calc(100% - 2 * var(--mv-spacing-md));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mv-spacing-sm);
+  padding: var(--mv-spacing-md);
+  overflow: hidden;
+  background: var(--mv-panel-bg);
+  border: 1px solid var(--mv-panel-border);
+  border-radius: var(--mv-radius-lg);
+  box-shadow: var(--mv-shadow-xl);
+  font-family: var(--mv-font-family);
+}
+
+.vibe-edit-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vibe-edit-panel__title {
+  font-size: var(--mv-font-size-sm);
+  font-weight: var(--mv-font-weight-semibold);
+  color: var(--mv-text-primary);
+}
+
+.vibe-edit-panel__close {
+  border: none;
+  background: transparent;
+  color: var(--mv-text-secondary);
+  cursor: pointer;
+  font-size: var(--mv-font-size-sm);
+  line-height: 1;
+  padding: var(--mv-spacing-xs);
+  border-radius: var(--mv-radius-sm);
+  transition: background var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__close:hover {
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-text-primary);
+}
+
+.vibe-edit-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mv-spacing-xs);
+  /* The flexible region: chips take whatever height is left after the pinned
+     header/textarea/footer and scroll internally when the selection is large.
+     min-height:0 lets this flex child actually shrink so overflow-y engages. */
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.vibe-edit-panel__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
+  max-width: 180px;
+  padding: 2px 2px 2px var(--mv-spacing-sm);
+  font-size: var(--mv-font-size-2xs);
+  font-family: var(--mv-font-family-mono);
+  color: var(--mv-text-primary);
+  /* Match the panel's own background so a chip reads as part of the box, not a
+     stark white pill on a gray surface (the border + label still delineate it).
+     Was --mv-bg-surface (#fff), which stood out against --mv-panel-bg (#f8f8f8). */
+  background: var(--mv-panel-bg);
+  border: 1px solid var(--mv-border-default);
+  border-radius: var(--mv-radius-full);
+}
+
+/* The label truncates; the ✕ never does — it's a fixed-size sibling below. */
+.vibe-edit-panel__chip-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Per-chip remove (✕) — the reliable, gesture-free deselect path. Always fully
+   visible: it sits outside the label's truncation and can never shrink away. */
+.vibe-edit-panel__chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mv-radius-full);
+  background: var(--mv-bg-surface-hover);
+  color: var(--mv-text-secondary);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--mv-transition-fast), color var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__chip-remove:hover {
+  background: var(--mv-interactive-primary);
+  color: var(--mv-button-primary-fg);
+}
+
+.vibe-edit-panel__chip-remove:focus-visible {
+  outline: 2px solid var(--mv-border-focus);
+  outline-offset: 1px;
+}
+
+/* Field chips read as a sub-selection. Per the design spec the prominent blue
+   tint is dropped for a subtle, integrated look that matches the surrounding
+   surface — differentiated from default chips only by a slightly stronger
+   border + a mono-tinted label, not an accent fill. */
+.vibe-edit-panel__chip--field {
+  color: var(--mv-text-secondary);
+  border-color: var(--mv-border-hover, var(--mv-border-default));
+  /* Same panel-matched fill as the default chip (see .vibe-edit-panel__chip). */
+  background: var(--mv-panel-bg);
+}
+
+/* Wraps the textarea so the submit CTA can sit inside the input box, docked to
+   its bottom-right corner (matches the design). */
+.vibe-edit-panel__input-wrap {
+  position: relative;
+  display: flex;
+}
+
+.vibe-edit-panel__input {
+  width: 100%;
+  resize: vertical;
+  min-height: 48px;
+  padding: var(--mv-spacing-sm);
+  /* Reserve room at the bottom for the docked Send CTA so typed text never runs
+     underneath it. */
+  padding-bottom: calc(var(--mv-spacing-md) + 24px);
+  font-family: var(--mv-font-family);
+  font-size: var(--mv-font-size-sm);
+  line-height: var(--mv-line-height-normal);
+  color: var(--mv-text-primary);
+  background: var(--mv-bg-input);
+  border: 1px solid var(--mv-border-input);
+  border-radius: var(--mv-radius-md);
+  box-sizing: border-box;
+}
+
+.vibe-edit-panel__input:focus {
+  outline: none;
+  border-color: var(--mv-border-focus);
+}
+
+.vibe-edit-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vibe-edit-panel__hint {
+  font-size: var(--mv-font-size-2xs);
+  color: var(--mv-text-muted);
+}
+
+/* Docked inside the input box at the bottom-right corner. */
+.vibe-edit-panel__submit {
+  position: absolute;
+  right: var(--mv-spacing-sm);
+  bottom: var(--mv-spacing-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
+  padding: var(--mv-spacing-2xs, 4px) var(--mv-spacing-sm);
+  font-size: var(--mv-font-size-xs);
+  font-weight: var(--mv-font-weight-medium);
+  color: var(--mv-button-primary-fg);
+  background: var(--mv-interactive-primary);
+  border: none;
+  border-radius: var(--mv-radius-md);
+  cursor: pointer;
+  transition: opacity var(--mv-transition-fast);
+}
+
+.vibe-edit-panel__submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vibe-edit-panel__submit:not(:disabled):hover {
+  opacity: 0.9;
+}

@@ -341,6 +341,13 @@ export class WebVisualizationEngine {
           fileName: fileName,
         },
         fileId: `${outcome.result.filePath}@${nextSeq}`,
+        // Forward the SelectionGraph nodes on the live-update path too, mirroring
+        // the initial PLUGIN_DATA_RESPONSE. Without this a web/AppStudio host using
+        // getUpdatedParsedMetadata for file-watch updates sees vibe-edit ON at first
+        // render but the selection UI vanishes on the next file change, because the
+        // update payload would have no selectableNodes and isVibeEditAvailable([])
+        // returns false. Undefined for plugins that don't opt into SelectionGraph.
+        selectableNodes: outcome.result.selectableNodes,
       },
     };
   }

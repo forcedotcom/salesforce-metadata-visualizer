@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 
+// Design-system platform CSS.
 const DESIGN_SYSTEM_SRC = path.join('src', 'sdk', 'design-system');
 const DESIGN_SYSTEM_DIST = path.join('dist', 'sdk', 'design-system');
 
@@ -46,6 +47,7 @@ if (fs.existsSync(THEMES_DIR)) {
     });
 }
 
+// Shared component CSS (LegendPanel, ZoomBar, …).
 const COMPONENTS_SRC = path.join('src', 'sdk', 'components');
 const COMPONENTS_DIST = path.join('dist', 'sdk', 'components');
 
@@ -67,3 +69,22 @@ if (fs.existsSync(COMPONENTS_SRC)) {
   };
   walk(COMPONENTS_SRC);
 }
+
+// Component CSS for the React hooks shipped by core-sdk (MarqueeSelection,
+// VibeEditPanel, useVibeEdit — all under the vibe-edit feature's ui/ layer).
+// tsc does not emit `.css`, so copy each file next to its compiled module in
+// dist so the plugin bundler can resolve the side-effect `import './x.css'`.
+const HOOK_CSS = [
+  path.join('vibe-edit', 'ui', 'MarqueeSelection.css'),
+  path.join('vibe-edit', 'ui', 'VibeEditPanel.css'),
+  path.join('vibe-edit', 'ui', 'useVibeEdit.css'),
+];
+const HOOKS_SRC_DIR = path.join('src', 'sdk', 'hooks');
+const HOOKS_DIST_DIR = path.join('dist', 'sdk', 'hooks');
+
+HOOK_CSS.forEach(rel => {
+  const src = path.join(HOOKS_SRC_DIR, rel);
+  const dest = path.join(HOOKS_DIST_DIR, rel);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+});

@@ -14,6 +14,10 @@
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
     },
+    "./vibe-edit": {
+      "types": "./dist/sdk/hooks/vibe-edit/index.d.ts",
+      "default": "./dist/sdk/hooks/vibe-edit/index.js"
+    },
     "./components": {
       "types": "./dist/sdk/components/index.d.ts",
       "default": "./dist/sdk/components/index.js"
@@ -21,6 +25,10 @@
     "./components/*": {
       "types": "./dist/sdk/components/*",
       "default": "./dist/sdk/components/*"
+    },
+    "./constants": {
+      "types": "./dist/sdk/constants.d.ts",
+      "default": "./dist/sdk/constants.js"
     },
     "./test-helpers": {
       "types": "./dist/sdk/utils/test-helpers/index.d.ts",

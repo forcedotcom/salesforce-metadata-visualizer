@@ -1,0 +1,79 @@
+/**
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/* Select-mode toggle button shipped by useVibeEdit(). Per the design spec this
+   is a NEUTRAL rounded-rectangle button in the resting state (not a blue pill):
+   the blue is reserved for the ACTIVE (selecting) state, giving a clear
+   neutral→blue on/off signal. */
+.mv-vibe-edit-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mv-spacing-xs);
+  padding: var(--mv-spacing-xs) var(--mv-spacing-md);
+  font-size: var(--mv-font-size-xs);
+  font-weight: var(--mv-font-weight-medium);
+  /* Resting = neutral secondary button: dark text, gray border, subtle surface
+     fill. Rounded rectangle (radius-md), NOT a full pill. */
+  color: var(--mv-text-primary);
+  background: var(--mv-bg-surface);
+  border: 1px solid var(--mv-border-default);
+  border-radius: var(--mv-radius-md);
+  cursor: pointer;
+  transition: all var(--mv-transition-fast);
+}
+
+.mv-vibe-edit-toggle:hover {
+  background: var(--mv-bg-surface-hover);
+  border-color: var(--mv-border-hover, var(--mv-border-default));
+}
+
+/* Active (selecting) state: blue OUTLINE — blue text + border over a light
+   fill (not a solid blue fill), matching the design's active variant. */
+.mv-vibe-edit-toggle--active {
+  color: var(--mv-interactive-primary);
+  background: var(--mv-interactive-primary-subtle, color-mix(in srgb, var(--mv-interactive-primary) 10%, transparent));
+  border-color: var(--mv-interactive-primary);
+}
+
+/* Hover + selection outline reflected by useVibeEdit onto the matching
+   [data-mv-id] element. The literals MUST mirror HOVER_ATTR / SELECTED_ATTR in
+   selection/types.ts. outline (not border) avoids layout shift.
+
+   Hover and selected are DELIBERATELY distinct (design spec):
+     - hover / bulk-preview → prominent DASHED 2px line (what WILL be selected)
+     - selected             → bold SOLID 2px line + light-blue fill (committed)
+   The earlier 1px lines read as "almost invisible" over the busy canvas, and
+   the dotted bulk-preview was too faint to see mid-drag; both are now 2px and
+   the committed selection gets a translucent blue fill so it reads clearly
+   (matching the desired Image #4 selection style).
+
+   outline-offset is NEGATIVE so the line is drawn just INSIDE the element edge.
+   A positive offset draws the outline OUTSIDE the box, where an ancestor with
+   overflow:hidden (e.g. a React Flow node card / scroll container) clips its
+   left & right sides — the "selection box cut off on the sides" rendering bug.
+   Insetting the line by 2px keeps it fully within the clipping rect. */
+[data-mv-hover] {
+  outline: 2px dashed var(--mv-interactive-primary);
+  outline-offset: -2px;
+  border-radius: var(--mv-radius-sm);
+  /* Faint tint so the bulk-selection preview is visible mid-drag, not just an
+     outline that gets lost against node chrome. */
+  background-color: color-mix(in srgb, var(--mv-interactive-primary) 8%, transparent);
+}
+
+/* Selected wins over hover on an element that is both: this rule follows the
+   hover rule, so at equal specificity the solid outline takes precedence. */
+[data-mv-selected] {
+  outline: 2px solid var(--mv-interactive-primary);
+  outline-offset: -2px;
+  border-radius: var(--mv-radius-sm);
+  /* Bold blue border + light-blue fill — the prominent committed-selection look
+     from the design (Image #4). color-mix keeps it theme-driven off the single
+     interactive-primary token, so it tracks light/dark automatically. */
+  background-color: color-mix(in srgb, var(--mv-interactive-primary) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mv-interactive-primary) 40%, transparent);
+}

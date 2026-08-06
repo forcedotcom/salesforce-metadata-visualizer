@@ -16,6 +16,8 @@ packages/
 
 **Dependency direction:** core-sdk <- framework <- vscode-ext / visualizer-web-adapter. Architecture tests enforce no cross-package violations.
 
+**core-sdk ships React UI (vibe-edit).** Beyond contracts/types/utilities, core-sdk now includes the vibe-edit selection UI under `src/sdk/hooks/vibe-edit/ui/` — `.tsx` components plus `.css` (`tsconfig` sets `"jsx": "react"`; `scripts/copy-css.cjs` copies the CSS into `dist/` at build time). Consumers that render these components need `react`/`react-dom`/`@xyflow/react` resolvable and must handle the CSS imports. Those three are declared as **optional peer dependencies** (and dev deps) in `packages/core-sdk/package.json`, so filesystem-only consumers (e.g. the visualization service) install cleanly without them; only UI consumers must provide them.
+
 ## Key Interfaces (core-sdk)
 
 - `IVisualizationPlugin` — Plugin contract: `getMetadataPluginInfo()`, `parser`, `canHandle()`, `initialize()`, `dispose()`

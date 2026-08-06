@@ -6,22 +6,9 @@ All notable changes to `@salesforce/metadata-core-sdk` will be documented in thi
 
 ## Added
 
-- We added the **vibe-edit "Select to Edit" selection feature** to core-sdk. The new `useVibeEdit` hook and its selection UI let a host turn a visualization into a selectable surface — users drag a marquee (or drill in) to pick individual elements, see a Select-to-Edit pill toggle, a selected state, and removable selection chips, then describe the change they want.
-- We added the **SelectionGraph engine** as the single selection path in core-sdk. The engine produces a normalized `selectableNodes` list from a parser's projection and resolves a clicked element back to its node by a deterministic id lookup, so plugins adopt selection with almost no plugin-side code.
-- We added **hover-to-highlight** for selectable elements, including finer-grained highlighting of nested selectables while a marquee drag is in progress, so users can see exactly what a selection will capture.
-- We added an imperative **`toggle(type, id)`** to the `useVibeEdit` result, letting a host toggle an element's membership in the selection programmatically (for example from an off-canvas sidebar row).
-
-## Changed
-
-- We moved the vibe-edit React UI to a dedicated **`@salesforce/metadata-core-sdk/vibe-edit`** subpath so the package's main barrel stays Node/ESM-safe. Filesystem-only consumers (such as the visualization service) can import contracts and types from the main entry without pulling in React or CSS; only UI consumers import from the `/vibe-edit` subpath.
-- We switched the marquee select-mode cursor to a **crosshair** and refined the selection styling — a panel-matched chip, a square toggle icon, and demo-aligned panel copy — so the select gesture reads consistently across the canvas and side panels.
-
-## Fixed
-
-- We hardened the vibe-edit host seam against **untrusted iframe and metadata input**, so a malicious or malformed message cannot drive the selection layer.
-- We fixed the hover outline so it **clears when the selection overlay unmounts** and reports a consistent shape, avoiding a stuck highlight after the overlay closes.
-- We fixed the selection chip so its **remove button stays visible when the selected element's name is long**, instead of being pushed out of view.
-- We now populate **`SpatialContext.fileName`** so selection context carries the originating file name.
+- We added the **vibe-edit "Select to Edit" selection feature** to core-sdk. The new `useVibeEdit` hook and its selection UI let a host turn a visualization into a selectable surface — users toggle a Select-to-Edit pill, drag a crosshair marquee (or drill in) to pick individual elements, see hover highlighting and a selected state, collect them as removable chips, then describe the change they want. Nested selectables are highlighted at a finer grain during a marquee drag so it's clear what a selection will capture.
+- We added the **SelectionGraph engine** as core-sdk's selection path. The engine produces a normalized `selectableNodes` list from a parser's projection and resolves a clicked element back to its node by a deterministic id lookup, so plugins adopt selection with almost no plugin-side code. `useVibeEdit` also degrades gracefully — a host that produces no selectable nodes gets a plain, non-selectable diagram.
+- We exposed the vibe-edit React UI from a dedicated **`@salesforce/metadata-core-sdk/vibe-edit`** subpath, keeping the package's main barrel Node/ESM-safe. Filesystem-only consumers (such as the visualization service) import contracts and types from the main entry without pulling in React or CSS; only UI consumers import from the `/vibe-edit` subpath. The `useVibeEdit` result includes an imperative `toggle(type, id)` so a host can toggle an element's selection programmatically (for example from an off-canvas sidebar row). The host seam validates untrusted iframe and metadata input so a malicious or malformed message cannot drive the selection layer.
 
 # 1.5.0
 

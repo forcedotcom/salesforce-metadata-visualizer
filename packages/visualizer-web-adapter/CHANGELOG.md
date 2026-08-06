@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.4.0
+
+## Added
+
+- We added **SelectionGraph (vibe-edit) node forwarding on the live-update path**: `getUpdatedParsedMetadata` now includes `selectableNodes` on the `PLUGIN_DATA_UPDATE` message, mirroring the initial `PLUGIN_DATA_RESPONSE`, so a web/App Studio host driving file-watch updates keeps vibe-edit selection available across file changes. Plugins that don't opt into SelectionGraph are unaffected — the field stays undefined.
+
 # 1.3.0
 
 ## Added

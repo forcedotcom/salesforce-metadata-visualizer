@@ -4,7 +4,10 @@ All notable changes to `@salesforce/metadata-visualizer-core` will be documented
 
 # 1.7.0
 
-Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.
+## Added
+
+- We added the **SelectionGraph (vibe-edit) producer** to the visualization engine. When a plugin parser opts in via the new `getSelectableNodes()` hook, the framework projects the parsed metadata into a normalized `selectableNodes` list and returns it on the visualization result — a single, platform-agnostic source that both the VS Code host and the web/App Studio path forward verbatim, so plugins adopt Select-to-Edit selection with almost no host-side wiring.
+- We made the selection path **degrade gracefully and never break rendering**: a parser that doesn't implement the hook simply produces no nodes (the field is omitted and vibe-edit stays off downstream), and a hook that throws is downgraded to a warning rather than failing the whole visualization.
 
 # 1.6.0
 

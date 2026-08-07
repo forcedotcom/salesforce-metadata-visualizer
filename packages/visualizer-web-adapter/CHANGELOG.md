@@ -2,6 +2,16 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.5.0
+
+## Added
+
+- We added a **Permission Set Visualizer** (via the bundled plugins update) that renders Salesforce Permission Set metadata as an interactive diagram, so you can inspect object, field, and system-level permissions visually.
+
+## Fixed
+
+- We made the web iframe scrollbar auto-hiding instead of always-visible, so plugin visualizations blend more cleanly into embedding hosts.
+
 # 1.4.0
 
 ## Added

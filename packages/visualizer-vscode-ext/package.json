@@ -99,7 +99,7 @@
   },
   "dependencies": {
     "@salesforce/metadata-core-sdk": "^1.6.0",
-    "@salesforce/metadata-visualizer-core": "^1.6.0"
+    "@salesforce/metadata-visualizer-core": "^1.7.0"
   },
   "contributes": {
     "commands": [

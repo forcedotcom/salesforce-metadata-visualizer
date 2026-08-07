@@ -14,7 +14,7 @@ import {
 import type { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import { injectBootstrap } from './internal/htmlPipeline.js';
 import { inlineAssets } from './internal/assetInliner.js';
-import { BROWSER_IFRAME_BOOTSTRAP } from './internal/constants.js';
+import { BROWSER_IFRAME_BOOTSTRAP, WEB_SCROLLBAR_OVERRIDE_CSS } from './internal/constants.js';
 import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
 import type { HttpAsset } from './types/HttpAsset.js';
 import type { PluginInfo } from './types/PluginInfo.js';
@@ -159,7 +159,17 @@ export class WebVisualizationEngine {
     try {
       // Build self-contained HTML bundle: inline all assets to eliminate external requests
       let html = await this.assetReader.readPluginIndexHtml(pluginId);
-      const platformCss = await this.assetReader.readDesignSystemCss(options?.theme);
+      // Append a web-only scrollbar override after the platform CSS so it wins by
+      // source order. The design-system CSS is authored for the VS Code webview and
+      // paints an always-visible solid-grey scrollbar on the plain web (its
+      // `--vscode-scrollbarSlider-*` variables are undefined there, so the opaque
+      // literal fallback shows). This makes the scrollbar thin/auto-hiding on the web
+      // without touching the plugin, core-sdk, or the VS Code path. See RCA:
+      // "Schema ERD Scrollbar — VS Code vs App Studio".
+      const platformCss =
+        (await this.assetReader.readDesignSystemCss(options?.theme)) +
+        '\n' +
+        WEB_SCROLLBAR_OVERRIDE_CSS;
       html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
       // Bootstrap script enables host-plugin postMessage communication
       html = injectBootstrap(html, BROWSER_IFRAME_BOOTSTRAP);

@@ -206,7 +206,7 @@ export class PluginManager {
    * - name is non-empty string
    * - version follows semver format
    * - author is non-empty string
-   * - filePatterns is non-empty array
+   * - filePatterns is an array (non-empty, unless the plugin is payloadOnly)
    * - Each pattern in filePatterns is non-empty string
    *
    * @param metadata - Plugin metadata returned from getMetadataPluginInfo()
@@ -234,12 +234,15 @@ export class PluginManager {
       );
     }
 
-    // Validate filePatterns
-    if (
-      !metadata.filePatterns ||
-      !Array.isArray(metadata.filePatterns) ||
-      metadata.filePatterns.length === 0
-    ) {
+    // Validate filePatterns. Must always be an array, but a payloadOnly plugin
+    // (reached only by id via visualizeData, never by file path) is exempt from
+    // the non-empty requirement so it can ship honest `filePatterns: []`.
+    if (!metadata.filePatterns || !Array.isArray(metadata.filePatterns)) {
+      throw new Error(
+        `Plugin metadata validation failed: 'filePatterns' must be an array. Got: ${JSON.stringify(metadata.filePatterns)}`
+      );
+    }
+    if (!metadata.payloadOnly && metadata.filePatterns.length === 0) {
       throw new Error(
         `Plugin metadata validation failed: 'filePatterns' must be a non-empty array. Got: ${JSON.stringify(metadata.filePatterns)}`
       );
@@ -283,11 +286,12 @@ export class PluginManager {
       return false;
     }
 
-    if (
-      !metadata.filePatterns ||
-      !Array.isArray(metadata.filePatterns) ||
-      metadata.filePatterns.length === 0
-    ) {
+    if (!metadata.filePatterns || !Array.isArray(metadata.filePatterns)) {
+      return false;
+    }
+    // Non-empty is required for file-handling plugins only; a payloadOnly plugin
+    // is exempt (mirrors the same exemption in validatePluginMetadata).
+    if (!metadata.payloadOnly && metadata.filePatterns.length === 0) {
       return false;
     }
 
@@ -418,6 +422,21 @@ export class PluginManager {
    */
   getAllVisualizerPlugins(): RegisteredPlugin[] {
     return Array.from(this.visualizerPlugins.values());
+  }
+
+  /**
+   * Get a registered visualizer plugin by its id.
+   *
+   * O(1) lookup against the internal registry (keyed by `metadata.id`). This is
+   * the by-id counterpart to {@link findVisualizerPluginForFile} and backs the
+   * in-memory render path (`VisualizationEngine.visualizeData`), where the host
+   * already knows exactly which plugin should handle a pushed payload.
+   *
+   * @param id - The plugin id (`metadata.id`) to look up
+   * @returns The registered plugin, or `undefined` if no plugin has that id
+   */
+  getVisualizerPluginById(id: string): RegisteredPlugin | undefined {
+    return this.visualizerPlugins.get(id);
   }
 
   /**

@@ -271,6 +271,90 @@ export class VisualizationEngine {
   }
 
   /**
+   * Visualize an in-memory payload, selecting the plugin by id.
+   *
+   * The by-id, in-memory sibling of {@link visualize}: instead of discovering a
+   * plugin from a file path and reading the file from disk, the caller names the
+   * plugin explicitly and hands over the already-in-hand payload. The plugin's
+   * optional `parseContent(raw)` hook turns that payload into the same parsed
+   * data `parse()` would have produced, and the identical validate → render tail
+   * runs afterward. No file is read, so `filePath` on the result is the empty
+   * string `''` (the sentinel for "no backing file"; it keeps the required
+   * `VisualizationResult.filePath` field satisfied without an optional-ification
+   * contract change, and downstream platform adapters key their singleton reuse
+   * off it).
+   *
+   * Unlike {@link visualize}, this method **throws** rather than reporting to the
+   * ErrorManager and returning `null`. The in-memory path is driven by a host
+   * that selected the plugin and holds the payload, so failures are programming
+   * errors the caller should handle directly:
+   * - no plugin registered under `pluginId`;
+   * - the selected plugin has no `parseContent` hook (parse-only, disk-bound);
+   * - the parser's `validate()` rejects the parsed payload.
+   *
+   * @param raw - The in-memory payload to visualize
+   * @param pluginId - Id of the plugin that should handle the payload
+   * @returns Complete visualization result (never `null`; throws on failure)
+   */
+  async visualizeData<T = unknown>(
+    raw: unknown,
+    pluginId: string
+  ): Promise<VisualizationResult<T>> {
+    this.logger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
+
+    // 1. Select plugin by id (throws — the host named it explicitly)
+    const plugin = this.pluginManager.getVisualizerPluginById(pluginId);
+    if (!plugin) {
+      throw new Error(`No visualizer plugin registered with id: ${pluginId}`);
+    }
+
+    // 2. Require the in-memory parse hook (throws — parse-only plugins can't render a payload)
+    if (!plugin.parser.parseContent) {
+      throw new Error(
+        `Plugin ${pluginId} does not support in-memory rendering (no parseContent hook)`
+      );
+    }
+
+    // 3. Parse the payload from memory (no disk read, no version info)
+    this.logger.debug('Parsing in-memory payload...');
+    const data = await plugin.parser.parseContent(raw);
+
+    // 3b/3c. Same label + SelectionGraph derivation as the file path.
+    const metadata = this.extractMetadataInfoFromParser(plugin, data);
+    const selectableNodes = this.computeSelectableNodes(plugin, data);
+
+    // 4. Validate if a validator is provided (throws on failure — no ErrorManager on this path)
+    let validation: ValidationResult | undefined;
+    if (plugin.parser.validate) {
+      this.logger.debug('Validating parsed data...');
+      validation = plugin.parser.validate(data);
+      if (!validation.valid && validation.errors.length > 0) {
+        this.logger.error('Validation errors found:', validation.errors);
+        throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+      }
+      if (validation.warnings && validation.warnings.length > 0) {
+        this.logger.debug('Validation warnings:', validation.warnings);
+      }
+    }
+
+    // 5. Render — the render tail is file-independent (keys off metadata.id only).
+    this.logger.debug('Rendering visualization...');
+    const rendered = await this.renderVisualization(plugin, data, '');
+
+    this.logger.success('In-memory payload parsed, validated, and rendered successfully');
+
+    return {
+      plugin: plugin as RegisteredPlugin<T>,
+      data: data as T,
+      validation,
+      filePath: '',
+      rendered,
+      metadata: metadata || undefined,
+      selectableNodes,
+    };
+  }
+
+  /**
    * Render visualization
    *
    * Framework auto detects React plugins build artifacts.

@@ -10,6 +10,7 @@ import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { RegisteredPlugin } from '@salesforce/metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
+import { VSCodeHelpers } from '../utils/vscodeHelpers';
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -116,6 +117,41 @@ export function registerCommands(
           }
         );
       })
+    )
+  );
+
+  // *** In-memory payload render command (programmatic-only) ***
+  // Lets another extension push a typed payload to be visualized by a plugin
+  // selected by id, with no file on disk. Hidden from the command palette
+  // ("when": "false" in package.json contributions) — invoked only via
+  // executeCommand by a host that already holds the payload + plugin id.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.showVisualizerData',
+      (arg?: { data: unknown; pluginId: string }) => {
+        // Validate the arg shape; warn + no-op on anything malformed so a bad
+        // caller can never throw across the command boundary.
+        if (
+          !arg ||
+          typeof arg !== 'object' ||
+          typeof arg.pluginId !== 'string' ||
+          arg.pluginId.trim() === '' ||
+          !('data' in arg)
+        ) {
+          VSCodeHelpers.showWarning('Visualize: invalid arguments. Expected { data, pluginId }.');
+          return;
+        }
+
+        return commandWrapper(
+          'sf.metadata.viz.showVisualizerData',
+          telemetry,
+          () =>
+            engine.visualizeDataAndRender(arg.data, context.extensionUri, {
+              pluginId: arg.pluginId,
+            }),
+          { entryPoint: 'externalExtension' }
+        );
+      }
     )
   );
 

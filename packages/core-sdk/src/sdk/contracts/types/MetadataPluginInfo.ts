@@ -49,6 +49,20 @@ export interface MetadataPluginInfo {
   defaultEnabled?: boolean;
 
   /**
+   * Whether this plugin is reached only by id via in-memory rendering, never by file path.
+   *
+   * When `true`, the plugin opts out of file-path selection entirely: it is never
+   * matched against a file's extension and is invoked only through
+   * `VisualizationEngine.visualizeData(raw, pluginId)`. Because such a plugin
+   * handles no files, the framework exempts it from the usual non-empty
+   * `filePatterns` requirement, so it may (and should) ship `filePatterns: []`.
+   *
+   * Defaults to `false`/absent — ordinary file-handling plugins never set it and
+   * are unaffected.
+   */
+  payloadOnly?: boolean;
+
+  /**
    * Trusted external sources for CSP directives.
    * Allows plugins to declare CDN sources needed for external scripts, styles, or network requests.
    *

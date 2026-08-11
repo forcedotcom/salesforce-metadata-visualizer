@@ -28,6 +28,24 @@ export interface IMetadataParser<TData> {
   parse(filePath: string, versionInfo: VersionInfo): Promise<TData>;
 
   /**
+   * Parse an in-memory payload directly, without reading from disk.
+   *
+   * Optional in-memory sibling of {@link parse}. When implemented, it enables
+   * by-id in-memory rendering: a host that already holds the structured payload
+   * (e.g. a typed object pushed by another extension) can have it visualized
+   * without first materializing a temp file. The framework routes to this hook
+   * from `VisualizationEngine.visualizeData(raw, pluginId)` when a plugin is
+   * selected by id rather than by file path.
+   *
+   * Parsers that only ever read from disk omit this hook; nothing breaks — the
+   * by-id in-memory path simply reports that the plugin does not support it.
+   *
+   * @param raw - The in-memory payload to parse (shape validated by the parser)
+   * @returns Parsed data structure (or a promise of it)
+   */
+  parseContent?(raw: unknown): Promise<TData> | TData;
+
+  /**
    * Validate the parsed data
    *
    * Optional hook for validating parsed data. If validation errors are found,

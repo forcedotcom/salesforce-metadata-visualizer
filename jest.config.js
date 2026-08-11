@@ -72,6 +72,9 @@ export default {
         '^(\\.{1,2}/.*)\\.js$': '$1',
         '^@salesforce/metadata-core-sdk$': '<rootDir>/../core-sdk/src/index.ts',
         '^@salesforce/metadata-core-sdk/test-helpers$': '<rootDir>/../core-sdk/src/sdk/utils/test-helpers/index.ts',
+        // Resolve the framework to its SOURCE (not built ESM dist) so ts-jest can
+        // transform it under useESM:false — matches the web-adapter project's mapping.
+        '^@salesforce/metadata-visualizer-core$': '<rootDir>/../framework/src/index.ts',
         '\\.svg$': '<rootDir>/src/__mocks__/styleMock.ts',
         '\\.css$': '<rootDir>/src/__mocks__/styleMock.ts',
         '\\.js\\?raw$': '<rootDir>/src/__mocks__/rawMock.ts',

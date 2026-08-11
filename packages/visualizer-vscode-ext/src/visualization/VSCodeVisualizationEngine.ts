@@ -78,6 +78,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
+  /**
+   * True while the singleton panel is showing an in-memory payload preview
+   * (rendered via {@link visualizeDataAndRender}) rather than a file. File-driven
+   * listeners (active-editor change, save) check {@link isShowingPayloadPreview}
+   * and early-return so they never clobber a payload preview with a file render.
+   */
+  private lastRenderWasPayload = false;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -139,6 +146,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.info(
       `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
     );
+
+    // A file-driven render always leaves payload-preview mode.
+    this.lastRenderWasPayload = false;
 
     // Store VS Code extensionUri for use in asset path conversion
     this.extensionUriVSCode = extensionUri;
@@ -218,6 +228,83 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Display the successful visualization
     await this.displayVisualization(result, host);
     this.vsCodeLogger.success('Visualization displayed successfully');
+  }
+
+  /**
+   * Whether the singleton panel is currently showing an in-memory payload preview.
+   *
+   * File-driven listeners (`onDidChangeActiveTextEditor`, `onDidSaveTextDocument`)
+   * consult this and early-return so switching or saving files does not replace a
+   * live payload preview with a file render.
+   */
+  get isShowingPayloadPreview(): boolean {
+    return this.lastRenderWasPayload;
+  }
+
+  /**
+   * Visualize and display an in-memory payload in the singleton VS Code webview.
+   *
+   * The by-id, no-file counterpart to {@link visualizeAndRender}: instead of a
+   * document URI, the caller hands over a raw payload and the id of the plugin
+   * that should render it. Selection + parsing happen in-memory via the
+   * framework's {@link VisualizationEngine.visualizeData} (which routes to the
+   * plugin's `parseContent` hook). The same singleton panel is reused — created
+   * with an empty file path so `WebviewHost.createOrShow` reuses the existing
+   * panel without keying off a file — and repainted in place per call.
+   *
+   * `lastRenderWasPayload` is set to `true` only after a successful render, so a
+   * failure leaves the preview-guard state untouched.
+   *
+   * @param raw - The in-memory payload to visualize
+   * @param extensionUri - URI of the extension (for webview resource roots)
+   * @param options.pluginId - Id of the plugin that should render the payload
+   */
+  async visualizeDataAndRender(
+    raw: unknown,
+    extensionUri: vscode.Uri,
+    options: { pluginId: string }
+  ): Promise<void> {
+    const { pluginId } = options;
+    this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
+
+    // Store VS Code extensionUri for use in asset path conversion
+    this.extensionUriVSCode = extensionUri;
+
+    // Find React builds directory for localResourceRoots (same as the file path;
+    // required before creating the WebviewHost so CSP/localResourceRoots allow assets).
+    const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
+
+    // Reuse the singleton panel. Empty file path ⇒ createOrShow reuses the
+    // existing panel without keying off a file (no per-payload panel).
+    const modeImpl = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
+    const panelOptions = modeImpl.getPanelOptions();
+    const host = WebviewHost.createOrShow(extensionUri, '', panelOptions, pluginsReactBuildUri);
+
+    this.currentHost = host;
+    this.setupPostMessageHandlers(host, '');
+
+    host.showLoading('Loading visualization...');
+
+    // Framework parses the payload in-memory and renders; it throws on failure
+    // (no plugin / no parseContent / validation failure), so route errors through
+    // the ErrorManager to reuse the existing error panel, matching the file path.
+    let result: VisualizationResult;
+    try {
+      result = await this.visualizeData(raw, pluginId);
+    } catch (error) {
+      this.vsCodeLogger.error('In-memory visualization failed:', error);
+      this.getErrorManager().reportError({
+        category: ErrorCategory.Rendering,
+        message: error instanceof Error ? error.message : String(error),
+        pluginId,
+      });
+      return;
+    }
+
+    await this.displayVisualization(result, host);
+    // Only enter payload-preview mode after a successful render.
+    this.lastRenderWasPayload = true;
+    this.vsCodeLogger.success('In-memory visualization displayed successfully');
   }
 
   /**
@@ -316,12 +403,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     host.showContent(processedHtml, trustedSources);
 
-    this.activeVizPaths = [filePath];
+    // A payload preview has no backing file (filePath === ''); leave activeVizPaths
+    // empty so file-change/save listeners never treat it as a file being watched.
+    if (filePath !== '') {
+      this.activeVizPaths = [filePath];
 
-    if (plugin?.parser.getVizDependentFilePaths) {
-      const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
-      if (dependentPaths) {
-        this.activeVizPaths.push(...dependentPaths);
+      if (plugin?.parser.getVizDependentFilePaths) {
+        const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
+        if (dependentPaths) {
+          this.activeVizPaths.push(...dependentPaths);
+        }
       }
     }
 
@@ -335,6 +426,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Clear active path and end session when the host is disposed
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
+      this.lastRenderWasPayload = false;
       this.endSession('panelClosed');
     });
   }

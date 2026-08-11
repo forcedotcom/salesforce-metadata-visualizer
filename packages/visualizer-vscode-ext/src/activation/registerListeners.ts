@@ -53,6 +53,11 @@ export function registerListeners(
         clearTimeout(debounceTimer);
       }
 
+      // Don't let switching editors clobber a live in-memory payload preview.
+      if (engine.isShowingPayloadPreview) {
+        return;
+      }
+
       if (!editor) {
         await setShowVisualizationBtnContext(false);
         return;
@@ -130,6 +135,11 @@ export function registerListeners(
   // Refresh visualization panel when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
+      // Don't let a save clobber a live in-memory payload preview.
+      if (engine.isShowingPayloadPreview) {
+        return;
+      }
+
       // Only auto-refresh if autoLoadVisualization is enabled
       if (!isAutoLoadEnabled()) {
         return;

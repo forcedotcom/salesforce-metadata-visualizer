@@ -127,6 +127,7 @@ describe('VisualizationEngine', () => {
     // Create mock plugin manager
     mockPluginManager = {
       findVisualizerPluginForFile: jest.fn(),
+      getVisualizerPluginById: jest.fn(),
       isSupportedFileForVisualization: jest.fn(),
       getSupportedFilePatterns: jest.fn(),
     } as any;
@@ -550,6 +551,103 @@ describe('VisualizationEngine', () => {
       await engine.visualize(testFilePath);
 
       expect(mockLogger.info).toHaveBeenCalledWith('Using plugin: Unknown (unknown)');
+    });
+  });
+
+  describe('visualizeData', () => {
+    const rawPayload = { kind: 'intent', nodes: [] };
+
+    it('should select the plugin by id and parse the payload via parseContent (no file read)', async () => {
+      const parsedData = { parsed: 'from-memory' };
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue(parsedData),
+      });
+
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      const result = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(result).not.toBeNull();
+      expect(mockPluginManager.getVisualizerPluginById).toHaveBeenCalledWith('flowintent');
+      expect(mockPlugin.parser.parseContent).toHaveBeenCalledWith(rawPayload);
+      // The disk parse() entry point is never touched on the in-memory path.
+      expect(mockPlugin.parser.parse).not.toHaveBeenCalled();
+      expect(result!.data).toBe(parsedData);
+      expect(result!.plugin).toBe(mockPlugin);
+      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+    });
+
+    it('should return a result whose filePath is the empty-string sentinel', async () => {
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue({ ok: true }),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      const result = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(result!.filePath).toBe('');
+    });
+
+    it('should throw when no plugin is registered under the given id', async () => {
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(undefined);
+
+      await expect(engine.visualizeData(rawPayload, 'missing')).rejects.toThrow(
+        'No visualizer plugin registered with id: missing'
+      );
+    });
+
+    it('should throw when the selected plugin has no parseContent hook', async () => {
+      // parse-only plugin: no in-memory sibling → cannot render from a payload.
+      const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      await expect(engine.visualizeData(rawPayload, 'object')).rejects.toThrow(
+        'Plugin object does not support in-memory rendering (no parseContent hook)'
+      );
+    });
+
+    it('should throw when validation of the parsed payload fails', async () => {
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue({ bad: true }),
+        validate: jest.fn().mockReturnValue({
+          valid: false,
+          errors: ['Missing start node', 'Dangling edge'],
+          warnings: [],
+        }),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      await expect(engine.visualizeData(rawPayload, 'flowintent')).rejects.toThrow(
+        'Validation failed: Missing start node, Dangling edge'
+      );
+    });
+
+    it('should carry validation warnings through on the success path', async () => {
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue({ ok: true }),
+        validate: jest.fn().mockReturnValue({
+          valid: true,
+          errors: [],
+          warnings: ['Heads up'],
+        }),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      const result = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(result!.validation).toEqual({ valid: true, errors: [], warnings: ['Heads up'] });
+    });
+
+    it('should support a synchronous parseContent hook', async () => {
+      const parsedData = { parsed: 'sync' };
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockReturnValue(parsedData),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      const result = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(result!.data).toBe(parsedData);
     });
   });
 

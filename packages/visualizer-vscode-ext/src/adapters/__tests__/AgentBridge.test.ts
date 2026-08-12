@@ -60,10 +60,47 @@ describe('AgentBridge', () => {
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
         'agentforce.internal.submitPrompt',
         expect.objectContaining({
-          prompt: expect.stringContaining('Rename this field'),
+          prompt: 'Rename this field',
+          context: expect.stringContaining('<mv-context>'),
           callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
         })
       );
+    });
+
+    it('sends the instruction and mv-context as SEPARATE fields (silent-context split)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
+        'agentforce.internal.submitPrompt',
+      ]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
+
+      await bridge.submitEdit(request);
+
+      const [, args] = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
+        ([command]) => command === 'agentforce.internal.submitPrompt'
+      );
+      // The visible instruction must NOT carry the context — it renders as the chat bubble.
+      expect(args.prompt).toBe('Rename this field');
+      expect(args.prompt).not.toContain('<mv-context>');
+      expect(args.prompt).not.toContain('Industry__c');
+      // The context rides its own field, tag-wrapped and carrying the element.
+      expect(args.context).toContain('<mv-context>');
+      expect(args.context).toContain('</mv-context>');
+      expect(args.context).toContain('Industry__c');
+    });
+
+    it('omits context when there are no attachments', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
+        'agentforce.internal.submitPrompt',
+      ]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
+
+      await bridge.submitEdit({ prompt: 'Do a thing', attachments: [] });
+
+      const [, args] = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
+        ([command]) => command === 'agentforce.internal.submitPrompt'
+      );
+      expect(args.prompt).toBe('Do a thing');
+      expect(args).not.toHaveProperty('context');
     });
 
     it('does not fall through to injectPromptToInput once submitPrompt delivers', async () => {

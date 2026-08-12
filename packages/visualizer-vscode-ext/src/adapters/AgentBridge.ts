@@ -20,13 +20,21 @@ import {
  * plugins never know which agent exists — only this adapter does.
  *
  * Delivery is a priority-ordered fallback chain:
- *   1. `agentforce.injectPromptToInput` — Agentforce Vibes' own command, when
- *      registered. Pushes the prompt straight into the Vibes chat input. Feature-
- *      detected, so it's a no-op when absent (e.g. AFV 4.x).
- *   2. `workbench.action.chat.open` — the standard VS Code chat command. Reaches
+ *   1. `agentforce.internal.submitPrompt` — Agentforce Vibes' auto-run command,
+ *      when registered. Pushes the prompt into Vibes AND submits it, so the agent
+ *      starts running without the user having to hit send. This precedes inject
+ *      because it collapses "push + user presses enter" into one step; the Vibes
+ *      command owns its own webview-ready handling, so the caller doesn't need
+ *      the settle/retry choreography channel 2 requires. Feature-detected, so
+ *      it's a no-op on Vibes builds that don't ship it yet.
+ *   2. `agentforce.injectPromptToInput` — Agentforce Vibes' older prompt-inject
+ *      command, when registered. Pushes the prompt straight into the Vibes chat
+ *      input but leaves it to the user to submit. Feature-detected, so it's a
+ *      no-op when absent (e.g. AFV 4.x).
+ *   3. `workbench.action.chat.open` — the standard VS Code chat command. Reaches
  *      Copilot and any extension that registers a chat participant. (Agentforce
  *      Vibes is NOT a participant, so this silently misses it — hence the floor.)
- *   3. Clipboard + focus the agent sidebar — the universal floor. Copies the
+ *   4. Clipboard + focus the agent sidebar — the universal floor. Copies the
  *      assembled prompt and focuses the chat view so the user pastes (Cmd/Ctrl+V)
  *      and sends. Works with every agent, zero coupling to agent internals.
  *
@@ -34,7 +42,7 @@ import {
  * attributes), which is untrusted: {@link composePrompt} wraps that content in a
  * fenced sentinel block and {@link sanitizeField} strips backticks/control chars
  * and length-caps each field, so a crafted label can't smuggle instructions to
- * the file-writing agent (applies to every channel — all three send this same
+ * the file-writing agent (applies to every channel — all four send this same
  * composed string).
  */
 export class AgentBridge {
@@ -54,7 +62,16 @@ export class AgentBridge {
     const promptText = this.composePrompt(request);
     const fileUris = this.collectFileUris(request);
 
-    // Channel 1: Agentforce Vibes' own prompt-inject command, when present.
+    // Channel 1: Agentforce Vibes' auto-run submit command, when present.
+    // `agentforce.internal.submitPrompt` pushes the prompt into Vibes AND runs
+    // it, so this takes priority over the plain inject below. Feature-detected,
+    // so it's a no-op on Vibes builds that don't ship the command yet.
+    const submitResult = await this.tryVibesSubmit(promptText);
+    if (submitResult.delivered) {
+      return submitResult;
+    }
+
+    // Channel 2: Agentforce Vibes' own prompt-inject command, when present.
     // `agentforce.injectPromptToInput` focuses the Vibes chat and types the
     // prompt directly into its input — a true push. It shipped in AFV 3.40.0,
     // was removed in 4.x, and a replacement contract is planned (W-22999726).
@@ -64,18 +81,49 @@ export class AgentBridge {
       return vibesResult;
     }
 
-    // Channel 2: standard chat command (Copilot / chat participants).
+    // Channel 3: standard chat command (Copilot / chat participants).
     const chatResult = await this.tryChatOpen(promptText, fileUris);
     if (chatResult.delivered) {
       return chatResult;
     }
 
-    // Channel 3 (floor): clipboard + focus the agent sidebar.
+    // Channel 4 (floor): clipboard + focus the agent sidebar.
     return this.clipboardFallback(promptText);
   }
 
   /**
-   * Channel 1: push the prompt straight into the Agentforce Vibes chat input
+   * Channel 1 (highest priority): push the prompt into Agentforce Vibes AND
+   * auto-run it, via its `agentforce.internal.submitPrompt` command. Unlike
+   * {@link tryVibesInject}, the Vibes command itself owns webview-ready
+   * waiting, so this stays lean — no sidebar-open + settle-delay + retry
+   * choreography is needed here. Feature-detected — returns delivered:false
+   * when the command isn't registered (older Vibes builds), so the caller
+   * falls through to the next channel.
+   */
+  private async tryVibesSubmit(promptText: string): Promise<EditHandoffResult> {
+    try {
+      const commands = await vscode.commands.getCommands(true);
+      if (!commands.includes('agentforce.internal.submitPrompt')) {
+        return { delivered: false, channel: 'none', detail: 'submitPrompt not registered' };
+      }
+
+      await this.openVibesSidebar(commands);
+
+      await vscode.commands.executeCommand('agentforce.internal.submitPrompt', {
+        prompt: promptText,
+        callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
+      });
+
+      this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
+      return { delivered: true, channel: 'vibes.submit' };
+    } catch (err) {
+      this.logger.warn('[AgentBridge] submitPrompt failed, falling through:', err);
+      return { delivered: false, channel: 'none', detail: String(err) };
+    }
+  }
+
+  /**
+   * Channel 2: push the prompt straight into the Agentforce Vibes chat input
    * via its `agentforce.injectPromptToInput` command. Feature-detected — returns
    * delivered:false when the command isn't registered (e.g. AFV 4.x), so the
    * caller falls through to the next channel.
@@ -276,7 +324,7 @@ export class AgentBridge {
   }
 
   /**
-   * Channel 1: invoke the standard `workbench.action.chat.open` with the prompt
+   * Channel 3: invoke the standard `workbench.action.chat.open` with the prompt
    * and attached files. If the command isn't registered (no participant-based
    * agent installed), this returns delivered:false so the caller falls through.
    */
@@ -299,7 +347,7 @@ export class AgentBridge {
   }
 
   /**
-   * Channel 2 (floor): copy the prompt to the clipboard and focus the agent's
+   * Channel 4 (floor): copy the prompt to the clipboard and focus the agent's
    * chat sidebar, then tell the user to paste. Always "delivered" — the clipboard
    * write is the guaranteed step; focusing a view is best-effort.
    */

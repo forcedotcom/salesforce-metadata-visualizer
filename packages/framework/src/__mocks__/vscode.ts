@@ -93,6 +93,13 @@ export const commands = {
   getCommands: jest.fn(() => Promise.resolve([])),
 };
 
+export const env = {
+  clipboard: {
+    writeText: jest.fn(() => Promise.resolve()),
+    readText: jest.fn(() => Promise.resolve('')),
+  },
+};
+
 export const ViewColumn = {
   One: 1,
   Two: 2,

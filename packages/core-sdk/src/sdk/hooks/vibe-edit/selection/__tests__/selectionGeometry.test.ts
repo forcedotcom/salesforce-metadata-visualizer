@@ -21,6 +21,7 @@ import {
   itemOf,
   itemKey,
   selectInMarquee,
+  coveredInMarquee,
   selectAtPoint,
   type Rect,
 } from '../selectionGeometry.js';
@@ -142,6 +143,40 @@ describe('selectInMarquee (ancestor-wins)', () => {
       { type: 'object', id: 'a' },
       { type: 'object', id: 'b' },
     ]);
+  });
+});
+
+describe('coveredInMarquee (drag preview — no ancestor-wins collapse)', () => {
+  it('returns BOTH the covered ancestor and its covered descendant', () => {
+    const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
+    const field = selectable('field', 'industry', { left: 10, top: 40, right: 90, bottom: 60 });
+    field.parentElement = card;
+    // Same box as the ancestor-wins test, but here the finer element is kept too
+    // — this is what lights up the label/description rows during a drag.
+    const items = coveredInMarquee(rootOf([card, field]), {
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+    });
+    expect(items).toEqual([
+      { type: 'object', id: 'acct' },
+      { type: 'field', id: 'industry' },
+    ]);
+  });
+
+  it('excludes elements the box does not sufficiently cover', () => {
+    const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
+    const field = selectable('field', 'industry', { left: 10, top: 40, right: 90, bottom: 60 });
+    field.parentElement = card;
+    // Box over the field band only: card coverage < 50% is dropped, field kept.
+    const items = coveredInMarquee(rootOf([card, field]), {
+      left: 0,
+      top: 38,
+      right: 100,
+      bottom: 62,
+    });
+    expect(items).toEqual([{ type: 'field', id: 'industry' }]);
   });
 });
 

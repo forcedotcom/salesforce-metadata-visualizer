@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -49,6 +49,7 @@ describe('nodeToSpatialContext', () => {
       apiName: 'Account',
       attributes: { label: 'Account' },
       filePath: 'objects/Account/Account.object-meta.xml',
+      fileName: 'Account.object-meta.xml',
     });
   });
 
@@ -61,6 +62,34 @@ describe('nodeToSpatialContext', () => {
   it('omits parent when the parent node is unknown', () => {
     const orphan: SelectableNode = { id: 'o', type: 'field', apiName: 'X', parentId: 'ghost' };
     expect(nodeToSpatialContext(orphan, byId).parent).toBeUndefined();
+  });
+
+  it('derives fileName from the node filePath basename', () => {
+    expect(nodeToSpatialContext(NODES[0], byId).fileName).toBe('Account.object-meta.xml');
+  });
+
+  it('falls back to the file-level fileName when the node has no filePath', () => {
+    const region: SelectableNode = { id: 'r', type: 'region', apiName: 'header' };
+    expect(nodeToSpatialContext(region, byId, 'Home.flexipage-meta.xml').fileName).toBe(
+      'Home.flexipage-meta.xml'
+    );
+  });
+
+  it('prefers the node filePath basename over the file-level fallback', () => {
+    const field: SelectableNode = {
+      id: 'f',
+      type: 'field',
+      apiName: 'Industry',
+      filePath: 'objects/Account/fields/Industry.field-meta.xml',
+    };
+    expect(nodeToSpatialContext(field, byId, 'Account.object-meta.xml').fileName).toBe(
+      'Industry.field-meta.xml'
+    );
+  });
+
+  it('omits fileName when neither a node path nor a file-level name is known', () => {
+    const region: SelectableNode = { id: 'r', type: 'region', apiName: 'header' };
+    expect(nodeToSpatialContext(region, byId).fileName).toBeUndefined();
   });
 });
 

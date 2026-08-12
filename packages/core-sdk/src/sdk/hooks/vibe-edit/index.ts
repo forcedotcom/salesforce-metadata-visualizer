@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -17,10 +17,20 @@
  *   ui/         — the JSX/CSS layer (useVibeEdit, VibeEditPanel, MarqueeSelection)
  *   selection/  — the logic layer (SelectionGraph contract + engine, geometry,
  *                 selection state machine, shared types)
+ *
+ * This subpath is a BROWSER/BUNDLER-ONLY entry: it transitively imports React and
+ * a side-effect `.css`, so importing it in a plain Node ESM runtime throws. The
+ * inverter (`buildContextsFromNodes` / `nodeToSpatialContext`) runs in the plugin
+ * iframe against live marquee selection — there is no server-side inversion. The
+ * framework/web-adapter only PRODUCE `SelectableNode[]` and forward them verbatim
+ * as postMessage data; they never construct a SpatialContext. So do NOT import
+ * from here in a headless/server consumer — the react-free node helpers a parser
+ * needs (`SelectableNode`, `sfdxPath`, `structuralId`, `hashString`) are also on
+ * the main barrel, which stays React/CSS-free.
  */
 
 // --- ui layer ---
-export { useVibeEdit } from './ui/useVibeEdit.js';
+export { useVibeEdit, isVibeEditAvailable } from './ui/useVibeEdit.js';
 export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js';
 export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
 export { MarqueeSelection } from './ui/MarqueeSelection.js';

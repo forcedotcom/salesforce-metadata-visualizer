@@ -2,6 +2,14 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.6.0
+
+## Added
+
+- We added the **vibe-edit "Select to Edit" selection feature** to core-sdk. The new `useVibeEdit` hook and its selection UI let a host turn a visualization into a selectable surface — users toggle a Select-to-Edit pill, drag a crosshair marquee (or drill in) to pick individual elements, see hover highlighting and a selected state, collect them as removable chips, then describe the change they want. Nested selectables are highlighted at a finer grain during a marquee drag so it's clear what a selection will capture.
+- We added the **SelectionGraph engine** as core-sdk's selection path. The engine produces a normalized `selectableNodes` list from a parser's projection and resolves a clicked element back to its node by a deterministic id lookup, so plugins adopt selection with almost no plugin-side code. `useVibeEdit` also degrades gracefully — a host that produces no selectable nodes gets a plain, non-selectable diagram.
+- We exposed the vibe-edit React UI from a dedicated **`@salesforce/metadata-core-sdk/vibe-edit`** subpath, keeping the package's main barrel Node/ESM-safe. Filesystem-only consumers (such as the visualization service) import contracts and types from the main entry without pulling in React or CSS; only UI consumers import from the `/vibe-edit` subpath. The `useVibeEdit` result includes an imperative `toggle(type, id)` so a host can toggle an element's selection programmatically (for example from an off-canvas sidebar row). The host seam validates untrusted iframe and metadata input so a malicious or malformed message cannot drive the selection layer.
+
 # 1.5.0
 
 ## Added

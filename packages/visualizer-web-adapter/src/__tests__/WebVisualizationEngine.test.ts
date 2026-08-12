@@ -251,6 +251,38 @@ describe('WebVisualizationEngine', () => {
       expect(error?.message).toBe('Invalid theme: foo');
     });
 
+    it('appends the web-only scrollbar override after the platform CSS', async () => {
+      // index.html must carry a @dist/ link so inlinePlatformCss injects the
+      // platform <style> — that inlined block is where the override rides along.
+      const errorManager = new FakeErrorManager();
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readPluginIndexHtml: jest
+            .fn()
+            .mockResolvedValue(
+              '<html><head><link rel="stylesheet" href="@dist/design-system/platform.css"></head><body></body></html>'
+            ),
+          readDesignSystemCss: jest.fn().mockResolvedValue('/* platform css */'),
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      const { bundle, error } = await engine.visualizeMetadata('schema');
+
+      expect(error).toBeNull();
+      // The original (VS Code) platform CSS is still present...
+      expect(bundle?.body).toContain('/* platform css */');
+      // ...followed by the web override that makes the scrollbar auto-hiding.
+      expect(bundle?.body).toContain('Web-only platform scrollbar override');
+      expect(bundle?.body).toContain('scrollbar-color: transparent transparent');
+      // Order matters: the override must come AFTER the platform CSS so it wins.
+      const body = bundle?.body ?? '';
+      expect(body.indexOf('/* platform css */')).toBeLessThan(
+        body.indexOf('Web-only platform scrollbar override')
+      );
+    });
+
     it('wraps asset-read failures as Runtime errors with stack and context', async () => {
       const errorManager = new FakeErrorManager();
       const engine = new WebVisualizationEngine({
@@ -456,6 +488,57 @@ describe('WebVisualizationEngine', () => {
 
       // fileId is `<filePath>@<seq>`, starts at 1
       expect(pluginDataUpdateMessage?.payload.fileId).toBe(`${filePath}@1`);
+    });
+
+    it('forwards selectableNodes on the update payload (vibe-edit survives file-watch updates)', async () => {
+      // Regression: the live-update path used to drop selectableNodes, so a host
+      // driving getUpdatedParsedMetadata saw vibe-edit ON at first render then the
+      // selection UI vanished on the next file change (isVibeEditAvailable([]) === false).
+      const errorManager = new FakeErrorManager();
+      const filePath = '/some/dir/Home.flexipage';
+      const selectableNodes = [
+        { id: 'region-1', type: 'region', apiName: 'Header' },
+        { id: 'field-1', type: 'field', apiName: 'Name', parentId: 'region-1' },
+      ];
+      const visualize = jest.fn().mockResolvedValue({
+        plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
+        data: { regions: [] },
+        filePath,
+        rendered: { html: '' },
+        selectableNodes,
+      });
+
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager, visualize }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+
+      expect(pluginDataUpdateMessage?.payload.selectableNodes).toEqual(selectableNodes);
+    });
+
+    it('leaves selectableNodes undefined for plugins that do not opt into SelectionGraph', async () => {
+      const errorManager = new FakeErrorManager();
+      const filePath = '/some/dir/Home.flexipage';
+      const visualize = jest.fn().mockResolvedValue({
+        plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
+        data: { regions: [] },
+        filePath,
+        rendered: { html: '' },
+        // no selectableNodes emitted
+      });
+
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager, visualize }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      const { pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(filePath);
+
+      expect(pluginDataUpdateMessage?.payload.selectableNodes).toBeUndefined();
     });
 
     it('produces strictly increasing fileIds per file across concurrent calls', async () => {

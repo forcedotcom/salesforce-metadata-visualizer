@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -120,10 +120,18 @@ export function tagSelectionGraphLive(
  * Project a SelectableNode to the canonical SpatialContext the host/agent
  * consumes. Pure, generic — no plugin knowledge. `parent` is resolved to the
  * parent node's apiName (human-readable) when the parent is known.
+ *
+ * `fileName` is the file-level name (from the plugin data context) used as the
+ * fallback so `SpatialContext.fileName` — documented as always-available — is
+ * populated even for nodes that carry no `filePath` (e.g. flexipage
+ * region/component nodes, where `sfdxPath` returns undefined). When a node DOES
+ * carry a `filePath`, its basename takes precedence so a decomposed field points
+ * at its own `.field-meta.xml` rather than the parent object file.
  */
 export function nodeToSpatialContext(
   node: SelectableNode,
-  byId: Map<string, SelectableNode>
+  byId: Map<string, SelectableNode>,
+  fileName?: string
 ): SpatialContext {
   const parentApiName = node.parentId ? byId.get(node.parentId)?.apiName : undefined;
   const ctx: SpatialContext = {
@@ -141,6 +149,14 @@ export function nodeToSpatialContext(
     // host's KO-3 fix also falls back to fileName when a host lacks fs paths.
     ctx.filePath = node.filePath;
   }
+  // fileName (always-available contract): the node's own file basename when it
+  // has a path, otherwise the file-level fallback. Only omitted when neither is
+  // known (a node with no path and no file-level name supplied).
+  const nodeFileName = node.filePath ? node.filePath.split('/').pop() : undefined;
+  const resolvedFileName = nodeFileName || fileName;
+  if (resolvedFileName) {
+    ctx.fileName = resolvedFileName;
+  }
   return ctx;
 }
 
@@ -149,17 +165,22 @@ export function nodeToSpatialContext(
  * by pure `Map.get(id)` over the node list. Selection carries the node id in
  * `item.id` (the DOM's data-mv-id === node.id), so no plugin resolver runs.
  * Unknown ids are skipped.
+ *
+ * `fileName` is the file-level fallback (the current file's basename, from the
+ * plugin data context) stamped onto every context that has no more-specific
+ * per-node file path — see {@link nodeToSpatialContext}.
  */
 export function buildContextsFromNodes(
   items: ReadonlyArray<SelectedItem>,
-  nodes: ReadonlyArray<SelectableNode>
+  nodes: ReadonlyArray<SelectableNode>,
+  fileName?: string
 ): SpatialContext[] {
   const byId = indexNodes(nodes);
   const contexts: SpatialContext[] = [];
   for (const item of items) {
     const node = byId.get(item.id);
     if (node) {
-      contexts.push(nodeToSpatialContext(node, byId));
+      contexts.push(nodeToSpatialContext(node, byId, fileName));
     }
   }
   return contexts;

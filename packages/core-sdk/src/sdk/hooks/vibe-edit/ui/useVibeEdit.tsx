@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025, Salesforce, Inc.
+ * Copyright (c) 2026, Salesforce, Inc.
  * All rights reserved.
  * Licensed under the BSD 3-Clause license.
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
@@ -35,7 +35,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
-import { ID_ATTR, TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
+import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
@@ -79,6 +79,36 @@ export interface UseVibeEditResult {
   selectMode: boolean;
   /** True if a given type::id is currently selected. */
   isSelected: (type: string, id: string) => boolean;
+  /**
+   * Imperatively toggle a node's membership in the current selection by its
+   * `type` + `id` (the same `data-mv-type` / `data-mv-id` the node renders).
+   *
+   * The marquee overlay only covers the positioned canvas, so selectable
+   * elements rendered OUTSIDE it (e.g. the flow inspector sidebar's
+   * detail rows, a sibling flex column) can never be reached by a click/drag
+   * hit-test. Those elements are still tagged (the engine's tagger scans the
+   * whole document) and still get the `[data-mv-selected]` CSS, but they need
+   * this explicit write path to actually join the one unified selection set —
+   * so a single SUBMIT_EDIT carries canvas + sidebar picks together. A no-op
+   * when select-mode is off.
+   */
+  toggle: (type: string, id: string) => void;
+}
+
+/**
+ * Vibe-edit availability predicate — the feature-gate contract.
+ *
+ * The host (VS Code engine / framework web path) forwards `SelectableNode[]`
+ * ONLY when vibe-edit is wired end-to-end AND enabled: it withholds them when
+ * the feature is gated off (e.g. App Studio's SPA drops `selectableNodes` when
+ * the `vibeEdit` gate is closed). So the presence of nodes IS the on-signal and
+ * their absence is graceful degradation — no separate flag rides the wire.
+ *
+ * Pure so it can be unit-tested in core-sdk's node-env jest project (no DOM /
+ * testing-library); the hook branches on it to render no selection UI when off.
+ */
+export function isVibeEditAvailable(nodes: SelectableNode[]): boolean {
+  return nodes.length > 0;
 }
 
 /** Default chip projection from a SpatialContext. */
@@ -90,25 +120,31 @@ function defaultChipFor(ctx: SpatialContext): VibeEditChip {
   };
 }
 
-/** SVG marquee glyph for the default toggle button. */
+/**
+ * Toggle glyph: a pointer/cursor arrow sitting inside a dashed marquee box —
+ * "select (drag a box) to edit". Matches the design's Select-to-Edit icon
+ * (cursor + marquee), replacing the earlier dashed-box-with-checkmark.
+ */
 function ToggleIcon(): React.ReactElement {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {/* dashed marquee box — square corners (no rx) per design: the dashes
+          stay, the rounded corners do not. */}
       <rect
-        x="2"
-        y="2"
-        width="12"
-        height="12"
-        rx="1.5"
+        x="1.5"
+        y="1.5"
+        width="9"
+        height="9"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeDasharray="2.5 2"
+        strokeWidth="1.25"
+        strokeDasharray="2 1.75"
       />
+      {/* cursor / pointer arrow, tip near the box's lower-right */}
       <path
-        d="M6.5 8.5l1.5 1.5 3-3.5"
+        d="M7 7l7 2.6-2.9 0.9-0.9 2.9L7 7z"
+        fill="currentColor"
         stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        strokeWidth="0.5"
         strokeLinejoin="round"
       />
     </svg>
@@ -123,10 +159,18 @@ function ToggleIcon(): React.ReactElement {
 export function useVibeEdit(args: {
   /** The normalized node list emitted by the plugin's parser (SelectionGraph). */
   nodes: SelectableNode[];
+  /**
+   * File-level name of the current metadata file (from the plugin data
+   * context's `fileName`). Stamped onto every SpatialContext as the fallback so
+   * the always-available `fileName` contract holds even for nodes that carry no
+   * per-node `filePath` (e.g. flexipage region/component nodes). Optional; when
+   * omitted, only nodes with their own `filePath` surface a fileName.
+   */
+  fileName?: string;
   /** Optional UI ergonomics. */
   options?: UseVibeEditOptions;
 }): UseVibeEditResult {
-  const { nodes, options } = args;
+  const { nodes, fileName, options } = args;
   const placeholder = options?.placeholder;
   const selectLabel = options?.selectLabel ?? 'Select';
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
@@ -135,6 +179,10 @@ export function useVibeEdit(args: {
 
   const [selectMode, setSelectMode] = useState(false);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
+  // Elements the in-progress marquee currently covers (bulk-selection preview).
+  // Keyed by `type::id`; reflected onto the DOM as the dotted hover mark so the
+  // user sees what WILL be selected while still dragging. Empty when not dragging.
+  const [previewed, setPreviewed] = useState<SelectedItem[]>([]);
   const marquee = useMarqueeSelection();
 
   // The plugin rendered data-mv-id={node.id}; the engine stamps the hit-test
@@ -159,10 +207,12 @@ export function useVibeEdit(args: {
     }
     const marked: HTMLElement[] = [];
     if (selectMode) {
-      const els = document.querySelectorAll(`[${ID_ATTR}]`);
-      for (let i = 0; i < els.length; i++) {
-        const el = els.item(i) as HTMLElement;
-        const id = el.getAttribute(ID_ATTR) ?? '';
+      // Iterate the tagged-element map the engine already maintains
+      // (id -> element, kept live by the MutationObserver) rather than
+      // re-scanning the whole document on every selection change — this effect
+      // fires per pointer event during a drag, so a full querySelectorAll here
+      // is O(DOM) per mousemove.
+      for (const [id, el] of graphTagRef.current) {
         const type = el.getAttribute(TYPE_ATTR) ?? '';
         // Selection is keyed by `type::id`; an element only counts as selected
         // when both match (guards against id collisions across node types).
@@ -179,36 +229,52 @@ export function useVibeEdit(args: {
     };
   }, [selectMode, marquee.selected, nodes]);
 
-  // Reflect the hovered element onto the DOM as `data-mv-hover` so the plugin's
-  // CSS renders a hover outline (mirrors the data-mv-selected effect above).
-  // Marks the single [data-mv-id] element whose id AND type match the hovered
-  // item; cleared when hover leaves or select-mode turns off.
+  // Reflect the hover affordance onto the DOM as `data-mv-hover` (the dotted
+  // outline) so the plugin's CSS renders it. Marks the union of:
+  //   - the single element under the pointer (`hovered`), and
+  //   - every element the in-progress marquee covers (`previewed`) — the
+  //     bulk-selection preview, so the user sees what WILL be selected mid-drag.
+  // Keyed by `type::id`; all marks cleared when the set changes, hover leaves,
+  // or select-mode turns off. (Single hover and drag preview are mutually
+  // exclusive in practice — hover is suppressed during a drag — but marking the
+  // union keeps this one effect the sole owner of the hover attribute.)
   useEffect(() => {
-    if (typeof document === 'undefined' || !selectMode || !hovered) {
+    if (typeof document === 'undefined' || !selectMode) {
       return undefined;
     }
-    const els = document.querySelectorAll(`[${ID_ATTR}]`);
-    let marked: HTMLElement | null = null;
-    for (let i = 0; i < els.length; i++) {
-      const el = els.item(i) as HTMLElement;
-      const id = el.getAttribute(ID_ATTR) ?? '';
+    const wanted = new Set<string>();
+    if (hovered) {
+      wanted.add(`${hovered.type}::${hovered.id}`);
+    }
+    for (const p of previewed) {
+      wanted.add(`${p.type}::${p.id}`);
+    }
+    if (wanted.size === 0) {
+      return undefined;
+    }
+    // Same optimization as the selection effect: walk the engine's tagged map
+    // (id -> element) instead of re-querying the document. This effect fires on
+    // every hover/preview change — i.e. per mousemove during a marquee drag.
+    const marked: HTMLElement[] = [];
+    for (const [id, el] of graphTagRef.current) {
       const type = el.getAttribute(TYPE_ATTR) ?? '';
-      if (id === hovered.id && type === hovered.type) {
+      if (id && wanted.has(`${type}::${id}`)) {
         el.setAttribute(HOVER_ATTR, '');
-        marked = el;
-        break;
+        marked.push(el);
       }
     }
     return () => {
-      marked?.removeAttribute(HOVER_ATTR);
+      for (const el of marked) {
+        el.removeAttribute(HOVER_ATTR);
+      }
     };
-  }, [selectMode, hovered, nodes]);
+  }, [selectMode, hovered, previewed, nodes]);
 
   // Map the raw selection → SpatialContext[] once by a pure Map.get(id) over the
   // nodes; both chips and the handoff derive from it so they never drift.
   const contexts = useMemo<SpatialContext[]>(
-    () => buildContextsFromNodes(marquee.items, nodes),
-    [nodes, marquee.items]
+    () => buildContextsFromNodes(marquee.items, nodes, fileName),
+    [nodes, marquee.items, fileName]
   );
 
   const chips = useMemo<VibeEditChip[]>(() => contexts.map(chipFor), [contexts, chipFor]);
@@ -251,18 +317,51 @@ export function useVibeEdit(args: {
     [marquee]
   );
 
+  // Imperative select/deselect for selectable elements that live OUTSIDE the
+  // marquee overlay's reach (e.g. the flow inspector sidebar's detail rows).
+  // Routes through the same `marquee.toggle` the overlay's click gesture uses,
+  // so canvas and off-canvas picks share one selection set and one handoff.
+  // Gated on select-mode so a stray sidebar click while NOT selecting can't
+  // silently build a hidden selection.
+  const toggle = useCallback(
+    (type: string, id: string) => {
+      if (!selectMode) {
+        return;
+      }
+      marquee.toggle({ type, id });
+    },
+    [selectMode, marquee]
+  );
+
   const handleToggleSelectMode = useCallback(() => {
     setSelectMode((prev) => {
       const next = !prev;
       // Leaving select-mode clears the selection (matches prior plugin behavior)
-      // and drops any lingering hover so its outline doesn't persist.
+      // and drops any lingering hover / marquee preview so no outline persists.
       if (!next) {
         marquee.clear();
         setHovered(null);
+        setPreviewed([]);
       }
       return next;
     });
   }, [marquee]);
+
+  // Graceful degradation: when the host forwarded no selectable nodes, vibe-edit
+  // is gated off (or unsupported) for this host/file — render NOTHING (no toggle,
+  // overlay, or panel) so the visualization is a plain diagram. Placed after all
+  // hook calls above to keep hook order stable across renders (rules of hooks);
+  // only the returned UI is withheld.
+  if (!isVibeEditAvailable(nodes)) {
+    return {
+      toggleButton: null,
+      overlay: null,
+      panel: null,
+      selectMode: false,
+      isSelected: () => false,
+      toggle: () => {},
+    };
+  }
 
   const toggleButton = (
     <button
@@ -287,6 +386,7 @@ export function useVibeEdit(args: {
       onClear={marquee.clear}
       onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
       onHover={setHovered}
+      onMarqueePreview={setPreviewed}
     />
   );
 
@@ -306,5 +406,6 @@ export function useVibeEdit(args: {
     panel,
     selectMode,
     isSelected: marquee.isSelected,
+    toggle,
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "@salesforce/metadata-core-sdk",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Core SDK with shared contracts and platform abstractions for visualization plugins",
   "type": "module",
   "main": "dist/index.js",
@@ -13,6 +13,10 @@
     "./design-system": {
       "types": "./dist/sdk/design-system/index.d.ts",
       "default": "./dist/sdk/design-system/index.js"
+    },
+    "./vibe-edit": {
+      "types": "./dist/sdk/hooks/vibe-edit/index.d.ts",
+      "default": "./dist/sdk/hooks/vibe-edit/index.js"
     },
     "./components": {
       "types": "./dist/sdk/components/index.d.ts",

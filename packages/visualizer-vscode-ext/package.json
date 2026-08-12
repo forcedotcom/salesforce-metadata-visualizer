@@ -128,19 +128,10 @@
         "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
         "title": "Visualize",
         "category": "Visualization"
-      },
-      {
-        "command": "sf.metadata.viz.showVisualizerData",
-        "title": "Visualize In-Memory Data",
-        "category": "Visualization"
       }
     ],
     "menus": {
       "commandPalette": [
-        {
-          "command": "sf.metadata.viz.showVisualizerData",
-          "when": "false"
-        },
         {
           "command": "sf.metadata.viz.visualizeFullScreen",
           "when": "false"

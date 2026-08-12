@@ -235,6 +235,10 @@ export class VisualizationEngine {
 
       // 7. Return complete result
       return {
+        // findVisualizerPluginForFile is a by-path lookup that returns the untyped
+        // RegisteredPlugin<unknown>; RegisteredPlugin is invariant in its data type,
+        // so this assertion is required here (unlike visualizeData, whose by-id
+        // getVisualizerPluginById<T> already yields RegisteredPlugin<T>).
         plugin: plugin as RegisteredPlugin<T>,
         data: data as T,
         validation,
@@ -292,6 +296,13 @@ export class VisualizationEngine {
    * - the selected plugin has no `parseContent` hook (parse-only, disk-bound);
    * - the parser's `validate()` rejects the parsed payload.
    *
+   * REMINDER for future platform adapters: because this throws (rather than routing
+   * to the ErrorManager like {@link visualize}), any non-VS-Code caller of
+   * `visualizeData` must wrap it in its own try/catch → `getErrorManager().reportError`
+   * bridge so its error listeners still fire — exactly as the VS Code adapter does in
+   * `VSCodeVisualizationEngine.visualizeDataAndRender`. The current web adapter never
+   * calls `visualizeData`, so it needs no such bridge today.
+   *
    * @param raw - The in-memory payload to visualize
    * @param pluginId - Id of the plugin that should handle the payload
    * @returns Complete visualization result (never `null`; throws on failure)
@@ -302,8 +313,9 @@ export class VisualizationEngine {
   ): Promise<VisualizationResult<T>> {
     this.logger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
 
-    // 1. Select plugin by id (throws — the host named it explicitly)
-    const plugin = this.pluginManager.getVisualizerPluginById(pluginId);
+    // 1. Select plugin by id (throws — the host named it explicitly). The generic
+    // lookup returns RegisteredPlugin<T> directly, so no cast is needed below.
+    const plugin = this.pluginManager.getVisualizerPluginById<T>(pluginId);
     if (!plugin) {
       throw new Error(`No visualizer plugin registered with id: ${pluginId}`);
     }
@@ -344,7 +356,7 @@ export class VisualizationEngine {
     this.logger.success('In-memory payload parsed, validated, and rendered successfully');
 
     return {
-      plugin: plugin as RegisteredPlugin<T>,
+      plugin,
       data: data as T,
       validation,
       filePath: '',

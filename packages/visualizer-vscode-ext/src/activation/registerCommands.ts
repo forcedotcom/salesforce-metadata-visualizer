@@ -130,13 +130,18 @@ export function registerCommands(
       'sf.metadata.viz.showVisualizerData',
       (arg?: { data: unknown; pluginId: string }) => {
         // Validate the arg shape; warn + no-op on anything malformed so a bad
-        // caller can never throw across the command boundary.
+        // caller can never throw across the command boundary. Reject a null OR
+        // undefined `data` (both would make parseContent throw downstream), while
+        // still admitting falsy-but-valid payloads like 0, '' or false. (Spelled
+        // as an explicit === pair rather than `== null` because eslint `eqeqeq`
+        // is 'always' with no null exception.)
         if (
           !arg ||
           typeof arg !== 'object' ||
           typeof arg.pluginId !== 'string' ||
           arg.pluginId.trim() === '' ||
-          !('data' in arg)
+          arg.data === null ||
+          arg.data === undefined
         ) {
           VSCodeHelpers.showWarning('Visualize: invalid arguments. Expected { data, pluginId }.');
           return;

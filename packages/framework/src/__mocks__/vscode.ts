@@ -19,6 +19,7 @@ export const window = {
   showInformationMessage: jest.fn(),
   showErrorMessage: jest.fn(),
   showWarningMessage: jest.fn(),
+  setStatusBarMessage: jest.fn(),
   createOutputChannel: jest.fn(() => ({
     appendLine: jest.fn(),
     append: jest.fn(),

@@ -55,15 +55,43 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
   });
 
-  it('passes through a null/undefined data value (data key present) without warning', async () => {
-    const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
+  // [6546831] a null or undefined data value is a malformed payload: reject it up
+  // front (friendly warning, no render) rather than passing it to parseContent.
+  const nullishDataCases: Array<[string, unknown]> = [
+    ['null data', { data: null, pluginId: 'flowintent' }],
+    ['undefined data', { data: undefined, pluginId: 'flowintent' }],
+  ];
+  for (const [label, arg] of nullishDataCases) {
+    it(`warns and no-ops when ${label}`, async () => {
+      const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
 
-    await handler({ data: null, pluginId: 'flowintent' });
+      await handler(arg as any);
 
-    expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(null, context.extensionUri, {
-      pluginId: 'flowintent',
+      expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+      expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(
+        expect.stringContaining('invalid arguments')
+      );
     });
-  });
+  }
+
+  // Falsy-but-present payloads are still valid data — only null/undefined are rejected.
+  const falsyValidCases: Array<[string, unknown]> = [
+    ['zero', 0],
+    ['empty string', ''],
+    ['false', false],
+  ];
+  for (const [label, data] of falsyValidCases) {
+    it(`still accepts a falsy-but-present data value: ${label}`, async () => {
+      const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
+
+      await handler({ data, pluginId: 'flowintent' });
+
+      expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, context.extensionUri, {
+        pluginId: 'flowintent',
+      });
+      expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+    });
+  }
 
   const malformedCases: Array<[string, unknown]> = [
     ['undefined arg', undefined],

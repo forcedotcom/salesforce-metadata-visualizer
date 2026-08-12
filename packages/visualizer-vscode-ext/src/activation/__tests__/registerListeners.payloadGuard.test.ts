@@ -61,6 +61,7 @@ describe('registerListeners — payload-preview guards', () => {
       engine.isShowingPayloadPreview = true;
       // Ignore the setContext call made at registration time; count only this invocation.
       (vscode.commands.executeCommand as jest.Mock).mockClear();
+      (vscode.window.setStatusBarMessage as jest.Mock).mockClear();
 
       await activeEditorHandler({
         document: { fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') },
@@ -69,6 +70,11 @@ describe('registerListeners — payload-preview guards', () => {
       expect(engine.visualizeAndRender).not.toHaveBeenCalled();
       // The button-context update is also skipped (guard is before it).
       expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+      // [6546794] surface a low-noise hint pointing at closing the panel to resume.
+      expect(vscode.window.setStatusBarMessage).toHaveBeenCalledTimes(1);
+      const [msg] = (vscode.window.setStatusBarMessage as jest.Mock).mock.calls[0];
+      expect(msg).toMatch(/close/i);
+      expect(msg).toMatch(/preview/i);
     });
 
     it('proceeds normally (updates context) when no payload preview is showing', async () => {
@@ -90,10 +96,16 @@ describe('registerListeners — payload-preview guards', () => {
   describe('onDidSaveTextDocument', () => {
     it('early-returns without rendering when a payload preview is showing', async () => {
       engine.isShowingPayloadPreview = true;
+      (vscode.window.setStatusBarMessage as jest.Mock).mockClear();
 
       await saveHandler({ fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') });
 
       expect(engine.visualizeAndRender).not.toHaveBeenCalled();
+      // [6546796] surface a low-noise hint pointing at closing the panel to resume.
+      expect(vscode.window.setStatusBarMessage).toHaveBeenCalledTimes(1);
+      const [msg] = (vscode.window.setStatusBarMessage as jest.Mock).mock.calls[0];
+      expect(msg).toMatch(/close/i);
+      expect(msg).toMatch(/preview/i);
     });
 
     it('proceeds to refresh on save when no payload preview is showing', async () => {

@@ -83,8 +83,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * (rendered via {@link visualizeDataAndRender}) rather than a file. File-driven
    * listeners (active-editor change, save) check {@link isShowingPayloadPreview}
    * and early-return so they never clobber a payload preview with a file render.
+   *
+   * The flag is tied to the PAINT, not to render start order: it is written from
+   * the thing actually shown, synchronously at every paint site — `false` when a
+   * file-side view is painted (a successful file render, the unsupported-file
+   * template, or the unsaved-changes template) and `true` when a payload preview
+   * is painted. Because file and payload renders race and neither is cancellable,
+   * only the last paint reflects what is on screen; keying the flag off the paint
+   * (rather than a start-order token) keeps it in sync with the panel for every
+   * interleaving — a render that starts earlier but paints later still wins.
    */
   private lastRenderWasPayload = false;
+  /**
+   * The WebviewHost the engine's `onDidDispose` cleanup is currently attached to.
+   * Used to attach that hook exactly once per panel (see
+   * {@link registerPanelDisposeHook}) instead of once per render.
+   */
+  private disposeHookAttachedFor?: WebviewHost;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -147,9 +162,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
     );
 
-    // A file-driven render always leaves payload-preview mode.
-    this.lastRenderWasPayload = false;
-
     // Store VS Code extensionUri for use in asset path conversion
     this.extensionUriVSCode = extensionUri;
 
@@ -197,13 +209,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Setup postMessage handlers for error actions
     this.setupPostMessageHandlers(host, filePath);
 
-    // Handle unsupported files by showing the template
+    // Handle unsupported files by showing the template. This paints a file-side view
+    // and returns before displayVisualization, so clear the preview flag here too:
+    // painting the unsupported template over a prior payload preview means the panel
+    // no longer shows the preview.
     if (!this.canVisualize(filePath)) {
+      this.lastRenderWasPayload = false;
       await this.handleUnsupportedFile(host, filePath);
       return;
     }
 
+    // The dirty-file template is likewise a file-side paint that short-circuits before
+    // displayVisualization, so it clears the preview flag at its paint too.
     if (await this.isDocumentDirty(filePath)) {
+      this.lastRenderWasPayload = false;
       host.showUnsavedChanges();
       return;
     }
@@ -242,6 +261,34 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * Attach the engine's panel-disposal cleanup to `host` exactly once per panel.
+   *
+   * {@link displayVisualization} runs on every render against a reused singleton
+   * panel, so registering `onDidDispose` there stacked one listener per render.
+   * This guards on host identity so the cleanup is wired only when a fresh panel
+   * is in play, covering both the file path and the payload create path.
+   *
+   * The single-slot {@link disposeHookAttachedFor} guard assumes a single active
+   * host — correct for the active Pro-Code singleton (one panel at a time). If the
+   * dormant Easy-Mode `WebviewHost.fromExisting` path is ever re-enabled and two
+   * hosts can be live at once, this would need to track per-host attachment (e.g. a
+   * Set) to avoid re-stacking a dispose hook on a second host.
+   */
+  private registerPanelDisposeHook(host: WebviewHost): void {
+    if (this.disposeHookAttachedFor === host) {
+      return;
+    }
+    this.disposeHookAttachedFor = host;
+    host.getPanel().onDidDispose(() => {
+      this.activeVizPaths = [];
+      // The panel is gone, so it no longer shows a payload preview; clear the flag.
+      this.lastRenderWasPayload = false;
+      this.disposeHookAttachedFor = undefined;
+      this.endSession('panelClosed');
+    });
+  }
+
+  /**
    * Visualize and display an in-memory payload in the singleton VS Code webview.
    *
    * The by-id, no-file counterpart to {@link visualizeAndRender}: instead of a
@@ -252,8 +299,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * with an empty file path so `WebviewHost.createOrShow` reuses the existing
    * panel without keying off a file — and repainted in place per call.
    *
-   * `lastRenderWasPayload` is set to `true` only after a successful render, so a
-   * failure leaves the preview-guard state untouched.
+   * `lastRenderWasPayload` is set to `true` from within {@link displayVisualization}
+   * (keyed off the painted result's empty `filePath`), so it flips only after a
+   * successful paint — a failure leaves the preview-guard state untouched.
    *
    * @param raw - The in-memory payload to visualize
    * @param extensionUri - URI of the extension (for webview resource roots)
@@ -266,6 +314,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   ): Promise<void> {
     const { pluginId } = options;
     this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
+
+    // GUARDRAIL: do NOT set lastRenderWasPayload=true here (synchronously at the top).
+    // The flag is written from the PAINT inside displayVisualization (from the empty
+    // filePath), so it only flips true AFTER a successful render — a mid-flight failure
+    // or a concurrent file render that paints later leaves the guard in sync with what
+    // is actually on screen. See VSCodeVisualizationEngine.payload.test.ts ("true only
+    // AFTER a successful render" + "does not enter payload-preview mode ... when
+    // rendering fails" + the paint-order race tests).
 
     // Store VS Code extensionUri for use in asset path conversion
     this.extensionUriVSCode = extensionUri;
@@ -301,9 +357,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
+    // displayVisualization sets lastRenderWasPayload from the painted result's empty
+    // filePath, so the preview flag flips true here as part of the paint — no separate
+    // deferred write, and a later file paint still wins.
     await this.displayVisualization(result, host);
-    // Only enter payload-preview mode after a successful render.
-    this.lastRenderWasPayload = true;
     this.vsCodeLogger.success('In-memory visualization displayed successfully');
   }
 
@@ -403,6 +460,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     host.showContent(processedHtml, trustedSources);
 
+    // Tie the preview flag to what was just PAINTED, synchronously with the paint:
+    // payload renders carry filePath === '' (the framework's no-backing-file sentinel),
+    // file renders carry a real path. Writing it here — not from a start-order token —
+    // keeps flag-order === paint-order for every file/payload interleaving, so the last
+    // paint always wins (a render that started earlier but paints later can't desync it).
+    this.lastRenderWasPayload = filePath === '';
+
     // A payload preview has no backing file (filePath === ''); leave activeVizPaths
     // empty so file-change/save listeners never treat it as a file being watched.
     if (filePath !== '') {
@@ -423,12 +487,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       pluginId ?? 'unknown'
     );
 
-    // Clear active path and end session when the host is disposed
-    host.getPanel().onDidDispose(() => {
-      this.activeVizPaths = [];
-      this.lastRenderWasPayload = false;
-      this.endSession('panelClosed');
-    });
+    // Clear active path and end session when the host is disposed. Registered once
+    // per panel (not per render) so dispose listeners don't stack on the singleton.
+    this.registerPanelDisposeHook(host);
   }
 
   /**

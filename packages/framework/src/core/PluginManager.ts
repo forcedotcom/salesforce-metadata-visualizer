@@ -432,11 +432,16 @@ export class PluginManager {
    * in-memory render path (`VisualizationEngine.visualizeData`), where the host
    * already knows exactly which plugin should handle a pushed payload.
    *
+   * @typeParam T - Caller-asserted parsed-data type for the plugin. The registry
+   *   is untyped (`RegisteredPlugin<unknown>`), so this is an unchecked assertion
+   *   the caller makes when it already knows which plugin id maps to which data
+   *   shape — it lets `visualizeData<T>` return a `RegisteredPlugin<T>` without a
+   *   separate cast. Defaults to `unknown`.
    * @param id - The plugin id (`metadata.id`) to look up
    * @returns The registered plugin, or `undefined` if no plugin has that id
    */
-  getVisualizerPluginById(id: string): RegisteredPlugin | undefined {
-    return this.visualizerPlugins.get(id);
+  getVisualizerPluginById<T = unknown>(id: string): RegisteredPlugin<T> | undefined {
+    return this.visualizerPlugins.get(id) as RegisteredPlugin<T> | undefined;
   }
 
   /**

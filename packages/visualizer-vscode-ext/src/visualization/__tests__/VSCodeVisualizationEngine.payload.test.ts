@@ -186,4 +186,81 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
 
     expect(engine.isShowingPayloadPreview).toBe(false);
   });
+
+  // [6546770] Finding #1 — paint-based preview flag: the flag tracks what the panel
+  // last PAINTED, not which render STARTED last. Here a file render short-circuits at
+  // the unsupported branch (a file-side paint → flag false), then the in-flight payload
+  // resolves and paints the preview LAST — so the preview IS what's on screen and the
+  // flag must be true. (The superseded render-token mechanism asserted false here, which
+  // itself desynced the flag from the painted panel.)
+  it('a payload render that paints last enters preview mode even if a file render started later', async () => {
+    // Payload render with a deferred visualizeData (still in flight, not yet painted).
+    let resolveViz!: (r: VisualizationResult) => void;
+    jest.spyOn(engine, 'visualizeData').mockReturnValue(
+      new Promise<VisualizationResult>((res) => {
+        resolveViz = res;
+      })
+    );
+    const payloadPromise = engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
+
+    // A file render runs to completion in between. canVisualize→false short-circuits it
+    // at the unsupported branch, which paints a file-side view and clears the flag.
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(false);
+    await engine.visualizeAndRender(vscode.Uri.file('/some/file.xml'), extensionUri);
+    expect(engine.isShowingPayloadPreview).toBe(false);
+
+    // The payload now resolves and paints the preview LAST — it is genuinely what the
+    // panel shows, so the guard must be true (paint-order, not start-order).
+    resolveViz(mockResult);
+    await payloadPromise;
+
+    expect(engine.isShowingPayloadPreview).toBe(true);
+  });
+
+  // [6546770] Finding #1 — the bug the paint-based flag fixes: a FILE render's disk parse
+  // finishes AFTER a payload preview has painted, so the file is painted LAST. The flag
+  // must follow the paint (file → false), not the older start token (which left it stuck
+  // true, silently suppressing every later save / editor switch until the panel closed).
+  it('a file render that paints last leaves preview mode even if a payload painted first', async () => {
+    // File render with a deferred visualize() (disk parse still in flight, not yet painted).
+    let resolveFileViz!: (r: VisualizationResult | null) => void;
+    jest.spyOn(engine, 'visualize').mockReturnValue(
+      new Promise<VisualizationResult | null>((res) => {
+        resolveFileViz = res;
+      })
+    );
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(true);
+    // isDocumentDirty scans open text documents — none here, so the file is "clean" and
+    // the render proceeds past the dirty guard to visualize() → displayVisualization.
+    (vscode.workspace as any).textDocuments = [];
+
+    // A real (non-empty) file path is what makes displayVisualization paint a file, not a preview.
+    const fileResult: VisualizationResult = { ...mockResult, filePath: '/some/file.xml' };
+    const filePromise = engine.visualizeAndRender(vscode.Uri.file('/some/file.xml'), extensionUri);
+
+    // Meanwhile a payload render completes fully and paints the preview first (flag true).
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult); // mockResult.filePath === ''
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    expect(engine.isShowingPayloadPreview).toBe(true);
+
+    // The file render's disk parse now resolves and paints the file over the preview LAST.
+    // Paint-based semantics: a real filePath was painted → not a preview → flag false.
+    resolveFileViz(fileResult);
+    await filePromise;
+
+    expect(engine.isShowingPayloadPreview).toBe(false);
+  });
+
+  // [6546872] register the engine's onDidDispose callback once per panel, not per render.
+  it('registers the panel dispose handler once per panel across multiple renders', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult);
+
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+
+    // getPanel() returns the same stable panel object; onDidDispose must be wired once.
+    expect(mockHost.getPanel().onDidDispose).toHaveBeenCalledTimes(1);
+  });
 });

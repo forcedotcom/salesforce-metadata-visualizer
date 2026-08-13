@@ -81,6 +81,10 @@ export const commands = {
   getCommands: jest.fn(() => Promise.resolve([])),
 };
 
+export const extensions = {
+  getExtension: jest.fn(() => ({ isActive: true })),
+};
+
 export const ViewColumn = {
   One: 1,
   Two: 2,

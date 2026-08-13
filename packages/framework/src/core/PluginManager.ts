@@ -247,6 +247,11 @@ export class PluginManager {
         `Plugin metadata validation failed: 'filePatterns' must be a non-empty array. Got: ${JSON.stringify(metadata.filePatterns)}`
       );
     }
+    if (metadata.payloadOnly && metadata.filePatterns.length !== 0) {
+      throw new Error(
+        "Plugin metadata validation failed: payload-only plugins must declare 'filePatterns: []'."
+      );
+    }
 
     // Validate each pattern
     for (const pattern of metadata.filePatterns) {
@@ -294,9 +299,16 @@ export class PluginManager {
     if (!metadata.payloadOnly && metadata.filePatterns.length === 0) {
       return false;
     }
+    if (metadata.payloadOnly && metadata.filePatterns.length !== 0) {
+      return false;
+    }
 
     // Check required properties for visualizer
     if (!candidate.parser) {
+      return false;
+    }
+
+    if (metadata.payloadOnly && typeof candidate.parser.parseContent !== 'function') {
       return false;
     }
 
@@ -321,6 +333,10 @@ export class PluginManager {
       const registeredPlugin = Object.assign(plugin, {
         metadata: validatedMetadata,
       }) as RegisteredPlugin;
+
+      if (!this.validateVisualizerPlugin(registeredPlugin)) {
+        throw new Error(`Invalid visualizer plugin structure: ${validatedMetadata.id}`);
+      }
 
       // Check if plugin with same ID already exists
       if (this.visualizerPlugins.has(registeredPlugin.metadata.id)) {
@@ -378,6 +394,11 @@ export class PluginManager {
    */
   findVisualizerPluginForFile(filePath: string): RegisteredPlugin | undefined {
     const candidates = Array.from(this.visualizerPlugins.values()).filter((plugin) => {
+      // This categorical check happens before canHandle so payload-only plugins
+      // cannot participate in file routing, even if their implementation is faulty.
+      if (plugin.metadata.payloadOnly) {
+        return false;
+      }
       try {
         return plugin.canHandle(filePath);
       } catch (error) {

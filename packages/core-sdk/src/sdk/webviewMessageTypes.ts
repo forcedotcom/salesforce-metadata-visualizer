@@ -49,14 +49,15 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
  * call sites that don't know the shape (host-side message routing, etc.)
  * keep working unchanged.
  */
+export type PluginDataContext =
+  | { kind: 'file'; filePath: string; fileName: string }
+  | { kind: 'payload'; pluginId: string };
+
 export interface PluginDataResponse<T = unknown> {
   /** Plugin data */
   data: T;
-  /** Plugin context (file path, file name) */
-  context: {
-    filePath: string;
-    fileName: string;
-  };
+  /** Source-aware plugin context. Payloads never expose a synthetic file path. */
+  context: PluginDataContext;
   /** Unique file ID for tracking file changes */
   fileId: string;
   /**

@@ -32,7 +32,12 @@ export interface MetadataPluginInfo {
   /** Team/author */
   author: string;
 
-  /** File patterns this plugin handles */
+  /**
+   * File patterns this plugin handles.
+   *
+   * This array must be non-empty for file-backed plugins and must be empty when
+   * {@link payloadOnly} is `true`.
+   */
   filePatterns: string[];
 
   /**
@@ -54,8 +59,9 @@ export interface MetadataPluginInfo {
    * When `true`, the plugin opts out of file-path selection entirely: it is never
    * matched against a file's extension and is invoked only through
    * `VisualizationEngine.visualizeData(raw, pluginId)`. Because such a plugin
-   * handles no files, the framework exempts it from the usual non-empty
-   * `filePatterns` requirement, so it may (and should) ship `filePatterns: []`.
+   * handles no files, it must declare `filePatterns: []` and its parser must
+   * implement `parseContent`. Conversely, an empty `filePatterns` array is valid
+   * only when this flag is `true`.
    *
    * Defaults to `false`/absent — ordinary file-handling plugins never set it and
    * are unaffected.

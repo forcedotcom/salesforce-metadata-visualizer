@@ -10,7 +10,8 @@ import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { RegisteredPlugin } from '@salesforce/metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
-import { VSCodeHelpers } from '../utils/vscodeHelpers';
+import { ShowVisualizerDataArgs, ShowVisualizerDataResult } from '../types/ShowVisualizerData';
+import { inspectPayload } from '../utils/validatePayload';
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -128,23 +129,71 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'sf.metadata.viz.showVisualizerData',
-      (arg?: { data: unknown; pluginId: string }) => {
-        // Validate the arg shape; warn + no-op on anything malformed so a bad
-        // caller can never throw across the command boundary. Reject a null OR
-        // undefined `data` (both would make parseContent throw downstream), while
-        // still admitting falsy-but-valid payloads like 0, '' or false. (Spelled
-        // as an explicit === pair rather than `== null` because eslint `eqeqeq`
-        // is 'always' with no null exception.)
+      async (arg?: ShowVisualizerDataArgs): Promise<ShowVisualizerDataResult> => {
         if (
           !arg ||
           typeof arg !== 'object' ||
           typeof arg.pluginId !== 'string' ||
           arg.pluginId.trim() === '' ||
+          typeof arg.callerId !== 'string' ||
+          arg.callerId.trim() === '' ||
           arg.data === null ||
           arg.data === undefined
         ) {
-          VSCodeHelpers.showWarning('Visualize: invalid arguments. Expected { data, pluginId }.');
-          return;
+          telemetry.sendEvent('visualization.data.rejected', {
+            status: 'invalid',
+            reason: 'invalid_arguments',
+          });
+          return { ok: false, code: 'invalid_arguments' };
+        }
+
+        const callerId = arg.callerId.trim();
+        if (!vscode.extensions.getExtension(callerId)) {
+          telemetry.sendEvent('visualization.data.rejected', {
+            status: 'invalid',
+            reason: 'caller_not_installed',
+          });
+          engine.getLogger().warn('Rejected in-memory visualization from an unknown caller.');
+          return { ok: false, code: 'caller_not_installed' };
+        }
+
+        const pluginId = arg.pluginId.trim();
+        const plugin = engine.getPluginManager().getVisualizerPluginById(pluginId);
+        if (!plugin) {
+          telemetry.sendEvent('visualization.data.rejected', {
+            status: 'invalid',
+            reason: 'plugin_not_found',
+          });
+          return { ok: false, code: 'plugin_not_found' };
+        }
+        if (!plugin.metadata.payloadOnly || typeof plugin.parser.parseContent !== 'function') {
+          telemetry.sendEvent('visualization.data.rejected', {
+            status: 'invalid',
+            reason: 'plugin_not_payload_capable',
+            pluginId,
+          });
+          return { ok: false, code: 'plugin_not_payload_capable' };
+        }
+
+        const inspection = inspectPayload(arg.data);
+        if (!inspection.valid) {
+          const code = inspection.reason === 'too_large' ? 'payload_too_large' : 'unsafe_payload';
+          telemetry.sendEvent('visualization.data.rejected', {
+            status: 'invalid',
+            reason: inspection.reason,
+            pluginId,
+          });
+          engine
+            .getLogger()
+            .warn(`Rejected in-memory visualization payload: ${inspection.reason}.`);
+          return { ok: false, code };
+        }
+        if (inspection.exceedsSoftLimit) {
+          telemetry.sendEvent(
+            'visualization.data.largePayload',
+            { pluginId, sizeBand: 'over_256k' },
+            { payloadBytes: inspection.byteSize }
+          );
         }
 
         return commandWrapper(
@@ -152,9 +201,10 @@ export function registerCommands(
           telemetry,
           () =>
             engine.visualizeDataAndRender(arg.data, context.extensionUri, {
-              pluginId: arg.pluginId,
+              pluginId,
+              callerId,
             }),
-          { entryPoint: 'externalExtension' }
+          { entryPoint: 'externalExtension', pluginId }
         );
       }
     )
@@ -211,20 +261,25 @@ function resolvePathToUri(
   return vscode.Uri.parse(resolved.toString());
 }
 
-async function commandWrapper(
+async function commandWrapper<T>(
   commandId: string,
   telemetry: ITelemetry,
-  fn: () => Promise<void> | void,
+  fn: () => Promise<T> | T,
   properties: Record<string, string> = {}
-): Promise<void> {
+): Promise<T> {
   const start = Date.now();
   try {
-    await fn();
+    const result = await fn();
+    const status =
+      typeof result === 'object' && result !== null && 'ok' in result && result.ok === false
+        ? 'failure'
+        : 'success';
     telemetry.sendEvent(
       'command.executed',
-      { commandId, status: 'success', ...properties },
+      { commandId, status, ...properties },
       { executionTimeMs: Date.now() - start }
     );
+    return result;
   } catch (error) {
     telemetry.sendEvent(
       'command.error',

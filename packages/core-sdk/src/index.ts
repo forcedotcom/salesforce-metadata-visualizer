@@ -44,6 +44,7 @@ export { setupErrorHandlers } from './sdk/utils/errors/setupHandlers.js';
 export { WebviewMessageType, VALID_MESSAGE_TYPES } from './sdk/webviewMessageTypes.js';
 export type {
   PluginDataResponse,
+  PluginDataContext,
   WebviewMessage,
   SpatialContext,
   EditRequest,

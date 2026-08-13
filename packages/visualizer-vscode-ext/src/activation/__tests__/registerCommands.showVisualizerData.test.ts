@@ -9,108 +9,81 @@ import * as vscode from 'vscode';
 import { registerCommands } from '../registerCommands';
 
 describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
-  let context: any;
+  const handlers = new Map<string, (...args: any[]) => any>();
   let engine: any;
   let telemetry: any;
-  // Map of commandId → handler captured at registration time.
-  const handlers = new Map<string, (...args: any[]) => any>();
 
   beforeEach(() => {
     jest.clearAllMocks();
     handlers.clear();
-
-    (vscode.commands.registerCommand as jest.Mock).mockImplementation(
-      (command: string, callback: (...args: any[]) => any) => {
-        handlers.set(command, callback);
-        return { dispose: jest.fn() };
-      }
-    );
-    (vscode.window.showWarningMessage as jest.Mock).mockReset();
-
-    context = { subscriptions: [], extensionUri: vscode.Uri.file('/ext') };
+    (vscode.commands.registerCommand as jest.Mock).mockImplementation((id, handler) => {
+      handlers.set(id, handler);
+      return { dispose: jest.fn() };
+    });
+    (vscode.extensions.getExtension as jest.Mock).mockReturnValue({ isActive: true });
+    const plugin = {
+      metadata: { id: 'flowintent', payloadOnly: true },
+      parser: { parseContent: jest.fn() },
+    };
     engine = {
-      visualizeDataAndRender: jest.fn().mockResolvedValue(undefined),
+      visualizeDataAndRender: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1' }),
       getLogger: jest.fn(() => ({ warn: jest.fn(), info: jest.fn() })),
-      getPluginManager: jest.fn(),
+      getPluginManager: jest.fn(() => ({ getVisualizerPluginById: jest.fn(() => plugin) })),
       canVisualize: jest.fn(),
     };
     telemetry = { sendEvent: jest.fn(), sendException: jest.fn() };
-
-    registerCommands(context, engine, telemetry);
+    registerCommands(
+      { subscriptions: [], extensionUri: vscode.Uri.file('/ext') } as any,
+      engine,
+      telemetry
+    );
   });
 
-  it('registers the showVisualizerData command', () => {
-    expect(handlers.has('sf.metadata.viz.showVisualizerData')).toBe(true);
-  });
-
-  it('routes a valid { data, pluginId } arg to engine.visualizeDataAndRender', async () => {
-    const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
+  it('returns the engine result and passes validated caller identity', async () => {
     const data = { kind: 'intent' };
+    const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data,
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    });
+    expect(result).toEqual({ ok: true, renderId: 'r1' });
+    expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, expect.anything(), {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    });
+  });
 
-    await handler({ data, pluginId: 'flowintent' });
-
-    expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, context.extensionUri, {
+  it('returns invalid_arguments without a toast or panel mutation', async () => {
+    const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data: {},
       pluginId: 'flowintent',
     });
+    expect(result).toEqual({ ok: false, code: 'invalid_arguments' });
+    expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
     expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
   });
 
-  // [6546831] a null or undefined data value is a malformed payload: reject it up
-  // front (friendly warning, no render) rather than passing it to parseContent.
-  const nullishDataCases: Array<[string, unknown]> = [
-    ['null data', { data: null, pluginId: 'flowintent' }],
-    ['undefined data', { data: undefined, pluginId: 'flowintent' }],
-  ];
-  for (const [label, arg] of nullishDataCases) {
-    it(`warns and no-ops when ${label}`, async () => {
-      const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
-
-      await handler(arg as any);
-
-      expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
-      expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(
-        expect.stringContaining('invalid arguments')
-      );
+  it('rejects a caller that is not an installed extension', async () => {
+    (vscode.extensions.getExtension as jest.Mock).mockReturnValue(undefined);
+    const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data: {},
+      pluginId: 'flowintent',
+      callerId: 'unknown.caller',
     });
-  }
+    expect(result.code).toBe('caller_not_installed');
+    expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+  });
 
-  // Falsy-but-present payloads are still valid data — only null/undefined are rejected.
-  const falsyValidCases: Array<[string, unknown]> = [
-    ['zero', 0],
-    ['empty string', ''],
-    ['false', false],
-  ];
-  for (const [label, data] of falsyValidCases) {
-    it(`still accepts a falsy-but-present data value: ${label}`, async () => {
-      const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
-
-      await handler({ data, pluginId: 'flowintent' });
-
-      expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, context.extensionUri, {
-        pluginId: 'flowintent',
-      });
-      expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+  it('rejects unsafe nested accessors without evaluating them', async () => {
+    const getter = jest.fn(() => 'secret');
+    const nested = {};
+    Object.defineProperty(nested, 'label', { get: getter, enumerable: true });
+    const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data: { nested },
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
     });
-  }
-
-  const malformedCases: Array<[string, unknown]> = [
-    ['undefined arg', undefined],
-    ['missing pluginId', { data: {} }],
-    ['non-string pluginId', { data: {}, pluginId: 123 }],
-    ['empty pluginId', { data: {}, pluginId: '   ' }],
-    ['missing data key', { pluginId: 'flowintent' }],
-    ['non-object arg', 'nope'],
-  ];
-  for (const [label, arg] of malformedCases) {
-    it(`warns and no-ops on malformed args: ${label}`, async () => {
-      const handler = handlers.get('sf.metadata.viz.showVisualizerData')!;
-
-      await handler(arg as any);
-
-      expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
-      expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(
-        expect.stringContaining('invalid arguments')
-      );
-    });
-  }
+    expect(result.code).toBe('unsafe_payload');
+    expect(getter).not.toHaveBeenCalled();
+  });
 });

@@ -11,6 +11,7 @@ import {
   VisualizationEngine,
   VisualizationResult,
   PluginManager,
+  VisualizeDataOutcome,
 } from '@salesforce/metadata-visualizer-core';
 import {
   IPlatformContext,
@@ -31,16 +32,26 @@ import { VisualizerModeFactory } from './modes';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
 import { ErrorTemplate } from './webview/templates/ErrorTemplate';
+import { ShowVisualizerDataResult } from '../types/ShowVisualizerData';
+
+type RenderTarget =
+  | { kind: 'file'; filePath: string; renderId: string }
+  | { kind: 'payload'; pluginId: string; renderId: string; callerId: string };
+type RenderRequest =
+  | { kind: 'file'; filePath: string }
+  | { kind: 'payload'; pluginId: string; callerId: string };
 
 //Tracks the lifecycle of a single visualization session (panel open -> panel close).
 interface SessionState {
   sessionId: string;
   startTime: number;
-  currentFilePath: string;
+  currentSourceKind: RenderTarget['kind'];
+  currentFilePath?: string;
   currentFileExtension: string;
   currentPluginId: string;
   currentFileStartTime: number;
   filesVisualized: Set<string>;
+  payloadsVisualized: number;
 }
 
 const SESSION_ID_PREFIX = 'viz';
@@ -72,28 +83,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   /** Current plugin data context for message-based data requests */
   private currentPluginDataContext?: {
     data: PluginDataResponse['data'];
-    filePath: string;
-    fileName: string;
+    context: PluginDataResponse['context'];
     fileId: string;
+    renderId: string;
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
-  /**
-   * True while the singleton panel is showing an in-memory payload preview
-   * (rendered via {@link visualizeDataAndRender}) rather than a file. File-driven
-   * listeners (active-editor change, save) check {@link isShowingPayloadPreview}
-   * and early-return so they never clobber a payload preview with a file render.
-   *
-   * The flag is tied to the PAINT, not to render start order: it is written from
-   * the thing actually shown, synchronously at every paint site — `false` when a
-   * file-side view is painted (a successful file render, the unsupported-file
-   * template, or the unsaved-changes template) and `true` when a payload preview
-   * is painted. Because file and payload renders race and neither is cancellable,
-   * only the last paint reflects what is on screen; keying the flag off the paint
-   * (rather than a start-order token) keeps it in sync with the panel for every
-   * interleaving — a render that starts earlier but paints later still wins.
-   */
-  private lastRenderWasPayload = false;
+  private generation = 0;
+  private currentTarget?: RenderTarget;
+  private disposed = false;
   /**
    * The WebviewHost the engine's `onDidDispose` cleanup is currently attached to.
    * Used to attach that hook exactly once per panel (see
@@ -138,6 +136,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return this.fileSystem;
   }
 
+  private beginRender(target: RenderRequest): {
+    generation: number;
+    target: RenderTarget;
+  } {
+    const generation = ++this.generation;
+    const nextTarget = { ...target, renderId: randomUUID() } as RenderTarget;
+    this.currentTarget = nextTarget;
+    return { generation, target: nextTarget };
+  }
+
+  private isCurrentRender(generation: number): boolean {
+    return !this.disposed && generation === this.generation;
+  }
+
   /**
    * Visualize and display in VS Code webview
    *
@@ -158,6 +170,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     existingPanel?: vscode.WebviewPanel
   ): Promise<void> {
     const filePath = documentUri.fsPath;
+    const request = this.beginRender({ kind: 'file', filePath });
     this.vsCodeLogger.info(
       `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
     );
@@ -172,6 +185,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // 3. React apps have CSS/JS assets that need to be loaded from {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/assets/
     // 4. Without adding this directory to localResourceRoots, the webview will block loading those assets
     const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
+    if (!this.isCurrentRender(request.generation)) {
+      return;
+    }
 
     if (pluginsReactBuildUri) {
       this.vsCodeLogger.debug(
@@ -196,7 +212,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
       // Start a new session if this is a fresh panel (not reused)
       if (!hadExistingPanel) {
-        this.startSession(filePath);
+        this.startSession(request.target);
         // Delay tracking to skip automatic layout moves during panel creation (~90ms of repositioning)
         setTimeout(() => this.trackPanelLayout(host), 200);
       }
@@ -207,14 +223,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     host.setCurrentFile(this.fileSystem.basename(filePath));
 
     // Setup postMessage handlers for error actions
-    this.setupPostMessageHandlers(host, filePath);
+    this.setupPostMessageHandlers(host, request.target);
 
     // Handle unsupported files by showing the template. This paints a file-side view
     // and returns before displayVisualization, so clear the preview flag here too:
     // painting the unsupported template over a prior payload preview means the panel
     // no longer shows the preview.
     if (!this.canVisualize(filePath)) {
-      this.lastRenderWasPayload = false;
       await this.handleUnsupportedFile(host, filePath);
       return;
     }
@@ -222,7 +237,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // The dirty-file template is likewise a file-side paint that short-circuits before
     // displayVisualization, so it clears the preview flag at its paint too.
     if (await this.isDocumentDirty(filePath)) {
-      this.lastRenderWasPayload = false;
+      if (!this.isCurrentRender(request.generation)) {
+        return;
+      }
       host.showUnsavedChanges();
       return;
     }
@@ -234,7 +251,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     );
 
     // Call framework's visualize method (handles errors internally)
-    const result = await this.visualize(filePath);
+    const result = await this.visualize(filePath, request.target.renderId);
+
+    if (!this.isCurrentRender(request.generation)) {
+      return;
+    }
 
     // Check if visualization succeeded
     if (result === null) {
@@ -245,19 +266,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     // Display the successful visualization
-    await this.displayVisualization(result, host);
+    await this.displayVisualization(result, host, request.target, request.generation);
     this.vsCodeLogger.success('Visualization displayed successfully');
-  }
-
-  /**
-   * Whether the singleton panel is currently showing an in-memory payload preview.
-   *
-   * File-driven listeners (`onDidChangeActiveTextEditor`, `onDidSaveTextDocument`)
-   * consult this and early-return so switching or saving files does not replace a
-   * live payload preview with a file render.
-   */
-  get isShowingPayloadPreview(): boolean {
-    return this.lastRenderWasPayload;
   }
 
   /**
@@ -280,9 +290,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
     this.disposeHookAttachedFor = host;
     host.getPanel().onDidDispose(() => {
+      if (this.disposeHookAttachedFor !== host) {
+        return;
+      }
       this.activeVizPaths = [];
-      // The panel is gone, so it no longer shows a payload preview; clear the flag.
-      this.lastRenderWasPayload = false;
+      this.currentPluginDataContext = undefined;
+      this.currentTarget = undefined;
+      this.currentHost = undefined;
+      this.generation += 1;
+      this.messageHandlerDisposable?.dispose();
+      this.messageHandlerDisposable = undefined;
       this.disposeHookAttachedFor = undefined;
       this.endSession('panelClosed');
     });
@@ -299,10 +316,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * with an empty file path so `WebviewHost.createOrShow` reuses the existing
    * panel without keying off a file — and repainted in place per call.
    *
-   * `lastRenderWasPayload` is set to `true` from within {@link displayVisualization}
-   * (keyed off the painted result's empty `filePath`), so it flips only after a
-   * successful paint — a failure leaves the preview-guard state untouched.
-   *
    * @param raw - The in-memory payload to visualize
    * @param extensionUri - URI of the extension (for webview resource roots)
    * @param options.pluginId - Id of the plugin that should render the payload
@@ -310,18 +323,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   async visualizeDataAndRender(
     raw: unknown,
     extensionUri: vscode.Uri,
-    options: { pluginId: string }
-  ): Promise<void> {
-    const { pluginId } = options;
+    options: { pluginId: string; callerId: string }
+  ): Promise<ShowVisualizerDataResult> {
+    const { pluginId, callerId } = options;
+    const request = this.beginRender({ kind: 'payload', pluginId, callerId });
     this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
-
-    // GUARDRAIL: do NOT set lastRenderWasPayload=true here (synchronously at the top).
-    // The flag is written from the PAINT inside displayVisualization (from the empty
-    // filePath), so it only flips true AFTER a successful render — a mid-flight failure
-    // or a concurrent file render that paints later leaves the guard in sync with what
-    // is actually on screen. See VSCodeVisualizationEngine.payload.test.ts ("true only
-    // AFTER a successful render" + "does not enter payload-preview mode ... when
-    // rendering fails" + the paint-order race tests).
 
     // Store VS Code extensionUri for use in asset path conversion
     this.extensionUriVSCode = extensionUri;
@@ -329,39 +335,62 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Find React builds directory for localResourceRoots (same as the file path;
     // required before creating the WebviewHost so CSP/localResourceRoots allow assets).
     const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
+    if (!this.isCurrentRender(request.generation)) {
+      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
+    }
 
-    // Reuse the singleton panel. Empty file path ⇒ createOrShow reuses the
-    // existing panel without keying off a file (no per-payload panel).
+    const hadExistingPanel = WebviewHost.currentPanel !== undefined;
     const modeImpl = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
     const panelOptions = modeImpl.getPanelOptions();
     const host = WebviewHost.createOrShow(extensionUri, '', panelOptions, pluginsReactBuildUri);
 
     this.currentHost = host;
-    this.setupPostMessageHandlers(host, '');
+    const plugin = this.pluginManager.getVisualizerPluginById(pluginId);
+    host.setCurrentFile(plugin?.metadata.displayName ?? plugin?.metadata.name ?? pluginId);
+    this.setupPostMessageHandlers(host, request.target);
+    if (!hadExistingPanel) {
+      this.startSession(request.target);
+      setTimeout(() => this.trackPanelLayout(host), 200);
+    }
 
     host.showLoading('Loading visualization...');
 
-    // Framework parses the payload in-memory and renders; it throws on failure
-    // (no plugin / no parseContent / validation failure), so route errors through
-    // the ErrorManager to reuse the existing error panel, matching the file path.
-    let result: VisualizationResult;
-    try {
-      result = await this.visualizeData(raw, pluginId);
-    } catch (error) {
-      this.vsCodeLogger.error('In-memory visualization failed:', error);
-      this.getErrorManager().reportError({
-        category: ErrorCategory.Rendering,
-        message: error instanceof Error ? error.message : String(error),
-        pluginId,
-      });
-      return;
+    const outcome: VisualizeDataOutcome = await this.visualizeData(
+      raw,
+      pluginId,
+      request.target.renderId
+    );
+    if (!this.isCurrentRender(request.generation)) {
+      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
+    }
+    if (outcome.error) {
+      this.vsCodeLogger.warn(
+        `In-memory visualization failed during ${String(outcome.error.context?.phase ?? 'unknown')}.`
+      );
+      return {
+        ok: false,
+        code: 'plugin_error',
+        error: {
+          category: outcome.error.category,
+          phase:
+            typeof outcome.error.context?.phase === 'string'
+              ? outcome.error.context.phase
+              : undefined,
+        },
+      };
     }
 
-    // displayVisualization sets lastRenderWasPayload from the painted result's empty
-    // filePath, so the preview flag flips true here as part of the paint — no separate
-    // deferred write, and a later file paint still wins.
-    await this.displayVisualization(result, host);
+    const painted = await this.displayVisualization(
+      outcome.result,
+      host,
+      request.target,
+      request.generation
+    );
+    if (!painted) {
+      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
+    }
     this.vsCodeLogger.success('In-memory visualization displayed successfully');
+    return { ok: true, renderId: request.target.renderId };
   }
 
   /**
@@ -412,23 +441,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   private async displayVisualization(
     result: VisualizationResult,
-    host: WebviewHost
-  ): Promise<void> {
+    host: WebviewHost,
+    target: RenderTarget,
+    generation: number
+  ): Promise<boolean> {
     const { plugin, rendered, validation, filePath, data } = result;
 
     const metadata = plugin.metadata;
     this.vsCodeLogger.info(`Using plugin: ${metadata.name} (${metadata.id})`);
-
-    // Store plugin data context for message-based data requests
-    const timestamp = Date.now();
-    const fileId = `${filePath}_${timestamp}`;
-    const fileName = this.fileSystem.basename(filePath);
-    this.currentPluginDataContext = {
-      data,
-      filePath,
-      fileName,
-      fileId,
-    };
 
     // Show validation errors if any
     if (validation && !validation.valid) {
@@ -449,6 +469,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const pluginId = plugin.metadata.id;
     const html = rendered.html;
     const processedHtml = await this.processReactAppHtml(html, host.getPanel().webview, pluginId);
+    if (!this.isCurrentRender(generation)) {
+      return false;
+    }
 
     // Log HTML snippet for debugging (first 500 chars)
     this.vsCodeLogger.debug(`HTML preview: ${processedHtml.substring(0, 500)}...`);
@@ -458,38 +481,46 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // WebviewHost validates and adds these to the Content-Security-Policy header
     const trustedSources = plugin.getMetadataPluginInfo().trustedSources;
 
+    const context: PluginDataResponse['context'] =
+      target.kind === 'file'
+        ? {
+            kind: 'file',
+            filePath: target.filePath,
+            fileName: this.fileSystem.basename(target.filePath),
+          }
+        : { kind: 'payload', pluginId: target.pluginId };
+    this.currentPluginDataContext = {
+      data,
+      context,
+      fileId: target.renderId,
+      renderId: target.renderId,
+    };
+
     host.showContent(processedHtml, trustedSources);
 
-    // Tie the preview flag to what was just PAINTED, synchronously with the paint:
-    // payload renders carry filePath === '' (the framework's no-backing-file sentinel),
-    // file renders carry a real path. Writing it here — not from a start-order token —
-    // keeps flag-order === paint-order for every file/payload interleaving, so the last
-    // paint always wins (a render that started earlier but paints later can't desync it).
-    this.lastRenderWasPayload = filePath === '';
-
-    // A payload preview has no backing file (filePath === ''); leave activeVizPaths
-    // empty so file-change/save listeners never treat it as a file being watched.
-    if (filePath !== '') {
-      this.activeVizPaths = [filePath];
+    if (target.kind === 'file') {
+      const activeVizPaths = [filePath];
 
       if (plugin?.parser.getVizDependentFilePaths) {
         const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
         if (dependentPaths) {
-          this.activeVizPaths.push(...dependentPaths);
+          activeVizPaths.push(...dependentPaths);
         }
       }
+      if (!this.isCurrentRender(generation)) {
+        return false;
+      }
+      this.activeVizPaths = activeVizPaths;
+    } else {
+      this.activeVizPaths = [];
     }
 
-    // Track file switch within the same session
-    this.trackFileVisualized(
-      filePath,
-      this.fileSystem.extname(filePath) || 'unknown',
-      pluginId ?? 'unknown'
-    );
+    this.trackVisualization(target, pluginId);
 
     // Clear active path and end session when the host is disposed. Registered once
     // per panel (not per render) so dispose listeners don't stack on the singleton.
     this.registerPanelDisposeHook(host);
+    return true;
   }
 
   /**
@@ -701,6 +732,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private handlePluginError(error: PluginError): void {
     this.vsCodeLogger.error(`Plugin error [${error.category}]:`, error.message);
 
+    // Payload callers own user notification. The framework still reports these
+    // through ErrorManager for diagnostics, but the VS Code host must not replace
+    // the panel or display a toast on their behalf.
+    if (error.context?.sourceKind === 'payload') {
+      return;
+    }
+    const renderId = error.context?.renderId;
+    if (typeof renderId === 'string' && renderId !== this.currentTarget?.renderId) {
+      return;
+    }
+
     // Automatically show error panel when error is reported
     this.showErrorPanel(error);
   }
@@ -722,7 +764,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Setup postMessage handlers for error-related actions
    * @private
    */
-  private setupPostMessageHandlers(host: WebviewHost, filePath: string): void {
+  private setupPostMessageHandlers(host: WebviewHost, target: RenderTarget): void {
     // Dispose previous handler to prevent duplicate triggers
     if (this.messageHandlerDisposable) {
       this.messageHandlerDisposable.dispose();
@@ -739,18 +781,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         case WebviewMessageType.PLUGIN_ERROR:
           // Error from plugin webview (postMessage from iframe)
           if (message.payload && typeof message.payload === 'object') {
-            this.handleIframeError(message.payload as PluginError, filePath);
+            this.handleIframeError(message.payload as PluginError, target);
           }
           break;
 
         case WebviewMessageType.REQUEST_PLUGIN_DATA:
           // Plugin requests data via message passing
-          this.handlePluginDataRequest(host);
+          this.handlePluginDataRequest(host, target.renderId);
           break;
 
         case WebviewMessageType.RETRY_VISUALIZATION:
           // Retry visualization
-          await this.retryVisualization(host, filePath);
+          if (target.kind === 'file') {
+            await this.retryVisualization(host, target.filePath);
+          }
           break;
 
         case WebviewMessageType.COPY_STACK_TRACE:
@@ -783,8 +827,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Sends stored plugin data context via postMessage
    * @private
    */
-  private handlePluginDataRequest(host: WebviewHost): void {
-    if (!this.currentPluginDataContext) {
+  private handlePluginDataRequest(host: WebviewHost, renderId: string): void {
+    if (
+      !this.currentPluginDataContext ||
+      this.currentPluginDataContext.renderId !== renderId ||
+      this.currentTarget?.renderId !== renderId
+    ) {
       // Report error to ErrorManager to show error panel
       const error: PluginError = {
         category: ErrorCategory.Configuration,
@@ -810,10 +858,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Send plugin data response
     const response: PluginDataResponse = {
       data: pluginDataContext.data,
-      context: {
-        filePath: pluginDataContext.filePath,
-        fileName: pluginDataContext.fileName,
-      },
+      context: pluginDataContext.context,
       fileId: pluginDataContext.fileId,
     };
     void host.postMessage({
@@ -827,18 +872,29 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Enriches error with filePath and pluginId from current visualization context.
    * @private
    */
-  private handleIframeError(error: PluginError, filePath: string): void {
-    error.filePath = filePath;
-    const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
-    if (plugin) {
-      error.pluginId = plugin.metadata.id;
+  private handleIframeError(error: PluginError, target: RenderTarget): void {
+    if (target.renderId !== this.currentTarget?.renderId) {
+      return;
     }
-    error.context = {
-      ...error.context,
-      fileId: filePath,
+    const attributed: PluginError = {
+      ...error,
+      context: {
+        ...error.context,
+        renderId: target.renderId,
+        sourceKind: target.kind,
+      },
     };
+    if (target.kind === 'file') {
+      attributed.filePath = target.filePath;
+      attributed.pluginId =
+        this.pluginManager.findVisualizerPluginForFile(target.filePath)?.metadata.id ??
+        attributed.pluginId;
+    } else {
+      delete attributed.filePath;
+      attributed.pluginId = target.pluginId;
+    }
 
-    this.getErrorManager().reportError(error);
+    this.getErrorManager().reportError(attributed, target.renderId);
   }
 
   /**
@@ -867,10 +923,14 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   // --- Session Tracking ---
 
-  private startSession(filePath: string): void {
+  private startSession(target: RenderTarget): void {
     try {
-      const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
-      const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+      const filePath = target.kind === 'file' ? target.filePath : undefined;
+      const fileExtension = filePath ? this.fileSystem.extname(filePath) || 'unknown' : 'none';
+      const plugin =
+        target.kind === 'file'
+          ? this.pluginManager.findVisualizerPluginForFile(target.filePath)
+          : this.pluginManager.getVisualizerPluginById(target.pluginId);
       const pluginId = plugin?.metadata.id ?? 'unknown';
       const metadataType = plugin?.metadata.name ?? 'unknown';
       const autoLoad = this.configStore.get<boolean>('autoLoadVisualization', false);
@@ -878,16 +938,19 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.session = {
         sessionId: generateSessionId(),
         startTime: Date.now(),
+        currentSourceKind: target.kind,
         currentFilePath: filePath,
         currentFileExtension: fileExtension,
         currentPluginId: pluginId,
         currentFileStartTime: Date.now(),
-        filesVisualized: new Set([filePath]),
+        filesVisualized: new Set(filePath ? [filePath] : []),
+        payloadsVisualized: 0,
       };
 
       this.telemetry.sendEvent('session.started', {
         sessionId: this.session.sessionId,
-        fileExtension,
+        sourceKind: target.kind,
+        ...(target.kind === 'file' ? { fileExtension } : {}),
         metadataType,
         pluginId,
         autoLoadVisualization: String(autoLoad ?? false),
@@ -911,6 +974,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         {
           sessionDurationMs: Date.now() - this.session.startTime,
           filesVisualized: this.session.filesVisualized.size,
+          payloadsVisualized: this.session.payloadsVisualized,
         }
       );
     } catch (error) {
@@ -953,12 +1017,25 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
   }
 
-  private trackFileVisualized(filePath: string, fileExtension: string, pluginId: string): void {
+  private trackVisualization(target: RenderTarget, pluginId: string): void {
     if (!this.session) {
       return;
     }
     try {
-      const isFileSwitch = this.session.currentFilePath !== filePath;
+      if (target.kind === 'payload') {
+        this.session.payloadsVisualized += 1;
+        this.session.currentSourceKind = 'payload';
+        this.session.currentFilePath = undefined;
+        this.session.currentFileExtension = 'none';
+        this.session.currentPluginId = pluginId;
+        this.session.currentFileStartTime = Date.now();
+        return;
+      }
+
+      const filePath = target.filePath;
+      const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
+      const isFileSwitch =
+        this.session.currentSourceKind !== 'file' || this.session.currentFilePath !== filePath;
       if (isFileSwitch) {
         this.telemetry.sendEvent(
           'session.fileSwitch',
@@ -975,6 +1052,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         );
 
         this.session.currentFilePath = filePath;
+        this.session.currentSourceKind = 'file';
         this.session.currentFileExtension = fileExtension;
         this.session.currentPluginId = pluginId;
         this.session.currentFileStartTime = Date.now();
@@ -989,6 +1067,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * Dispose resources
    */
   override dispose(): void {
+    this.disposed = true;
+    this.generation += 1;
+    this.currentTarget = undefined;
+    this.currentPluginDataContext = undefined;
+    this.currentHost = undefined;
     // Unsubscribe from error events
     if (this.errorListenerUnsubscribe) {
       this.errorListenerUnsubscribe();

@@ -10,6 +10,7 @@ import {
   ValidationResult,
   REACT_UI_DIR_NAME,
   ILogger,
+  ITelemetry,
   PluginError,
   ErrorCategory,
   ErrorBuilder,
@@ -83,6 +84,11 @@ export interface VisualizationResult<T = unknown> {
    */
   selectableNodes?: SelectableNode[];
 }
+
+/** In-band outcome for an in-memory visualization request. */
+export type VisualizeDataOutcome<T = unknown> =
+  | { result: VisualizationResult<T>; error: null }
+  | { result: null; error: PluginError };
 
 /**
  * Main visualization engine
@@ -288,81 +294,151 @@ export class VisualizationEngine {
    * contract change, and downstream platform adapters key their singleton reuse
    * off it).
    *
-   * Unlike {@link visualize}, this method **throws** rather than reporting to the
-   * ErrorManager and returning `null`. The in-memory path is driven by a host
-   * that selected the plugin and holds the payload, so failures are programming
-   * errors the caller should handle directly:
-   * - no plugin registered under `pluginId`;
-   * - the selected plugin has no `parseContent` hook (parse-only, disk-bound);
-   * - the parser's `validate()` rejects the parsed payload.
-   *
-   * REMINDER for future platform adapters: because this throws (rather than routing
-   * to the ErrorManager like {@link visualize}), any non-VS-Code caller of
-   * `visualizeData` must wrap it in its own try/catch → `getErrorManager().reportError`
-   * bridge so its error listeners still fire — exactly as the VS Code adapter does in
-   * `VSCodeVisualizationEngine.visualizeDataAndRender`. The current web adapter never
-   * calls `visualizeData`, so it needs no such bridge today.
+   * Failures are returned in-band as a phase-specific {@link PluginError}. The
+   * outcome always has exactly one non-null member, allowing extension command
+   * boundaries to return failures without throwing across process boundaries.
    *
    * @param raw - The in-memory payload to visualize
    * @param pluginId - Id of the plugin that should handle the payload
-   * @returns Complete visualization result (never `null`; throws on failure)
+   * @returns An outcome containing either a result or an error
    */
   async visualizeData<T = unknown>(
     raw: unknown,
-    pluginId: string
-  ): Promise<VisualizationResult<T>> {
+    pluginId: string,
+    invocationId?: string
+  ): Promise<VisualizeDataOutcome<T>> {
+    const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
+    const span = telemetry.startSpan('visualization.data', { pluginId });
     this.logger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
-
-    // 1. Select plugin by id (throws — the host named it explicitly). The generic
-    // lookup returns RegisteredPlugin<T> directly, so no cast is needed below.
-    const plugin = this.pluginManager.getVisualizerPluginById<T>(pluginId);
-    if (!plugin) {
-      throw new Error(`No visualizer plugin registered with id: ${pluginId}`);
-    }
-
-    // 2. Require the in-memory parse hook (throws — parse-only plugins can't render a payload)
-    if (!plugin.parser.parseContent) {
-      throw new Error(
-        `Plugin ${pluginId} does not support in-memory rendering (no parseContent hook)`
-      );
-    }
-
-    // 3. Parse the payload from memory (no disk read, no version info)
-    this.logger.debug('Parsing in-memory payload...');
-    const data = await plugin.parser.parseContent(raw);
-
-    // 3b/3c. Same label + SelectionGraph derivation as the file path.
-    const metadata = this.extractMetadataInfoFromParser(plugin, data);
-    const selectableNodes = this.computeSelectableNodes(plugin, data);
-
-    // 4. Validate if a validator is provided (throws on failure — no ErrorManager on this path)
-    let validation: ValidationResult | undefined;
-    if (plugin.parser.validate) {
-      this.logger.debug('Validating parsed data...');
-      validation = plugin.parser.validate(data);
-      if (!validation.valid && validation.errors.length > 0) {
-        this.logger.error('Validation errors found:', validation.errors);
-        throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+    let phase = 'configuration';
+    try {
+      const plugin = this.pluginManager.getVisualizerPluginById<T>(pluginId);
+      if (!plugin) {
+        return this.payloadFailure(
+          ErrorCategory.Configuration,
+          'No visualizer plugin is registered for the requested id.',
+          pluginId,
+          phase,
+          span,
+          invocationId
+        );
       }
-      if (validation.warnings && validation.warnings.length > 0) {
-        this.logger.debug('Validation warnings:', validation.warnings);
+      if (!plugin.metadata.payloadOnly || typeof plugin.parser.parseContent !== 'function') {
+        return this.payloadFailure(
+          ErrorCategory.Configuration,
+          'The requested plugin does not support in-memory rendering.',
+          pluginId,
+          phase,
+          span,
+          invocationId
+        );
       }
+
+      phase = 'parsing';
+      this.logger.debug('Parsing in-memory payload...');
+      const data = await plugin.parser.parseContent(raw);
+      const metadata = this.extractMetadataInfoFromParser(plugin, data);
+      const selectableNodes = this.computeSelectableNodes(plugin, data);
+
+      phase = 'validation';
+      let validation: ValidationResult | undefined;
+      if (plugin.parser.validate) {
+        validation = plugin.parser.validate(data);
+        if (!validation.valid) {
+          return this.payloadFailure(
+            ErrorCategory.Validation,
+            'The payload failed plugin validation.',
+            pluginId,
+            phase,
+            span,
+            invocationId
+          );
+        }
+      }
+
+      phase = 'rendering';
+      const rendered = await this.renderVisualization(plugin, data, '');
+      span.setAttribute('status', 'success');
+      return {
+        result: {
+          plugin,
+          data: data as T,
+          validation,
+          filePath: '',
+          rendered,
+          metadata: metadata || undefined,
+          selectableNodes,
+        },
+        error: null,
+      };
+    } catch (caught) {
+      const category =
+        phase === 'parsing'
+          ? ErrorCategory.Parsing
+          : phase === 'validation'
+            ? ErrorCategory.Validation
+            : phase === 'configuration'
+              ? ErrorCategory.Configuration
+              : ErrorCategory.Rendering;
+      const error = this.toPluginError(caught, category, pluginId, phase, invocationId);
+      this.errorManager.reportError(error, invocationId);
+      span.setAttribute('status', 'error');
+      span.setAttribute('errorPhase', phase);
+      // Payloads may contain customer-authored labels and descriptions. Keep
+      // telemetry content-free even when a plugin includes those values in a
+      // thrown error; the local ErrorManager still retains the diagnostic.
+      span.recordError(new Error('In-memory visualization failed.'));
+      telemetry.sendEvent('visualization.data.failed', {
+        pluginId,
+        errorPhase: phase,
+        category,
+      });
+      return { result: null, error };
+    } finally {
+      span.end();
     }
+  }
 
-    // 5. Render — the render tail is file-independent (keys off metadata.id only).
-    this.logger.debug('Rendering visualization...');
-    const rendered = await this.renderVisualization(plugin, data, '');
+  private payloadFailure<T>(
+    category: ErrorCategory,
+    message: string,
+    pluginId: string,
+    phase: string,
+    span: ReturnType<ITelemetry['startSpan']>,
+    invocationId?: string
+  ): VisualizeDataOutcome<T> {
+    const error: PluginError = {
+      category,
+      message,
+      pluginId,
+      context: { phase, sourceKind: 'payload', renderId: invocationId },
+    };
+    this.errorManager.reportError(error, invocationId);
+    span.setAttribute('status', 'error');
+    span.setAttribute('errorPhase', phase);
+    span.recordError(new Error(message));
+    return { result: null, error };
+  }
 
-    this.logger.success('In-memory payload parsed, validated, and rendered successfully');
-
+  private toPluginError(
+    caught: unknown,
+    category: ErrorCategory,
+    pluginId: string,
+    phase: string,
+    invocationId?: string
+  ): PluginError {
+    if (this.isPluginError(caught)) {
+      return {
+        ...caught,
+        category,
+        pluginId: caught.pluginId ?? pluginId,
+        context: { ...caught.context, phase, sourceKind: 'payload', renderId: invocationId },
+      };
+    }
     return {
-      plugin,
-      data: data as T,
-      validation,
-      filePath: '',
-      rendered,
-      metadata: metadata || undefined,
-      selectableNodes,
+      ...ErrorBuilder.fromError(category, caught).build(),
+      pluginId,
+      context: { phase, sourceKind: 'payload', renderId: invocationId },
     };
   }
 
@@ -592,6 +668,7 @@ export class VisualizationEngine {
         ...error,
         pluginId: error.pluginId || pluginId,
         filePath: error.filePath || filePath,
+        context: { ...error.context, renderId: invocationId },
       };
     } else {
       // Create new PluginError using ErrorBuilder with explicit category
@@ -600,6 +677,7 @@ export class VisualizationEngine {
       // Enrich with framework context
       pluginError.pluginId = pluginId;
       pluginError.filePath = filePath;
+      pluginError.context = { ...pluginError.context, renderId: invocationId };
     }
 
     this.errorManager.reportError(pluginError, invocationId);

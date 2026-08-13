@@ -642,6 +642,26 @@ describe('PluginManager', () => {
         expect.stringContaining('Failed to load visualizer plugin')
       );
     });
+
+    it('rejects payloadOnly plugins with file patterns or without parseContent before initialize', async () => {
+      const withPattern = createPayloadOnlyPlugin('with-pattern', ['.json']);
+      const withoutParser = createPayloadOnlyPlugin('without-parser', []);
+      withoutParser.parser.parseContent = undefined;
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([withPattern, withoutParser]);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(withPattern.initialize).not.toHaveBeenCalled();
+      expect(withoutParser.initialize).not.toHaveBeenCalled();
+    });
+
+    it('never calls canHandle for a payloadOnly plugin, even when it would return true', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', [], true);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+      await pluginManager.loadPlugins();
+
+      expect(pluginManager.findVisualizerPluginForFile('anything.json')).toBeUndefined();
+      expect(plugin.canHandle).not.toHaveBeenCalled();
+    });
   });
 
   describe('registerVisualizer', () => {
@@ -655,6 +675,22 @@ describe('PluginManager', () => {
         expect.stringContaining('Registered visualizer plugin: Test Plugin')
       );
       expect(pluginManager.getAllVisualizerPlugins()).toContain(plugin);
+    });
+
+    it('enforces payloadOnly invariants before direct-registration initialization', async () => {
+      const plugin = createMockPlugin('payload', 'Payload', []);
+      (plugin.getMetadataPluginInfo as jest.Mock).mockReturnValue({
+        id: 'payload',
+        name: 'Payload',
+        author: 'Test Author',
+        filePatterns: [],
+        payloadOnly: true,
+      });
+
+      await expect(pluginManager.registerVisualizer(plugin)).rejects.toThrow(
+        'Invalid visualizer plugin structure'
+      );
+      expect(plugin.initialize).not.toHaveBeenCalled();
     });
 
     it('should overwrite existing plugin with same ID', async () => {

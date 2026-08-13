@@ -481,6 +481,7 @@ describe('WebVisualizationEngine', () => {
       expect(pluginDataUpdateMessage).not.toBeNull();
       expect(pluginDataUpdateMessage?.type).toBe(WebviewMessageType.PLUGIN_DATA_UPDATE);
       expect(pluginDataUpdateMessage?.payload.context).toEqual({
+        kind: 'file',
         filePath,
         fileName: 'Home.flexipage',
       });
@@ -586,7 +587,11 @@ describe('WebVisualizationEngine', () => {
       const { pluginDataUpdateMessage } =
         await engine.getUpdatedParsedMetadata('BareFile.flexipage');
 
-      expect(pluginDataUpdateMessage?.payload.context.fileName).toBe('BareFile.flexipage');
+      expect(pluginDataUpdateMessage?.payload.context).toEqual({
+        kind: 'file',
+        filePath: 'BareFile.flexipage',
+        fileName: 'BareFile.flexipage',
+      });
     });
   });
 

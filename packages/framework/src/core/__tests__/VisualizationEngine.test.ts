@@ -50,6 +50,7 @@ describe('VisualizationEngine', () => {
       name,
       author: 'Test Author',
       filePatterns,
+      ...(filePatterns.length === 0 ? { payloadOnly: true } : {}),
     };
 
     const mockParser: IMetadataParser<any> = {
@@ -567,14 +568,14 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result).not.toBeNull();
+      expect(result.error).toBeNull();
       expect(mockPluginManager.getVisualizerPluginById).toHaveBeenCalledWith('flowintent');
       expect(mockPlugin.parser.parseContent).toHaveBeenCalledWith(rawPayload);
       // The disk parse() entry point is never touched on the in-memory path.
       expect(mockPlugin.parser.parse).not.toHaveBeenCalled();
-      expect(result!.data).toBe(parsedData);
-      expect(result!.plugin).toBe(mockPlugin);
-      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+      expect(result.result!.data).toBe(parsedData);
+      expect(result.result!.plugin).toBe(mockPlugin);
+      expect(result.result!.rendered.html).toBe('<html>Test HTML</html>');
     });
 
     it('should return a result whose filePath is the empty-string sentinel', async () => {
@@ -585,28 +586,28 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.filePath).toBe('');
+      expect(result.result!.filePath).toBe('');
     });
 
-    it('should throw when no plugin is registered under the given id', async () => {
+    it('should return a configuration error when no plugin is registered under the given id', async () => {
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(undefined);
 
-      await expect(engine.visualizeData(rawPayload, 'missing')).rejects.toThrow(
-        'No visualizer plugin registered with id: missing'
-      );
+      const outcome = await engine.visualizeData(rawPayload, 'missing');
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe('Configuration');
     });
 
-    it('should throw when the selected plugin has no parseContent hook', async () => {
+    it('should return a configuration error when the selected plugin has no parseContent hook', async () => {
       // parse-only plugin: no in-memory sibling → cannot render from a payload.
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      await expect(engine.visualizeData(rawPayload, 'object')).rejects.toThrow(
-        'Plugin object does not support in-memory rendering (no parseContent hook)'
-      );
+      const outcome = await engine.visualizeData(rawPayload, 'object');
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe('Configuration');
     });
 
-    it('should throw when validation of the parsed payload fails', async () => {
+    it('should return an in-band validation error when validation fails', async () => {
       const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
         parseContent: jest.fn().mockResolvedValue({ bad: true }),
         validate: jest.fn().mockReturnValue({
@@ -617,9 +618,9 @@ describe('VisualizationEngine', () => {
       });
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      await expect(engine.visualizeData(rawPayload, 'flowintent')).rejects.toThrow(
-        'Validation failed: Missing start node, Dangling edge'
-      );
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe('Validation');
     });
 
     it('should carry validation warnings through on the success path', async () => {
@@ -635,7 +636,11 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.validation).toEqual({ valid: true, errors: [], warnings: ['Heads up'] });
+      expect(result.result!.validation).toEqual({
+        valid: true,
+        errors: [],
+        warnings: ['Heads up'],
+      });
     });
 
     it('should support a synchronous parseContent hook', async () => {
@@ -647,7 +652,7 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.data).toBe(parsedData);
+      expect(result.result!.data).toBe(parsedData);
     });
   });
 

@@ -347,6 +347,7 @@ export class WebVisualizationEngine {
       payload: {
         data: outcome.result.data,
         context: {
+          kind: 'file',
           filePath: outcome.result.filePath,
           fileName: fileName,
         },

@@ -2,6 +2,12 @@
 
 All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
+# 1.3.0
+
+## Added
+
+- We added **Permission Set visualization**, so you can now open permission set metadata files and explore their contents as an interactive diagram.
+
 # 1.2.0
 
 ## Added

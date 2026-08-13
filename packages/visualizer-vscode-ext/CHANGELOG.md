@@ -1,38 +1,27 @@
-# [1.3.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.2.0...vscode-ext@1.3.0) (2026-08-13)
+# Changelog
 
+All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
-### Bug Fixes
+# 1.3.0
 
-* **vibe-edit:** harden host seam against untrusted iframe/metadata input @W-23038638@ ([4bad443](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4bad4437edcf612342bdd69f873753eee61e9ef8))
+## Added
 
-
-### Features
-
-* **selection:** selectionGraph engine in core-sdk + KO-3 fix (W-23038638) ([7cc6b0f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7cc6b0fa71c34e726c3640ca66e32f03ca738487)), closes [#97](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/97)
-
-
+- We added **Permission Set visualization**, so you can now open permission set metadata files and explore their contents as an interactive diagram.
 
 # [1.2.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.1.0...vscode-ext@1.2.0) (2026-07-22)
 
-
-
 # [1.1.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.0.2...vscode-ext@1.1.0) (2026-07-10)
-
 
 ### Bug Fixes
 
-* addressing review comments ([c7a57c6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c7a57c6460949a52bde9109cc1efea2ad4ee77de))
-* spelling for visualization ([2ab884a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/2ab884ace0eae653ca42df318f2b82b314776ca2))
-* unlock tabgroup when webview disposed ([ee81045](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ee8104520cb27f3b01e87dcdfb7ca9c431093b7d))
-* visualization not visible with vscode version update ([37f7388](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/37f738871ad6692089dc8f72932f272a9f142ef5))
-* vscode 1.116 added banner - remove that for e2e tests ([4726f47](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4726f4740cdec6ebc4e0774130ed56b602685d94))
-
+- addressing review comments ([c7a57c6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c7a57c6460949a52bde9109cc1efea2ad4ee77de))
+- spelling for visualization ([2ab884a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/2ab884ace0eae653ca42df318f2b82b314776ca2))
+- unlock tabgroup when webview disposed ([ee81045](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ee8104520cb27f3b01e87dcdfb7ca9c431093b7d))
+- visualization not visible with vscode version update ([37f7388](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/37f738871ad6692089dc8f72932f272a9f142ef5))
+- vscode 1.116 added banner - remove that for e2e tests ([4726f47](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4726f4740cdec6ebc4e0774130ed56b602685d94))
 
 ### Features
 
-* **framework,vscode-ext:** error isolation, label derivation, message-based plugin data ([#78](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/78)) ([5781edc](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5781edc48159432f58586b4a13c4dabfe49dfae5))
-* using postMessage to communicate between host and webview for plugin data ([ba8d75c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ba8d75c033319c87f1318dc4ba81f71986e9c8c2))
-* **visualizer-vscode-ext:** auto-generate enabledPlugins VS Code settings @W-23227517@ ([#95](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/95)) ([8fd13c4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8fd13c43bf75defa9ff4454a4eaa2200e4dbe065))
-
-
-
+- **framework,vscode-ext:** error isolation, label derivation, message-based plugin data ([#78](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/78)) ([5781edc](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5781edc48159432f58586b4a13c4dabfe49dfae5))
+- using postMessage to communicate between host and webview for plugin data ([ba8d75c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ba8d75c033319c87f1318dc4ba81f71986e9c8c2))
+- **visualizer-vscode-ext:** auto-generate enabledPlugins VS Code settings @W-23227517@ ([#95](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/95)) ([8fd13c4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8fd13c43bf75defa9ff4454a4eaa2200e4dbe065))

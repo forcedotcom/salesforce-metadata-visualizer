@@ -59,6 +59,13 @@ export class WebviewHost {
   private currentFileName: string = '';
   /** Current nonce for CSP script-src */
   private currentNonce: string = '';
+  /**
+   * Set once {@link dispose} runs. Guards every paint/postMessage method so an
+   * async operation that was in flight when the panel closed (a render that
+   * hadn't yet reached its `showContent`/`postMessage` call) becomes a no-op
+   * instead of writing to a disposed panel's webview.
+   */
+  private disposed = false;
 
   private constructor(panel: vscode.WebviewPanel) {
     this.panel = panel;
@@ -377,6 +384,9 @@ export class WebviewHost {
     html: string,
     trustedSources?: { scripts?: string[]; styles?: string[]; connect?: string[] }
   ): void {
+    if (this.disposed) {
+      return;
+    }
     const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
     this.lastHtml = this.injectCsp(layoutHtml, trustedSources);
     this.panel.webview.html = this.lastHtml;
@@ -400,6 +410,9 @@ export class WebviewHost {
    * Show loading state with spinner. Header is not shown for loading.
    */
   public showLoading(message: string = 'Loading visualization...'): void {
+    if (this.disposed) {
+      return;
+    }
     const layoutHtml = applyWebviewLayout(
       LoadingTemplate.generate(message),
       { showHeader: false },
@@ -412,6 +425,9 @@ export class WebviewHost {
    * Show unsaved changes state. Header is not shown.
    */
   public showUnsavedChanges(): void {
+    if (this.disposed) {
+      return;
+    }
     this.panel.webview.html = applyWebviewLayout(
       UnsavedChangesTemplate.generate(),
       { showHeader: false },
@@ -423,6 +439,9 @@ export class WebviewHost {
    * Show unsupported file type message. Header uses current file name.
    */
   public showUnsupported(fileName?: string): void {
+    if (this.disposed) {
+      return;
+    }
     const html = UnsupportedTemplate.generate(fileName);
     const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
     this.panel.webview.html = this.injectCsp(layoutHtml);
@@ -461,6 +480,9 @@ export class WebviewHost {
    * Post message to webview
    */
   public postMessage(message: WebviewMessage): Thenable<boolean> {
+    if (this.disposed) {
+      return Promise.resolve(false);
+    }
     return this.panel.webview.postMessage(message);
   }
 
@@ -489,6 +511,7 @@ export class WebviewHost {
    * Dispose the panel
    */
   public dispose(): void {
+    this.disposed = true;
     WebviewHost.currentInstance = undefined;
 
     // Clear context variable

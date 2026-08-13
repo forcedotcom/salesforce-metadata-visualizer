@@ -7,6 +7,11 @@
 
 import * as vscode from 'vscode';
 import type { VisualizationResult } from '@salesforce/metadata-visualizer-core';
+import {
+  ErrorCategory,
+  WebviewMessageType,
+  type VisualizeOutcome,
+} from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../VSCodeVisualizationEngine';
 import { WebviewHost } from '../webview/WebviewHost';
 
@@ -36,6 +41,7 @@ function createMockHost() {
     showContent: jest.fn(),
     showUnsupported: jest.fn(),
     setCurrentFile: jest.fn(),
+    postMessage: jest.fn().mockResolvedValue(true),
     onDidReceiveMessage: jest.fn(() => ({ dispose: jest.fn() })),
     getPanel: jest.fn(() => panel),
   };
@@ -61,8 +67,21 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
     } as any,
     data: { parsed: true },
     validation: undefined,
-    filePath: '',
+    target: { kind: 'payload', pluginId: 'flowintent', raw: rawPayload },
     rendered: { html: '<html>viz</html>' },
+  };
+
+  const mockOutcome: VisualizeOutcome<VisualizationResult> = {
+    result: mockResult,
+    error: null,
+  };
+
+  // Distinct `data` from mockResult so mega-(a)'s test can tell which render's
+  // context actually won, rather than passing vacuously because both are equal.
+  const distinctFileResult: VisualizationResult = {
+    ...mockResult,
+    data: { parsed: 'FILE' },
+    target: { kind: 'file', filePath: '/some/file.xml' },
   };
 
   const mockLogger: any = {
@@ -113,9 +132,11 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
   });
 
   it('reuses the singleton panel with an empty file path, shows loading, and renders', async () => {
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
 
-    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    const result = await engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
 
     // Singleton reuse keyed off empty file path (not a real file).
     expect(WebviewHost.createOrShow).toHaveBeenCalledWith(
@@ -127,12 +148,14 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
     expect(mockHost.showLoading).toHaveBeenCalled();
     expect(engine.visualizeData).toHaveBeenCalledWith(rawPayload, 'flowintent');
     expect(mockHost.showContent).toHaveBeenCalled();
+    // decision #4 / mega-(g): callers get a structured success signal, not void.
+    expect(result).toEqual({ status: 'ok' });
   });
 
   it('sets isShowingPayloadPreview true only AFTER a successful render', async () => {
-    let resolveViz!: (r: VisualizationResult) => void;
+    let resolveViz!: (r: VisualizeOutcome<VisualizationResult>) => void;
     jest.spyOn(engine, 'visualizeData').mockReturnValue(
-      new Promise<VisualizationResult>((res) => {
+      new Promise<VisualizeOutcome<VisualizationResult>>((res) => {
         resolveViz = res;
       })
     );
@@ -144,17 +167,27 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
     // Mid-flight (before visualizeData resolves) the flag must still be false.
     expect(engine.isShowingPayloadPreview).toBe(false);
 
-    resolveViz(mockResult);
+    resolveViz(mockOutcome);
     await promise;
 
     expect(engine.isShowingPayloadPreview).toBe(true);
   });
 
   it('does not enter payload-preview mode and reports the error when rendering fails', async () => {
-    jest.spyOn(engine, 'visualizeData').mockRejectedValue(new Error('boom'));
+    const outcomeError = {
+      category: ErrorCategory.Runtime,
+      message: 'boom',
+      pluginId: 'flowintent',
+    };
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: null,
+      error: outcomeError,
+    });
     const reportError = jest.spyOn(engine.getErrorManager(), 'reportError');
 
-    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    const result = await engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
 
     // Failure must not enter payload-preview mode, and the error is routed to the
     // ErrorManager (which repaints the panel via the error template — so a
@@ -163,10 +196,13 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'boom', pluginId: 'flowintent' })
     );
+    // decision #4 / mega-(g): the caller also gets the error back directly, so it
+    // doesn't need its own ErrorManager listener just to know this call failed.
+    expect(result).toEqual({ status: 'error', error: outcomeError });
   });
 
   it('does not populate activeVizPaths for a payload preview (empty file path)', async () => {
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
 
     await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
 
@@ -174,7 +210,7 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
   });
 
   it('a subsequent file render clears the payload-preview flag', async () => {
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
     await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
     expect(engine.isShowingPayloadPreview).toBe(true);
 
@@ -195,9 +231,9 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
   // itself desynced the flag from the painted panel.)
   it('a payload render that paints last enters preview mode even if a file render started later', async () => {
     // Payload render with a deferred visualizeData (still in flight, not yet painted).
-    let resolveViz!: (r: VisualizationResult) => void;
+    let resolveViz!: (r: VisualizeOutcome<VisualizationResult>) => void;
     jest.spyOn(engine, 'visualizeData').mockReturnValue(
-      new Promise<VisualizationResult>((res) => {
+      new Promise<VisualizeOutcome<VisualizationResult>>((res) => {
         resolveViz = res;
       })
     );
@@ -213,7 +249,7 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
 
     // The payload now resolves and paints the preview LAST — it is genuinely what the
     // panel shows, so the guard must be true (paint-order, not start-order).
-    resolveViz(mockResult);
+    resolveViz(mockOutcome);
     await payloadPromise;
 
     expect(engine.isShowingPayloadPreview).toBe(true);
@@ -237,11 +273,14 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
     (vscode.workspace as any).textDocuments = [];
 
     // A real (non-empty) file path is what makes displayVisualization paint a file, not a preview.
-    const fileResult: VisualizationResult = { ...mockResult, filePath: '/some/file.xml' };
+    const fileResult: VisualizationResult = {
+      ...mockResult,
+      target: { kind: 'file', filePath: '/some/file.xml' },
+    };
     const filePromise = engine.visualizeAndRender(vscode.Uri.file('/some/file.xml'), extensionUri);
 
     // Meanwhile a payload render completes fully and paints the preview first (flag true).
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult); // mockResult.filePath === ''
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome); // mockResult.target.kind === 'payload'
     await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
     expect(engine.isShowingPayloadPreview).toBe(true);
 
@@ -255,12 +294,224 @@ describe('VSCodeVisualizationEngine — in-memory payload path', () => {
 
   // [6546872] register the engine's onDidDispose callback once per panel, not per render.
   it('registers the panel dispose handler once per panel across multiple renders', async () => {
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockResult);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
 
     await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
     await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
 
     // getPanel() returns the same stable panel object; onDidDispose must be wired once.
     expect(mockHost.getPanel().onDidDispose).toHaveBeenCalledTimes(1);
+  });
+
+  // mega-(a): currentPluginDataContext must be written atomically with the paint,
+  // not before it — otherwise two interleaved displayVisualization calls can paint
+  // in one order but leave the data context reflecting the other.
+  it('currentPluginDataContext matches whichever render painted last, not start order (mega-(a))', async () => {
+    // Payload render with a deferred visualizeData (in flight, not yet painted).
+    let resolveViz!: (r: VisualizeOutcome<VisualizationResult>) => void;
+    jest.spyOn(engine, 'visualizeData').mockReturnValue(
+      new Promise<VisualizeOutcome<VisualizationResult>>((res) => {
+        resolveViz = res;
+      })
+    );
+    const payloadPromise = engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
+
+    // A file render runs to completion first and paints (distinct `data`).
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(true);
+    jest.spyOn(engine, 'visualize').mockResolvedValue(distinctFileResult);
+    (vscode.workspace as any).textDocuments = [];
+    await engine.visualizeAndRender(vscode.Uri.file('/some/file.xml'), extensionUri);
+
+    // The payload now resolves and paints LAST.
+    resolveViz(mockOutcome);
+    await payloadPromise;
+
+    // Ask the panel for plugin data (as a plugin iframe would) — must reflect
+    // the payload (the last paint), not the file that painted first.
+    const handlerCalls = (mockHost.onDidReceiveMessage as jest.Mock).mock.calls;
+    const requestHandler = handlerCalls[handlerCalls.length - 1][0];
+    await requestHandler({ type: WebviewMessageType.REQUEST_PLUGIN_DATA });
+
+    expect(mockHost.postMessage).toHaveBeenLastCalledWith({
+      type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
+      payload: expect.objectContaining({ data: mockResult.data }),
+    });
+  });
+
+  // [5265139831-d]/mega-(d): the race above only proves paint-order-wins within a
+  // single pluginId; a caller can just as easily fire two DIFFERENT pluginIds
+  // back-to-back (e.g. two distinct callers, or a caller re-invoking with a new
+  // plugin before the first settles). Assert the same guarantee holds across
+  // plugins, not just within one.
+  it('currentPluginDataContext matches whichever payload render painted last, across different pluginIds', async () => {
+    const otherResult: VisualizationResult = {
+      ...mockResult,
+      data: { parsed: 'OTHER_PLUGIN' },
+      target: { kind: 'payload', pluginId: 'schema', raw: rawPayload },
+    };
+    const otherOutcome: VisualizeOutcome<VisualizationResult> = {
+      result: otherResult,
+      error: null,
+    };
+
+    // First call ('flowintent') starts but is deferred — in flight, not yet painted.
+    let resolveFirst!: (r: VisualizeOutcome<VisualizationResult>) => void;
+    jest.spyOn(engine, 'visualizeData').mockImplementationOnce(
+      () =>
+        new Promise<VisualizeOutcome<VisualizationResult>>((res) => {
+          resolveFirst = res;
+        })
+    );
+    const firstPromise = engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
+
+    // Second call ('schema') runs to completion and paints first.
+    jest.spyOn(engine, 'visualizeData').mockResolvedValueOnce(otherOutcome);
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'schema' });
+
+    // The first call now resolves and paints LAST.
+    resolveFirst(mockOutcome);
+    await firstPromise;
+
+    // Ask the panel for plugin data — must reflect the flowintent render (the
+    // last paint), not the schema render that painted first.
+    const handlerCalls = (mockHost.onDidReceiveMessage as jest.Mock).mock.calls;
+    const requestHandler = handlerCalls[handlerCalls.length - 1][0];
+    await requestHandler({ type: WebviewMessageType.REQUEST_PLUGIN_DATA });
+
+    expect(mockHost.postMessage).toHaveBeenLastCalledWith({
+      type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
+      payload: expect.objectContaining({ data: mockResult.data }),
+    });
+    expect(engine.isShowingPayloadPreview).toBe(true);
+  });
+
+  // mega-(i): showErrorPanel bypasses displayVisualization entirely, so it must
+  // update the paint flag itself rather than leave it stuck from the prior paint.
+  it('flips isShowingPayloadPreview false immediately when an error is reported after a successful payload paint (mega-(i))', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    expect(engine.isShowingPayloadPreview).toBe(true);
+
+    engine.getErrorManager().reportError({
+      category: ErrorCategory.Runtime,
+      message: 'late error',
+    });
+
+    expect(engine.isShowingPayloadPreview).toBe(false);
+  });
+
+  // [3765220575]: retry must branch on currentPreviewPluginId, not
+  // isShowingPayloadPreview — retryVisualization only ever runs from the error
+  // template's Retry button, i.e. always AFTER showErrorPanel has already
+  // flipped isShowingPayloadPreview false, so that flag can never distinguish
+  // "retrying a payload" from "retrying a file" at the point retry actually runs.
+  it('retry re-invokes visualizeDataAndRender from the cache, never building a file Uri, and never dips isShowingPayloadPreview false mid-retry', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+    expect(engine.isShowingPayloadPreview).toBe(true);
+
+    // visualizeAndRender is the file-Uri path retryVisualization must NOT take.
+    const visualizeAndRenderSpy = jest.spyOn(engine, 'visualizeAndRender');
+    const flagSamplesDuringRetry: boolean[] = [];
+    jest.spyOn(engine, 'visualizeData').mockImplementation(async () => {
+      flagSamplesDuringRetry.push(engine.isShowingPayloadPreview);
+      return mockOutcome;
+    });
+
+    const handlerCalls = (mockHost.onDidReceiveMessage as jest.Mock).mock.calls;
+    const retryHandler = handlerCalls[handlerCalls.length - 1][0];
+    await retryHandler({ type: WebviewMessageType.RETRY_VISUALIZATION });
+
+    expect(visualizeAndRenderSpy).not.toHaveBeenCalled();
+    expect(engine.visualizeData).toHaveBeenCalledWith(rawPayload, 'flowintent');
+    expect(flagSamplesDuringRetry).toEqual([true]);
+    expect(engine.isShowingPayloadPreview).toBe(true);
+  });
+
+  // A payload preview that is temporarily superseded by a file paint, then wins
+  // paint order after all (the same interleaving mega-(a)'s test exercises),
+  // must still be retryable — the retry target is restored at the paint, not
+  // left cleared from the intervening file paint.
+  it('restores the retry target when a payload preview wins paint order after being superseded', async () => {
+    let resolveViz!: (r: VisualizeOutcome<VisualizationResult>) => void;
+    jest.spyOn(engine, 'visualizeData').mockReturnValue(
+      new Promise<VisualizeOutcome<VisualizationResult>>((res) => {
+        resolveViz = res;
+      })
+    );
+    const payloadPromise = engine.visualizeDataAndRender(rawPayload, extensionUri, {
+      pluginId: 'flowintent',
+    });
+
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(true);
+    jest.spyOn(engine, 'visualize').mockResolvedValue(distinctFileResult);
+    (vscode.workspace as any).textDocuments = [];
+    await engine.visualizeAndRender(vscode.Uri.file('/some/file.xml'), extensionUri);
+
+    resolveViz(mockOutcome);
+    await payloadPromise;
+    expect(engine.isShowingPayloadPreview).toBe(true);
+
+    // Retry must target the payload (what's genuinely on screen), not the file
+    // that painted in between.
+    const visualizeAndRenderSpy = jest.spyOn(engine, 'visualizeAndRender');
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+    const handlerCalls = (mockHost.onDidReceiveMessage as jest.Mock).mock.calls;
+    const retryHandler = handlerCalls[handlerCalls.length - 1][0];
+    await retryHandler({ type: WebviewMessageType.RETRY_VISUALIZATION });
+
+    expect(visualizeAndRenderSpy).not.toHaveBeenCalled();
+    expect(engine.visualizeData).toHaveBeenCalledWith(rawPayload, 'flowintent');
+  });
+
+  // [3765276739]: visualizeDataAndRender never called setCurrentFile at all, so a
+  // payload preview inherited whatever file name was last set (or none).
+  it('sets a payload-appropriate header name via setCurrentFile, not a stale file name', async () => {
+    (engine.getPluginManager().getVisualizerPluginById as jest.Mock).mockReturnValue({
+      metadata: { id: 'flowintent', name: 'Flow Intent' },
+    });
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+
+    expect(mockHost.setCurrentFile).toHaveBeenCalledWith('Flow Intent');
+  });
+
+  it('falls back to the raw pluginId for the header when the plugin is not resolvable', async () => {
+    (engine.getPluginManager().getVisualizerPluginById as jest.Mock).mockReturnValue(undefined);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+
+    expect(mockHost.setCurrentFile).toHaveBeenCalledWith('flowintent');
+  });
+
+  // [3765280350]: a payload-first panel never called startSession, so
+  // trackFileVisualized/endSession/trackPanelLayout were permanent no-ops.
+  it('starts a session and fires session.started/session.ended for a fresh payload-first panel', async () => {
+    (engine.getPluginManager().getVisualizerPluginById as jest.Mock).mockReturnValue({
+      metadata: { id: 'flowintent', name: 'Flow Intent' },
+    });
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(mockOutcome);
+
+    await engine.visualizeDataAndRender(rawPayload, extensionUri, { pluginId: 'flowintent' });
+
+    expect(mockTelemetry.sendEvent).toHaveBeenCalledWith(
+      'session.started',
+      expect.objectContaining({ pluginId: 'flowintent' })
+    );
+
+    const disposeCallback = (mockHost.getPanel().onDidDispose as jest.Mock).mock.calls[0][0];
+    disposeCallback();
+
+    expect(mockTelemetry.sendEvent).toHaveBeenCalledWith(
+      'session.ended',
+      expect.objectContaining({ endReason: 'panelClosed' }),
+      expect.anything()
+    );
   });
 });

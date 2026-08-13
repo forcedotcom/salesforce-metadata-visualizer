@@ -12,7 +12,12 @@ import { registerListeners } from '../registerListeners';
 // vscode mock does not define — add it here.
 (vscode.workspace as any).onDidChangeTextDocument = jest.fn();
 
-describe('registerListeners — payload-preview guards', () => {
+// [3765182338]/[3765183766]/[3765203967] moot, [3765191858] superseded: decision
+// #6/#7 removed both preview-protection guards entirely (file activity always wins,
+// the abandoned preview is cached per-plugin and recoverable via retry — see
+// VSCodeVisualizationEngine.payload.test.ts). These cases now assert the opposite of
+// what they asserted before the redesign: no suppression, no hint, ever.
+describe('registerListeners — payload preview does not suppress file activity', () => {
   let context: any;
   let engine: any;
   let telemetry: any;
@@ -57,24 +62,22 @@ describe('registerListeners — payload-preview guards', () => {
   });
 
   describe('onDidChangeActiveTextEditor', () => {
-    it('early-returns without rendering when a payload preview is showing', async () => {
+    it('updates context and proceeds even while a payload preview is showing (no hint, no suppression)', async () => {
       engine.isShowingPayloadPreview = true;
-      // Ignore the setContext call made at registration time; count only this invocation.
-      (vscode.commands.executeCommand as jest.Mock).mockClear();
       (vscode.window.setStatusBarMessage as jest.Mock).mockClear();
 
       await activeEditorHandler({
         document: { fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') },
       });
 
-      expect(engine.visualizeAndRender).not.toHaveBeenCalled();
-      // The button-context update is also skipped (guard is before it).
-      expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-      // [6546794] surface a low-noise hint pointing at closing the panel to resume.
-      expect(vscode.window.setStatusBarMessage).toHaveBeenCalledTimes(1);
-      const [msg] = (vscode.window.setStatusBarMessage as jest.Mock).mock.calls[0];
-      expect(msg).toMatch(/close/i);
-      expect(msg).toMatch(/preview/i);
+      // setShowVisualizationBtnContext still runs — no early return.
+      expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+        'setContext',
+        'sf.metadata.viz.ctx.showVisualizationButton',
+        true
+      );
+      // No low-noise hint — that mechanism was removed with the guard.
+      expect(vscode.window.setStatusBarMessage).not.toHaveBeenCalled();
     });
 
     it('proceeds normally (updates context) when no payload preview is showing', async () => {
@@ -84,7 +87,6 @@ describe('registerListeners — payload-preview guards', () => {
         document: { fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') },
       });
 
-      // setShowVisualizationBtnContext runs → executeCommand('setContext', ...) is called.
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
         'setContext',
         'sf.metadata.viz.ctx.showVisualizationButton',
@@ -94,18 +96,19 @@ describe('registerListeners — payload-preview guards', () => {
   });
 
   describe('onDidSaveTextDocument', () => {
-    it('early-returns without rendering when a payload preview is showing', async () => {
+    it('refreshes on save even while a payload preview is showing (no hint, no suppression)', async () => {
       engine.isShowingPayloadPreview = true;
       (vscode.window.setStatusBarMessage as jest.Mock).mockClear();
+      (vscode.window as any).visibleTextEditors = [
+        { document: { fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') } },
+      ];
+      const doc = { fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') };
+      (vscode.window as any).visibleTextEditors[0].document = doc;
 
-      await saveHandler({ fileName: '/x.xml', uri: vscode.Uri.file('/x.xml') });
+      await saveHandler(doc);
 
-      expect(engine.visualizeAndRender).not.toHaveBeenCalled();
-      // [6546796] surface a low-noise hint pointing at closing the panel to resume.
-      expect(vscode.window.setStatusBarMessage).toHaveBeenCalledTimes(1);
-      const [msg] = (vscode.window.setStatusBarMessage as jest.Mock).mock.calls[0];
-      expect(msg).toMatch(/close/i);
-      expect(msg).toMatch(/preview/i);
+      expect(engine.visualizeAndRender).toHaveBeenCalled();
+      expect(vscode.window.setStatusBarMessage).not.toHaveBeenCalled();
     });
 
     it('proceeds to refresh on save when no payload preview is showing', async () => {

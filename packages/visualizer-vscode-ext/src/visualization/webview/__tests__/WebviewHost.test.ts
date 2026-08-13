@@ -240,6 +240,35 @@ describe('WebviewHost', () => {
     });
   });
 
+  // mega-(h): a render that was in flight when the panel closed (its
+  // async work resolves after dispose()) must not write to the disposed panel.
+  describe('no-op after dispose (mega-(h))', () => {
+    it('showContent/showLoading/showUnsupported/showUnsavedChanges no-op without throwing', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+      host.dispose();
+      panel.webview.html = 'untouched';
+
+      expect(() => host.showContent('<div>late</div>')).not.toThrow();
+      expect(() => host.showLoading('late')).not.toThrow();
+      expect(() => host.showUnsupported('late.txt')).not.toThrow();
+      expect(() => host.showUnsavedChanges()).not.toThrow();
+      expect(panel.webview.html).toBe('untouched');
+    });
+
+    it('postMessage resolves false instead of delegating to the disposed webview', async () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+      host.dispose();
+      (panel.webview.postMessage as jest.Mock).mockClear();
+
+      const result = await host.postMessage({ type: 'PLUGIN_ERROR' as const, payload: {} });
+
+      expect(result).toBe(false);
+      expect(panel.webview.postMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('reloadWebview (theme change)', () => {
     it('reloads content when theme changes and lastHtml is set', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');

@@ -338,19 +338,28 @@ export class WebVisualizationEngine {
       return null;
     }
 
+    const { target } = outcome.result;
+    if (target.kind !== 'file') {
+      // getParsedMetadata/getUpdatedParsedMetadata only ever drive the file-based
+      // visualize() path (never visualizeData()), so this is unreachable in
+      // practice — guarded defensively since the type no longer guarantees it.
+      return null;
+    }
+    const { filePath } = target;
+
     // Extract filename from full path (plugins often display just the filename, not full path)
-    const fileName = outcome.result.filePath.split('/').pop() || outcome.result.filePath;
-    const nextSeq = (this.fileIdCounters.get(outcome.result.filePath) ?? 0) + 1;
-    this.fileIdCounters.set(outcome.result.filePath, nextSeq);
+    const fileName = filePath.split('/').pop() || filePath;
+    const nextSeq = (this.fileIdCounters.get(filePath) ?? 0) + 1;
+    this.fileIdCounters.set(filePath, nextSeq);
     return {
       type: WebviewMessageType.PLUGIN_DATA_UPDATE,
       payload: {
         data: outcome.result.data,
         context: {
-          filePath: outcome.result.filePath,
-          fileName: fileName,
+          filePath,
+          fileName,
         },
-        fileId: `${outcome.result.filePath}@${nextSeq}`,
+        fileId: `${filePath}@${nextSeq}`,
         // Forward the SelectionGraph nodes on the live-update path too, mirroring
         // the initial PLUGIN_DATA_RESPONSE. Without this a web/AppStudio host using
         // getUpdatedParsedMetadata for file-watch updates sees vibe-edit ON at first

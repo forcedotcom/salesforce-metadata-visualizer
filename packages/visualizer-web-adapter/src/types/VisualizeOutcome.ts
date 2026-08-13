@@ -6,7 +6,7 @@
  **/
 
 import type { VisualizationResult } from '@salesforce/metadata-visualizer-core';
-import type { PluginError } from '@salesforce/metadata-core-sdk';
+import type { VisualizeOutcome as CoreVisualizeOutcome } from '@salesforce/metadata-core-sdk';
 
 /**
  * Wraps a single `visualize()` call. Either `result` is non-null (success)
@@ -14,7 +14,4 @@ import type { PluginError } from '@salesforce/metadata-core-sdk';
  * captured during this specific call. Both fields are populated in-band so
  * callers don't need to read shared engine state.
  */
-export interface VisualizeOutcome {
-  readonly result: VisualizationResult | null;
-  readonly error: PluginError | null;
-}
+export type VisualizeOutcome = CoreVisualizeOutcome<VisualizationResult>;

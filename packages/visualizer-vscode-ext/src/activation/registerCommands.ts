@@ -6,11 +6,63 @@
  **/
 
 import * as vscode from 'vscode';
-import { ITelemetry } from '@salesforce/metadata-core-sdk';
+import {
+  ITelemetry,
+  PluginError,
+  ErrorBuilder,
+  ErrorCategory,
+} from '@salesforce/metadata-core-sdk';
 import { RegisteredPlugin } from '@salesforce/metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
+
+/** [5265139831-k] Soft-warn threshold (bytes, via JSON.stringify(data).length) for showVisualizerData's payload. */
+const PAYLOAD_SOFT_CAP_BYTES = 5 * 1024 * 1024;
+/** [5265139831-k] Hard-reject threshold (bytes) for showVisualizerData's payload. */
+const PAYLOAD_HARD_CAP_BYTES = 25 * 1024 * 1024;
+
+/** [5265139831-l] Own-key names that can reach the real prototype chain via bracket/dot access. */
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Recursively scans a value for forbidden own-key names ([5265139831-l]) at every
+ * nesting level, not just the top level — the shallow guard the plugins repo carries
+ * ([3764737442]) is intentionally narrower and stays a belt-and-suspenders layer; this
+ * is the primary ingress defense, since it runs before any plugin sees the data.
+ */
+function containsForbiddenKey(value: unknown, seen: Set<unknown> = new Set()): boolean {
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+  if (seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      return true;
+    }
+    if (containsForbiddenKey((value as Record<string, unknown>)[key], seen)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Byte-ish size of a payload via JSON.stringify, for the [5265139831-k] size cap.
+ * Returns `undefined` if the payload can't be stringified (e.g. a circular
+ * reference) — treated as a hard reject, since it can't safely reach postMessage
+ * either.
+ */
+function computePayloadSize(data: unknown): number | undefined {
+  try {
+    return JSON.stringify(data)?.length ?? 0;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -128,7 +180,19 @@ export function registerCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'sf.metadata.viz.showVisualizerData',
-      (arg?: { data: unknown; pluginId: string }) => {
+      (arg?: {
+        data: unknown;
+        pluginId: string;
+        callerId?: string;
+      }): Promise<{ status: 'ok' | 'error'; error?: PluginError }> => {
+        const commandId = 'sf.metadata.viz.showVisualizerData';
+        // [3765165712]/mega-(b): callerId is a self-declared, optional field a caller
+        // may set for attribution in telemetry/toasts. VS Code's command API gives a
+        // handler no way to verify who actually invoked it — this is best-effort
+        // attribution ONLY, not an enforceable trust boundary. A malicious or careless
+        // caller can omit or spoof it; do not rely on it for access control.
+        const callerLabel = typeof arg?.callerId === 'string' ? arg.callerId : 'unknown caller';
+
         // Validate the arg shape; warn + no-op on anything malformed so a bad
         // caller can never throw across the command boundary. Reject a null OR
         // undefined `data` (both would make parseContent throw downstream), while
@@ -143,18 +207,105 @@ export function registerCommands(
           arg.data === null ||
           arg.data === undefined
         ) {
-          VSCodeHelpers.showWarning('Visualize: invalid arguments. Expected { data, pluginId }.');
-          return;
+          // [3765160289] fire telemetry for the rejection itself — previously this
+          // path returned with no telemetry at all, making an invalid-args caller
+          // invisible.
+          telemetry.sendEvent(
+            'command.executed',
+            { commandId, status: 'invalidArgs', callerId: callerLabel },
+            {}
+          );
+          VSCodeHelpers.showWarning(
+            `Visualize: invalid arguments from "${callerLabel}". Expected { data, pluginId }.`
+          );
+          return Promise.resolve({
+            status: 'error',
+            error: ErrorBuilder.create()
+              .category(ErrorCategory.Configuration)
+              .message('Invalid arguments. Expected { data, pluginId }.')
+              .build(),
+          });
+        }
+
+        // [3765161994] unknown-pluginId early check — reject before dispatch with a
+        // targeted warning, instead of falling through to visualizeDataAndRender and
+        // surfacing as the generic error panel.
+        const plugin = engine.getPluginManager().getVisualizerPluginById(arg.pluginId);
+        if (!plugin) {
+          telemetry.sendEvent(
+            'command.executed',
+            { commandId, status: 'unknownPlugin', callerId: callerLabel },
+            {}
+          );
+          VSCodeHelpers.showWarning(`Visualize: unknown plugin id "${arg.pluginId}".`);
+          return Promise.resolve({
+            status: 'error',
+            error: ErrorBuilder.create()
+              .category(ErrorCategory.Configuration)
+              .message(`Unknown plugin id "${arg.pluginId}".`)
+              .build(),
+          });
+        }
+
+        // [5265139831-k] payload size cap — soft-warn (proceed) above the soft
+        // threshold, hard-reject above the hard threshold. A payload that can't be
+        // stringified (e.g. circular refs) is treated as a hard reject, since it
+        // can't safely reach postMessage either.
+        const payloadSize = computePayloadSize(arg.data);
+        if (payloadSize === undefined || payloadSize > PAYLOAD_HARD_CAP_BYTES) {
+          telemetry.sendEvent(
+            'command.executed',
+            { commandId, status: 'payloadTooLarge', callerId: callerLabel },
+            payloadSize === undefined ? {} : { payloadSizeBytes: payloadSize }
+          );
+          VSCodeHelpers.showWarning(
+            `Visualize: payload too large or not serializable from "${callerLabel}".`
+          );
+          return Promise.resolve({
+            status: 'error',
+            error: ErrorBuilder.create()
+              .category(ErrorCategory.Configuration)
+              .message('Payload exceeds the maximum allowed size or is not serializable.')
+              .build(),
+          });
+        }
+        if (payloadSize > PAYLOAD_SOFT_CAP_BYTES) {
+          telemetry.sendEvent(
+            'command.executed',
+            { commandId, status: 'payloadLarge', callerId: callerLabel },
+            { payloadSizeBytes: payloadSize }
+          );
+        }
+
+        // [5265139831-l] recursive proto-pollution scan — reject the whole payload
+        // (fail closed) rather than silently stripping keys, consistent with the
+        // other guards above.
+        if (containsForbiddenKey(arg.data)) {
+          telemetry.sendEvent(
+            'command.executed',
+            { commandId, status: 'protoPollution', callerId: callerLabel },
+            {}
+          );
+          VSCodeHelpers.showWarning(
+            `Visualize: payload from "${callerLabel}" contains a forbidden key (__proto__/constructor/prototype).`
+          );
+          return Promise.resolve({
+            status: 'error',
+            error: ErrorBuilder.create()
+              .category(ErrorCategory.Configuration)
+              .message('Payload contains a forbidden key (__proto__/constructor/prototype).')
+              .build(),
+          });
         }
 
         return commandWrapper(
-          'sf.metadata.viz.showVisualizerData',
+          commandId,
           telemetry,
           () =>
             engine.visualizeDataAndRender(arg.data, context.extensionUri, {
               pluginId: arg.pluginId,
             }),
-          { entryPoint: 'externalExtension' }
+          { entryPoint: 'externalExtension', callerId: callerLabel }
         );
       }
     )
@@ -211,20 +362,46 @@ function resolvePathToUri(
   return vscode.Uri.parse(resolved.toString());
 }
 
-async function commandWrapper(
+/**
+ * Duck-types the {@link registerCommand}'s decision-#4 return shape
+ * (`{ status: 'ok' | 'error'; error?: PluginError }`), used by
+ * `sf.metadata.viz.showVisualizerData`. Commands that resolve `void` (every other
+ * command registered in this file) never match, so their telemetry is unaffected.
+ */
+function isErrorResult(value: unknown): value is { status: 'error'; error?: unknown } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { status?: unknown }).status === 'error'
+  );
+}
+
+async function commandWrapper<T = void>(
   commandId: string,
   telemetry: ITelemetry,
-  fn: () => Promise<void> | void,
+  fn: () => Promise<T> | T,
   properties: Record<string, string> = {}
-): Promise<void> {
+): Promise<T> {
   const start = Date.now();
   try {
-    await fn();
+    const result = await fn();
+    if (isErrorResult(result)) {
+      telemetry.sendEvent(
+        'command.error',
+        { commandId, status: 'error', ...properties },
+        { executionTimeMs: Date.now() - start }
+      );
+      if (result.error !== undefined) {
+        telemetry.sendException('command.error', result.error, { commandId, ...properties });
+      }
+      return result;
+    }
     telemetry.sendEvent(
       'command.executed',
       { commandId, status: 'success', ...properties },
       { executionTimeMs: Date.now() - start }
     );
+    return result;
   } catch (error) {
     telemetry.sendEvent(
       'command.error',

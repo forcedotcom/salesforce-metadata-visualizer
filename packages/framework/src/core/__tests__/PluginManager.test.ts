@@ -642,6 +642,19 @@ describe('PluginManager', () => {
         expect.stringContaining('Failed to load visualizer plugin')
       );
     });
+
+    it('should reject a payloadOnly plugin that has no parseContent hook', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+      delete (plugin as any).parser.parseContent;
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      const result = await pluginManager.loadPlugins();
+
+      expect(result).toBe(0);
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Invalid visualizer plugin structure')
+      );
+    });
   });
 
   describe('registerVisualizer', () => {
@@ -803,6 +816,20 @@ describe('PluginManager', () => {
         expect.stringContaining('Error checking if visualizer plugin'),
         expect.any(Error)
       );
+    });
+
+    it('should never select a payloadOnly plugin even if its canHandle wrongly returns true', async () => {
+      const plugin = createMockPlugin('flowintent', 'Flow Intent', [], 0, true);
+      (plugin as any).metadata.payloadOnly = true;
+
+      await pluginManager.registerVisualizer(plugin);
+
+      const result = pluginManager.findVisualizerPluginForFile('test.xml');
+
+      expect(result).toBeUndefined();
+      // Defense-in-depth: the payloadOnly check short-circuits before canHandle
+      // is even consulted for this misbehaving plugin.
+      expect(plugin.canHandle).not.toHaveBeenCalled();
     });
 
     it('should log when multiple plugins match', async () => {

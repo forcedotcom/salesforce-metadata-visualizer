@@ -353,7 +353,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'schema', name: 'Schema' } },
         data: { foo: 'bar' },
-        filePath: '/abs/Account.object',
+        target: { kind: 'file', filePath: '/abs/Account.object' },
         rendered: { html: '<html></html>' },
       });
       const engine = new WebVisualizationEngine({
@@ -465,7 +465,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        target: { kind: 'file', filePath },
         rendered: { html: '' },
       });
 
@@ -503,7 +503,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        target: { kind: 'file', filePath },
         rendered: { html: '' },
         selectableNodes,
       });
@@ -525,7 +525,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        target: { kind: 'file', filePath },
         rendered: { html: '' },
         // no selectableNodes emitted
       });
@@ -547,7 +547,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        target: { kind: 'file', filePath },
         rendered: { html: '' },
       });
 
@@ -573,7 +573,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: {},
-        filePath: 'BareFile.flexipage',
+        target: { kind: 'file', filePath: 'BareFile.flexipage' },
         rendered: { html: '' },
       });
 

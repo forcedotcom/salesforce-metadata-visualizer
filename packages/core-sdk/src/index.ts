@@ -25,6 +25,8 @@ export type { ValidationResult } from './sdk/contracts/types/ValidationResult.js
 export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
 export type { PluginError } from './sdk/contracts/types/PluginError.js';
 export { ErrorCategory } from './sdk/contracts/types/PluginError.js';
+export type { VisualizeOutcome } from './sdk/contracts/types/VisualizeOutcome.js';
+export type { RenderTarget } from './sdk/contracts/types/RenderTarget.js';
 export type { PluginConfig } from './sdk/contracts/types/PluginConfig.js';
 export type { MetadataFileInfo } from './sdk/contracts/types/MetadataFileInfo.js';
 

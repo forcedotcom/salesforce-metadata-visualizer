@@ -57,6 +57,11 @@ export interface MetadataPluginInfo {
    * handles no files, the framework exempts it from the usual non-empty
    * `filePatterns` requirement, so it may (and should) ship `filePatterns: []`.
    *
+   * A `payloadOnly` plugin must implement {@link IMetadataParser.parseContent} —
+   * without it the plugin has no way to render its payload, and
+   * `visualizeData` returns a `VisualizeOutcome` with a populated `error` at
+   * call time.
+   *
    * Defaults to `false`/absent — ordinary file-handling plugins never set it and
    * are unaffected.
    */

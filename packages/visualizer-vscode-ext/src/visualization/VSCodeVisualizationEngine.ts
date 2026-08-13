@@ -11,6 +11,7 @@ import {
   VisualizationEngine,
   VisualizationResult,
   PluginManager,
+  RegisteredPlugin,
 } from '@salesforce/metadata-visualizer-core';
 import {
   IPlatformContext,
@@ -72,28 +73,41 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   /** Current plugin data context for message-based data requests */
   private currentPluginDataContext?: {
     data: PluginDataResponse['data'];
-    filePath: string;
-    fileName: string;
+    filePath?: string;
+    fileName?: string;
     fileId: string;
   };
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
   /**
-   * True while the singleton panel is showing an in-memory payload preview
-   * (rendered via {@link visualizeDataAndRender}) rather than a file. File-driven
-   * listeners (active-editor change, save) check {@link isShowingPayloadPreview}
-   * and early-return so they never clobber a payload preview with a file render.
+   * True while the singleton panel currently has an in-memory payload preview
+   * PAINTED on screen (from {@link visualizeDataAndRender}) rather than a file
+   * view. Purely descriptive of what's on screen right now — an error paint
+   * (see {@link showErrorPanel}) also flips this false, since an error view is
+   * never a payload preview either. Nothing gates on this to decide what to
+   * retry; see {@link currentPreviewPluginId} for that.
    *
    * The flag is tied to the PAINT, not to render start order: it is written from
    * the thing actually shown, synchronously at every paint site — `false` when a
-   * file-side view is painted (a successful file render, the unsupported-file
-   * template, or the unsaved-changes template) and `true` when a payload preview
-   * is painted. Because file and payload renders race and neither is cancellable,
-   * only the last paint reflects what is on screen; keying the flag off the paint
-   * (rather than a start-order token) keeps it in sync with the panel for every
+   * file-side view, the unsupported-file template, the unsaved-changes template,
+   * or an error view is painted, and `true` when a payload preview is painted.
+   * Because file and payload renders race and neither is cancellable, only the
+   * last paint reflects what is on screen; keying the flag off the paint (rather
+   * than a start-order token) keeps it in sync with the panel for every
    * interleaving — a render that starts earlier but paints later still wins.
    */
   private lastRenderWasPayload = false;
+  /**
+   * Id of the plugin whose payload preview is the "current" one to retry, or
+   * `undefined` if none. Unlike {@link lastRenderWasPayload}, this is NOT reset
+   * by an error paint — it survives a failed render so {@link retryVisualization}
+   * can still re-invoke the same plugin/payload from {@link lastPayloadRenderByPlugin}.
+   * Cleared only when superseded (a file paint actually reaches the screen) or the
+   * panel closes (see {@link registerPanelDisposeHook}).
+   */
+  private currentPreviewPluginId?: string;
+  /** Last raw payload passed to {@link visualizeDataAndRender}, keyed by plugin id — the retry source for {@link currentPreviewPluginId}. */
+  private lastPayloadRenderByPlugin = new Map<string, unknown>();
   /**
    * The WebviewHost the engine's `onDidDispose` cleanup is currently attached to.
    * Used to attach that hook exactly once per panel (see
@@ -250,11 +264,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Whether the singleton panel is currently showing an in-memory payload preview.
-   *
-   * File-driven listeners (`onDidChangeActiveTextEditor`, `onDidSaveTextDocument`)
-   * consult this and early-return so switching or saving files does not replace a
-   * live payload preview with a file render.
+   * Whether the singleton panel currently has an in-memory payload preview
+   * painted on screen right now (not: whether one is "active" or retryable —
+   * see {@link currentPreviewPluginId} for that). File activity (tab-switch,
+   * save) is never gated on this; an abandoned preview is cached and
+   * recoverable rather than protected from being replaced.
    */
   get isShowingPayloadPreview(): boolean {
     return this.lastRenderWasPayload;
@@ -281,8 +295,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.disposeHookAttachedFor = host;
     host.getPanel().onDidDispose(() => {
       this.activeVizPaths = [];
-      // The panel is gone, so it no longer shows a payload preview; clear the flag.
+      // The panel is gone, so it no longer shows a payload preview; clear the flag,
+      // and nothing is retryable anymore either — drop the cache entirely.
       this.lastRenderWasPayload = false;
+      this.currentPreviewPluginId = undefined;
+      this.lastPayloadRenderByPlugin.clear();
       this.disposeHookAttachedFor = undefined;
       this.endSession('panelClosed');
     });
@@ -300,18 +317,26 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * panel without keying off a file — and repainted in place per call.
    *
    * `lastRenderWasPayload` is set to `true` from within {@link displayVisualization}
-   * (keyed off the painted result's empty `filePath`), so it flips only after a
-   * successful paint — a failure leaves the preview-guard state untouched.
+   * (keyed off the painted result's `target.kind`), so it flips only after a
+   * successful paint — a failure leaves it untouched (already `false`, or `true`
+   * from a still-showing prior payload paint that this failed attempt didn't
+   * repaint over). `currentPreviewPluginId`/`lastPayloadRenderByPlugin`, by
+   * contrast, are set here unconditionally (success or failure) so a retry after
+   * a failed first attempt still has something to retry.
    *
    * @param raw - The in-memory payload to visualize
    * @param extensionUri - URI of the extension (for webview resource roots)
    * @param options.pluginId - Id of the plugin that should render the payload
+   * @returns `{ status: 'ok' }` on a successful paint, or `{ status: 'error', error }`
+   * if the framework reported an error (already routed to the ErrorManager either way —
+   * this return value lets callers like the `showVisualizerData` command surface a
+   * structured success/failure signal without needing their own error-listener).
    */
   async visualizeDataAndRender(
     raw: unknown,
     extensionUri: vscode.Uri,
     options: { pluginId: string }
-  ): Promise<void> {
+  ): Promise<{ status: 'ok' | 'error'; error?: PluginError }> {
     const { pluginId } = options;
     this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
 
@@ -323,12 +348,21 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // AFTER a successful render" + "does not enter payload-preview mode ... when
     // rendering fails" + the paint-order race tests).
 
+    // Unlike lastRenderWasPayload, these ARE set unconditionally up front: a failed
+    // first attempt still needs to be retryable as a payload, not silently dropped.
+    this.currentPreviewPluginId = pluginId;
+    this.lastPayloadRenderByPlugin.set(pluginId, raw);
+
     // Store VS Code extensionUri for use in asset path conversion
     this.extensionUriVSCode = extensionUri;
 
     // Find React builds directory for localResourceRoots (same as the file path;
     // required before creating the WebviewHost so CSP/localResourceRoots allow assets).
     const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
+
+    // Track whether a new panel is being created (for session tracking), same as
+    // the file path — must be read BEFORE createOrShow, which creates the instance.
+    const hadExistingPanel = WebviewHost.currentPanel !== undefined;
 
     // Reuse the singleton panel. Empty file path ⇒ createOrShow reuses the
     // existing panel without keying off a file (no per-payload panel).
@@ -337,31 +371,39 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const host = WebviewHost.createOrShow(extensionUri, '', panelOptions, pluginsReactBuildUri);
 
     this.currentHost = host;
+    // Header uses the plugin's display name (there's no file to name it after);
+    // set before any paint so it's correct even if this attempt fails and shows
+    // an error panel, not just on a successful render.
+    const pluginDisplayName = this.pluginManager.getVisualizerPluginById(pluginId)?.metadata.name;
+    host.setCurrentFile(pluginDisplayName ?? pluginId);
     this.setupPostMessageHandlers(host, '');
+
+    // Start a new session if this is a fresh panel (not reused), same as the file
+    // path, so a payload-first panel's telemetry isn't a permanent no-op.
+    if (!hadExistingPanel) {
+      this.startSession('', this.pluginManager.getVisualizerPluginById(pluginId));
+      setTimeout(() => this.trackPanelLayout(host), 200);
+    }
 
     host.showLoading('Loading visualization...');
 
-    // Framework parses the payload in-memory and renders; it throws on failure
-    // (no plugin / no parseContent / validation failure), so route errors through
-    // the ErrorManager to reuse the existing error panel, matching the file path.
-    let result: VisualizationResult;
-    try {
-      result = await this.visualizeData(raw, pluginId);
-    } catch (error) {
-      this.vsCodeLogger.error('In-memory visualization failed:', error);
-      this.getErrorManager().reportError({
-        category: ErrorCategory.Rendering,
-        message: error instanceof Error ? error.message : String(error),
-        pluginId,
-      });
-      return;
+    // Framework parses the payload in-memory and renders, returning an outcome
+    // object rather than throwing; route a returned error through the
+    // ErrorManager to reuse the existing error panel, matching the file path.
+    const outcome = await this.visualizeData(raw, pluginId);
+    if (outcome.error) {
+      this.vsCodeLogger.error('In-memory visualization failed:', outcome.error);
+      this.getErrorManager().reportError(outcome.error);
+      return { status: 'error', error: outcome.error };
     }
+    const result: VisualizationResult = outcome.result!;
 
     // displayVisualization sets lastRenderWasPayload from the painted result's empty
     // filePath, so the preview flag flips true here as part of the paint — no separate
     // deferred write, and a later file paint still wins.
     await this.displayVisualization(result, host);
     this.vsCodeLogger.success('In-memory visualization displayed successfully');
+    return { status: 'ok' };
   }
 
   /**
@@ -414,21 +456,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     result: VisualizationResult,
     host: WebviewHost
   ): Promise<void> {
-    const { plugin, rendered, validation, filePath, data } = result;
+    const { plugin, rendered, validation, target, data } = result;
+    const filePath = target.kind === 'file' ? target.filePath : '';
 
     const metadata = plugin.metadata;
     this.vsCodeLogger.info(`Using plugin: ${metadata.name} (${metadata.id})`);
 
-    // Store plugin data context for message-based data requests
+    // fileId is computed here (pure, no shared state), but the write to
+    // currentPluginDataContext itself is deferred until immediately after the
+    // paint (mega-(a)) — see the atomic write below, alongside lastRenderWasPayload.
     const timestamp = Date.now();
-    const fileId = `${filePath}_${timestamp}`;
-    const fileName = this.fileSystem.basename(filePath);
-    this.currentPluginDataContext = {
-      data,
-      filePath,
-      fileName,
-      fileId,
-    };
+    const fileId =
+      target.kind === 'file'
+        ? `${target.filePath}_${timestamp}`
+        : `${target.pluginId}_${timestamp}`;
 
     // Show validation errors if any
     if (validation && !validation.valid) {
@@ -460,23 +501,54 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
     host.showContent(processedHtml, trustedSources);
 
-    // Tie the preview flag to what was just PAINTED, synchronously with the paint:
-    // payload renders carry filePath === '' (the framework's no-backing-file sentinel),
-    // file renders carry a real path. Writing it here — not from a start-order token —
-    // keeps flag-order === paint-order for every file/payload interleaving, so the last
-    // paint always wins (a render that started earlier but paints later can't desync it).
-    this.lastRenderWasPayload = filePath === '';
+    // Everything below is written synchronously with the paint, not before it
+    // (mega-(a)): two interleaved displayVisualization calls race on their async
+    // work above (processReactAppHtml), so only the state written here, right
+    // after the paint that actually reached the screen, can be trusted to match
+    // what is on screen for every interleaving.
+    this.currentPluginDataContext = {
+      data,
+      filePath: target.kind === 'file' ? target.filePath : undefined,
+      fileName: target.kind === 'file' ? this.fileSystem.basename(target.filePath) : undefined,
+      fileId,
+    };
 
-    // A payload preview has no backing file (filePath === ''); leave activeVizPaths
-    // empty so file-change/save listeners never treat it as a file being watched.
-    if (filePath !== '') {
-      this.activeVizPaths = [filePath];
+    // Tie the preview flag to what was just PAINTED: a payload render carries
+    // `target.kind === 'payload'` (no backing file — a type-level fact instead of
+    // the old filePath === '' sentinel), a file render carries `target.kind === 'file'`.
+    // Writing it here — not from a start-order token — keeps flag-order === paint-order
+    // for every file/payload interleaving, so the last paint always wins (a render
+    // that started earlier but paints later can't desync it).
+    this.lastRenderWasPayload = target.kind === 'payload';
+
+    if (target.kind === 'payload') {
+      // Restore the retry target at the paint, the same way lastRenderWasPayload
+      // is restored above: a payload that started before a file paint but PAINTS
+      // LAST is genuinely back on screen and must be retryable again, even if an
+      // intervening file paint had cleared it below.
+      this.currentPreviewPluginId = target.pluginId;
+      this.lastPayloadRenderByPlugin.set(target.pluginId, target.raw);
+    }
+
+    // A payload preview has no backing file; leave activeVizPaths empty so
+    // file-change/save listeners never treat it as a file being watched.
+    if (target.kind === 'file') {
+      this.activeVizPaths = [target.filePath];
 
       if (plugin?.parser.getVizDependentFilePaths) {
-        const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(filePath);
+        const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(target.filePath);
         if (dependentPaths) {
           this.activeVizPaths.push(...dependentPaths);
         }
+      }
+
+      // A file paint supersedes any pending payload preview: nothing left to
+      // retry as a payload once a file is genuinely on screen. A payload that
+      // paints later still restores this — see the `target.kind === 'payload'`
+      // branch above.
+      if (this.currentPreviewPluginId) {
+        this.lastPayloadRenderByPlugin.delete(this.currentPreviewPluginId);
+        this.currentPreviewPluginId = undefined;
       }
     }
 
@@ -714,6 +786,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
 
+    // This paint bypasses displayVisualization, so the paint-based flag must be
+    // updated here too: an error view is never a payload preview, regardless of
+    // what was painted immediately before it (mega-(i)). Does NOT touch
+    // currentPreviewPluginId — that survives an error paint so retryVisualization
+    // still knows which plugin's payload to retry.
+    this.lastRenderWasPayload = false;
+
     const html = ErrorTemplate.generate(error);
     this.currentHost.showContent(html);
   }
@@ -843,10 +922,25 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   /**
    * Retry visualization after error
+   *
+   * Branches on {@link currentPreviewPluginId}, not {@link isShowingPayloadPreview}:
+   * this always runs from the error template's Retry button, i.e. always AFTER
+   * {@link showErrorPanel} has already painted the error and flipped
+   * `isShowingPayloadPreview` false — that flag can never distinguish "retrying a
+   * payload" from "retrying a file" here. `currentPreviewPluginId` is the field
+   * that survives the error paint for exactly this purpose ([3765220575]).
    * @private
    */
   private async retryVisualization(host: WebviewHost, filePath: string): Promise<void> {
     this.vsCodeLogger.info('Retrying visualization...');
+
+    if (this.currentPreviewPluginId && this.extensionUriVSCode) {
+      const raw = this.lastPayloadRenderByPlugin.get(this.currentPreviewPluginId);
+      await this.visualizeDataAndRender(raw, this.extensionUriVSCode, {
+        pluginId: this.currentPreviewPluginId,
+      });
+      return;
+    }
 
     // Re-visualize
     const documentUri = vscode.Uri.file(filePath);
@@ -867,10 +961,19 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   // --- Session Tracking ---
 
-  private startSession(filePath: string): void {
+  /**
+   * @param filePath File being visualized, or `''` for a payload-first panel
+   * (matching the `''` sentinel {@link displayVisualization} already uses for a
+   * payload target's local `filePath`).
+   * @param pluginOverride When set (the payload path, which has no file to resolve
+   * a plugin from), used instead of {@link PluginManager.findVisualizerPluginForFile}.
+   */
+  private startSession(filePath: string, pluginOverride?: RegisteredPlugin<unknown>): void {
     try {
-      const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
-      const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);
+      const fileExtension = pluginOverride
+        ? 'payload'
+        : this.fileSystem.extname(filePath) || 'unknown';
+      const plugin = pluginOverride ?? this.pluginManager.findVisualizerPluginForFile(filePath);
       const pluginId = plugin?.metadata.id ?? 'unknown';
       const metadataType = plugin?.metadata.name ?? 'unknown';
       const autoLoad = this.configStore.get<boolean>('autoLoadVisualization', false);

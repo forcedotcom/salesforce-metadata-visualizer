@@ -17,17 +17,6 @@ let debounceTimer: NodeJS.Timeout | undefined;
 let lastProcessedFile: string | undefined;
 
 /**
- * Low-noise hint shown when a file-driven listener is suppressed because the panel
- * is showing an in-memory payload preview. Points at closing the panel to resume —
- * closing the tab disposes the singleton and clears the preview flag (no separate
- * command needed). Shown via the status bar (auto-dismisses) rather than a modal
- * toast so it doesn't nag on every save/editor switch.
- */
-const PAYLOAD_PREVIEW_HINT =
-  'Visualizer is showing an in-memory preview — close the preview panel to resume file visualization.';
-const PAYLOAD_PREVIEW_HINT_MS = 4000;
-
-/**
  * Register event listeners for automatic visualization updates
  *
  * Uses VSCodeVisualizationEngine which handles both parsing and rendering
@@ -62,12 +51,6 @@ export function registerListeners(
       // Clear any pending debounce
       if (debounceTimer) {
         clearTimeout(debounceTimer);
-      }
-
-      // Don't let switching editors clobber a live in-memory payload preview.
-      if (engine.isShowingPayloadPreview) {
-        vscode.window.setStatusBarMessage(PAYLOAD_PREVIEW_HINT, PAYLOAD_PREVIEW_HINT_MS);
-        return;
       }
 
       if (!editor) {
@@ -147,12 +130,6 @@ export function registerListeners(
   // Refresh visualization panel when files are saved
   const onDidSaveTextDocument = vscode.workspace.onDidSaveTextDocument(
     async (document: vscode.TextDocument) => {
-      // Don't let a save clobber a live in-memory payload preview.
-      if (engine.isShowingPayloadPreview) {
-        vscode.window.setStatusBarMessage(PAYLOAD_PREVIEW_HINT, PAYLOAD_PREVIEW_HINT_MS);
-        return;
-      }
-
       // Only auto-refresh if autoLoadVisualization is enabled
       if (!isAutoLoadEnabled()) {
         return;

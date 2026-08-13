@@ -300,6 +300,13 @@ export class PluginManager {
       return false;
     }
 
+    // A payloadOnly plugin has no other way to render its payload than
+    // parseContent — enforce the contract MetadataPluginInfo.payloadOnly's
+    // own JSDoc already documents.
+    if (metadata.payloadOnly && typeof candidate.parser.parseContent !== 'function') {
+      return false;
+    }
+
     if (typeof candidate.canHandle !== 'function') {
       return false;
     }
@@ -379,7 +386,10 @@ export class PluginManager {
   findVisualizerPluginForFile(filePath: string): RegisteredPlugin | undefined {
     const candidates = Array.from(this.visualizerPlugins.values()).filter((plugin) => {
       try {
-        return plugin.canHandle(filePath);
+        // payloadOnly plugins opt out of file-path selection entirely (per
+        // MetadataPluginInfo.payloadOnly's JSDoc) — enforce it here rather than
+        // relying solely on each plugin's own canHandle() to return false.
+        return !plugin.metadata.payloadOnly && plugin.canHandle(filePath);
       } catch (error) {
         this.context.logger.error(
           `Error checking if visualizer plugin ${plugin.metadata.id} can handle file:`,

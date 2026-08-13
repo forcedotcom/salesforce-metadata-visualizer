@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type {
   IPlatformContext,
   IMetadataParser,
@@ -36,6 +37,7 @@ describe('VisualizationEngine', () => {
   let mockLogger: any;
   let mockFileSystem: any;
   let mockPluginManager: jest.Mocked<PluginManager>;
+  let mockSpan: any;
   let engine: VisualizationEngine;
 
   // Helper to create mock plugin
@@ -99,7 +101,7 @@ describe('VisualizationEngine', () => {
     };
 
     // Create mock telemetry span
-    const mockSpan = {
+    mockSpan = {
       setAttribute: jest.fn(),
       recordError: jest.fn(),
       end: jest.fn(),
@@ -183,7 +185,7 @@ describe('VisualizationEngine', () => {
         plugin: mockPlugin,
         data: mockData,
         validation: undefined,
-        filePath: testFilePath,
+        target: { kind: 'file', filePath: testFilePath },
         rendered: {
           html: '<html>Test HTML</html>',
         },
@@ -565,48 +567,57 @@ describe('VisualizationEngine', () => {
 
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      const result = await engine.visualizeData(rawPayload, 'flowintent');
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result).not.toBeNull();
+      expect(outcome.error).toBeNull();
+      expect(outcome.result).not.toBeNull();
       expect(mockPluginManager.getVisualizerPluginById).toHaveBeenCalledWith('flowintent');
       expect(mockPlugin.parser.parseContent).toHaveBeenCalledWith(rawPayload);
       // The disk parse() entry point is never touched on the in-memory path.
       expect(mockPlugin.parser.parse).not.toHaveBeenCalled();
-      expect(result!.data).toBe(parsedData);
-      expect(result!.plugin).toBe(mockPlugin);
-      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+      expect(outcome.result!.data).toBe(parsedData);
+      expect(outcome.result!.plugin).toBe(mockPlugin);
+      expect(outcome.result!.rendered.html).toBe('<html>Test HTML</html>');
     });
 
-    it('should return a result whose filePath is the empty-string sentinel', async () => {
+    it('should return a result whose target is a payload RenderTarget carrying the raw payload and pluginId', async () => {
       const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
         parseContent: jest.fn().mockResolvedValue({ ok: true }),
       });
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      const result = await engine.visualizeData(rawPayload, 'flowintent');
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.filePath).toBe('');
+      expect(outcome.result!.target).toEqual({
+        kind: 'payload',
+        pluginId: 'flowintent',
+        raw: rawPayload,
+      });
     });
 
-    it('should throw when no plugin is registered under the given id', async () => {
+    it('should return an error outcome when no plugin is registered under the given id', async () => {
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(undefined);
 
-      await expect(engine.visualizeData(rawPayload, 'missing')).rejects.toThrow(
-        'No visualizer plugin registered with id: missing'
-      );
+      const outcome = await engine.visualizeData(rawPayload, 'missing');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.message).toBe('No visualizer plugin registered with id: missing');
     });
 
-    it('should throw when the selected plugin has no parseContent hook', async () => {
+    it('should return an error outcome when the selected plugin has no parseContent hook', async () => {
       // parse-only plugin: no in-memory sibling → cannot render from a payload.
       const mockPlugin = createMockPlugin('object', 'Object Visualizer', ['.object-meta.xml']);
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      await expect(engine.visualizeData(rawPayload, 'object')).rejects.toThrow(
+      const outcome = await engine.visualizeData(rawPayload, 'object');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.message).toBe(
         'Plugin object does not support in-memory rendering (no parseContent hook)'
       );
     });
 
-    it('should throw when validation of the parsed payload fails', async () => {
+    it('should return an error outcome when validation of the parsed payload fails', async () => {
       const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
         parseContent: jest.fn().mockResolvedValue({ bad: true }),
         validate: jest.fn().mockReturnValue({
@@ -617,9 +628,10 @@ describe('VisualizationEngine', () => {
       });
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      await expect(engine.visualizeData(rawPayload, 'flowintent')).rejects.toThrow(
-        'Validation failed: Missing start node, Dangling edge'
-      );
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.message).toBe('Validation failed: Missing start node, Dangling edge');
     });
 
     it('should carry validation warnings through on the success path', async () => {
@@ -633,9 +645,13 @@ describe('VisualizationEngine', () => {
       });
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      const result = await engine.visualizeData(rawPayload, 'flowintent');
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.validation).toEqual({ valid: true, errors: [], warnings: ['Heads up'] });
+      expect(outcome.result!.validation).toEqual({
+        valid: true,
+        errors: [],
+        warnings: ['Heads up'],
+      });
     });
 
     it('should support a synchronous parseContent hook', async () => {
@@ -645,9 +661,62 @@ describe('VisualizationEngine', () => {
       });
       (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
 
-      const result = await engine.visualizeData(rawPayload, 'flowintent');
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result!.data).toBe(parsedData);
+      expect(outcome.result!.data).toBe(parsedData);
+    });
+
+    it('should open and end a visualization.data span around a successful call', async () => {
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue({ ok: true }),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(mockContext.telemetry.startSpan).toHaveBeenCalledWith('visualization.data', {
+        pluginId: 'flowintent',
+      });
+      expect(mockSpan.end).toHaveBeenCalled();
+      expect(mockSpan.recordError).not.toHaveBeenCalled();
+    });
+
+    it('should return a Parsing-category error outcome when parseContent throws', async () => {
+      const parseError = new Error('malformed payload');
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockRejectedValue(parseError),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe(ErrorCategory.Parsing);
+      expect(outcome.error?.pluginId).toBe('flowintent');
+      expect(outcome.error?.message).toBe('malformed payload');
+      expect(mockSpan.recordError).toHaveBeenCalledWith(parseError);
+      expect(mockSpan.end).toHaveBeenCalled();
+    });
+
+    it('should return a Rendering-category error outcome when rendering fails', async () => {
+      const renderError = new Error('Render failed');
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockResolvedValue({ ok: true }),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+      getHtmlVizGeneratorMockGenerate().mockRejectedValue(renderError);
+
+      const outcome = await engine.visualizeData(rawPayload, 'flowintent');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe(ErrorCategory.Rendering);
+      expect(outcome.error?.pluginId).toBe('flowintent');
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'Failed to visualize in-memory payload with plugin flowintent:',
+        expect.any(Error)
+      );
+      expect(mockSpan.recordError).toHaveBeenCalled();
+      expect(mockSpan.end).toHaveBeenCalled();
     });
   });
 

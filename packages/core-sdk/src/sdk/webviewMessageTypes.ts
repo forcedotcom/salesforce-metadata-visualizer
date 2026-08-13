@@ -52,10 +52,15 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
 export interface PluginDataResponse<T = unknown> {
   /** Plugin data */
   data: T;
-  /** Plugin context (file path, file name) */
+  /**
+   * Plugin context (file path, file name). Both are absent when the data
+   * came from an in-memory payload render rather than a file
+   * (`RenderTarget.kind === 'payload'`) — "no file" is signaled by absence,
+   * not an empty string.
+   */
   context: {
-    filePath: string;
-    fileName: string;
+    filePath?: string;
+    fileName?: string;
   };
   /** Unique file ID for tracking file changes */
   fileId: string;

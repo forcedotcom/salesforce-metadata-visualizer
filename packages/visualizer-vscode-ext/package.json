@@ -211,7 +211,7 @@
             "Flow": {
               "type": "boolean"
             },
-            "Flow Intent": {
+            "Flow Intent (Pilot)": {
               "type": "boolean"
             },
             "Permission Set": {
@@ -223,7 +223,7 @@
             "Data Model": true,
             "Flexipages (Beta)": false,
             "Flow": true,
-            "Flow Intent": true,
+            "Flow Intent (Pilot)": false,
             "Permission Set": true
           },
           "description": "To show or hide visualizations for a plugin, select or clear the corresponding checkbox and then reload the window.",

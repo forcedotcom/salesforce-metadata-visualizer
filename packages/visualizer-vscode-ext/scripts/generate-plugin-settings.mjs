@@ -21,6 +21,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
 const PACKAGE_JSON_PATH = join(__dirname, '..', 'package.json');
+const ADVANCED_ONLY_PLUGIN_IDS = new Set(['flowintent']);
 
 async function main() {
   try {
@@ -54,6 +55,7 @@ async function main() {
       };
     })
     .filter(Boolean)
+    .filter((plugin) => !ADVANCED_ONLY_PLUGIN_IDS.has(plugin.id))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
   console.log(`Found ${plugins.length} plugin(s)`);

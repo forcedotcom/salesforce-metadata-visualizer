@@ -20,7 +20,10 @@ export { IVisualizationPlugin } from './sdk/contracts/core/IVisualizationPlugin.
 export { IMetadataParser } from './sdk/contracts/core/IMetadataParser.js';
 
 // Types
-export type { MetadataPluginInfo } from './sdk/contracts/types/MetadataPluginInfo.js';
+export type {
+  MetadataPluginInfo,
+  TrustedSources,
+} from './sdk/contracts/types/MetadataPluginInfo.js';
 export type { ValidationResult } from './sdk/contracts/types/ValidationResult.js';
 export type { PluginContext } from './sdk/contracts/types/PluginContext.js';
 export type { PluginError } from './sdk/contracts/types/PluginError.js';

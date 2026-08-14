@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { WebviewHost } from '../visualization/webview/WebviewHost';
+import { VisualizationMode } from '../types/VisualizationMode';
 
 /**
  * Tracking state for listener (needs to be module-level to allow reset from commands)
@@ -92,13 +93,25 @@ export function registerListeners(
                     'fileExtension',
                     engine.getFileSystem().extname(filePath) || 'unknown'
                   );
-                  await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+                  await engine.visualizeAndRender(
+                    editor.document.uri,
+                    context.extensionUri,
+                    VisualizationMode.PRO_CODE,
+                    undefined,
+                    'autoload'
+                  );
                 },
                 { commandId: 'sf.metadata.viz.autoload' }
               );
             } else {
               // Fallback when telemetry is not available
-              await engine.visualizeAndRender(editor.document.uri, context.extensionUri);
+              await engine.visualizeAndRender(
+                editor.document.uri,
+                context.extensionUri,
+                VisualizationMode.PRO_CODE,
+                undefined,
+                'autoload'
+              );
             }
           } catch {
             // Error already recorded by withSpan (status: 'error', errorType, errorMessage)
@@ -122,7 +135,13 @@ export function registerListeners(
       engine.activeVizPaths.some((path) => path === document.fileName)
     ) {
       setTimeout(async () => {
-        await engine.visualizeAndRender(document.uri, context.extensionUri);
+        await engine.visualizeAndRender(
+          document.uri,
+          context.extensionUri,
+          VisualizationMode.PRO_CODE,
+          undefined,
+          'textChangeRefresh'
+        );
       }, 10);
     }
   });
@@ -144,7 +163,13 @@ export function registerListeners(
 
       // Refresh side panel visualization if file can be visualized
       if (engine.canVisualize(document.fileName)) {
-        await engine.visualizeAndRender(document.uri, context.extensionUri);
+        await engine.visualizeAndRender(
+          document.uri,
+          context.extensionUri,
+          VisualizationMode.PRO_CODE,
+          undefined,
+          'saveRefresh'
+        );
       }
     }
   );

@@ -150,10 +150,10 @@ describe('WebviewHost', () => {
     });
   });
 
-  describe('setCurrentFile', () => {
+  describe('setHeaderTitle', () => {
     it('updates the current file name used in headers', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
-      host.setCurrentFile('myFile.xml');
+      host.setHeaderTitle('myFile.xml');
       // Verify it doesn't throw and the file name is used on next showContent
       host.showContent('<div>content</div>');
       const { HeaderBarTemplate } = jest.requireMock('../templates/HeaderBarTemplate') as any;

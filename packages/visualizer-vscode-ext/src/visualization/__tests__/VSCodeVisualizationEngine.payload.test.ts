@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import type {
-  VisualizationResult,
+  PayloadVisualizationResult,
   VisualizeDataOutcome,
 } from '@salesforce/metadata-visualizer-core';
 import { ErrorCategory } from '@salesforce/metadata-core-sdk';
@@ -19,17 +19,32 @@ jest.mock('../webview/WebviewHost');
 (vscode.window as any).tabGroups = { all: [] };
 
 function createMockHost() {
+  let receiveHandler: ((message: any) => Promise<void> | void) | undefined;
+  let disposeHandler: (() => void) | undefined;
   const panel = {
     webview: { asWebviewUri: jest.fn((uri: any) => uri), postMessage: jest.fn() },
-    onDidDispose: jest.fn(),
+    viewColumn: vscode.ViewColumn.One,
+    onDidChangeViewState: jest.fn(),
+    onDidDispose: jest.fn((handler) => {
+      disposeHandler = handler;
+      return { dispose: jest.fn() };
+    }),
   };
   return {
     showLoading: jest.fn(),
     showContent: jest.fn(),
     showUnsupported: jest.fn(),
     showUnsavedChanges: jest.fn(),
-    setCurrentFile: jest.fn(),
-    onDidReceiveMessage: jest.fn(() => ({ dispose: jest.fn() })),
+    setHeaderTitle: jest.fn(),
+    setCurrentRenderId: jest.fn(),
+    onDidReceiveMessage: jest.fn((handler) => {
+      receiveHandler = handler;
+      return { dispose: jest.fn() };
+    }),
+    postMessage: jest.fn().mockResolvedValue(true),
+    emitMessage: async (message: any) => receiveHandler?.(message),
+    emitDispose: () => disposeHandler?.(),
+    dispose: jest.fn(),
     getPanel: jest.fn(() => panel),
   };
 }
@@ -37,6 +52,7 @@ function createMockHost() {
 describe('VSCodeVisualizationEngine payload generations', () => {
   let engine: VSCodeVisualizationEngine;
   let host: ReturnType<typeof createMockHost>;
+  let telemetry: any;
   const extensionUri = vscode.Uri.file('/ext');
   const options = { pluginId: 'flowintent', callerId: 'salesforce.flowjam' };
   const plugin: any = {
@@ -52,16 +68,18 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     parser: { parse: jest.fn(), parseContent: jest.fn() },
     canHandle: jest.fn(() => false),
   };
-  const visualization: VisualizationResult = {
+  const visualization: PayloadVisualizationResult = {
     plugin,
     data: { parsed: true },
-    filePath: '',
+    source: { kind: 'payload', pluginId: 'flowintent' },
     rendered: { html: '<html>viz</html>' },
   };
   const success: VisualizeDataOutcome = { result: visualization, error: null };
 
   beforeEach(() => {
     jest.clearAllMocks();
+    delete plugin.metadata.trustedSources;
+    delete plugin.metadata.payloadTrustedSources;
     host = createMockHost();
     (WebviewHost.createOrShow as jest.Mock).mockReturnValue(host);
     plugin.getMetadataPluginInfo.mockReturnValue(plugin.metadata);
@@ -73,7 +91,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       debug: jest.fn(),
       createChild: jest.fn().mockReturnThis(),
     };
-    const telemetry: any = {
+    telemetry = {
       sendEvent: jest.fn(),
       sendException: jest.fn(),
       createChild: jest.fn().mockReturnThis(),
@@ -107,12 +125,26 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     expect(result.ok).toBe(true);
-    expect(host.setCurrentFile).toHaveBeenCalledWith('Flow Intent');
+    expect(host.setHeaderTitle).toHaveBeenCalledWith('Flow Intent');
+    expect(host.setCurrentRenderId).toHaveBeenCalledWith(expect.any(String));
     expect(host.showContent).toHaveBeenCalledTimes(1);
     expect(engine.activeVizPaths).toEqual([]);
   });
 
-  it('returns a sanitized plugin failure without painting an error panel', async () => {
+  it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
+    plugin.metadata.trustedSources = { scripts: ['https://file-only.example.com'] };
+    plugin.metadata.payloadTrustedSources = { scripts: ['https://payload.example.com'] };
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+    await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+
+    expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', {
+      scripts: ['https://payload.example.com'],
+    });
+    expect(plugin.getMetadataPluginInfo).not.toHaveBeenCalled();
+  });
+
+  it('returns a sanitized plugin failure and paints the production error card without Retry', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: null,
       error: {
@@ -127,8 +159,63 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       code: 'plugin_error',
       error: { category: ErrorCategory.Validation, phase: 'validation' },
     });
-    expect(host.showContent).not.toHaveBeenCalled();
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+    const errorHtml = host.showContent.mock.calls[0][0] as string;
+    expect(errorHtml).not.toContain('Retry');
+    expect(errorHtml).not.toContain('section-label">File');
     expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps a payload plugin failure structured when its error card cannot be painted', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: null,
+      error: {
+        category: ErrorCategory.Validation,
+        message: 'private validation detail',
+        context: { phase: 'validation', sourceKind: 'payload' },
+      },
+    });
+    host.showContent.mockImplementation(() => {
+      throw new Error('error card paint failed');
+    });
+
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'plugin_error',
+      error: { category: ErrorCategory.Validation, phase: 'validation' },
+    });
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.displayError', {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.flowjam',
+      category: ErrorCategory.Rendering,
+      phase: 'errorCard',
+      reason: 'paint_failed',
+    });
+  });
+
+  it('normalizes a payload display failure, clears data, and attempts the error card once', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    host.showContent.mockImplementationOnce(() => {
+      throw new Error('webview paint failed with private detail');
+    });
+
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'plugin_error',
+      error: { category: ErrorCategory.Rendering, phase: 'display' },
+    });
+    expect(host.showContent).toHaveBeenCalledTimes(2);
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.displayError', {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.flowjam',
+      category: ErrorCategory.Rendering,
+      phase: 'display',
+      reason: 'paint_failed',
+    });
   });
 
   it('lets only the newest concurrent payload paint', async () => {
@@ -147,6 +234,21 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(host.showContent).toHaveBeenCalledTimes(1);
   });
 
+  it('reschedules panel layout tracking when the panel is reused before setup', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+      await engine.visualizeDataAndRender({ order: 1 }, extensionUri, options);
+      await engine.visualizeDataAndRender({ order: 2 }, extensionUri, options);
+      jest.advanceTimersByTime(200);
+
+      expect(host.getPanel().onDidChangeViewState).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('a later file request supersedes an in-flight payload', async () => {
     let resolvePayload!: (value: VisualizeDataOutcome) => void;
     jest
@@ -160,5 +262,117 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(await payload).toEqual({ ok: false, code: 'superseded' });
     expect(host.showUnsupported).toHaveBeenCalled();
     expect(host.showContent).not.toHaveBeenCalled();
+  });
+
+  it('drops missing/stale webview messages and attributes the current data response', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA' });
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: 'stale' });
+    expect(host.postMessage).not.toHaveBeenCalled();
+
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'PLUGIN_DATA_RESPONSE',
+      renderId: result.renderId,
+      payload: {
+        data: { parsed: true },
+        context: { kind: 'payload', pluginId: 'flowintent' },
+        fileId: result.renderId,
+      },
+    });
+  });
+
+  it('shows and emits content-free telemetry for a current payload iframe error only', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({
+      type: 'PLUGIN_ERROR',
+      renderId: 'stale',
+      payload: { category: ErrorCategory.Rendering, message: 'stale private detail' },
+    });
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+
+    await host.emitMessage({
+      type: 'PLUGIN_ERROR',
+      renderId: result.renderId,
+      payload: {
+        category: ErrorCategory.Rendering,
+        message: 'malformed private detail',
+        stackTrace: { unexpected: true },
+      },
+    });
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+
+    await host.emitMessage({
+      type: 'PLUGIN_ERROR',
+      renderId: result.renderId,
+      payload: { category: ErrorCategory.Rendering, message: 'current private detail' },
+    });
+    expect(host.showContent).toHaveBeenCalledTimes(2);
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.iframeError', {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.flowjam',
+      category: ErrorCategory.Rendering,
+    });
+  });
+
+  it('emits supersession telemetry only when an automatic file render replaces payload state', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(false);
+
+    await engine.visualizeAndRender(
+      vscode.Uri.file('/file.xml'),
+      extensionUri,
+      undefined,
+      undefined,
+      'autoload'
+    );
+
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.supersededByAutoload', {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.flowjam',
+      cause: 'autoload',
+    });
+  });
+
+  it('ends a live session and disposes the singleton exactly once on deactivation', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+
+    engine.dispose();
+    engine.dispose();
+
+    expect(host.dispose).toHaveBeenCalledTimes(1);
+    const ended = telemetry.sendEvent.mock.calls.filter(
+      ([name]: [string]) => name === 'session.ended'
+    );
+    expect(ended).toHaveLength(1);
+    expect(ended[0][1]).toMatchObject({ endReason: 'extensionDeactivated' });
+  });
+
+  it('treats a panel-close callback before engine disposal as exact-once cleanup', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+
+    host.emitDispose();
+    host.emitDispose();
+    engine.dispose();
+
+    const ended = telemetry.sendEvent.mock.calls.filter(
+      ([name]: [string]) => name === 'session.ended'
+    );
+    expect(ended).toHaveLength(1);
+    expect(ended[0][1]).toMatchObject({ endReason: 'panelClosed' });
+    expect(host.dispose).not.toHaveBeenCalled();
   });
 });

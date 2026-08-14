@@ -17,7 +17,18 @@ let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
 declare global {
   interface Window {
     __ExtensionHostPostMessage?: (message: WebviewMessage) => void;
+    /** Immutable correlation id installed by hosts that support render scoping. */
+    __ExtensionHostExpectedRenderId?: string;
   }
+}
+
+/**
+ * Browser hosts do not install an expected id, so correlation is intentionally
+ * a no-op there. VS Code installs an immutable id in its page bootstrap.
+ */
+function matchesExpectedRender(message: WebviewMessage): boolean {
+  const expectedRenderId = window.__ExtensionHostExpectedRenderId;
+  return expectedRenderId === undefined || message.renderId === expectedRenderId;
 }
 
 /**
@@ -118,7 +129,10 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
       }
       const message = event.data as WebviewMessage;
 
-      if (message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE) {
+      if (
+        message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE &&
+        matchesExpectedRender(message)
+      ) {
         cleanup();
         resolve(message.payload as PluginDataResponse);
       }
@@ -222,7 +236,7 @@ export function onDataUpdate(callback: (data: PluginDataResponse) => void): () =
       return;
     }
     const message = event.data as WebviewMessage;
-    if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE) {
+    if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE && matchesExpectedRender(message)) {
       const payload = message.payload as PluginDataResponse;
       callback(payload);
     }

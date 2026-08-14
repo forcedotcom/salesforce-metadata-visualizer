@@ -8,10 +8,26 @@ import {
   IPlatformContext,
   IVisualizationPlugin,
   MetadataPluginInfo,
-  PluginConfig,
+  type TrustedSources,
 } from '@salesforce/metadata-core-sdk';
 import { getAllVisualizers } from '@salesforce/metadata-plugins';
 import { RegisteredPlugin } from './types.js';
+
+export type PluginOrigin = 'bundled' | 'dynamic';
+export type PluginAvailability = 'ready' | 'disabled' | 'unavailable';
+
+export interface PluginStatus {
+  id: string;
+  origin: PluginOrigin;
+  availability: PluginAvailability;
+  payloadCapable: boolean;
+  plugin?: RegisteredPlugin;
+}
+
+export interface PluginRegistryEvent {
+  type: 'registered' | 'unregistered';
+  pluginId: string;
+}
 
 /**
  * Manages plugin lifecycle and registry
@@ -22,12 +38,101 @@ import { RegisteredPlugin } from './types.js';
 export class PluginManager {
   // Registry for visualization plugins
   private visualizerPlugins: Map<string, RegisteredPlugin> = new Map();
+  private pluginStatuses: Map<string, PluginStatus> = new Map();
+  private registryListeners = new Set<(event: PluginRegistryEvent) => void>();
 
   private context: IPlatformContext;
 
   constructor(context: IPlatformContext) {
     this.context = context;
     this.context.logger.info('PluginManager initialized');
+  }
+
+  private isPluginEnabled(metadata: MetadataPluginInfo): boolean {
+    if (!metadata.payloadOnly) {
+      return this.context.pluginSettings?.[metadata.id] !== false;
+    }
+    const configured = this.context.pluginSettings?.payloadPlugins;
+    if (!Array.isArray(configured)) {
+      return false;
+    }
+    const allowlist = configured
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.trim())
+      .filter((value) => value === '*' || (value.length >= 1 && value.length <= 128));
+    return allowlist.includes('*') || allowlist.includes(metadata.id);
+  }
+
+  private setStatus(status: PluginStatus): void {
+    this.pluginStatuses.set(status.id, status);
+  }
+
+  private notifyRegistry(event: PluginRegistryEvent): void {
+    for (const listener of this.registryListeners) {
+      try {
+        listener(event);
+      } catch (error) {
+        this.context.logger.warn('Plugin registry listener failed:', error);
+      }
+    }
+  }
+
+  onDidChangePluginRegistry(listener: (event: PluginRegistryEvent) => void): () => void {
+    this.registryListeners.add(listener);
+    return () => this.registryListeners.delete(listener);
+  }
+
+  getPluginStatus(id: string): PluginStatus | undefined {
+    return this.pluginStatuses.get(id);
+  }
+
+  private normalizePluginId(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+      return undefined;
+    }
+    const id = value.trim();
+    return id.length >= 1 && id.length <= 128 ? id : undefined;
+  }
+
+  private validatePayloadTrustedSources(value: unknown): TrustedSources | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new Error(
+        'Plugin metadata validation failed: payloadTrustedSources must be an object.'
+      );
+    }
+    const record = value as Record<string, unknown>;
+    const allowedKeys = new Set(['scripts', 'styles', 'connect']);
+    if (Object.keys(record).some((key) => !allowedKeys.has(key))) {
+      throw new Error(
+        'Plugin metadata validation failed: payloadTrustedSources has an unknown key.'
+      );
+    }
+    const validated: TrustedSources = {};
+    for (const key of allowedKeys) {
+      const sources = record[key];
+      if (sources === undefined) {
+        continue;
+      }
+      if (!Array.isArray(sources) || !sources.every((source) => typeof source === 'string')) {
+        throw new Error(
+          `Plugin metadata validation failed: payloadTrustedSources.${key} must be a string array.`
+        );
+      }
+      const normalized = sources.map((source) => {
+        const url = new URL(source);
+        if (url.protocol !== 'https:') {
+          throw new Error(
+            `Plugin metadata validation failed: payloadTrustedSources.${key} must use HTTPS.`
+          );
+        }
+        return source;
+      });
+      validated[key as keyof TrustedSources] = normalized;
+    }
+    return validated;
   }
 
   /**
@@ -72,11 +177,9 @@ export class PluginManager {
     try {
       logger.info('Loading plugins...');
 
-      // Load visualization plugins directly from plugin package
-      const pluginConfig: PluginConfig | undefined = this.context.pluginSettings
-        ? { pluginSettings: this.context.pluginSettings }
-        : undefined;
-      const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers(pluginConfig);
+      // Discover the complete bundled catalog before applying configuration so
+      // callers can distinguish an unknown plugin from a known disabled one.
+      const visualizerPlugins: IVisualizationPlugin[] = getAllVisualizers();
 
       const totalPlugins = visualizerPlugins.length;
       loadSpan.setAttribute('totalPlugins', totalPlugins);
@@ -96,6 +199,7 @@ export class PluginManager {
         // Use span for each plugin load
         const pluginSpan = telemetry.startSpan('plugin.load', { pluginType: 'visualizer' });
         let pluginId = 'unknown';
+        let payloadCapable = false;
 
         try {
           // Framework calls getMetadataPluginInfo() hook to get plugin metadata
@@ -110,6 +214,9 @@ export class PluginManager {
           }) as RegisteredPlugin;
 
           pluginId = validatedMetadata.id || 'unknown';
+          payloadCapable =
+            validatedMetadata.payloadOnly === true &&
+            typeof registeredPlugin.parser.parseContent === 'function';
           const pluginName = validatedMetadata.name || 'unknown';
 
           pluginSpan.setAttribute('pluginId', pluginId);
@@ -120,6 +227,23 @@ export class PluginManager {
             logger.warn(`Invalid visualizer plugin structure: ${pluginId}`);
             errors.push({ pluginId, error: 'Invalid plugin structure' });
             pluginSpan.recordError(new Error('Invalid plugin structure'));
+            this.setStatus({
+              id: pluginId,
+              origin: 'bundled',
+              availability: 'unavailable',
+              payloadCapable,
+            });
+            continue;
+          }
+
+          if (!this.isPluginEnabled(validatedMetadata)) {
+            this.setStatus({
+              id: pluginId,
+              origin: 'bundled',
+              availability: 'disabled',
+              payloadCapable,
+            });
+            pluginSpan.setAttribute('skipped', 'disabled');
             continue;
           }
 
@@ -144,6 +268,14 @@ export class PluginManager {
           }
 
           this.visualizerPlugins.set(registeredPlugin.metadata.id, registeredPlugin);
+          this.setStatus({
+            id: pluginId,
+            origin: 'bundled',
+            availability: 'ready',
+            payloadCapable,
+            plugin: registeredPlugin,
+          });
+          this.notifyRegistry({ type: 'registered', pluginId });
           loadedVisualizers++;
           logger.success(
             `✅ Loaded visualizer: ${registeredPlugin.metadata.name} (${registeredPlugin.metadata.id})`
@@ -151,13 +283,22 @@ export class PluginManager {
         } catch (error) {
           // Try to get plugin ID from various sources for error reporting
           try {
-            pluginId = plugin.getMetadataPluginInfo?.()?.id || 'unknown';
+            pluginId = this.normalizePluginId(plugin.getMetadataPluginInfo?.()?.id) ?? 'unknown';
           } catch {
             pluginId = 'unknown';
           }
           const errorMsg = error instanceof Error ? error.message : String(error);
           logger.error(`Failed to load visualizer plugin ${pluginId}: ${errorMsg}`);
           errors.push({ pluginId, error: errorMsg });
+
+          if (pluginId !== 'unknown') {
+            this.setStatus({
+              id: pluginId,
+              origin: 'bundled',
+              availability: 'unavailable',
+              payloadCapable,
+            });
+          }
 
           pluginSpan.setAttribute('pluginId', pluginId);
           pluginSpan.recordError(error);
@@ -214,10 +355,9 @@ export class PluginManager {
    */
   private validatePluginMetadata(metadata: MetadataPluginInfo): MetadataPluginInfo {
     // Validate id
-    if (!metadata.id || typeof metadata.id !== 'string' || metadata.id.trim() === '') {
-      throw new Error(
-        `Plugin metadata validation failed: 'id' must be a non-empty string. Got: ${JSON.stringify(metadata.id)}`
-      );
+    const normalizedId = this.normalizePluginId(metadata.id);
+    if (!normalizedId) {
+      throw new Error("Plugin metadata validation failed: 'id' must be 1-128 characters.");
     }
 
     // Validate name
@@ -262,8 +402,12 @@ export class PluginManager {
       }
     }
 
-    // Return validated metadata (same object)
-    return metadata;
+    return {
+      ...metadata,
+      id: normalizedId,
+      filePatterns: [...metadata.filePatterns],
+      payloadTrustedSources: this.validatePayloadTrustedSources(metadata.payloadTrustedSources),
+    };
   }
 
   /**
@@ -324,50 +468,103 @@ export class PluginManager {
    * @param plugin The visualizer plugin to register
    */
   async registerVisualizer(plugin: IVisualizationPlugin): Promise<void> {
+    let pluginId: string | undefined;
+    let payloadCapable = false;
     try {
       // Get metadata from plugin
       const pluginMetadata = plugin.getMetadataPluginInfo();
       const validatedMetadata = this.validatePluginMetadata(pluginMetadata);
+      pluginId = validatedMetadata.id;
 
       // Create registered plugin
       const registeredPlugin = Object.assign(plugin, {
         metadata: validatedMetadata,
       }) as RegisteredPlugin;
+      payloadCapable =
+        validatedMetadata.payloadOnly === true &&
+        typeof registeredPlugin.parser.parseContent === 'function';
 
       if (!this.validateVisualizerPlugin(registeredPlugin)) {
+        this.setStatus({
+          id: validatedMetadata.id,
+          origin: 'dynamic',
+          availability: 'unavailable',
+          payloadCapable,
+        });
         throw new Error(`Invalid visualizer plugin structure: ${validatedMetadata.id}`);
       }
 
-      // Check if plugin with same ID already exists
-      if (this.visualizerPlugins.has(registeredPlugin.metadata.id)) {
+      if (!this.isPluginEnabled(validatedMetadata)) {
+        const oldPlugin = this.visualizerPlugins.get(validatedMetadata.id);
+        this.disposePlugin(oldPlugin, validatedMetadata.id, 'disable');
+        this.visualizerPlugins.delete(validatedMetadata.id);
+        this.setStatus({
+          id: validatedMetadata.id,
+          origin: 'dynamic',
+          availability: 'disabled',
+          payloadCapable,
+        });
+        this.notifyRegistry({ type: 'unregistered', pluginId: validatedMetadata.id });
+        this.context.logger.info(`Registered disabled visualizer: ${validatedMetadata.id}`);
+        return;
+      }
+
+      const oldPlugin = this.visualizerPlugins.get(registeredPlugin.metadata.id);
+      if (oldPlugin === registeredPlugin) {
+        // Re-registering the same live instance is idempotent. Reinitializing and
+        // then disposing it would leave a disposed object marked ready.
+        this.setStatus({
+          id: validatedMetadata.id,
+          origin: 'dynamic',
+          availability: 'ready',
+          payloadCapable,
+          plugin: registeredPlugin,
+        });
+        return;
+      }
+
+      // Check if a different plugin with the same ID already exists
+      if (oldPlugin) {
         this.context.logger.warn(
           `Visualizer plugin with id '${registeredPlugin.metadata.id}' is already registered. Overwriting.`
         );
-        // Dispose old plugin
-        const oldPlugin = this.visualizerPlugins.get(registeredPlugin.metadata.id);
-        oldPlugin?.dispose?.();
       }
 
-      // Initialize plugin with platform context
+      // Initialize before replacing the old instance so a failed dynamic
+      // update cannot leave a previously working plugin unavailable.
       if (registeredPlugin.initialize) {
         await registeredPlugin.initialize(this.context);
       }
 
+      this.disposePlugin(oldPlugin, registeredPlugin.metadata.id, 'replace');
+
       // Store in registry
       this.visualizerPlugins.set(registeredPlugin.metadata.id, registeredPlugin);
+      this.setStatus({
+        id: validatedMetadata.id,
+        origin: 'dynamic',
+        availability: 'ready',
+        payloadCapable,
+        plugin: registeredPlugin,
+      });
+      this.notifyRegistry({ type: 'registered', pluginId: validatedMetadata.id });
 
       this.context.logger.success(
         `Registered visualizer plugin: ${registeredPlugin.metadata.name} by ${registeredPlugin.metadata.author}`
       );
     } catch (error) {
-      // Try to get plugin ID for error reporting
-      let pluginId = 'unknown';
-      try {
-        pluginId = plugin.getMetadataPluginInfo?.()?.id || 'unknown';
-      } catch {
-        // ignore
+      if (pluginId && !this.visualizerPlugins.has(pluginId)) {
+        this.setStatus({
+          id: pluginId,
+          origin: 'dynamic',
+          availability: 'unavailable',
+          payloadCapable,
+        });
       }
-      this.context.logger.error(`Failed to register visualizer plugin ${pluginId}:`, error);
+      this.context.logger.error(
+        `Failed to register visualizer plugin ${pluginId ?? 'unknown'}:`,
+        error
+      );
       throw error;
     }
   }
@@ -377,14 +574,26 @@ export class PluginManager {
    */
   unregisterVisualizer(pluginId: string): void {
     const plugin = this.visualizerPlugins.get(pluginId);
-    if (plugin) {
-      try {
-        plugin.dispose?.();
-        this.visualizerPlugins.delete(pluginId);
-        this.context.logger.info(`Unregistered visualizer plugin: ${pluginId}`);
-      } catch (error) {
-        this.context.logger.error(`Failed to unregister visualizer plugin ${pluginId}:`, error);
-      }
+    this.disposePlugin(plugin, pluginId, 'unregister');
+    try {
+      this.visualizerPlugins.delete(pluginId);
+      this.pluginStatuses.delete(pluginId);
+      this.notifyRegistry({ type: 'unregistered', pluginId });
+      this.context.logger.info(`Unregistered visualizer plugin: ${pluginId}`);
+    } catch (error) {
+      this.context.logger.error(`Failed to unregister visualizer plugin ${pluginId}:`, error);
+    }
+  }
+
+  private disposePlugin(
+    plugin: RegisteredPlugin | undefined,
+    pluginId: string,
+    action: 'disable' | 'replace' | 'unregister'
+  ): void {
+    try {
+      plugin?.dispose?.();
+    } catch (error) {
+      this.context.logger.error(`Failed to ${action} visualizer plugin ${pluginId}:`, error);
     }
   }
 

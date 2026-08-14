@@ -12,6 +12,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
   const handlers = new Map<string, (...args: any[]) => any>();
   let engine: any;
   let telemetry: any;
+  let pluginManager: any;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -25,10 +26,20 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       metadata: { id: 'flowintent', payloadOnly: true },
       parser: { parseContent: jest.fn() },
     };
+    pluginManager = {
+      getPluginStatus: jest.fn(() => ({
+        id: 'flowintent',
+        origin: 'bundled',
+        availability: 'ready',
+        payloadCapable: true,
+        plugin,
+      })),
+      onDidChangePluginRegistry: jest.fn(() => jest.fn()),
+    };
     engine = {
       visualizeDataAndRender: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1' }),
       getLogger: jest.fn(() => ({ warn: jest.fn(), info: jest.fn() })),
-      getPluginManager: jest.fn(() => ({ getVisualizerPluginById: jest.fn(() => plugin) })),
+      getPluginManager: jest.fn(() => pluginManager),
       canVisualize: jest.fn(),
     };
     telemetry = { sendEvent: jest.fn(), sendException: jest.fn() };
@@ -85,5 +96,133 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     });
     expect(result.code).toBe('unsafe_payload');
     expect(getter).not.toHaveBeenCalled();
+  });
+
+  it('rejects an accessor on the command envelope without evaluating it', async () => {
+    const getter = jest.fn(() => ({ private: true }));
+    const envelope = {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    } as Record<string, unknown>;
+    Object.defineProperty(envelope, 'data', { get: getter, enumerable: true });
+
+    const result = await handlers.get('sf.metadata.viz.showVisualizerData')!(envelope);
+
+    expect(result).toEqual({ ok: false, code: 'unsafe_payload' });
+    expect(getter).not.toHaveBeenCalled();
+  });
+
+  it('normalizes a thrown command-envelope reflection trap instead of rejecting', async () => {
+    const envelope = new Proxy(
+      {},
+      {
+        getPrototypeOf: () => {
+          throw new Error('trap');
+        },
+      }
+    );
+
+    await expect(handlers.get('sf.metadata.viz.showVisualizerData')!(envelope)).resolves.toEqual({
+      ok: false,
+      code: 'unsafe_payload',
+    });
+  });
+
+  const statusCases: Array<readonly [unknown, string]> = [
+    [undefined, 'plugin_not_found'],
+    [
+      {
+        id: 'flowintent',
+        origin: 'bundled',
+        availability: 'disabled',
+        payloadCapable: true,
+      },
+      'plugin_disabled',
+    ],
+    [
+      {
+        id: 'flowintent',
+        origin: 'bundled',
+        availability: 'unavailable',
+        payloadCapable: false,
+      },
+      'plugin_unavailable',
+    ],
+  ];
+  for (const [status, code] of statusCases) {
+    it(`returns the authoritative ${code} status`, async () => {
+      pluginManager.getPluginStatus.mockReturnValue(status);
+      const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+        data: {},
+        pluginId: 'flowintent',
+        callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      });
+      expect(result).toEqual({ ok: false, code });
+      expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+    });
+  }
+
+  it('accepts 128-character identifiers and rejects 129-character identifiers', async () => {
+    const command = handlers.get('sf.metadata.viz.showVisualizerData')!;
+    const acceptedId = 'a'.repeat(128);
+
+    await expect(
+      command({ data: {}, pluginId: acceptedId, callerId: acceptedId })
+    ).resolves.toEqual({ ok: true, renderId: 'r1' });
+    expect(engine.visualizeDataAndRender).toHaveBeenCalledWith({}, expect.anything(), {
+      pluginId: acceptedId,
+      callerId: acceptedId,
+    });
+
+    engine.visualizeDataAndRender.mockClear();
+    await expect(
+      command({ data: {}, pluginId: 'p'.repeat(129), callerId: acceptedId })
+    ).resolves.toEqual({ ok: false, code: 'invalid_arguments' });
+    await expect(
+      command({ data: {}, pluginId: acceptedId, callerId: 'c'.repeat(129) })
+    ).resolves.toEqual({ ok: false, code: 'invalid_arguments' });
+    expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+  });
+
+  it('passes a detached snapshot so caller mutation cannot change the active render', async () => {
+    let finish!: (value: unknown) => void;
+    engine.visualizeDataAndRender.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const data = { nested: { label: 'before' }, ignored: ['safe'] };
+
+    const pending = handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data,
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    });
+    data.nested.label = 'after';
+
+    const submitted = engine.visualizeDataAndRender.mock.calls[0][0];
+    expect(submitted).toEqual({ nested: { label: 'before' }, ignored: ['safe'] });
+    expect(submitted).not.toBe(data);
+    expect(submitted.nested).not.toBe(data.nested);
+    finish({ ok: true, renderId: 'r1' });
+    await expect(pending).resolves.toEqual({ ok: true, renderId: 'r1' });
+  });
+
+  it('emits large-payload telemetry only on the false-to-true edge per caller and plugin', async () => {
+    const command = handlers.get('sf.metadata.viz.showVisualizerData')!;
+    const args = {
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    };
+
+    await command({ ...args, data: { text: 'x'.repeat(300_000) } });
+    await command({ ...args, data: { text: 'x'.repeat(300_000) } });
+    await command({ ...args, data: { text: 'small' } });
+    await command({ ...args, data: { text: 'x'.repeat(300_000) } });
+
+    const events = telemetry.sendEvent.mock.calls.filter(
+      ([name]: [string]) => name === 'visualization.data.largePayload'
+    );
+    expect(events).toHaveLength(2);
   });
 });

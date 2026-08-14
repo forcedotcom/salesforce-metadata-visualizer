@@ -184,11 +184,12 @@ describe('VisualizationEngine', () => {
         plugin: mockPlugin,
         data: mockData,
         validation: undefined,
-        filePath: testFilePath,
+        source: { kind: 'file', filePath: testFilePath },
         rendered: {
           html: '<html>Test HTML</html>',
         },
         metadata: undefined,
+        selectableNodes: undefined,
       });
 
       expect(mockPluginManager.findVisualizerPluginForFile).toHaveBeenCalledWith(testFilePath);
@@ -576,9 +577,10 @@ describe('VisualizationEngine', () => {
       expect(result.result!.data).toBe(parsedData);
       expect(result.result!.plugin).toBe(mockPlugin);
       expect(result.result!.rendered.html).toBe('<html>Test HTML</html>');
+      expect(result.result!.source).toEqual({ kind: 'payload', pluginId: 'flowintent' });
     });
 
-    it('should return a result whose filePath is the empty-string sentinel', async () => {
+    it('returns a payload result without a synthetic file path', async () => {
       const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
         parseContent: jest.fn().mockResolvedValue({ ok: true }),
       });
@@ -586,7 +588,9 @@ describe('VisualizationEngine', () => {
 
       const result = await engine.visualizeData(rawPayload, 'flowintent');
 
-      expect(result.result!.filePath).toBe('');
+      expect(result.result!.source).toEqual({ kind: 'payload', pluginId: 'flowintent' });
+      expect(result.result).not.toHaveProperty('filePath');
+      expect(result.result).not.toHaveProperty('metadata');
     });
 
     it('should return a configuration error when no plugin is registered under the given id', async () => {

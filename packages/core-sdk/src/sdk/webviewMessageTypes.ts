@@ -145,4 +145,13 @@ export interface WebviewMessage {
   type: WebviewMessageTypeValue;
   /** Optional payload data (type depends on message type) */
   payload?: unknown;
+  /**
+   * Host-provided render correlation identifier.
+   *
+   * Optional in the platform-neutral contract because browser hosts do not yet
+   * implement render correlation. The VS Code bootstrap stamps this value onto
+   * every outbound message and filters scoped responses against its immutable
+   * expected value.
+   */
+  renderId?: string;
 }

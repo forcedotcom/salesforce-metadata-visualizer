@@ -11,6 +11,8 @@ export type ShowVisualizerDataFailureCode =
   | 'invalid_arguments'
   | 'caller_not_installed'
   | 'plugin_not_found'
+  | 'plugin_disabled'
+  | 'plugin_unavailable'
   | 'plugin_not_payload_capable'
   | 'unsafe_payload'
   | 'payload_too_large'

@@ -24,18 +24,20 @@ export interface WebviewLayoutOptions {
 }
 
 /**
- * Apply layout: when showHeader is true, wrap with header using host's current file name; then inject webview setup.
+ * Apply layout: when showHeader is true, wrap with the host's source-aware title; then inject webview setup.
  */
 function applyWebviewLayout(
   html: string,
   options: WebviewLayoutOptions,
-  currentFileName: string
+  headerTitle: string,
+  renderId?: string
 ): string {
   if (options?.showHeader === false) {
-    return injectWebviewSetup(html);
+    return injectWebviewSetup(html, renderId);
   }
   return injectWebviewSetup(
-    HeaderBarTemplate.wrapContent(html, { fileName: currentFileName || '' })
+    HeaderBarTemplate.wrapContent(html, { fileName: headerTitle || '' }),
+    renderId
   );
 }
 
@@ -55,8 +57,10 @@ export class WebviewHost {
   private logger: Logger;
   private disposables: vscode.Disposable[] = [];
   private lastHtml: string = '';
-  /** File name for header; set once per file via setCurrentFile(). */
-  private currentFileName: string = '';
+  /** Source-aware title shown in the header. */
+  private headerTitle: string = '';
+  /** Render correlation id embedded into the next page bootstrap. */
+  private currentRenderId?: string;
   /** Current nonce for CSP script-src */
   private currentNonce: string = '';
 
@@ -360,15 +364,19 @@ export class WebviewHost {
   }
 
   /**
-   * Set the current file name for the header. Call once when opening a file; header uses this for all views (error, plugin, unsupported).
+   * Set the source-aware header title used by all views (error, plugin, unsupported).
    */
-  public setCurrentFile(fileName: string): void {
-    this.currentFileName = fileName;
+  public setHeaderTitle(title: string): void {
+    this.headerTitle = title;
+  }
+
+  public setCurrentRenderId(renderId: string): void {
+    this.currentRenderId = renderId;
   }
 
   /**
    * Show HTML content from a plugin (or error/unsupported templates).
-   * Header is shown using current file name. CSP is injected with plugin-declared trusted sources.
+   * Header is shown using the current source title. CSP is injected with plugin-declared trusted sources.
    *
    * @param html Plugin-rendered HTML content
    * @param trustedSources Optional CDN sources for CSP (validated to HTTPS only, added to script-src/style-src/connect-src)
@@ -377,7 +385,12 @@ export class WebviewHost {
     html: string,
     trustedSources?: { scripts?: string[]; styles?: string[]; connect?: string[] }
   ): void {
-    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    const layoutHtml = applyWebviewLayout(
+      html,
+      { showHeader: true },
+      this.headerTitle,
+      this.currentRenderId
+    );
     this.lastHtml = this.injectCsp(layoutHtml, trustedSources);
     this.panel.webview.html = this.lastHtml;
   }
@@ -403,7 +416,8 @@ export class WebviewHost {
     const layoutHtml = applyWebviewLayout(
       LoadingTemplate.generate(message),
       { showHeader: false },
-      this.currentFileName
+      this.headerTitle,
+      this.currentRenderId
     );
     this.panel.webview.html = this.injectCsp(layoutHtml);
   }
@@ -415,7 +429,8 @@ export class WebviewHost {
     this.panel.webview.html = applyWebviewLayout(
       UnsavedChangesTemplate.generate(),
       { showHeader: false },
-      this.currentFileName
+      this.headerTitle,
+      this.currentRenderId
     );
   }
 
@@ -424,7 +439,12 @@ export class WebviewHost {
    */
   public showUnsupported(fileName?: string): void {
     const html = UnsupportedTemplate.generate(fileName);
-    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
+    const layoutHtml = applyWebviewLayout(
+      html,
+      { showHeader: true },
+      this.headerTitle,
+      this.currentRenderId
+    );
     this.panel.webview.html = this.injectCsp(layoutHtml);
   }
 

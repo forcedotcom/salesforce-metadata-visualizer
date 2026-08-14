@@ -5,6 +5,16 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+/** External HTTPS sources that a plugin webview is permitted to use. */
+export interface TrustedSources {
+  /** HTTPS URLs to add to CSP script-src directive (e.g. 'https://cdn.jsdelivr.net') */
+  scripts?: string[];
+  /** HTTPS URLs to add to CSP style-src directive (e.g. 'https://fonts.googleapis.com') */
+  styles?: string[];
+  /** HTTPS URLs to add to CSP connect-src directive (e.g. 'https://api.example.com') */
+  connect?: string[];
+}
+
 /**
  * Plugin metadata information
  *
@@ -83,12 +93,15 @@ export interface MetadataPluginInfo {
    *
    * Plugins without trustedSources get strict CSP with no external script/network access.
    */
-  trustedSources?: {
-    /** HTTPS URLs to add to CSP script-src directive (e.g., 'https://cdn.jsdelivr.net') */
-    scripts?: string[];
-    /** HTTPS URLs to add to CSP style-src directive (e.g., 'https://fonts.googleapis.com') */
-    styles?: string[];
-    /** HTTPS URLs to add to CSP connect-src directive (e.g., 'https://api.example.com') */
-    connect?: string[];
-  };
+  trustedSources?: TrustedSources;
+
+  /**
+   * External sources approved specifically for in-memory payload rendering.
+   *
+   * Payload trust is reviewed independently: this field never inherits from
+   * {@link trustedSources}. Leaving it absent gives payload webviews the strict
+   * default CSP. This limits accidental webview egress; it is not a sandbox for
+   * malicious plugin package code, which already executes in the extension host.
+   */
+  payloadTrustedSources?: TrustedSources;
 }

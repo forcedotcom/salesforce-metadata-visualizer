@@ -24,7 +24,10 @@ export class ErrorTemplate {
    * @param error - The current plugin error to display, or null for empty state
    * @returns HTML string for the error panel
    */
-  public static generate(error: PluginError | null): string {
+  public static generate(
+    error: PluginError | null,
+    options: { showRetry?: boolean; showFile?: boolean } = {}
+  ): string {
     if (!error) {
       return this.generateEmptyState();
     }
@@ -45,7 +48,7 @@ export class ErrorTemplate {
       },
       content: {
         type: 'structured',
-        customHtml: this.buildErrorContent(error),
+        customHtml: this.buildErrorContent(error, options.showFile !== false),
       },
       actions: [
         ...(hasStackTrace
@@ -59,13 +62,17 @@ export class ErrorTemplate {
               },
             ]
           : []),
-        {
-          label: 'Retry',
-          icon: IconLibrary.getRetryIcon(),
-          type: 'primary',
-          onClick: 'retryVisualization',
-          ariaLabel: 'Retry visualization',
-        },
+        ...(options.showRetry === false
+          ? []
+          : [
+              {
+                label: 'Retry',
+                icon: IconLibrary.getRetryIcon(),
+                type: 'primary' as const,
+                onClick: 'retryVisualization',
+                ariaLabel: 'Retry visualization',
+              },
+            ]),
       ],
       scripts: errorPanelScript,
     };
@@ -76,14 +83,14 @@ export class ErrorTemplate {
   /**
    * Build error content HTML for the single current error.
    */
-  private static buildErrorContent(error: PluginError): string {
-    return this.renderErrorItem(error);
+  private static buildErrorContent(error: PluginError, showFile: boolean): string {
+    return this.renderErrorItem(error, showFile);
   }
 
   /**
    * Render a single error item (file, error message, optional stack trace).
    */
-  private static renderErrorItem(error: PluginError): string {
+  private static renderErrorItem(error: PluginError, showFile: boolean): string {
     const escapedMessage = HtmlUtils.escapeHtml(error.message);
     const escapedStackTrace = error.stackTrace ? HtmlUtils.escapeHtml(error.stackTrace) : '';
     const fileName = ErrorTemplate.getDisplayFileName(error.filePath);
@@ -91,15 +98,19 @@ export class ErrorTemplate {
       ? ErrorTemplate.renderStackTraceSection(escapedStackTrace)
       : '';
 
-    return `
-      <div class="error-item">
-        <div class="section">
+    const fileSection = showFile
+      ? `<div class="section">
           <div class="section-label">File</div>
           <div class="info-box">
             ${IconLibrary.getFileIcon()}
             ${fileName}
           </div>
-        </div>
+        </div>`
+      : '';
+
+    return `
+      <div class="error-item">
+        ${fileSection}
         <div class="section">
           <div class="section-label">Error</div>
           <div class="error-box">

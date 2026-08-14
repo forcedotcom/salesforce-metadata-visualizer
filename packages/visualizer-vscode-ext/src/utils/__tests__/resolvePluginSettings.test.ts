@@ -13,28 +13,29 @@ describe('resolvePluginSettings', () => {
     ['Flow Intent (Pilot)', 'flowintent'],
   ]);
 
-  it('disables Flow Intent when the hidden advanced flag is absent', () => {
+  it('defaults the payload plugin allowlist to empty', () => {
     expect(resolvePluginSettings({ Flow: true }, {}, displayNameToId)).toEqual({
       flow: true,
-      flowintent: false,
+      payloadPlugins: [],
     });
   });
 
-  it('enables Flow Intent only when the hidden advanced flag is exactly true', () => {
-    expect(resolvePluginSettings({ Flow: true }, { flowintent: true }, displayNameToId)).toEqual({
+  it('uses payloadPlugins as the single normalized payload gate and drops the legacy flag', () => {
+    expect(
+      resolvePluginSettings(
+        { Flow: true },
+        { flowintent: true, payloadPlugins: [' flowintent ', 42, '', '*'] },
+        displayNameToId
+      )
+    ).toEqual({
       flow: true,
-      flowintent: true,
-    });
-
-    expect(resolvePluginSettings({ Flow: true }, { flowintent: 'true' }, displayNameToId)).toEqual({
-      flow: true,
-      flowintent: false,
+      payloadPlugins: ['flowintent', '*'],
     });
   });
 
   it('ignores stale Enabled Plugins values for Flow Intent', () => {
     expect(resolvePluginSettings({ 'Flow Intent (Pilot)': true }, {}, displayNameToId)).toEqual({
-      flowintent: false,
+      payloadPlugins: [],
     });
   });
 
@@ -48,7 +49,7 @@ describe('resolvePluginSettings', () => {
     ).toEqual({
       enableDebugLogging: true,
       flow: false,
-      flowintent: false,
+      payloadPlugins: [],
     });
   });
 });

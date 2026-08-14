@@ -56,22 +56,16 @@ export interface RenderedContent {
   html: string;
 }
 
-/**
- * Result of visualization process
- */
-export interface VisualizationResult<T = unknown> {
+/** Fields shared by file-backed and in-memory visualization results. */
+interface BaseVisualizationResult<T> {
   /** The plugin that handled the visualization */
   plugin: RegisteredPlugin<T>;
   /** Parsed metadata data */
   data: T;
   /** Validation result (if validation was performed) */
   validation?: ValidationResult;
-  /** File path that was visualized */
-  filePath: string;
   /** Required: Rendered content (always present) */
   rendered: RenderedContent;
-  /** Extended metadata information (label, pluralLabel, etc.) */
-  metadata?: MetadataFileInfo;
   /**
    * SelectionGraph (vibe-edit): the flat, normalized selectable nodes for this
    * file, produced by the plugin parser's optional `getSelectableNodes(data)`.
@@ -85,9 +79,26 @@ export interface VisualizationResult<T = unknown> {
   selectableNodes?: SelectableNode[];
 }
 
+/** Result produced by the production file-backed visualization path. */
+export interface FileVisualizationResult<T = unknown> extends BaseVisualizationResult<T> {
+  source: { kind: 'file'; filePath: string };
+  /** Extended metadata information is meaningful only for file-backed metadata. */
+  metadata?: MetadataFileInfo;
+}
+
+/** Result produced by the by-id in-memory payload path. */
+export interface PayloadVisualizationResult<T = unknown> extends BaseVisualizationResult<T> {
+  source: { kind: 'payload'; pluginId: string };
+}
+
+/** Discriminated result contract shared by platform adapters. */
+export type VisualizationResult<T = unknown> =
+  | FileVisualizationResult<T>
+  | PayloadVisualizationResult<T>;
+
 /** In-band outcome for an in-memory visualization request. */
 export type VisualizeDataOutcome<T = unknown> =
-  | { result: VisualizationResult<T>; error: null }
+  | { result: PayloadVisualizationResult<T>; error: null }
   | { result: null; error: PluginError };
 
 /**
@@ -141,7 +152,7 @@ export class VisualizationEngine {
   async visualize<T = unknown>(
     filePath: string,
     invocationId?: string
-  ): Promise<VisualizationResult<T> | null> {
+  ): Promise<FileVisualizationResult<T> | null> {
     const telemetry = this.context.telemetry.createChild({ component: 'VisualizationEngine' });
     const fileExtension = this.context.fileSystem.extname(filePath) || 'unknown';
 
@@ -234,7 +245,7 @@ export class VisualizationEngine {
 
       // 5. Render visualization
       this.logger.debug('Rendering visualization...');
-      const rendered = await this.renderVisualization(plugin, data, filePath);
+      const rendered = await this.renderVisualization(plugin, data);
 
       this.logger.success('Metadata parsed, validated, and rendered successfully');
       span.setAttribute('hasValidationErrors', 'false');
@@ -248,7 +259,7 @@ export class VisualizationEngine {
         plugin: plugin as RegisteredPlugin<T>,
         data: data as T,
         validation,
-        filePath,
+        source: { kind: 'file', filePath },
         rendered,
         metadata: metadata || undefined,
         selectableNodes,
@@ -288,11 +299,8 @@ export class VisualizationEngine {
    * plugin explicitly and hands over the already-in-hand payload. The plugin's
    * optional `parseContent(raw)` hook turns that payload into the same parsed
    * data `parse()` would have produced, and the identical validate → render tail
-   * runs afterward. No file is read, so `filePath` on the result is the empty
-   * string `''` (the sentinel for "no backing file"; it keeps the required
-   * `VisualizationResult.filePath` field satisfied without an optional-ification
-   * contract change, and downstream platform adapters key their singleton reuse
-   * off it).
+   * runs afterward. No synthetic file path is introduced: successful results
+   * identify their source as `{ kind: 'payload', pluginId }`.
    *
    * Failures are returned in-band as a phase-specific {@link PluginError}. The
    * outcome always has exactly one non-null member, allowing extension command
@@ -337,7 +345,6 @@ export class VisualizationEngine {
       phase = 'parsing';
       this.logger.debug('Parsing in-memory payload...');
       const data = await plugin.parser.parseContent(raw);
-      const metadata = this.extractMetadataInfoFromParser(plugin, data);
       const selectableNodes = this.computeSelectableNodes(plugin, data);
 
       phase = 'validation';
@@ -357,16 +364,15 @@ export class VisualizationEngine {
       }
 
       phase = 'rendering';
-      const rendered = await this.renderVisualization(plugin, data, '');
+      const rendered = await this.renderVisualization(plugin, data);
       span.setAttribute('status', 'success');
       return {
         result: {
           plugin,
           data: data as T,
           validation,
-          filePath: '',
+          source: { kind: 'payload', pluginId },
           rendered,
-          metadata: metadata || undefined,
           selectableNodes,
         },
         error: null,
@@ -451,8 +457,7 @@ export class VisualizationEngine {
    */
   private async renderVisualization<T>(
     plugin: RegisteredPlugin<T>,
-    _data: T,
-    _filePath: string
+    _data: T
   ): Promise<RenderedContent> {
     try {
       const pluginId = plugin.metadata.id;

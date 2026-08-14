@@ -105,7 +105,13 @@ class VisualizationEngine {
    * Visualize and render a metadata file.
    * Returns null on errors (errors reported to ErrorManager).
    */
-  async visualize<T = any>(filePath: string): Promise<VisualizationResult<T> | null>;
+  async visualize<T = unknown>(filePath: string): Promise<FileVisualizationResult<T> | null>;
+
+  /** Visualize an in-memory payload with a payload-only plugin selected by id. */
+  async visualizeData<T = unknown>(
+    data: unknown,
+    pluginId: string
+  ): Promise<VisualizeDataOutcome<T>>;
 
   /** Check if a file can be visualized by any registered plugin */
   canVisualize(filePath: string): boolean;
@@ -120,6 +126,10 @@ class VisualizationEngine {
   dispose(): void;
 }
 ```
+
+Results identify their source explicitly. File results expose
+`source: { kind: 'file', filePath }`; payload results expose
+`source: { kind: 'payload', pluginId }` and never contain a synthetic file path.
 
 ### PluginManager
 
@@ -360,6 +370,9 @@ import {
 // Types
 import type {
   VisualizationResult,
+  FileVisualizationResult,
+  PayloadVisualizationResult,
+  VisualizeDataOutcome,
   RenderedContent,
   HtmlVizConfig,
   ErrorListener,

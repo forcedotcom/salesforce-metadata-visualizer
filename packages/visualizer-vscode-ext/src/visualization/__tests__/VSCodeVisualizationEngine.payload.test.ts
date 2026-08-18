@@ -7,6 +7,7 @@
 
 import * as vscode from 'vscode';
 import type {
+  FileVisualizationResult,
   PayloadVisualizationResult,
   VisualizeDataOutcome,
 } from '@salesforce/metadata-visualizer-core';
@@ -17,6 +18,7 @@ import { WebviewHost } from '../webview/WebviewHost';
 jest.mock('@salesforce/metadata-plugins', () => ({ getAllVisualizers: jest.fn(() => []) }));
 jest.mock('../webview/WebviewHost');
 (vscode.window as any).tabGroups = { all: [] };
+(vscode.workspace as any).textDocuments = [];
 
 function createMockHost() {
   let receiveHandler: ((message: any) => Promise<void> | void) | undefined;
@@ -53,8 +55,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   let engine: VSCodeVisualizationEngine;
   let host: ReturnType<typeof createMockHost>;
   let telemetry: any;
+  let manager: any;
+  let currentPanel: ReturnType<typeof createMockHost> | undefined;
   const extensionUri = vscode.Uri.file('/ext');
-  const options = { pluginId: 'flowintent', callerId: 'salesforce.flowjam' };
+  const options = { pluginId: 'flowintent', claimedCallerId: 'salesforce.flowjam' };
   const plugin: any = {
     metadata: {
       id: 'flowintent',
@@ -75,13 +79,38 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     rendered: { html: '<html>viz</html>' },
   };
   const success: VisualizeDataOutcome = { result: visualization, error: null };
+  const filePlugin: any = {
+    metadata: {
+      id: 'flow',
+      name: 'Flow',
+      displayName: 'Flow',
+      author: 'Test',
+      filePatterns: ['.xml'],
+    },
+    parser: { parse: jest.fn() },
+    canHandle: jest.fn(() => true),
+  };
+  const fileVisualization: FileVisualizationResult = {
+    plugin: filePlugin,
+    data: { parsed: true },
+    source: { kind: 'file', filePath: '/file.xml' },
+    rendered: { html: '<html>file viz</html>' },
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
     delete plugin.metadata.trustedSources;
     delete plugin.metadata.payloadTrustedSources;
     host = createMockHost();
-    (WebviewHost.createOrShow as jest.Mock).mockReturnValue(host);
+    currentPanel = undefined;
+    Object.defineProperty(WebviewHost, 'currentPanel', {
+      configurable: true,
+      get: () => currentPanel,
+    });
+    (WebviewHost.createOrShow as jest.Mock).mockImplementation(() => {
+      currentPanel ??= host;
+      return currentPanel;
+    });
     plugin.getMetadataPluginInfo.mockReturnValue(plugin.metadata);
     const logger: any = {
       info: jest.fn(),
@@ -113,10 +142,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       telemetry,
       reactBuildsBasePath: '/react',
     };
-    const manager: any = {
-      getVisualizerPluginById: jest.fn(() => plugin),
-      findVisualizerPluginForFile: jest.fn(),
-      isSupportedFileForVisualization: jest.fn(),
+    manager = {
+      getVisualizerPluginById: jest.fn((id: string) => (id === 'flowintent' ? plugin : undefined)),
+      findVisualizerPluginForFile: jest.fn(() => filePlugin),
+      isSupportedFileForVisualization: jest.fn(() => true),
     };
     engine = new VSCodeVisualizationEngine(context, manager);
   });
@@ -188,7 +217,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     });
     expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.displayError', {
       pluginId: 'flowintent',
-      callerId: 'salesforce.flowjam',
+      claimedCallerId: 'salesforce.flowjam',
       category: ErrorCategory.Rendering,
       phase: 'errorCard',
       reason: 'paint_failed',
@@ -211,7 +240,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(host.showContent).toHaveBeenCalledTimes(2);
     expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.displayError', {
       pluginId: 'flowintent',
-      callerId: 'salesforce.flowjam',
+      claimedCallerId: 'salesforce.flowjam',
       category: ErrorCategory.Rendering,
       phase: 'display',
       reason: 'paint_failed',
@@ -232,6 +261,101 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     resolveFirst(success);
     expect(await first).toEqual({ ok: false, code: 'superseded' });
     expect(host.showContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the newer payload win when concurrent requests use different plugin ids', async () => {
+    const secondPlugin: any = {
+      ...plugin,
+      metadata: {
+        ...plugin.metadata,
+        id: 'payload-two',
+        name: 'Payload Two',
+        displayName: 'Payload Two',
+      },
+      parser: { parse: jest.fn(), parseContent: jest.fn() },
+    };
+    const secondSuccess: VisualizeDataOutcome = {
+      result: {
+        plugin: secondPlugin,
+        data: { parsed: 'second' },
+        source: { kind: 'payload', pluginId: 'payload-two' },
+        rendered: { html: '<html>second viz</html>' },
+      },
+      error: null,
+    };
+    manager.getVisualizerPluginById.mockImplementation((id: string) =>
+      id === 'flowintent' ? plugin : id === 'payload-two' ? secondPlugin : undefined
+    );
+    let resolveFirst!: (value: VisualizeDataOutcome) => void;
+    jest
+      .spyOn(engine, 'visualizeData')
+      .mockReturnValueOnce(
+        new Promise<VisualizeDataOutcome>((resolve) => {
+          resolveFirst = resolve;
+        })
+      )
+      .mockResolvedValueOnce(secondSuccess);
+
+    const first = engine.visualizeDataAndRender({ order: 1 }, extensionUri, options);
+    await new Promise((resolve) => setImmediate(resolve));
+    const second = engine.visualizeDataAndRender({ order: 2 }, extensionUri, {
+      pluginId: 'payload-two',
+      claimedCallerId: 'salesforce.flowjam',
+    });
+
+    await expect(second).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+    resolveFirst(success);
+    await expect(first).resolves.toEqual({ ok: false, code: 'superseded' });
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+    expect(host.setHeaderTitle).toHaveBeenLastCalledWith('Payload Two');
+  });
+
+  it('registers the panel dispose hook once across repeated renders', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+    await engine.visualizeDataAndRender({ order: 1 }, extensionUri, options);
+    await engine.visualizeDataAndRender({ order: 2 }, extensionUri, options);
+
+    expect(host.getPanel().onDidDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits session.started once across file, payload, and file paints in one panel', async () => {
+    jest.spyOn(engine, 'visualize').mockResolvedValue(fileVisualization);
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+    await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+
+    const started = telemetry.sendEvent.mock.calls.filter(
+      ([name]: [string]) => name === 'session.started'
+    );
+    expect(started).toHaveLength(1);
+  });
+
+  it('keeps active paths while the same file refresh is in flight', async () => {
+    const visualize = jest.spyOn(engine, 'visualize').mockResolvedValue(fileVisualization);
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+    expect(engine.activeVizPaths).toEqual(['/file.xml']);
+
+    let resolveRefresh!: (value: FileVisualizationResult) => void;
+    visualize.mockReturnValueOnce(
+      new Promise<FileVisualizationResult>((resolve) => {
+        resolveRefresh = resolve;
+      })
+    );
+    const refresh = engine.visualizeAndRender(
+      vscode.Uri.file('/file.xml'),
+      extensionUri,
+      undefined,
+      undefined,
+      'saveRefresh'
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(engine.activeVizPaths).toEqual(['/file.xml']);
+    resolveRefresh(fileVisualization);
+    await refresh;
   });
 
   it('reschedules panel layout tracking when the panel is reused before setup', async () => {
@@ -320,7 +444,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(host.showContent).toHaveBeenCalledTimes(2);
     expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.iframeError', {
       pluginId: 'flowintent',
-      callerId: 'salesforce.flowjam',
+      claimedCallerId: 'salesforce.flowjam',
       category: ErrorCategory.Rendering,
     });
   });
@@ -340,9 +464,44 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.supersededByAutoload', {
       pluginId: 'flowintent',
-      callerId: 'salesforce.flowjam',
+      claimedCallerId: 'salesforce.flowjam',
       cause: 'autoload',
     });
+  });
+
+  it('does not emit payload supersession telemetry for a file-to-file autoload', async () => {
+    jest.spyOn(engine, 'visualize').mockResolvedValue(fileVisualization);
+
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+    await engine.visualizeAndRender(
+      vscode.Uri.file('/file.xml'),
+      extensionUri,
+      undefined,
+      undefined,
+      'autoload'
+    );
+
+    expect(telemetry.sendEvent).not.toHaveBeenCalledWith(
+      'visualization.data.supersededByAutoload',
+      expect.anything()
+    );
+  });
+
+  it('rejects new render work immediately after disposal', async () => {
+    const visualizeData = jest.spyOn(engine, 'visualizeData');
+    const visualize = jest.spyOn(engine, 'visualize');
+    engine.dispose();
+    jest.clearAllMocks();
+
+    await expect(
+      engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options)
+    ).resolves.toEqual({ ok: false, code: 'cancelled' });
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+
+    expect(visualizeData).not.toHaveBeenCalled();
+    expect(visualize).not.toHaveBeenCalled();
+    expect(WebviewHost.createOrShow).not.toHaveBeenCalled();
+    expect(manager.isSupportedFileForVisualization).not.toHaveBeenCalled();
   });
 
   it('ends a live session and disposes the singleton exactly once on deactivation', async () => {

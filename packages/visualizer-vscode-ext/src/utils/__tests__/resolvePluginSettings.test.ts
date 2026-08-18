@@ -8,10 +8,7 @@
 import { resolvePluginSettings } from '../resolvePluginSettings';
 
 describe('resolvePluginSettings', () => {
-  const displayNameToId = new Map([
-    ['Flow', 'flow'],
-    ['Flow Intent (Pilot)', 'flowintent'],
-  ]);
+  const displayNameToId = new Map([['Flow', 'flow']]);
 
   it('defaults the payload plugin allowlist to empty', () => {
     expect(resolvePluginSettings({ Flow: true }, {}, displayNameToId)).toEqual({
@@ -34,9 +31,13 @@ describe('resolvePluginSettings', () => {
   });
 
   it('ignores stale Enabled Plugins values for Flow Intent', () => {
-    expect(resolvePluginSettings({ 'Flow Intent (Pilot)': true }, {}, displayNameToId)).toEqual({
-      payloadPlugins: [],
-    });
+    expect(
+      resolvePluginSettings(
+        { 'Flow Intent (Pilot)': true, 'Payload Two': true },
+        {},
+        displayNameToId
+      )
+    ).toEqual({ payloadPlugins: [] });
   });
 
   it('preserves other advanced settings and lets Enabled Plugins override them', () => {

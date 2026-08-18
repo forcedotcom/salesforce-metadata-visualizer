@@ -426,12 +426,13 @@ export class WebviewHost {
    * Show unsaved changes state. Header is not shown.
    */
   public showUnsavedChanges(): void {
-    this.panel.webview.html = applyWebviewLayout(
+    const layoutHtml = applyWebviewLayout(
       UnsavedChangesTemplate.generate(),
       { showHeader: false },
       this.headerTitle,
       this.currentRenderId
     );
+    this.panel.webview.html = this.injectCsp(layoutHtml);
   }
 
   /**

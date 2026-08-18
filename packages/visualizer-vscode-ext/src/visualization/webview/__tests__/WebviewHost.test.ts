@@ -150,6 +150,17 @@ describe('WebviewHost', () => {
     });
   });
 
+  describe('showUnsavedChanges', () => {
+    it('injects the same CSP used by the other host-owned templates', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      host.showUnsavedChanges();
+
+      expect(panel.webview.html).toContain('Content-Security-Policy');
+    });
+  });
+
   describe('setHeaderTitle', () => {
     it('updates the current file name used in headers', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');

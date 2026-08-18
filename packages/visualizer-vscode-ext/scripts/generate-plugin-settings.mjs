@@ -21,8 +21,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const require = createRequire(import.meta.url);
 const PACKAGE_JSON_PATH = join(__dirname, '..', 'package.json');
-const ADVANCED_ONLY_PLUGIN_IDS = new Set(['flowintent']);
-
 async function main() {
   try {
     require.resolve('@salesforce/metadata-plugins');
@@ -52,10 +50,11 @@ async function main() {
         name: metadata.name,
         displayName: metadata.displayName ?? metadata.name,
         defaultEnabled: metadata.defaultEnabled ?? true,
+        payloadOnly: metadata.payloadOnly === true,
       };
     })
     .filter(Boolean)
-    .filter((plugin) => !ADVANCED_ONLY_PLUGIN_IDS.has(plugin.id))
+    .filter((plugin) => !plugin.payloadOnly)
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
   console.log(`Found ${plugins.length} plugin(s)`);

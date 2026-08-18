@@ -120,7 +120,46 @@ describe('PluginManager', () => {
     });
   });
 
+  describe('plugin settings catalog', () => {
+    it('derives the Enabled Plugins map from metadata and excludes payload-only plugins', () => {
+      const filePlugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      const payloadPlugin = createMockPlugin('payload-two', 'Payload Two', []);
+      payloadPlugin.getMetadataPluginInfo().payloadOnly = true;
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([filePlugin, payloadPlugin]);
+
+      expect(PluginManager.getPluginDisplayNameToIdMap()).toEqual(new Map([['Flow', 'flow']]));
+    });
+  });
+
   describe('loadPlugins', () => {
+    it('validates and clones file trusted sources during registration', async () => {
+      const plugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      const metadata = plugin.getMetadataPluginInfo();
+      metadata.trustedSources = { scripts: ['https://cdn.example.com'] };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      expect(await pluginManager.loadPlugins()).toBe(1);
+      metadata.trustedSources.scripts![0] = 'https://mutated.example.com';
+      expect(
+        pluginManager.getPluginStatus('flow')?.plugin?.metadata.trustedSources?.scripts
+      ).toEqual(['https://cdn.example.com']);
+    });
+
+    it('marks malformed file trusted sources unavailable before initialization', async () => {
+      const plugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      plugin.getMetadataPluginInfo().trustedSources = {
+        scripts: ['http://insecure.example.com'],
+      };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(plugin.initialize).not.toHaveBeenCalled();
+      expect(pluginManager.getPluginStatus('flow')).toMatchObject({
+        availability: 'unavailable',
+        origin: 'bundled',
+      });
+    });
+
     it('should load plugins successfully', async () => {
       const plugin1 = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
       const plugin2 = createMockPlugin('plugin2', 'Plugin 2', ['.json']);

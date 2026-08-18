@@ -38,10 +38,10 @@ import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
 
 type RenderTarget =
   | { kind: 'file'; filePath: string; renderId: string }
-  | { kind: 'payload'; pluginId: string; renderId: string; callerId: string };
+  | { kind: 'payload'; pluginId: string; renderId: string; claimedCallerId: string };
 type RenderRequest =
   | { kind: 'file'; filePath: string }
-  | { kind: 'payload'; pluginId: string; callerId: string };
+  | { kind: 'payload'; pluginId: string; claimedCallerId: string };
 export type RenderCause = 'manual' | 'autoload' | 'saveRefresh' | 'textChangeRefresh' | 'retry';
 type RenderState = 'loading' | 'content' | 'error';
 
@@ -151,6 +151,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   } {
     const previousTarget = this.currentTarget;
     const previousState = this.renderState;
+    const isSameFileRefresh =
+      previousTarget?.kind === 'file' &&
+      target.kind === 'file' &&
+      previousTarget.filePath === target.filePath;
     if (this.panelLayoutTimer) {
       clearTimeout(this.panelLayoutTimer);
       this.panelLayoutTimer = undefined;
@@ -158,7 +162,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     const generation = ++this.generation;
     const nextTarget = { ...target, renderId: randomUUID() } as RenderTarget;
     this.currentPluginDataContext = undefined;
-    this.activeVizPaths = [];
+    // Keep the last painted dependency set alive while the same file refreshes.
+    // Text changes during the refresh must still be able to schedule a newer
+    // generation. Source changes clear it immediately to avoid refreshing a
+    // file that is no longer represented by the panel.
+    if (!isSameFileRefresh) {
+      this.activeVizPaths = [];
+    }
     this.renderState = 'loading';
     this.currentTarget = nextTarget;
     if (
@@ -169,7 +179,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     ) {
       this.telemetry.sendEvent(PayloadTelemetryEvent.SUPERSEDED_BY_AUTOLOAD, {
         pluginId: previousTarget.pluginId,
-        callerId: previousTarget.callerId,
+        claimedCallerId: previousTarget.claimedCallerId,
         cause,
       });
     }
@@ -200,6 +210,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     existingPanel?: vscode.WebviewPanel,
     cause: RenderCause = 'manual'
   ): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
     const filePath = documentUri.fsPath;
     const request = this.beginRender({ kind: 'file', filePath }, cause);
     this.vsCodeLogger.info(
@@ -372,10 +385,13 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   async visualizeDataAndRender(
     raw: unknown,
     extensionUri: vscode.Uri,
-    options: { pluginId: string; callerId: string }
+    options: { pluginId: string; claimedCallerId: string }
   ): Promise<ShowVisualizerDataResult> {
-    const { pluginId, callerId } = options;
-    const request = this.beginRender({ kind: 'payload', pluginId, callerId });
+    if (this.disposed) {
+      return { ok: false, code: 'cancelled' };
+    }
+    const { pluginId, claimedCallerId } = options;
+    const request = this.beginRender({ kind: 'payload', pluginId, claimedCallerId });
     this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
 
     // Store VS Code extensionUri for use in asset path conversion
@@ -461,7 +477,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.vsCodeLogger.error('Failed to display in-memory visualization:', error);
       this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
         pluginId,
-        callerId,
+        claimedCallerId,
         category: ErrorCategory.Rendering,
         phase: 'display',
         reason: 'paint_failed',
@@ -921,7 +937,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       if (options.reportPayloadPaintFailure !== false) {
         this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
           pluginId: target.pluginId,
-          callerId: target.callerId,
+          claimedCallerId: target.claimedCallerId,
           category: ErrorCategory.Rendering,
           phase: 'errorCard',
           reason: 'paint_failed',
@@ -1119,7 +1135,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       attributed.pluginId = target.pluginId;
       this.telemetry.sendEvent(PayloadTelemetryEvent.IFRAME_ERROR, {
         pluginId: target.pluginId,
-        callerId: target.callerId,
+        claimedCallerId: target.claimedCallerId,
         category: attributed.category,
       });
     }

@@ -94,21 +94,20 @@ export class PluginManager {
     return id.length >= 1 && id.length <= 128 ? id : undefined;
   }
 
-  private validatePayloadTrustedSources(value: unknown): TrustedSources | undefined {
+  private validateTrustedSources(
+    value: unknown,
+    fieldName: 'trustedSources' | 'payloadTrustedSources'
+  ): TrustedSources | undefined {
     if (value === undefined) {
       return undefined;
     }
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      throw new Error(
-        'Plugin metadata validation failed: payloadTrustedSources must be an object.'
-      );
+      throw new Error(`Plugin metadata validation failed: ${fieldName} must be an object.`);
     }
     const record = value as Record<string, unknown>;
     const allowedKeys = new Set(['scripts', 'styles', 'connect']);
     if (Object.keys(record).some((key) => !allowedKeys.has(key))) {
-      throw new Error(
-        'Plugin metadata validation failed: payloadTrustedSources has an unknown key.'
-      );
+      throw new Error(`Plugin metadata validation failed: ${fieldName} has an unknown key.`);
     }
     const validated: TrustedSources = {};
     for (const key of allowedKeys) {
@@ -118,15 +117,13 @@ export class PluginManager {
       }
       if (!Array.isArray(sources) || !sources.every((source) => typeof source === 'string')) {
         throw new Error(
-          `Plugin metadata validation failed: payloadTrustedSources.${key} must be a string array.`
+          `Plugin metadata validation failed: ${fieldName}.${key} must be a string array.`
         );
       }
       const normalized = sources.map((source) => {
         const url = new URL(source);
         if (url.protocol !== 'https:') {
-          throw new Error(
-            `Plugin metadata validation failed: payloadTrustedSources.${key} must use HTTPS.`
-          );
+          throw new Error(`Plugin metadata validation failed: ${fieldName}.${key} must use HTTPS.`);
         }
         return source;
       });
@@ -136,18 +133,21 @@ export class PluginManager {
   }
 
   /**
-   * Retrieves a map of plugin display names to their IDs
+   * Retrieves a map of file-plugin display names to their IDs.
+   * Payload-only plugins are configured exclusively through payloadPlugins and
+   * therefore must not participate in the Enabled Plugins settings surface.
    *
    * @returns Map where keys are plugin display names (or names if displayName is absent) and values are plugin IDs
    */
   static getPluginDisplayNameToIdMap(): Map<string, string> {
-    const visualizers = getAllVisualizers();
     const pluginDisplayNameToIdMap = new Map<string, string>();
 
-    for (const plugin of visualizers) {
+    for (const plugin of getAllVisualizers()) {
       const metadata = plugin.getMetadataPluginInfo();
-      const displayName = metadata.displayName ?? metadata.name;
-      pluginDisplayNameToIdMap.set(displayName, metadata.id);
+      if (!metadata.payloadOnly) {
+        const displayName = metadata.displayName ?? metadata.name;
+        pluginDisplayNameToIdMap.set(displayName, metadata.id);
+      }
     }
 
     return pluginDisplayNameToIdMap;
@@ -406,7 +406,11 @@ export class PluginManager {
       ...metadata,
       id: normalizedId,
       filePatterns: [...metadata.filePatterns],
-      payloadTrustedSources: this.validatePayloadTrustedSources(metadata.payloadTrustedSources),
+      trustedSources: this.validateTrustedSources(metadata.trustedSources, 'trustedSources'),
+      payloadTrustedSources: this.validateTrustedSources(
+        metadata.payloadTrustedSources,
+        'payloadTrustedSources'
+      ),
     };
   }
 

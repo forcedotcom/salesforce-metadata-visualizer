@@ -97,10 +97,10 @@ export function registerCommands(
 ): void {
   const largePayloadState = new Map<string, Map<string, boolean>>();
   const clearLargePayloadPlugin = (pluginId: string): void => {
-    for (const [callerId, plugins] of largePayloadState) {
+    for (const [claimedCallerId, plugins] of largePayloadState) {
       plugins.delete(pluginId);
       if (plugins.size === 0) {
-        largePayloadState.delete(callerId);
+        largePayloadState.delete(claimedCallerId);
       }
     }
   };
@@ -219,9 +219,16 @@ export function registerCommands(
             code: envelope.unsafe ? 'unsafe_payload' : 'invalid_arguments',
           };
         }
-        const callerId = normalizeIdentifier(envelope.callerId);
+        // VS Code exposes only the caller-provided extension id. Treat it as an
+        // installed-extension claim, never as authenticated caller identity.
+        const claimedCallerId = normalizeIdentifier(envelope.callerId);
         const pluginId = normalizeIdentifier(envelope.pluginId);
-        if (!pluginId || !callerId || envelope.data === null || envelope.data === undefined) {
+        if (
+          !pluginId ||
+          !claimedCallerId ||
+          envelope.data === null ||
+          envelope.data === undefined
+        ) {
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'invalid_arguments',
@@ -232,11 +239,11 @@ export function registerCommands(
         // VS Code does not expose the invoking extension. This verifies that the
         // claimed caller is installed (useful integration validation), but is not
         // authentication and must not be used as an authorization boundary.
-        if (!vscode.extensions.getExtension(callerId)) {
+        if (!vscode.extensions.getExtension(claimedCallerId)) {
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'caller_not_installed',
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           engine.getLogger().warn('Rejected in-memory visualization from an unknown caller.');
@@ -248,7 +255,7 @@ export function registerCommands(
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'plugin_not_found',
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           return { ok: false, code: 'plugin_not_found' };
@@ -257,7 +264,7 @@ export function registerCommands(
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'plugin_disabled',
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           return { ok: false, code: 'plugin_disabled' };
@@ -266,7 +273,7 @@ export function registerCommands(
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'plugin_unavailable',
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           return { ok: false, code: 'plugin_unavailable' };
@@ -275,7 +282,7 @@ export function registerCommands(
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: 'plugin_not_payload_capable',
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           return { ok: false, code: 'plugin_not_payload_capable' };
@@ -287,7 +294,7 @@ export function registerCommands(
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
             status: 'invalid',
             reason: inspection.reason,
-            callerId,
+            claimedCallerId,
             pluginId,
           });
           engine
@@ -296,14 +303,14 @@ export function registerCommands(
           return { ok: false, code };
         }
 
-        const callerState = largePayloadState.get(callerId) ?? new Map<string, boolean>();
+        const callerState = largePayloadState.get(claimedCallerId) ?? new Map<string, boolean>();
         const wasLarge = callerState.get(pluginId) ?? false;
         callerState.set(pluginId, inspection.exceedsSoftLimit);
-        largePayloadState.set(callerId, callerState);
+        largePayloadState.set(claimedCallerId, callerState);
         if (inspection.exceedsSoftLimit && !wasLarge) {
           telemetry.sendEvent(
             PayloadTelemetryEvent.LARGE_PAYLOAD,
-            { callerId, pluginId, sizeBand: 'over_256k' },
+            { claimedCallerId, pluginId, sizeBand: 'over_256k' },
             { payloadBytes: inspection.byteSize }
           );
         }
@@ -314,9 +321,9 @@ export function registerCommands(
           () =>
             engine.visualizeDataAndRender(inspection.snapshot, context.extensionUri, {
               pluginId,
-              callerId,
+              claimedCallerId,
             }),
-          { entryPoint: 'externalExtension', pluginId, callerId }
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
         );
       }
     )

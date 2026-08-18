@@ -5,8 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-const PAYLOAD_ONLY_PLUGIN_IDS = new Set(['flowintent']);
-
 /**
  * Resolves plugin settings from the hidden advanced configuration and the
  * user-facing Enabled Plugins configuration.
@@ -24,7 +22,7 @@ export function resolvePluginSettings(
 
   for (const [displayName, enabled] of Object.entries(enabledPlugins)) {
     const pluginId = pluginDisplayNameToIdMap.get(displayName);
-    if (pluginId && !PAYLOAD_ONLY_PLUGIN_IDS.has(pluginId)) {
+    if (pluginId) {
       enabledPluginsByIds[pluginId] = enabled;
     }
   }

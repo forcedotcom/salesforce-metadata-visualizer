@@ -60,7 +60,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     expect(result).toEqual({ ok: true, renderId: 'r1' });
     expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, expect.anything(), {
       pluginId: 'flowintent',
-      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
     });
   });
 
@@ -171,7 +171,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     ).resolves.toEqual({ ok: true, renderId: 'r1' });
     expect(engine.visualizeDataAndRender).toHaveBeenCalledWith({}, expect.anything(), {
       pluginId: acceptedId,
-      callerId: acceptedId,
+      claimedCallerId: acceptedId,
     });
 
     engine.visualizeDataAndRender.mockClear();

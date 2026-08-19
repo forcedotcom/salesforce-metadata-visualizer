@@ -54,6 +54,7 @@ function createMockHost() {
 describe('VSCodeVisualizationEngine payload generations', () => {
   let engine: VSCodeVisualizationEngine;
   let host: ReturnType<typeof createMockHost>;
+  let logger: any;
   let telemetry: any;
   let manager: any;
   let currentPanel: ReturnType<typeof createMockHost> | undefined;
@@ -101,6 +102,8 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     jest.clearAllMocks();
     delete plugin.metadata.trustedSources;
     delete plugin.metadata.payloadTrustedSources;
+    delete filePlugin.metadata.trustedSources;
+    delete filePlugin.metadata.payloadTrustedSources;
     host = createMockHost();
     currentPanel = undefined;
     Object.defineProperty(WebviewHost, 'currentPanel', {
@@ -112,7 +115,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       return currentPanel;
     });
     plugin.getMetadataPluginInfo.mockReturnValue(plugin.metadata);
-    const logger: any = {
+    logger = {
       info: jest.fn(),
       warn: jest.fn(),
       error: jest.fn(),
@@ -171,6 +174,55 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       scripts: ['https://payload.example.com'],
     });
     expect(plugin.getMetadataPluginInfo).not.toHaveBeenCalled();
+  });
+
+  it('discards all malformed payload CSP sources and renders with the default CSP', async () => {
+    plugin.metadata.payloadTrustedSources = {
+      scripts: ['https://valid-but-discarded.example.com', 42],
+    };
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+    await expect(
+      engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options)
+    ).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+
+    expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', undefined);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Ignoring invalid payloadTrustedSources for plugin flowintent; using the default CSP.'
+    );
+    expect(telemetry.sendEvent).toHaveBeenCalledWith(
+      'visualization.trustedSources.invalidMetadata',
+      {
+        pluginId: 'flowintent',
+        sourceKind: 'payload',
+        fieldName: 'payloadTrustedSources',
+      }
+    );
+    expect(JSON.stringify([logger.warn.mock.calls, telemetry.sendEvent.mock.calls])).not.toContain(
+      'valid-but-discarded.example.com'
+    );
+  });
+
+  it('discards malformed file CSP sources and renders with the default CSP', async () => {
+    filePlugin.metadata.trustedSources = {
+      styles: 'https://not-an-array.example.com',
+    };
+    jest.spyOn(engine, 'visualize').mockResolvedValue(fileVisualization);
+
+    await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+
+    expect(host.showContent).toHaveBeenCalledWith('<html>file viz</html>', undefined);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Ignoring invalid trustedSources for plugin flow; using the default CSP.'
+    );
+    expect(telemetry.sendEvent).toHaveBeenCalledWith(
+      'visualization.trustedSources.invalidMetadata',
+      {
+        pluginId: 'flow',
+        sourceKind: 'file',
+        fieldName: 'trustedSources',
+      }
+    );
   });
 
   it('returns a sanitized plugin failure and paints the production error card without Retry', async () => {

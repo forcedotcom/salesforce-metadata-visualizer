@@ -6,13 +6,49 @@
  **/
 
 import * as vscode from 'vscode';
+import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { registerCommands } from '../registerCommands';
+import { resolvePluginSettings } from '../../utils/resolvePluginSettings';
+
+jest.mock('@salesforce/metadata-plugins', () => ({ getAllVisualizers: jest.fn(() => []) }));
 
 describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
   const handlers = new Map<string, (...args: any[]) => any>();
   let engine: any;
   let telemetry: any;
   let pluginManager: any;
+
+  const createPayloadManager = async (
+    advancedSettings: Record<string, unknown>
+  ): Promise<PluginManager> => {
+    const logger = {
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+      success: jest.fn(),
+      debug: jest.fn(),
+      createChild: jest.fn().mockReturnThis(),
+    };
+    const manager = new PluginManager({
+      logger,
+      pluginSettings: resolvePluginSettings({}, advancedSettings, new Map()),
+    } as any);
+    await manager.registerVisualizer({
+      getMetadataPluginInfo: jest.fn(() => ({
+        id: 'flowintent',
+        name: 'Flow Intent',
+        author: 'Test',
+        filePatterns: [],
+        payloadOnly: true,
+      })),
+      parser: {
+        parse: jest.fn(),
+        parseContent: jest.fn(),
+      },
+      canHandle: jest.fn(() => false),
+    } as any);
+    return manager;
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -159,6 +195,31 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       });
       expect(result).toEqual({ ok: false, code });
       expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+    });
+  }
+
+  const payloadAllowlistCases: Array<readonly [string, Record<string, unknown>]> = [
+    ['missing', {}],
+    ['empty', { payloadPlugins: [] }],
+  ];
+  for (const [caseName, advancedSettings] of payloadAllowlistCases) {
+    it(`returns plugin_disabled through the real payload allowlist when advanced.payloadPlugins is ${caseName}`, async () => {
+      engine.getPluginManager.mockReturnValue(await createPayloadManager(advancedSettings));
+
+      const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
+        data: {},
+        pluginId: 'flowintent',
+        callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      });
+
+      expect(result).toEqual({ ok: false, code: 'plugin_disabled' });
+      expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+      expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.data.rejected', {
+        status: 'invalid',
+        reason: 'plugin_disabled',
+        claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+        pluginId: 'flowintent',
+      });
     });
   }
 

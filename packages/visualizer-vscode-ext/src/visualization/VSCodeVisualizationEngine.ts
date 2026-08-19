@@ -59,6 +59,7 @@ interface SessionState {
 }
 
 const SESSION_ID_PREFIX = 'viz';
+const TRUSTED_SOURCES_INVALID_METADATA_EVENT = 'visualization.trustedSources.invalidMetadata';
 
 function generateSessionId(): string {
   return `${SESSION_ID_PREFIX}_${randomUUID()}`;
@@ -710,23 +711,61 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   private getTrustedSourcesForTarget(
-    metadata: { trustedSources?: TrustedSources; payloadTrustedSources?: TrustedSources },
+    metadata: {
+      id: string;
+      trustedSources?: TrustedSources;
+      payloadTrustedSources?: TrustedSources;
+    },
     target: RenderTarget
   ): TrustedSources | undefined {
-    const sources =
-      target.kind === 'payload' ? metadata.payloadTrustedSources : metadata.trustedSources;
+    const fieldName = target.kind === 'payload' ? 'payloadTrustedSources' : 'trustedSources';
+    const sources = metadata[fieldName];
     if (!sources) {
       return undefined;
     }
-    const isStringArray = (value: unknown): value is string[] =>
-      value === undefined ||
-      (Array.isArray(value) && value.every((entry) => typeof entry === 'string'));
-    if (
-      !isStringArray(sources.scripts) ||
-      !isStringArray(sources.styles) ||
-      !isStringArray(sources.connect)
-    ) {
-      throw new Error('Plugin trusted-source metadata has an invalid shape');
+
+    const isHttpsSourceArray = (value: unknown): value is string[] => {
+      if (value === undefined) {
+        return true;
+      }
+      if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string')) {
+        return false;
+      }
+      return value.every((source) => {
+        try {
+          return new URL(source).protocol === 'https:';
+        } catch {
+          return false;
+        }
+      });
+    };
+
+    let isValid = false;
+    try {
+      const record = sources as unknown as Record<string, unknown>;
+      const allowedKeys = new Set(['scripts', 'styles', 'connect']);
+      isValid =
+        typeof sources === 'object' &&
+        sources !== null &&
+        !Array.isArray(sources) &&
+        Object.keys(record).every((key) => allowedKeys.has(key)) &&
+        isHttpsSourceArray(record.scripts) &&
+        isHttpsSourceArray(record.styles) &&
+        isHttpsSourceArray(record.connect);
+    } catch {
+      // Treat reflection traps and malformed cached values like any other invalid metadata.
+    }
+
+    if (!isValid) {
+      this.vsCodeLogger.warn(
+        `Ignoring invalid ${fieldName} for plugin ${metadata.id}; using the default CSP.`
+      );
+      this.telemetry.sendEvent(TRUSTED_SOURCES_INVALID_METADATA_EVENT, {
+        pluginId: metadata.id,
+        sourceKind: target.kind,
+        fieldName,
+      });
+      return undefined;
     }
     return sources;
   }

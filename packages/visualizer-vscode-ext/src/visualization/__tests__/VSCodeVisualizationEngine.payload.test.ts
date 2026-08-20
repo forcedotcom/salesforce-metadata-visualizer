@@ -274,12 +274,14 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       phase: 'errorCard',
       reason: 'paint_failed',
     });
+    expect(logger.error).toHaveBeenCalledWith('Failed to display payload error panel (Error).');
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('error card paint failed');
   });
 
   it('normalizes a payload display failure, clears data, and attempts the error card once', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     host.showContent.mockImplementationOnce(() => {
-      throw new Error('webview paint failed with private detail');
+      throw new TypeError('webview paint failed with private detail');
     });
 
     const result = await engine.visualizeDataAndRender({}, extensionUri, options);
@@ -297,6 +299,12 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       phase: 'display',
       reason: 'paint_failed',
     });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to display in-memory visualization (TypeError).'
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(
+      'webview paint failed with private detail'
+    );
   });
 
   it('lets only the newest concurrent payload paint', async () => {

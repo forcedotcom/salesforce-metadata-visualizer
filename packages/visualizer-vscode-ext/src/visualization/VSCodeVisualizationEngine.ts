@@ -60,6 +60,25 @@ interface SessionState {
 
 const SESSION_ID_PREFIX = 'viz';
 const TRUSTED_SOURCES_INVALID_METADATA_EVENT = 'visualization.trustedSources.invalidMetadata';
+const SAFE_ERROR_NAMES = new Set([
+  'Error',
+  'EvalError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+  'AggregateError',
+]);
+
+function getSafeErrorName(error: unknown): string {
+  try {
+    const name = (error as { name?: unknown } | null)?.name;
+    return typeof name === 'string' && SAFE_ERROR_NAMES.has(name) ? name : 'Error';
+  } catch {
+    return 'Error';
+  }
+}
 
 function generateSessionId(): string {
   return `${SESSION_ID_PREFIX}_${randomUUID()}`;
@@ -475,7 +494,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.currentPluginDataContext = undefined;
       this.activeVizPaths = [];
       this.renderState = 'error';
-      this.vsCodeLogger.error('Failed to display in-memory visualization:', error);
+      this.vsCodeLogger.error(
+        `Failed to display in-memory visualization (${getSafeErrorName(error)}).`
+      );
       this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
         pluginId,
         claimedCallerId,
@@ -497,7 +518,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       try {
         this.showErrorPanel(displayError, { reportPayloadPaintFailure: false });
       } catch (fallbackError) {
-        this.vsCodeLogger.error('Failed to display payload error panel:', fallbackError);
+        this.vsCodeLogger.error(
+          `Failed to display payload error panel (${getSafeErrorName(fallbackError)}).`
+        );
       }
       return {
         ok: false,
@@ -972,7 +995,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       if (target.kind !== 'payload') {
         throw paintError;
       }
-      this.vsCodeLogger.error('Failed to display payload error panel:', paintError);
+      this.vsCodeLogger.error(
+        `Failed to display payload error panel (${getSafeErrorName(paintError)}).`
+      );
       if (options.reportPayloadPaintFailure !== false) {
         this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
           pluginId: target.pluginId,

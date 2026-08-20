@@ -405,7 +405,11 @@ async function commandWrapper<T>(
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    telemetry.sendException('command.error', error, {
+    const reportedError =
+      commandId === 'sf.metadata.viz.showVisualizerData'
+        ? new Error('Payload visualization failed.')
+        : error;
+    telemetry.sendException('command.error', reportedError, {
       commandId,
       ...properties,
     });

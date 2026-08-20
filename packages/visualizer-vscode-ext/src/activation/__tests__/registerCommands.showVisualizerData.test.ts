@@ -100,6 +100,32 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     });
   });
 
+  it('reports an unexpected payload-command failure without customer-authored error content', async () => {
+    const thrown = new Error('customer-authored secret');
+    engine.visualizeDataAndRender.mockRejectedValueOnce(thrown);
+
+    const result = handlers.get('sf.metadata.viz.showVisualizerData')!({
+      data: { label: 'private payload value' },
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    });
+
+    await expect(result).rejects.toBe(thrown);
+    expect(telemetry.sendException).toHaveBeenCalledWith(
+      'command.error',
+      expect.objectContaining({ message: 'Payload visualization failed.' }),
+      {
+        commandId: 'sf.metadata.viz.showVisualizerData',
+        entryPoint: 'externalExtension',
+        pluginId: 'flowintent',
+        claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      }
+    );
+    expect(JSON.stringify(telemetry.sendException.mock.calls)).not.toContain(
+      'customer-authored secret'
+    );
+  });
+
   it('returns invalid_arguments without a toast or panel mutation', async () => {
     const result = await handlers.get('sf.metadata.viz.showVisualizerData')!({
       data: {},

@@ -12,10 +12,7 @@ export const PAYLOAD_MAX_PROPERTIES = 100_000;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export type PayloadInspectionFailureReason =
-  | 'unsafe_shape'
-  | 'too_deep'
-  | 'too_many_properties'
-  | 'too_large';
+  'unsafe_shape' | 'too_deep' | 'too_many_properties' | 'too_large';
 
 export type PayloadSnapshotResult =
   | {

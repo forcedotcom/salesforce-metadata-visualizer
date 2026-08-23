@@ -82,6 +82,94 @@ describe('registerListeners — automatic file render causes', () => {
     );
   });
 
+  it('deduplicates a successful autoload and suppresses duplicate events while pending', async () => {
+    let resolveRender!: (value: string) => void;
+    engine.visualizeAndRender.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRender = resolve;
+      })
+    );
+    const uri = vscode.Uri.file(`/pending-${++pathSequence}.xml`);
+    const editor = { document: { fileName: uri.fsPath, uri } };
+
+    await activeEditorHandler(editor);
+    jest.advanceTimersByTime(50);
+    await activeEditorHandler(editor);
+    expect(engine.visualizeAndRender).toHaveBeenCalledTimes(1);
+
+    resolveRender('success');
+    await Promise.resolve();
+    await activeEditorHandler(editor);
+    jest.advanceTimersByTime(50);
+    expect(engine.visualizeAndRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cancel a scheduled autoload when the same editor event repeats', async () => {
+    engine.visualizeAndRender.mockResolvedValue('success');
+    const uri = vscode.Uri.file(`/scheduled-${++pathSequence}.xml`);
+    const editor = { document: { fileName: uri.fsPath, uri } };
+
+    await activeEditorHandler(editor);
+    await activeEditorHandler(editor);
+    await jest.runOnlyPendingTimersAsync();
+
+    expect(engine.visualizeAndRender).toHaveBeenCalledTimes(1);
+  });
+
+  for (const outcome of ['failed', 'superseded', 'disposed'] as const) {
+    it(`allows retry after a ${outcome} outcome`, async () => {
+      engine.visualizeAndRender.mockResolvedValue(outcome);
+      const uri = vscode.Uri.file(`/retry-${outcome}-${++pathSequence}.xml`);
+      const editor = { document: { fileName: uri.fsPath, uri } };
+
+      await activeEditorHandler(editor);
+      await jest.runOnlyPendingTimersAsync();
+      await activeEditorHandler(editor);
+      await jest.runOnlyPendingTimersAsync();
+
+      expect(engine.visualizeAndRender).toHaveBeenCalledTimes(2);
+    });
+  }
+
+  it('starts the final A request in an A to B to A sequence while the first A is unresolved', async () => {
+    let resolveFirst!: (value: string) => void;
+    engine.visualizeAndRender
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce('success');
+    const a = vscode.Uri.file(`/a-${++pathSequence}.xml`);
+    const b = vscode.Uri.file(`/b-${++pathSequence}.xml`);
+    const editorA = { document: { fileName: a.fsPath, uri: a } };
+    const editorB = { document: { fileName: b.fsPath, uri: b } };
+
+    await activeEditorHandler(editorA);
+    jest.advanceTimersByTime(50);
+    await Promise.resolve();
+    await activeEditorHandler(editorB);
+    await activeEditorHandler(editorA);
+    await jest.runOnlyPendingTimersAsync();
+
+    expect(engine.visualizeAndRender).toHaveBeenCalledTimes(2);
+    expect(engine.visualizeAndRender.mock.calls[1][0]).toEqual(a);
+    resolveFirst('superseded');
+  });
+
+  it('returns to the last successful A while B is pending', async () => {
+    engine.visualizeAndRender.mockResolvedValue('success');
+    const a = vscode.Uri.file(`/successful-a-${++pathSequence}.xml`);
+    const b = vscode.Uri.file(`/pending-b-${++pathSequence}.xml`);
+    const editorA = { document: { fileName: a.fsPath, uri: a } };
+    const editorB = { document: { fileName: b.fsPath, uri: b } };
+
+    await activeEditorHandler(editorA);
+    await jest.runOnlyPendingTimersAsync();
+    await activeEditorHandler(editorB);
+    await activeEditorHandler(editorA);
+    await jest.runOnlyPendingTimersAsync();
+
+    expect(engine.visualizeAndRender).toHaveBeenCalledTimes(2);
+    expect(engine.visualizeAndRender.mock.calls[1][0]).toEqual(a);
+  });
+
   it('forwards the saveRefresh cause without a payload-preview guard', async () => {
     const uri = vscode.Uri.file('/save.xml');
     const document = { fileName: uri.fsPath, uri };

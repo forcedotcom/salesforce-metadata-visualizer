@@ -16,6 +16,8 @@ export const WebviewMessageType = {
   PLUGIN_ERROR: 'PLUGIN_ERROR',
   /** Retry visualization after error */
   RETRY_VISUALIZATION: 'RETRY_VISUALIZATION',
+  /** Close the correlated visualizer panel */
+  CLOSE_VISUALIZER: 'CLOSE_VISUALIZER',
   /** Copy stack trace to clipboard */
   COPY_STACK_TRACE: 'COPY_STACK_TRACE',
   /** Open settings panel */
@@ -50,8 +52,7 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
  * keep working unchanged.
  */
 export type PluginDataContext =
-  | { kind: 'file'; filePath: string; fileName: string }
-  | { kind: 'payload'; pluginId: string };
+  { kind: 'file'; filePath: string; fileName: string } | { kind: 'payload'; pluginId: string };
 
 export interface PluginDataResponse<T = unknown> {
   /** Plugin data */
@@ -60,6 +61,8 @@ export interface PluginDataResponse<T = unknown> {
   context: PluginDataContext;
   /** Unique file ID for tracking file changes */
   fileId: string;
+  /** Monotonic data revision for hosts that update a mounted visualization. */
+  revision?: number;
   /**
    * SelectionGraph (C1): the flat, normalized selectable nodes for this file,
    * emitted by the parser's optional `getSelectableNodes()`. Optional — absent

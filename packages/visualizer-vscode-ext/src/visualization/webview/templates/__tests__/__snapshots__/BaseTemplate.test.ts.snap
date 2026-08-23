@@ -83,7 +83,7 @@ exports[`BaseTemplate snapshots should match snapshot with all features enabled 
         <script>init();</script>
         <script>
       (function() {
-        var allowedActions = ["copyError","retryVisualization"];
+        var allowedActions = ["copyError","retryVisualization","closeVisualizer"];
         document.addEventListener('DOMContentLoaded', function() {
           var buttons = document.querySelectorAll('[data-action]');
           buttons.forEach(function(button) {

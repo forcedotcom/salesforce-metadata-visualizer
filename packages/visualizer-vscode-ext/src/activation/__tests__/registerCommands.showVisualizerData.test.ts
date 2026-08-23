@@ -74,6 +74,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     };
     engine = {
       visualizeDataAndRender: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1' }),
+      updateVisualizerData: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1', revision: 1 }),
       getLogger: jest.fn(() => ({ warn: jest.fn(), info: jest.fn() })),
       getPluginManager: jest.fn(() => pluginManager),
       canVisualize: jest.fn(),
@@ -311,5 +312,48 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       ([name]: [string]) => name === 'visualization.data.largePayload'
     );
     expect(events).toHaveLength(2);
+  });
+
+  it('validates, snapshots, and forwards the payload update contract', async () => {
+    const data = { nested: { label: 'before' } };
+    const pending = handlers.get('sf.metadata.viz.updateVisualizerData')!({
+      renderId: 'r1',
+      data,
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    });
+    data.nested.label = 'after';
+
+    await expect(pending).resolves.toEqual({ ok: true, renderId: 'r1', revision: 1 });
+    expect(engine.updateVisualizerData).toHaveBeenCalledWith(
+      { nested: { label: 'before' } },
+      {
+        renderId: 'r1',
+        pluginId: 'flowintent',
+        claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      }
+    );
+  });
+
+  it('rejects an unsafe or missing update render id before reaching the engine', async () => {
+    const command = handlers.get('sf.metadata.viz.updateVisualizerData')!;
+    const getter = jest.fn(() => 'r1');
+    const envelope = {
+      data: {},
+      pluginId: 'flowintent',
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+    } as Record<string, unknown>;
+    Object.defineProperty(envelope, 'renderId', { enumerable: true, get: getter });
+
+    await expect(command(envelope)).resolves.toEqual({ ok: false, code: 'unsafe_payload' });
+    expect(getter).not.toHaveBeenCalled();
+    await expect(
+      command({
+        data: {},
+        pluginId: 'flowintent',
+        callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      })
+    ).resolves.toEqual({ ok: false, code: 'invalid_arguments' });
+    expect(engine.updateVisualizerData).not.toHaveBeenCalled();
   });
 });

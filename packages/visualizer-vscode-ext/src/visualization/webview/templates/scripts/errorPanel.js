@@ -29,4 +29,8 @@
   window.retryVisualization = function retryVisualization() {
     vscode.postMessage({ type: 'RETRY_VISUALIZATION' });
   };
+
+  window.closeVisualizer = function closeVisualizer() {
+    vscode.postMessage({ type: 'CLOSE_VISUALIZER' });
+  };
 })();

@@ -28,6 +28,8 @@ export type {
   FileVisualizationResult,
   PayloadVisualizationResult,
   VisualizeDataOutcome,
+  ParsedPayloadData,
+  ParseAndValidateDataOutcome,
 } from './core/VisualizationEngine.js';
 export type { RenderedContent } from './core/VisualizationEngine.js';
 export { HtmlVizGenerator } from './core/HtmlVizGenerator.js';

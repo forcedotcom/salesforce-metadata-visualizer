@@ -81,7 +81,7 @@ exports[`ErrorTemplate snapshots should match snapshot for error without stack t
         
         <script>
       (function() {
-        var allowedActions = ["copyError","retryVisualization"];
+        var allowedActions = ["copyError","retryVisualization","closeVisualizer"];
         document.addEventListener('DOMContentLoaded', function() {
           var buttons = document.querySelectorAll('[data-action]');
           buttons.forEach(function(button) {
@@ -206,7 +206,7 @@ exports[`ErrorTemplate snapshots should match snapshot for full error with stack
         
         <script>
       (function() {
-        var allowedActions = ["copyError","retryVisualization"];
+        var allowedActions = ["copyError","retryVisualization","closeVisualizer"];
         document.addEventListener('DOMContentLoaded', function() {
           var buttons = document.querySelectorAll('[data-action]');
           buttons.forEach(function(button) {

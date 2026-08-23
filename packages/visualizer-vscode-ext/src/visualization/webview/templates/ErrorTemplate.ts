@@ -26,7 +26,7 @@ export class ErrorTemplate {
    */
   public static generate(
     error: PluginError | null,
-    options: { showRetry?: boolean; showFile?: boolean } = {}
+    options: { showRetry?: boolean; showFile?: boolean; showClose?: boolean } = {}
   ): string {
     if (!error) {
       return this.generateEmptyState();
@@ -73,6 +73,16 @@ export class ErrorTemplate {
                 ariaLabel: 'Retry visualization',
               },
             ]),
+        ...(options.showClose
+          ? [
+              {
+                label: 'Close',
+                type: 'secondary' as const,
+                onClick: 'closeVisualizer',
+                ariaLabel: 'Close visualizer',
+              },
+            ]
+          : []),
       ],
       scripts: errorPanelScript,
     };

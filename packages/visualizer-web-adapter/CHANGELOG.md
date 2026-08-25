@@ -2,6 +2,10 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.6.0
+
+Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-web` with the coordinated monorepo release.
+
 # 1.5.0
 
 ## Added

@@ -4,9 +4,7 @@ All notable changes to `@salesforce/metadata-visualizer-core` will be documented
 
 # 1.9.0
 
-## Changed
-
-- We updated the **Permission Set Visualizer** dependency to `@salesforce/metadata-plugins` `^1.9.0`, so hosts using the framework receive its expanded Select to Edit support.
+Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.
 
 # 1.8.0
 

@@ -62,8 +62,24 @@ const readCommandEnvelope = (
 const readPayloadCommandEnvelope = (value: unknown): CommandEnvelopeResult =>
   readCommandEnvelope(value, ['callerId', 'pluginId', 'data']);
 
-const readPayloadUpdateEnvelope = (value: unknown): CommandEnvelopeResult =>
-  readCommandEnvelope(value, ['renderId', 'callerId', 'pluginId', 'data']);
+const readPayloadUpdateEnvelope = (value: unknown): CommandEnvelopeResult => {
+  const envelope = readCommandEnvelope(value, ['renderId', 'data']);
+  if (!envelope.ok) {
+    return envelope;
+  }
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, 'updateToken');
+    if (!descriptor) {
+      return { ok: true, values: { ...envelope.values, updateToken: undefined } };
+    }
+    if (!descriptor.enumerable || !('value' in descriptor)) {
+      return { ok: false, unsafe: true };
+    }
+    return { ok: true, values: { ...envelope.values, updateToken: descriptor.value } };
+  } catch {
+    return { ok: false, unsafe: true };
+  }
+};
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -328,7 +344,8 @@ export function registerCommands(
               pluginId,
               claimedCallerId,
             }),
-          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId },
+          { sanitizeException: true }
         );
       }
     )
@@ -353,9 +370,17 @@ export function registerCommands(
         if (!renderId) {
           return { ok: false, code: 'invalid_arguments' };
         }
+        const authorization = engine.authorizePayloadUpdate(renderId, envelope.values.updateToken);
+        if (!authorization.ok) {
+          telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+            status: 'invalid',
+            reason: authorization.code,
+          });
+          return authorization;
+        }
         const validated = validatePayloadSubmission(
-          envelope.values.callerId,
-          envelope.values.pluginId,
+          authorization.claimedCallerId,
+          authorization.pluginId,
           envelope.values.data
         );
         if (!validated.ok) {
@@ -368,10 +393,10 @@ export function registerCommands(
           () =>
             engine.updateVisualizerData(snapshot, {
               renderId,
-              pluginId,
-              claimedCallerId,
+              updateToken: envelope.values.updateToken as string,
             }),
-          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId },
+          { sanitizeException: true }
         );
       }
     )
@@ -432,7 +457,8 @@ async function commandWrapper<T>(
   commandId: string,
   telemetry: ITelemetry,
   fn: () => Promise<T> | T,
-  properties: Record<string, string> = {}
+  properties: Record<string, string> = {},
+  options: { sanitizeException?: boolean } = {}
 ): Promise<T> {
   const start = Date.now();
   try {
@@ -453,10 +479,9 @@ async function commandWrapper<T>(
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    const reportedError =
-      commandId.startsWith('sf.metadata.viz.') && commandId.endsWith('VisualizerData')
-        ? new Error('Payload visualization failed.')
-        : error;
+    const reportedError = options.sanitizeException
+      ? new Error('Payload visualization failed.')
+      : error;
     telemetry.sendException('command.error', reportedError, {
       commandId,
       ...properties,

@@ -154,6 +154,8 @@ export class WebviewHost {
     styles?: string[];
     connect?: string[];
   }): string {
+    // This nonce is bound to the HTML produced by the enclosing injectCsp call;
+    // generation, CSP insertion, and script-tag insertion must remain in lockstep.
     this.currentNonce = randomBytes(16).toString('base64');
     const cspSource = this.panel.webview.cspSource;
 

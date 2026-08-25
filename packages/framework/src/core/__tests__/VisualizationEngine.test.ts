@@ -660,7 +660,42 @@ describe('VisualizationEngine', () => {
       expect(result.result!.data).toBe(parsedData);
     });
 
-    it('parses and validates by id without rendering or reporting errors', async () => {
+    it('returns configuration failures without rendering or reporting errors', async () => {
+      const listener = jest.fn();
+      const unsubscribe = engine.getErrorManager().onErrorReported(listener);
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(undefined);
+      const render = getHtmlVizGeneratorMockGenerate();
+      render.mockClear();
+
+      const outcome = await engine.parseAndValidateData(rawPayload, 'missing');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe(ErrorCategory.Configuration);
+      expect(render).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it('returns parsing failures without rendering or reporting errors', async () => {
+      const listener = jest.fn();
+      const unsubscribe = engine.getErrorManager().onErrorReported(listener);
+      const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent: jest.fn().mockRejectedValue(new Error('bad payload')),
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(mockPlugin);
+      const render = getHtmlVizGeneratorMockGenerate();
+      render.mockClear();
+
+      const outcome = await engine.parseAndValidateData(rawPayload, 'flowintent');
+
+      expect(outcome.result).toBeNull();
+      expect(outcome.error?.category).toBe(ErrorCategory.Parsing);
+      expect(render).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it('returns validation failures without rendering or reporting errors', async () => {
       const listener = jest.fn();
       const unsubscribe = engine.getErrorManager().onErrorReported(listener);
       const mockPlugin = createMockPlugin('flowintent', 'Flow Intent', [], {

@@ -8,14 +8,15 @@
 import type { SanitizedPluginError, ShowVisualizerDataFailureCode } from './ShowVisualizerData';
 
 export type UpdateVisualizerDataFailureCode =
-  | ShowVisualizerDataFailureCode
-  | 'stale_render'
-  | 'plugin_mismatch'
-  | 'caller_mismatch'
-  | 'delivery_failed';
+  ShowVisualizerDataFailureCode | 'stale_render' | 'unauthorized' | 'delivery_failed';
 
 export type UpdateVisualizerDataResult =
-  | { ok: true; renderId: string; revision: number }
+  | {
+      ok: true;
+      renderId: string;
+      /** Monotonic only within this render; use renderId as the outer ordering key. */
+      revision: number;
+    }
   | {
       ok: false;
       code: UpdateVisualizerDataFailureCode;
@@ -24,7 +25,6 @@ export type UpdateVisualizerDataResult =
 
 export interface UpdateVisualizerDataArgs {
   renderId: string;
+  updateToken: string;
   data: unknown;
-  pluginId: string;
-  callerId: string;
 }

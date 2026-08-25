@@ -61,7 +61,10 @@ export interface PluginDataResponse<T = unknown> {
   context: PluginDataContext;
   /** Unique file ID for tracking file changes */
   fileId: string;
-  /** Monotonic data revision for hosts that update a mounted visualization. */
+  /**
+   * Monotonic within one render and reset when a new render starts. Consumers
+   * must use the surrounding message's renderId as the outer ordering key.
+   */
   revision?: number;
   /**
    * SelectionGraph (C1): the flat, normalized selectable nodes for this file,

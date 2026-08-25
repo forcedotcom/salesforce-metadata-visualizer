@@ -26,7 +26,12 @@ export interface SanitizedPluginError {
 }
 
 export type ShowVisualizerDataResult =
-  | { ok: true; renderId: string }
+  | {
+      ok: true;
+      renderId: string;
+      /** Private capability required to update this render. Never expose it to the webview. */
+      updateToken: string;
+    }
   | {
       ok: false;
       code: ShowVisualizerDataFailureCode;

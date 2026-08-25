@@ -176,10 +176,46 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    expect(result.updateToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(host.setHeaderTitle).toHaveBeenCalledWith('Flow Intent');
     expect(host.setCurrentRenderId).toHaveBeenCalledWith(expect.any(String));
     expect(host.showContent).toHaveBeenCalledTimes(1);
     expect(engine.activeVizPaths).toEqual([]);
+    expect(
+      JSON.stringify([
+        host.setCurrentRenderId.mock.calls,
+        host.showContent.mock.calls,
+        host.postMessage.mock.calls,
+        telemetry.sendEvent.mock.calls,
+      ])
+    ).not.toContain(result.updateToken);
+  });
+
+  it('rotates the private update capability for every payload render', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const first = await engine.visualizeDataAndRender({}, extensionUri, options);
+    const second = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!first.ok || !second.ok) {
+      throw new Error('expected successful payload renders');
+    }
+
+    expect(second.updateToken).not.toBe(first.updateToken);
+    expect(engine.authorizePayloadUpdate(first.renderId, first.updateToken)).toEqual({
+      ok: false,
+      code: 'stale_render',
+    });
+    expect(engine.authorizePayloadUpdate(second.renderId, first.updateToken)).toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
+    expect(engine.authorizePayloadUpdate(second.renderId, second.updateToken)).toEqual({
+      ok: true,
+      pluginId: 'flowintent',
+      claimedCallerId: 'salesforce.flowjam',
+    });
   });
 
   it('preserves selectable nodes in the initial plugin data response', async () => {
@@ -221,7 +257,11 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     await expect(
       engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options)
-    ).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+    ).resolves.toEqual({
+      ok: true,
+      renderId: expect.any(String),
+      updateToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
 
     expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', undefined);
     expect(logger.warn).toHaveBeenCalledWith(
@@ -284,6 +324,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(errorHtml).toContain('closeVisualizer');
     expect(errorHtml).not.toContain('section-label">File');
     expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+    expect((engine as any).currentTicket.updateToken).toBeUndefined();
   });
 
   it('keeps a payload plugin failure structured when its error card cannot be painted', async () => {
@@ -402,7 +443,11 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       claimedCallerId: 'salesforce.flowjam',
     });
 
-    await expect(second).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+    await expect(second).resolves.toEqual({
+      ok: true,
+      renderId: expect.any(String),
+      updateToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
     resolveFirst(success);
     await expect(first).resolves.toEqual({ ok: false, code: 'superseded' });
     expect(host.showContent).toHaveBeenCalledTimes(1);
@@ -583,8 +628,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         { version: 1 },
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
@@ -617,8 +661,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         { version: 2 },
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 2 });
@@ -632,8 +675,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         { version: 1 },
         {
           renderId: replacement.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: replacement.updateToken,
         }
       )
     ).resolves.toEqual({ ok: true, renderId: replacement.renderId, revision: 1 });
@@ -660,8 +702,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         {},
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({
@@ -686,8 +727,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         {},
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({ ok: false, code: 'delivery_failed' });
@@ -715,8 +755,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         {},
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
@@ -745,8 +784,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       { order: 1 },
       {
         renderId: initial.renderId,
-        pluginId: 'flowintent',
-        claimedCallerId: 'salesforce.flowjam',
+        updateToken: initial.updateToken,
       }
     );
     await new Promise((resolve) => setImmediate(resolve));
@@ -754,8 +792,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       { order: 2 },
       {
         renderId: initial.renderId,
-        pluginId: 'flowintent',
-        claimedCallerId: 'salesforce.flowjam',
+        updateToken: initial.updateToken,
       }
     );
     await expect(second).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
@@ -784,8 +821,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       {},
       {
         renderId: initial.renderId,
-        pluginId: 'flowintent',
-        claimedCallerId: 'salesforce.flowjam',
+        updateToken: initial.updateToken,
       }
     );
     await new Promise((resolve) => setImmediate(resolve));
@@ -803,6 +839,38 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     await expect(pending).resolves.toEqual({ ok: false, code: 'superseded' });
   });
 
+  it('reauthenticates an update after asynchronous plugin parsing', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveUpdate!: (value: any) => void;
+    jest
+      .spyOn(engine, 'parseAndValidateData')
+      .mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)));
+    const pending = engine.updateVisualizerData(
+      {},
+      { renderId: initial.renderId, updateToken: initial.updateToken }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    (engine as any).revokeUpdateCapability((engine as any).currentTicket);
+    resolveUpdate({
+      result: {
+        plugin,
+        data: { parsed: 'must not be delivered' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+
+    await expect(pending).resolves.toEqual({ ok: false, code: 'unauthorized' });
+    expect(host.postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PLUGIN_DATA_UPDATE' })
+    );
+  });
+
   it('cancels an in-flight update when the panel is disposed', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
@@ -817,8 +885,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       {},
       {
         renderId: initial.renderId,
-        pluginId: 'flowintent',
-        claimedCallerId: 'salesforce.flowjam',
+        updateToken: initial.updateToken,
       }
     );
     await new Promise((resolve) => setImmediate(resolve));
@@ -839,7 +906,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     );
   });
 
-  it('rejects stale, plugin-mismatched, and caller-mismatched updates before parsing', async () => {
+  it('rejects stale and unauthorized updates before parsing', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
     if (!initial.ok) {
@@ -852,8 +919,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         {},
         {
           renderId: 'stale',
-          pluginId: 'flowintent',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: initial.updateToken,
         }
       )
     ).resolves.toEqual({ ok: false, code: 'stale_render' });
@@ -862,21 +928,19 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         {},
         {
           renderId: initial.renderId,
-          pluginId: 'other',
-          claimedCallerId: 'salesforce.flowjam',
+          updateToken: 'A'.repeat(43),
         }
       )
-    ).resolves.toEqual({ ok: false, code: 'plugin_mismatch' });
+    ).resolves.toEqual({ ok: false, code: 'unauthorized' });
     await expect(
       engine.updateVisualizerData(
         {},
         {
           renderId: initial.renderId,
-          pluginId: 'flowintent',
-          claimedCallerId: 'other.caller',
+          updateToken: 'malformed',
         }
       )
-    ).resolves.toEqual({ ok: false, code: 'caller_mismatch' });
+    ).resolves.toEqual({ ok: false, code: 'unauthorized' });
     expect(parse).not.toHaveBeenCalled();
   });
 
@@ -897,6 +961,18 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId });
     expect(host.dispose).toHaveBeenCalledTimes(1);
     expect(engine.activeVizPaths).toEqual([]);
+  });
+
+  it('ignores a correlated close message for successful payload content', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId: result.renderId });
+
+    expect(host.dispose).not.toHaveBeenCalled();
   });
 
   it('does not let an old payload error card close a newer visualization', async () => {

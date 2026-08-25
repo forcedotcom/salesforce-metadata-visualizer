@@ -215,7 +215,48 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       ok: true,
       pluginId: 'flowintent',
       claimedCallerId: 'salesforce.flowjam',
+      updateToken: second.updateToken,
     });
+  });
+
+  it('fails closed when the stored update capability is not a Buffer', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    const ticket = (engine as any).currentTicket;
+    const tokenBytes = Buffer.from(result.updateToken, 'base64url');
+    for (const malformedToken of [
+      result.updateToken,
+      'A'.repeat(32),
+      new Uint8Array(tokenBytes),
+      null,
+      undefined,
+    ]) {
+      ticket.updateToken = malformedToken;
+      expect(engine.authorizePayloadUpdate(result.renderId, result.updateToken)).toEqual({
+        ok: false,
+        code: 'unauthorized',
+      });
+    }
+  });
+
+  it('clears a malformed stored update capability during revocation', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const first = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!first.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    const firstTicket = (engine as any).currentTicket;
+    firstTicket.updateToken = 'A'.repeat(32);
+
+    await expect(engine.visualizeDataAndRender({}, extensionUri, options)).resolves.toEqual(
+      expect.objectContaining({ ok: true })
+    );
+    expect(firstTicket.updateToken).toBeUndefined();
   });
 
   it('preserves selectable nodes in the initial plugin data response', async () => {

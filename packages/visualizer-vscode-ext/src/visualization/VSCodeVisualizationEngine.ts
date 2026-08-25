@@ -295,17 +295,25 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   private revokeUpdateCapability(ticket: RenderTicket | undefined): void {
-    if (!ticket?.updateToken) {
+    if (!ticket) {
       return;
     }
-    ticket.updateToken.fill(0);
+
+    const updateToken = ticket.updateToken;
     ticket.updateToken = undefined;
+    if (Buffer.isBuffer(updateToken)) {
+      updateToken.fill(0);
+    }
   }
 
-  private hasValidUpdateCapability(ticket: RenderTicket, updateToken: unknown): boolean {
+  private hasValidUpdateCapability(
+    ticket: RenderTicket,
+    updateToken: unknown
+  ): updateToken is string {
+    const storedToken = ticket.updateToken;
     if (
-      !ticket.updateToken ||
-      ticket.updateToken.length !== UPDATE_TOKEN_BYTES ||
+      !Buffer.isBuffer(storedToken) ||
+      storedToken.length !== UPDATE_TOKEN_BYTES ||
       typeof updateToken !== 'string' ||
       !UPDATE_TOKEN_PATTERN.test(updateToken)
     ) {
@@ -317,7 +325,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return (
         candidate.length === UPDATE_TOKEN_BYTES &&
         candidate.toString('base64url') === updateToken &&
-        timingSafeEqual(ticket.updateToken, candidate)
+        timingSafeEqual(storedToken, candidate)
       );
     } finally {
       candidate.fill(0);
@@ -687,7 +695,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     renderId: string,
     updateToken: unknown
   ):
-    | { ok: true; pluginId: string; claimedCallerId: string }
+    | { ok: true; pluginId: string; claimedCallerId: string; updateToken: string }
     | { ok: false; code: 'cancelled' | 'stale_render' | 'unauthorized' } {
     if (this.disposed) {
       return { ok: false, code: 'cancelled' };
@@ -706,6 +714,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       ok: true,
       pluginId: target.pluginId,
       claimedCallerId: target.claimedCallerId,
+      updateToken,
     };
   }
 

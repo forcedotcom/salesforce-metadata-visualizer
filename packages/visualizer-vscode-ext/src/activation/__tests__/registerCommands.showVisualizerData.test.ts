@@ -83,6 +83,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
               ok: true,
               pluginId: 'flowintent',
               claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+              updateToken,
             }
           : { ok: false, code: 'unauthorized' }
       ),
@@ -113,7 +114,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     });
   });
 
-  it('reports an unexpected payload-command failure without customer-authored error content', async () => {
+  it('sanitizes unexpected payload-command failures by default', async () => {
     const thrown = new Error('customer-authored secret');
     engine.visualizeDataAndRender.mockRejectedValueOnce(thrown);
 
@@ -331,6 +332,13 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
   });
 
   it('validates, snapshots, and forwards the payload update contract', async () => {
+    const authenticatedToken = 'C'.repeat(43);
+    engine.authorizePayloadUpdate.mockReturnValueOnce({
+      ok: true,
+      pluginId: 'flowintent',
+      claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      updateToken: authenticatedToken,
+    });
     const data = { nested: { label: 'before' } };
     const pending = handlers.get('sf.metadata.viz.updateVisualizerData')!({
       renderId: 'r1',
@@ -344,7 +352,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       { nested: { label: 'before' } },
       {
         renderId: 'r1',
-        updateToken: UPDATE_TOKEN,
+        updateToken: authenticatedToken,
       }
     );
     expect(telemetry.sendEvent).toHaveBeenCalledWith(
@@ -453,7 +461,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     expect(engine.updateVisualizerData).not.toHaveBeenCalled();
   });
 
-  it('sanitizes unexpected update exceptions using authenticated ticket telemetry', async () => {
+  it('sanitizes unexpected update exceptions by default using authenticated ticket telemetry', async () => {
     const thrown = new Error('private updated payload detail');
     engine.updateVisualizerData.mockRejectedValueOnce(thrown);
 

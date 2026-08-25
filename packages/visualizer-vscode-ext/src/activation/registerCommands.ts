@@ -241,7 +241,8 @@ export function registerCommands(
           'sf.metadata.viz.showVisualizer',
           telemetry,
           () => visualizeHandler(uri, context, engine),
-          { entryPoint: trigger }
+          { entryPoint: trigger },
+          { reportDetailedException: true }
         );
       }
     )
@@ -257,7 +258,8 @@ export function registerCommands(
           'sf.metadata.viz.showVisualizer',
           telemetry,
           () => visualizeHandler(uri, context, engine),
-          { entryPoint: 'editorTitle' }
+          { entryPoint: 'editorTitle' },
+          { reportDetailedException: true }
         );
       }
     )
@@ -268,41 +270,53 @@ export function registerCommands(
   // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () =>
-      commandWrapper('sf.metadata.viz.visualizeFullScreen', telemetry, () => {
-        // This command is the key: it uses the built-in command.
-        vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-      })
+      commandWrapper(
+        'sf.metadata.viz.visualizeFullScreen',
+        telemetry,
+        () => {
+          // This command is the key: it uses the built-in command.
+          vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+        },
+        {},
+        { reportDetailedException: true }
+      )
     )
   );
 
   // List plugins
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () =>
-      commandWrapper('sf.metadata.viz.listPlugins', telemetry, () => {
-        const plugins = engine.getPluginManager().getAllVisualizerPlugins();
+      commandWrapper(
+        'sf.metadata.viz.listPlugins',
+        telemetry,
+        () => {
+          const plugins = engine.getPluginManager().getAllVisualizerPlugins();
 
-        if (plugins.length === 0) {
-          vscode.window.showInformationMessage('No visualizer plugins loaded.');
-          return;
-        }
-
-        const pluginInfo = plugins
-          .map((p: RegisteredPlugin) => {
-            return (
-              `• ${p.metadata.name}\n` +
-              `  Author: ${p.metadata.author}\n` +
-              `  Supports: ${p.metadata.filePatterns.join(', ')}`
-            );
-          })
-          .join('\n\n');
-
-        vscode.window.showInformationMessage(
-          `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
-          {
-            modal: true,
+          if (plugins.length === 0) {
+            vscode.window.showInformationMessage('No visualizer plugins loaded.');
+            return;
           }
-        );
-      })
+
+          const pluginInfo = plugins
+            .map((p: RegisteredPlugin) => {
+              return (
+                `• ${p.metadata.name}\n` +
+                `  Author: ${p.metadata.author}\n` +
+                `  Supports: ${p.metadata.filePatterns.join(', ')}`
+              );
+            })
+            .join('\n\n');
+
+          vscode.window.showInformationMessage(
+            `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
+            {
+              modal: true,
+            }
+          );
+        },
+        {},
+        { reportDetailedException: true }
+      )
     )
   );
 
@@ -344,8 +358,7 @@ export function registerCommands(
               pluginId,
               claimedCallerId,
             }),
-          { entryPoint: 'externalExtension', pluginId, claimedCallerId },
-          { sanitizeException: true }
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
         );
       }
     )
@@ -393,10 +406,9 @@ export function registerCommands(
           () =>
             engine.updateVisualizerData(snapshot, {
               renderId,
-              updateToken: envelope.values.updateToken as string,
+              updateToken: authorization.updateToken,
             }),
-          { entryPoint: 'externalExtension', pluginId, claimedCallerId },
-          { sanitizeException: true }
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
         );
       }
     )
@@ -458,7 +470,7 @@ async function commandWrapper<T>(
   telemetry: ITelemetry,
   fn: () => Promise<T> | T,
   properties: Record<string, string> = {},
-  options: { sanitizeException?: boolean } = {}
+  options: { reportDetailedException?: true } = {}
 ): Promise<T> {
   const start = Date.now();
   try {
@@ -479,9 +491,9 @@ async function commandWrapper<T>(
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    const reportedError = options.sanitizeException
-      ? new Error('Payload visualization failed.')
-      : error;
+    const reportedError = options.reportDetailedException
+      ? error
+      : new Error('Payload visualization failed.');
     telemetry.sendException('command.error', reportedError, {
       commandId,
       ...properties,

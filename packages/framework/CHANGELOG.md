@@ -10,7 +10,11 @@ All notable changes to `@salesforce/metadata-visualizer-core` will be documented
 
 # 1.8.0
 
+Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.
+
 # 1.7.0
+
+Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.
 
 # 1.6.0
 
@@ -26,6 +30,8 @@ All notable changes to `@salesforce/metadata-visualizer-core` will be documented
 - We bumped the minimum required Node.js version to 22. Hosts embedding `@salesforce/metadata-visualizer-core` must run on Node.js 22 or later.
 
 # 1.4.0
+
+Maintenance release. No user-facing changes.
 
 # 1.3.0
 

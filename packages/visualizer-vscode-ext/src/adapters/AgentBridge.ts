@@ -12,6 +12,7 @@ import {
   EditHandoffResult,
   SpatialContext,
 } from '@salesforce/metadata-core-sdk';
+import { SubmitPromptRequest, SubmitPromptResult } from './agentforceVibesApi';
 
 /**
  * Delivers a vibe-edit request to whatever coding agent the VS Code host has
@@ -41,9 +42,10 @@ import {
  * The prompt is assembled from user-authored metadata (field labels, api names,
  * attributes), which is untrusted: {@link composePrompt} wraps that content in a
  * fenced sentinel block and {@link sanitizeField} strips backticks/control chars
- * and length-caps each field, so a crafted label can't smuggle instructions to
- * the file-writing agent (applies to every channel — all four send this same
- * composed string).
+ * AND angle brackets (`<`/`>`) and length-caps each field, so a crafted label
+ * can't smuggle instructions to the file-writing agent nor forge a `</mv-context>`
+ * close tag to break out of the data fence (applies to every channel — all four
+ * send this same composed string).
  */
 export class AgentBridge {
   /** Known chat-sidebar view containers, in priority order, to focus for the clipboard fallback. */
@@ -121,18 +123,65 @@ export class AgentBridge {
 
       const context =
         request.attachments.length > 0 ? this.composeContextBlock(request.attachments) : undefined;
-      await vscode.commands.executeCommand('agentforce.internal.submitPrompt', {
+      const payload: SubmitPromptRequest = {
         prompt: request.prompt.trim(),
         ...(context ? { context } : {}),
         callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
-      });
+      };
+      // The command now returns a typed, versioned result (target-arch §2.4).
+      // Older Vibes builds registered it as a void command → `undefined`.
+      const res = await vscode.commands.executeCommand<SubmitPromptResult | undefined>(
+        'agentforce.internal.submitPrompt',
+        payload
+      );
 
-      this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
-      return { delivered: true, channel: 'vibes.submit' };
+      // Back-compat: a `void` (undefined) result is a legacy Vibes build that
+      // pre-dates the typed contract. It has no way to signal deferral/rejection,
+      // so we treat "didn't throw" as the legacy `accepted`.
+      if (res === undefined) {
+        this.logger.debug(
+          '[AgentBridge] Delivered edit via agentforce.internal.submitPrompt (legacy void result)'
+        );
+        return { delivered: true, channel: 'vibes.submit' };
+      }
+
+      // Runtime version guard: only trust the typed shape when it declares a
+      // version we understand. `accepted` is the sole delivered outcome.
+      if (res.version >= 1 && res.status === 'accepted') {
+        this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
+        return { delivered: true, channel: 'vibes.submit' };
+      }
+
+      // deferred / rejected (or an unrecognized/older-version shape) → NOT
+      // delivered. Return delivered:false with the reason so submitEdit falls
+      // through to the next fallback channel and telemetry stops recording a
+      // silent drop as a success.
+      const detail = this.describeSubmitResult(res);
+      this.logger.debug(
+        `[AgentBridge] submitPrompt did not accept (${detail}), falling through to next channel`
+      );
+      return { delivered: false, channel: 'none', detail };
     } catch (err) {
       this.logger.warn('[AgentBridge] submitPrompt failed, falling through:', err);
       return { delivered: false, channel: 'none', detail: String(err) };
     }
+  }
+
+  /**
+   * Render a non-accepted (or unrecognized) {@link SubmitPromptResult} as a short
+   * human-readable reason string for the {@link EditHandoffResult.detail} field and
+   * the fall-through log line.
+   */
+  private describeSubmitResult(res: SubmitPromptResult): string {
+    if (res.status === 'deferred') {
+      return `deferred: ${res.reason}`;
+    }
+    if (res.status === 'rejected') {
+      return `rejected: ${res.code}${res.detail ? ` (${res.detail})` : ''}`;
+    }
+    // status === 'accepted' but the version guard failed, or a shape we don't
+    // recognize at runtime — surface what we can.
+    return `unrecognized result (version ${String((res as { version?: unknown }).version)})`;
   }
 
   /**
@@ -208,14 +257,23 @@ export class AgentBridge {
 
   /**
    * Neutralize one untrusted string field before it goes into the prompt:
-   * strip control chars (incl. CR/LF) and backticks — the former can smuggle
-   * structure, the latter can break out of the fenced block — then length-cap.
-   * The metadata these fields come from (field labels, api names, attribute
-   * values) is user input, so this runs on every interpolated field.
+   * strip control chars (incl. CR/LF), backticks, AND angle brackets (`<`/`>`),
+   * then length-cap. The metadata these fields come from (field labels, api
+   * names, attribute values) is user input, so this runs on every interpolated
+   * field.
+   *
+   * Why angle brackets (target-architecture.md §7.1 — Layer 4 host-side fix):
+   * the context is fenced by literal `<mv-context>` / `</mv-context>` tags. A
+   * crafted org field carrying a literal `</mv-context>` would otherwise (a)
+   * close the DATA fence early to the live model — so attacker-chosen text after
+   * it reads as instructions — and (b) desync any reload-strip regex. Stripping
+   * every `<`/`>` makes the output structurally unable to contain either tag (or
+   * any other markup), so a field can never break out of the fence. Verified by
+   * a regression test.
    */
   private sanitizeField(value: string, max: number = AgentBridge.MAX_FIELD_LEN): string {
     // eslint-disable-next-line no-control-regex
-    const cleaned = value.replace(/[\x00-\x1f\x7f`]/g, ' ').trim();
+    const cleaned = value.replace(/[\x00-\x1f\x7f`<>]/g, ' ').trim();
     return cleaned.length > max ? `${cleaned.slice(0, max)}…` : cleaned;
   }
 

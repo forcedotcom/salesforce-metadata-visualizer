@@ -2,6 +2,16 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.7.0
+
+## Fixed
+
+- We fixed the **Agent Visualizer** (via the bundled plugins update) so non-fatal lint diagnostics from the AgentScript parser (currently `config-missing-default-agent-user`) no longer block visualization.
+
+## Changed
+
+- We updated the bundled `@salesforce/metadata-plugins` to `^1.10.0`, which upgrades the `@sf-agentscript/agentforce` parser to `^2.10.38`.
+
 # 1.6.0
 
 Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-web` with the coordinated monorepo release.

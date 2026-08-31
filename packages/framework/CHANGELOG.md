@@ -2,6 +2,10 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.10.0
+
+Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.
+
 # 1.9.0
 
 Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.

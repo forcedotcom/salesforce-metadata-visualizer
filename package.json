@@ -47,7 +47,7 @@
   "devDependencies": {
     "@commitlint/cli": "^19.6.0",
     "@commitlint/config-conventional": "^19.6.0",
-    "@salesforce/metadata-plugins": "^1.9.0",
+    "@salesforce/metadata-plugins": "^1.10.0",
     "@vscode/vsce": "^3.6.2",
     "eslint": "^9.15.0",
     "glob": "^11.0.0",

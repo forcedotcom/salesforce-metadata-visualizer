@@ -6,14 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import {
-  ILogger,
-  ITelemetry,
-  IMetadataParser,
-  PluginDataResponse,
-  EditRequest,
-  SpatialContext,
-} from '@salesforce/metadata-core-sdk';
+import { ILogger, ITelemetry, EditRequest, SpatialContext } from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../adapters/AgentBridge';
 
 /** Caps for the untrusted SUBMIT_EDIT payload from the iframe. */
@@ -28,11 +21,11 @@ const MAX_ATTACHMENTS = 200;
  * couple of delegating calls. To turn vibe-edit off, stop constructing this and
  * remove those calls — no other engine logic changes.
  *
- * It owns two responsibilities and the AgentBridge lifecycle:
- *   1. SelectionGraph (C1): projecting a plugin's parsed data into normalized
- *      selectable nodes (when the parser opts in via `getSelectableNodes`).
- *   2. Delivering a SUBMIT_EDIT request from the iframe to the embedded coding
- *      agent via the AgentBridge (with validation + telemetry).
+ * It owns delivering a SUBMIT_EDIT request from the iframe to the embedded
+ * coding agent via the AgentBridge (with validation + telemetry) and the
+ * AgentBridge lifecycle. SelectionGraph node computation lives in the framework
+ * (VisualizationEngine.computeSelectableNodes); the engine reads those nodes off
+ * the VisualizationResult, so this host does not recompute them.
  */
 export class VibeEditHost {
   /** Delivers vibe-edit requests to the embedded coding agent (lazily created). */
@@ -44,28 +37,9 @@ export class VibeEditHost {
   ) {}
 
   /**
-   * SelectionGraph (C1): if the plugin's parser opts in via `getSelectableNodes()`,
-   * compute the normalized nodes once (host-side) so they can be carried to the
-   * iframe with the data. Guarded so a throwing/absent hook never breaks render.
-   */
-  computeSelectableNodes(
-    parser: IMetadataParser<unknown>,
-    data: unknown
-  ): PluginDataResponse['selectableNodes'] {
-    try {
-      if (typeof parser.getSelectableNodes === 'function') {
-        return parser.getSelectableNodes(data);
-      }
-    } catch (err) {
-      this.logger.warn('getSelectableNodes() failed; selection graph unavailable', err);
-    }
-    return undefined;
-  }
-
-  /**
    * Handle a SUBMIT_EDIT message payload from the plugin iframe: validate it,
-   * then hand it to the AgentBridge which delivers it to whatever coding agent
-   * the host embeds (chat.open → clipboard fallback). Never throws.
+   * then hand it to the AgentBridge which delivers it to the embedded
+   * Agentforce Vibes agent (submitPrompt → clipboard fallback). Never throws.
    */
   async handleSubmitEdit(payload: unknown): Promise<void> {
     const request = this.sanitizeEditRequest(payload);
@@ -157,7 +131,11 @@ export class VibeEditHost {
       // what gets JSON.stringify'd into the agent prompt downstream.
       const json = JSON.stringify(raw.attributes);
       if (json.length <= MAX_ATTRS_JSON_LEN) {
-        ctx.attributes = raw.attributes as Record<string, unknown>;
+        // Store a detached snapshot (parse of the JSON we just serialized), not the
+        // caller's live object. This guarantees the downstream JSON.stringify in
+        // AgentBridge.describeContext can't throw on a value mutated in after this
+        // point (Symbol/BigInt/circular) — the snapshot is already known-serializable.
+        ctx.attributes = JSON.parse(json) as Record<string, unknown>;
       } else {
         this.logger.warn('Dropped oversized attributes blob on SUBMIT_EDIT context');
       }
@@ -165,10 +143,20 @@ export class VibeEditHost {
     const loc = raw.sourceLocation;
     if (loc && typeof loc === 'object') {
       const l = loc as Record<string, unknown>;
-      if (typeof l.lineStart === 'number' && typeof l.lineEnd === 'number') {
+      const { lineStart, lineEnd } = l;
+      // Require non-negative integers: `typeof === 'number'` alone would let
+      // NaN / Infinity / negatives / floats through and render as `lines: NaN-Infinity`.
+      if (
+        typeof lineStart === 'number' &&
+        typeof lineEnd === 'number' &&
+        Number.isInteger(lineStart) &&
+        Number.isInteger(lineEnd) &&
+        lineStart >= 0 &&
+        lineEnd >= 0
+      ) {
         ctx.sourceLocation = {
-          lineStart: l.lineStart,
-          lineEnd: l.lineEnd,
+          lineStart,
+          lineEnd,
           ...(typeof l.xpath === 'string' ? { xpath: this.cap(l.xpath, MAX_FIELD_LEN) } : {}),
         };
       }

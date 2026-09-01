@@ -15,37 +15,36 @@ import {
 import { SubmitPromptRequest, SubmitPromptResult } from './agentforceVibesApi';
 
 /**
- * Delivers a vibe-edit request to whatever coding agent the VS Code host has
- * embedded. This is the single host-specific seam of the feature (see the
+ * Delivers a vibe-edit request to the Agentforce Vibes agent the VS Code host
+ * has embedded. This is the single host-specific seam of the feature (see the
  * design doc, "Capability Abstraction + Fallback Chain"): the framework and
  * plugins never know which agent exists — only this adapter does.
  *
  * Delivery is a priority-ordered fallback chain:
  *   1. `agentforce.internal.submitPrompt` — Agentforce Vibes' auto-run command,
  *      when registered. Pushes the prompt into Vibes AND submits it, so the agent
- *      starts running without the user having to hit send. This precedes inject
- *      because it collapses "push + user presses enter" into one step; the Vibes
- *      command owns its own webview-ready handling, so the caller doesn't need
- *      the settle/retry choreography channel 2 requires. Feature-detected, so
- *      it's a no-op on Vibes builds that don't ship it yet.
- *   2. `agentforce.injectPromptToInput` — Agentforce Vibes' older prompt-inject
- *      command, when registered. Pushes the prompt straight into the Vibes chat
- *      input but leaves it to the user to submit. Feature-detected, so it's a
- *      no-op when absent (e.g. AFV 4.x).
- *   3. `workbench.action.chat.open` — the standard VS Code chat command. Reaches
- *      Copilot and any extension that registers a chat participant. (Agentforce
- *      Vibes is NOT a participant, so this silently misses it — hence the floor.)
- *   4. Clipboard + focus the agent sidebar — the universal floor. Copies the
- *      assembled prompt and focuses the chat view so the user pastes (Cmd/Ctrl+V)
- *      and sends. Works with every agent, zero coupling to agent internals.
+ *      starts running without the user having to hit send. The Vibes command owns
+ *      its own webview-ready handling, so the caller needs no settle/retry
+ *      choreography. Feature-detected, so it's a no-op on Vibes builds that don't
+ *      ship it yet, and it can also return a typed deferred/rejected result.
+ *   2. Clipboard + focus the Vibes sidebar — the universal floor, taken whenever
+ *      channel 1 doesn't accept (unregistered on an older build, or a
+ *      deferred/rejected result). Copies the assembled prompt and focuses the chat
+ *      view so the user pastes (Cmd/Ctrl+V) and sends. Guarantees the composed
+ *      edit is never silently lost, with zero coupling to agent internals.
+ *
+ * (Two earlier fallbacks were removed: `agentforce.injectPromptToInput` targeted
+ * AFV 3.40.0 and was dropped in 4.x in favor of this submitPrompt contract, and
+ * `workbench.action.chat.open` reaches Copilot — not Vibes — so it mis-delivered
+ * rather than fell back.)
  *
  * The prompt is assembled from user-authored metadata (field labels, api names,
  * attributes), which is untrusted: {@link composePrompt} wraps that content in a
  * fenced sentinel block and {@link sanitizeField} strips backticks/control chars
  * AND angle brackets (`<`/`>`) and length-caps each field, so a crafted label
  * can't smuggle instructions to the file-writing agent nor forge a `</mv-context>`
- * close tag to break out of the data fence (applies to every channel — all four
- * send this same composed string).
+ * close tag to break out of the data fence (applies to both channels — each sends
+ * this same fenced content).
  */
 export class AgentBridge {
   /** Known chat-sidebar view containers, in priority order, to focus for the clipboard fallback. */
@@ -61,51 +60,30 @@ export class AgentBridge {
    * failures are reported via the returned EditHandoffResult.
    */
   public async submitEdit(request: EditRequest): Promise<EditHandoffResult> {
-    const fileUris = this.collectFileUris(request);
-
     // Channel 1: Agentforce Vibes' auto-run submit command, when present.
     // `agentforce.internal.submitPrompt` pushes the prompt into Vibes AND runs
-    // it, so this takes priority over the plain inject below. Feature-detected,
-    // so it's a no-op on Vibes builds that don't ship the command yet. Passed the
-    // whole request so it can send the instruction and mv-context separately —
-    // the silent-context split (only the instruction shows in the chat bubble).
+    // it. Feature-detected, so it's a no-op on Vibes builds that don't ship the
+    // command yet. Passed the whole request so it can send the instruction and
+    // mv-context separately — the silent-context split (only the instruction
+    // shows in the chat bubble).
     const submitResult = await this.tryVibesSubmit(request);
     if (submitResult.delivered) {
       return submitResult;
     }
 
-    // Fallback channels can't split — they merge instruction + mv-context into
-    // one string the agent reads verbatim.
-    const promptText = this.composePrompt(request);
-
-    // Channel 2: Agentforce Vibes' own prompt-inject command, when present.
-    // `agentforce.injectPromptToInput` focuses the Vibes chat and types the
-    // prompt directly into its input — a true push. It shipped in AFV 3.40.0,
-    // was removed in 4.x, and a replacement contract is planned (W-22999726).
-    // We feature-detect it so this is a no-op when unavailable.
-    const vibesResult = await this.tryVibesInject(promptText);
-    if (vibesResult.delivered) {
-      return vibesResult;
-    }
-
-    // Channel 3: standard chat command (Copilot / chat participants).
-    const chatResult = await this.tryChatOpen(promptText, fileUris);
-    if (chatResult.delivered) {
-      return chatResult;
-    }
-
-    // Channel 4 (floor): clipboard + focus the agent sidebar.
-    return this.clipboardFallback(promptText);
+    // Channel 2 (floor): clipboard + focus the Vibes sidebar. Reached whenever
+    // channel 1 doesn't accept. The floor merges instruction + mv-context into
+    // one string the user pastes verbatim.
+    return this.clipboardFallback(this.composePrompt(request));
   }
 
   /**
    * Channel 1 (highest priority): push the prompt into Agentforce Vibes AND
-   * auto-run it, via its `agentforce.internal.submitPrompt` command. Unlike
-   * {@link tryVibesInject}, the Vibes command itself owns webview-ready
-   * waiting, so this stays lean — no sidebar-open + settle-delay + retry
-   * choreography is needed here. Feature-detected — returns delivered:false
-   * when the command isn't registered (older Vibes builds), so the caller
-   * falls through to the next channel.
+   * auto-run it, via its `agentforce.internal.submitPrompt` command. The Vibes
+   * command itself owns webview-ready waiting, so this stays lean — no
+   * settle-delay + retry choreography is needed here. Feature-detected — returns
+   * delivered:false when the command isn't registered (older Vibes builds), so
+   * the caller falls through to the clipboard floor.
    *
    * Sends the user's instruction and the mv-context block as SEPARATE fields:
    * Vibes shows only `prompt` in the chat bubble and appends `context` to the
@@ -184,45 +162,6 @@ export class AgentBridge {
     return `unrecognized result (version ${String((res as { version?: unknown }).version)})`;
   }
 
-  /**
-   * Channel 2: push the prompt straight into the Agentforce Vibes chat input
-   * via its `agentforce.injectPromptToInput` command. Feature-detected — returns
-   * delivered:false when the command isn't registered (e.g. AFV 4.x), so the
-   * caller falls through to the next channel.
-   */
-  private async tryVibesInject(prompt: string): Promise<EditHandoffResult> {
-    try {
-      const commands = await vscode.commands.getCommands(true);
-      if (!commands.includes('agentforce.injectPromptToInput')) {
-        return { delivered: false, channel: 'none', detail: 'injectPromptToInput not registered' };
-      }
-
-      // The AFV 3.40.0 inject handler only does focusChatInput() then pushes the
-      // prompt to the webview's listener set — it does NOT wait for the chat
-      // webview to finish mounting. If the Vibes sidebar isn't already open, the
-      // prompt is dropped (sidebar focuses but input stays empty). To make this
-      // reliable we (1) open + focus the Vibes sidebar ourselves, (2) give the
-      // webview time to register its input listener, then (3) inject. We retry
-      // once after a longer wait to cover a cold start.
-      await this.openVibesSidebar(commands);
-
-      await this.delay(450);
-      await vscode.commands.executeCommand('agentforce.injectPromptToInput', { prompt });
-
-      // Re-inject once after a longer settle: harmless if the first took (the
-      // input is simply set again to the same text), and rescues a cold start
-      // where the webview wasn't listening yet on the first call.
-      await this.delay(650);
-      await vscode.commands.executeCommand('agentforce.injectPromptToInput', { prompt });
-
-      this.logger.debug('[AgentBridge] Delivered edit via agentforce.injectPromptToInput');
-      return { delivered: true, channel: 'vibes.inject' };
-    } catch (err) {
-      this.logger.warn('[AgentBridge] injectPromptToInput failed, falling through:', err);
-      return { delivered: false, channel: 'none', detail: String(err) };
-    }
-  }
-
   /** Open + focus the Agentforce Vibes chat sidebar so its webview mounts. */
   private async openVibesSidebar(availableCommands: string[]): Promise<void> {
     const candidates = [
@@ -239,11 +178,6 @@ export class AgentBridge {
         }
       }
     }
-  }
-
-  /** Small awaitable delay used to let the chat webview mount before injecting. */
-  private delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /** Max chars kept per interpolated string field (element type, api name, …). */
@@ -340,91 +274,8 @@ export class AgentBridge {
     return parts.join('\n');
   }
 
-  /** Unique file paths from the request, mapped to workspace-resolved URIs. */
-  private collectFileUris(request: EditRequest): vscode.Uri[] {
-    const seen = new Set<string>();
-    const uris: vscode.Uri[] = [];
-    for (const ctx of request.attachments) {
-      // KO-3: fall back to fileName when filePath is absent, so files still
-      // attach for zero-code/SelectionGraph contexts (which emit fileName).
-      const file = ctx.filePath ?? ctx.fileName;
-      if (!file || seen.has(file)) {
-        continue;
-      }
-      seen.add(file);
-      const uri = this.resolveUri(file);
-      // Drop anything that escapes the workspace rather than attaching it.
-      if (uri) {
-        uris.push(uri);
-      }
-    }
-    return uris;
-  }
-
   /**
-   * Resolve a relative metadata path against the first workspace folder, and
-   * ONLY if it stays inside that folder — the path comes from the iframe's edit
-   * request, so it's untrusted. A `..`-laden path (`../../etc/passwd`) or a
-   * Windows-absolute one (`C:\…`, `\\server\share`, `\Windows\…`) is an
-   * out-of-workspace exfiltration primitive once handed to `attachFiles`, so we
-   * reject it (return undefined) instead of attaching an arbitrary file. We do
-   * NOT fall back to `Uri.file(absolute)` for these — that would defeat the
-   * check; only a genuinely relative, in-workspace path resolves.
-   */
-  private resolveUri(filePath: string): vscode.Uri | undefined {
-    const folders = vscode.workspace.workspaceFolders;
-    if (!folders || folders.length === 0) {
-      return undefined;
-    }
-    // Reject absolute paths outright (POSIX `/…`, Windows `C:\…` / `C:/…`, and
-    // UNC / drive-relative `\…`). Only workspace-relative paths are resolvable.
-    if (filePath.startsWith('/') || /^[A-Za-z]:[\\/]/.test(filePath) || /^\\/.test(filePath)) {
-      this.logger.warn(`[AgentBridge] Rejected absolute metadata path: ${filePath}`);
-      return undefined;
-    }
-    // Reject any `..` segment (POSIX or Windows separator) so the resolved path
-    // can't climb out of the workspace folder.
-    if (/(^|[\\/])\.\.([\\/]|$)/.test(filePath)) {
-      this.logger.warn(`[AgentBridge] Rejected metadata path with '..' segment: ${filePath}`);
-      return undefined;
-    }
-    const root = folders[0].uri;
-    const resolved = vscode.Uri.joinPath(root, filePath);
-    // Belt-and-suspenders: require the resolved fsPath to sit under the folder,
-    // in case joinPath normalized away something the string checks missed.
-    const rootPath = root.fsPath.replace(/[\\/]+$/, '');
-    if (resolved.fsPath !== rootPath && !resolved.fsPath.startsWith(`${rootPath}/`)) {
-      this.logger.warn(`[AgentBridge] Rejected out-of-workspace metadata path: ${filePath}`);
-      return undefined;
-    }
-    return resolved;
-  }
-
-  /**
-   * Channel 3: invoke the standard `workbench.action.chat.open` with the prompt
-   * and attached files. If the command isn't registered (no participant-based
-   * agent installed), this returns delivered:false so the caller falls through.
-   */
-  private async tryChatOpen(prompt: string, fileUris: vscode.Uri[]): Promise<EditHandoffResult> {
-    try {
-      const commands = await vscode.commands.getCommands(true);
-      if (!commands.includes('workbench.action.chat.open')) {
-        return { delivered: false, channel: 'none', detail: 'chat.open not registered' };
-      }
-      await vscode.commands.executeCommand('workbench.action.chat.open', {
-        query: prompt,
-        attachFiles: fileUris,
-      });
-      this.logger.debug('[AgentBridge] Delivered edit via workbench.action.chat.open');
-      return { delivered: true, channel: 'chat.open' };
-    } catch (err) {
-      this.logger.warn('[AgentBridge] chat.open failed, falling back to clipboard:', err);
-      return { delivered: false, channel: 'none', detail: String(err) };
-    }
-  }
-
-  /**
-   * Channel 4 (floor): copy the prompt to the clipboard and focus the agent's
+   * Channel 2 (floor): copy the prompt to the clipboard and focus the agent's
    * chat sidebar, then tell the user to paste. Always "delivered" — the clipboard
    * write is the guaranteed step; focusing a view is best-effort.
    */

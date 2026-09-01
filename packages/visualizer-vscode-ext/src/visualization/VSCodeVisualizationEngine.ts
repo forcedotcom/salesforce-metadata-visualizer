@@ -70,6 +70,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private telemetry: ITelemetry;
   private session: SessionState | undefined;
   private panelMoveTracked = false;
+  /** Panels that already have a dispose handler, so re-renders never stack listeners. */
+  private readonly panelsWithCleanup = new WeakSet<vscode.WebviewPanel>();
   private currentHost?: WebviewHost; // Track current webview host for error panel display
   /** Current plugin data context for message-based data requests */
   private currentPluginDataContext?: {
@@ -83,8 +85,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
   /**
-   * Vibe-edit feature orchestration (SelectionGraph node projection + agent
-   * handoff), kept isolated so the feature is a minimal, removable seam here.
+   * Vibe-edit feature orchestration (validated SUBMIT_EDIT → agent handoff),
+   * kept isolated so the feature is a minimal, removable seam here.
    */
   private readonly vibeEdit: VibeEditHost;
   /**
@@ -291,7 +293,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     result: VisualizationResult,
     host: WebviewHost
   ): Promise<void> {
-    const { plugin, rendered, validation, filePath, data } = result;
+    const { plugin, rendered, validation, filePath, data, selectableNodes } = result;
 
     const metadata = plugin.metadata;
     this.vsCodeLogger.info(`Using plugin: ${metadata.name} (${metadata.id})`);
@@ -305,8 +307,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       filePath,
       fileName,
       fileId,
-      // Vibe-edit (SelectionGraph): normalized nodes when the parser opts in.
-      selectableNodes: this.vibeEdit.computeSelectableNodes(plugin.parser, data),
+      // Vibe-edit (SelectionGraph): reuse the nodes the framework already
+      // computed on the VisualizationResult (VisualizationEngine.computeSelectableNodes).
+      // Recomputing here would run the parser's getSelectableNodes hook twice.
+      selectableNodes,
     };
 
     // Show validation errors if any
@@ -372,16 +376,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Register panel-scoped teardown exactly once for a freshly established panel.
+   * Register panel-scoped teardown exactly once per panel.
    *
-   * Must NOT be called on re-renders — re-renders reuse the panel, and stacking
-   * an `onDidDispose` listener per render would leak listeners and multiply the
-   * dispose side effects (now that the file watcher drives frequent auto
-   * re-renders). Callers gate this on the fresh-panel path.
+   * Re-renders reuse the panel, so stacking an `onDidDispose` listener per render
+   * would leak listeners and multiply the dispose side effects (the file watcher
+   * drives frequent auto re-renders). The fresh-panel caller already gates this,
+   * but the existing-panel branch (Easy Mode custom editors) can be re-invoked on
+   * the same panel, so we also guard here with a WeakSet: the first call for a
+   * given panel wins; subsequent calls are no-ops.
    * @private
    */
   private registerPanelCleanup(host: WebviewHost): void {
-    host.getPanel().onDidDispose(() => {
+    const panel = host.getPanel();
+    if (this.panelsWithCleanup.has(panel)) {
+      return;
+    }
+    this.panelsWithCleanup.add(panel);
+    panel.onDidDispose(() => {
       this.activeVizPaths = [];
       this.vizWatcher.dispose();
       this.endSession('panelClosed');

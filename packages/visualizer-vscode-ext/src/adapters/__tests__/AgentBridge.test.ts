@@ -103,45 +103,26 @@ describe('AgentBridge', () => {
       expect(args).not.toHaveProperty('context');
     });
 
-    it('does not fall through to injectPromptToInput once submitPrompt delivers', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-        'agentforce.injectPromptToInput',
-      ]);
-      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
-
-      await bridge.submitEdit(request);
-
-      const injectCalls = (vscode.commands.executeCommand as jest.Mock).mock.calls.filter(
-        ([command]) => command === 'agentforce.injectPromptToInput'
-      );
-      expect(injectCalls).toHaveLength(0);
-    });
-
-    it('falls through to tryVibesInject when submitPrompt is not registered', async () => {
+    it('skips the removed inject/chat.open channels and lands on clipboard when submitPrompt is absent', async () => {
+      // The legacy `agentforce.injectPromptToInput` and `workbench.action.chat.open`
+      // channels were removed (inject targeted AFV 3.40.0; chat.open reaches Copilot,
+      // not Vibes). Even when both are registered, an absent submitPrompt must go
+      // straight to the clipboard floor — never to those commands.
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
         'agentforce.injectPromptToInput',
+        'workbench.action.chat.open',
       ]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.delivered).toBe(true);
-      expect(result.channel).toBe('vibes.inject');
-      expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
-        'agentforce.injectPromptToInput',
-        expect.objectContaining({ prompt: expect.any(String) })
+      expect(result.channel).toBe('clipboard');
+      expect(vscode.env.clipboard.writeText).toHaveBeenCalled();
+      const legacyCalls = (vscode.commands.executeCommand as jest.Mock).mock.calls.filter(
+        ([command]) =>
+          command === 'agentforce.injectPromptToInput' || command === 'workbench.action.chat.open'
       );
-    });
-
-    it('falls through to tryChatOpen when neither Vibes command is registered', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue(['workbench.action.chat.open']);
-      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
-
-      const result = await bridge.submitEdit(request);
-
-      expect(result.delivered).toBe(true);
-      expect(result.channel).toBe('chat.open');
+      expect(legacyCalls).toHaveLength(0);
     });
 
     it('falls through to the clipboard floor when no agent command is registered', async () => {

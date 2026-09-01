@@ -121,14 +121,14 @@ export interface EditRequest {
  * Result of a host's attempt to deliver an EditRequest to the embedded agent.
  *
  * `channel` records which delivery mechanism actually fired (see the fallback
- * chain in the design doc): an auto-run Agentforce Vibes submission, the Vibes
- * inject command, the standard chat command, or the universal clipboard floor.
+ * chain in the design doc): an auto-run Agentforce Vibes submission, or the
+ * universal clipboard floor when Vibes doesn't accept the submit.
  */
 export interface EditHandoffResult {
   /** Whether the request was delivered to (or staged for) the agent. */
   delivered: boolean;
   /** Which delivery channel was used. */
-  channel: 'vibes.submit' | 'vibes.inject' | 'chat.open' | 'clipboard' | 'none';
+  channel: 'vibes.submit' | 'clipboard' | 'none';
   /** Optional human-readable detail (e.g. why a channel was skipped). */
   detail?: string;
 }

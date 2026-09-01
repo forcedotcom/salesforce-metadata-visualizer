@@ -46,7 +46,10 @@ type RenderRequest =
 export type RenderCause = 'manual' | 'autoload' | 'saveRefresh' | 'textChangeRefresh' | 'retry';
 export type FileRenderOutcome = 'success' | 'failed' | 'superseded' | 'disposed';
 
-type PluginDataContext = PluginDataResponse & { renderId: string };
+type StoredPluginDataContext = Pick<
+  PluginDataResponse,
+  'data' | 'context' | 'fileId' | 'revision'
+> & { renderId: string };
 type PaintedRenderState =
   | { kind: 'none' }
   | {
@@ -70,11 +73,11 @@ type RenderTransition =
       view: Exclude<PaintedRenderState['kind'], 'none'>;
       target: RenderTarget;
       host: WebviewHost;
-      pluginDataContext?: PluginDataContext;
+      pluginDataContext?: StoredPluginDataContext;
       activeVizPaths?: string[];
     }
   | { kind: 'paintFailed' }
-  | { kind: 'payloadData'; context: PluginDataContext }
+  | { kind: 'payloadData'; context: StoredPluginDataContext }
   | { kind: 'clear' };
 
 //Tracks the lifecycle of a single visualization session (panel open -> panel close).
@@ -140,7 +143,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private panelLayoutTimer?: ReturnType<typeof setTimeout>;
   private currentHost?: WebviewHost; // Track current webview host for error panel display
   /** Current plugin data context for message-based data requests */
-  private currentPluginDataContext?: PluginDataContext;
+  private currentPluginDataContext?: StoredPluginDataContext;
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
   private generation = 0;
@@ -773,12 +776,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     const revision = previousRevision + 1;
-    const context: PluginDataContext = {
+    const context: StoredPluginDataContext = {
       data: outcome.result.data,
       context: { kind: 'payload', pluginId },
       fileId: `${options.renderId}@${revision}`,
       revision,
-      selectableNodes: outcome.result.selectableNodes,
       renderId: options.renderId,
     };
 
@@ -796,7 +798,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           context: context.context,
           fileId: context.fileId,
           revision: context.revision,
-          selectableNodes: context.selectableNodes,
         } satisfies PluginDataResponse,
         renderId: options.renderId,
       });
@@ -893,7 +894,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     ticket: RenderTicket,
     pluginsReactBuildUri?: vscode.Uri
   ): Promise<boolean> {
-    const { plugin, rendered, validation, data, selectableNodes } = result;
+    const { plugin, rendered, validation, data } = result;
     if (result.source.kind !== target.kind) {
       throw new Error(
         `Visualization source mismatch: expected ${target.kind}, received ${result.source.kind}`
@@ -961,12 +962,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             fileName: this.fileSystem.basename(target.filePath),
           }
         : { kind: 'payload', pluginId: target.pluginId };
-    const pluginDataContext: PluginDataContext = {
+    const pluginDataContext: StoredPluginDataContext = {
       data,
       context,
       fileId: target.renderId,
       renderId: target.renderId,
-      selectableNodes,
       revision: 0,
     };
     const activeVizPaths: string[] = [];
@@ -1518,7 +1518,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       context: pluginDataContext.context,
       fileId: pluginDataContext.fileId,
       revision: pluginDataContext.revision,
-      selectableNodes: pluginDataContext.selectableNodes,
     };
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,

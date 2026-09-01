@@ -259,7 +259,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(firstTicket.updateToken).toBeUndefined();
   });
 
-  it('preserves selectable nodes in the initial plugin data response', async () => {
+  it('withholds selectable nodes from the initial plugin data response', async () => {
     const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: { ...visualization, selectableNodes },
@@ -272,9 +272,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
 
-    expect(host.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ payload: expect.objectContaining({ selectableNodes }) })
-    );
+    const response = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
+    )?.[0];
+    expect(response?.payload).not.toHaveProperty('selectableNodes');
   });
 
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
@@ -642,7 +643,6 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         context: { kind: 'payload', pluginId: 'flowintent' },
         fileId: result.renderId,
         revision: 0,
-        selectableNodes: undefined,
       },
     });
   });
@@ -683,9 +683,12 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         context: { kind: 'payload', pluginId: 'flowintent' },
         fileId: `${initial.renderId}@1`,
         revision: 1,
-        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
       },
     });
+    const update = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_UPDATE'
+    )?.[0];
+    expect(update?.payload).not.toHaveProperty('selectableNodes');
 
     host.postMessage.mockClear();
     await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
@@ -695,6 +698,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         payload: expect.objectContaining({ data: { parsed: 'updated' }, revision: 1 }),
       })
     );
+    const response = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
+    )?.[0];
+    expect(response?.payload).not.toHaveProperty('selectableNodes');
 
     host.postMessage.mockClear();
     await expect(

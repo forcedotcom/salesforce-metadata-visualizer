@@ -69,12 +69,12 @@ interface BaseVisualizationResult<T> {
   /**
    * SelectionGraph (vibe-edit): the flat, normalized selectable nodes for this
    * file, produced by the plugin parser's optional `getSelectableNodes(data)`.
-   * The framework is the platform-agnostic producer, so both the VS Code host
-   * and the web/App Studio path get nodes from one seam; platform adapters
-   * forward this verbatim onto `PLUGIN_DATA_RESPONSE.selectableNodes`. Absent
-   * when the parser doesn't opt into the SelectionGraph path. A host/SPA that
-   * gates vibe-edit off drops the field downstream, so its absence is the
-   * feature-off signal the plugin's `useVibeEdit` degrades on.
+   * The framework is the platform-agnostic producer, so hosts get nodes from
+   * one seam and decide whether their feature gates allow exposing them on
+   * `PLUGIN_DATA_RESPONSE.selectableNodes`. Absent when the parser doesn't opt
+   * into the SelectionGraph path. A host/SPA that gates vibe-edit off drops the
+   * field downstream, so its absence is the feature-off signal the plugin's
+   * `useVibeEdit` degrades on.
    */
   selectableNodes?: SelectableNode[];
 }
@@ -220,10 +220,10 @@ export class VisualizationEngine {
 
       // 3c. SelectionGraph (vibe-edit): project the parsed data into normalized
       // selectable nodes if the parser opts in via `getSelectableNodes()`. This
-      // is the single, platform-agnostic producer — both the VS Code host and
-      // the web/App Studio path read nodes from the returned result. A throwing
-      // or absent hook simply yields no nodes (feature stays off) rather than
-      // failing the whole visualization.
+      // is the single, platform-agnostic producer. Hosts read nodes from the
+      // returned result and decide whether their feature gates allow exposing
+      // them. A throwing or absent hook simply yields no nodes (feature stays
+      // off) rather than failing the whole visualization.
       const selectableNodes = this.computeSelectableNodes(plugin, data);
 
       // 4. Validate if validator is provided

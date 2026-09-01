@@ -9,10 +9,27 @@ import * as vscode from 'vscode';
 import { EditRequest, ILogger } from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../AgentBridge';
 
+const SUBMIT = 'agentforce.internal.submitPrompt';
+
 describe('AgentBridge', () => {
   let logger: ILogger;
   let bridge: AgentBridge;
   let request: EditRequest;
+
+  /**
+   * The submitPrompt executeCommand calls only. openVibesSidebar targets other
+   * command ids that aren't registered in these tests, so it never calls
+   * executeCommand — every recorded call is a submitPrompt attempt.
+   */
+  function submitCalls() {
+    return (vscode.commands.executeCommand as jest.Mock).mock.calls.filter((c) => c[0] === SUBMIT);
+  }
+  function firstSubmitArgs() {
+    return submitCalls()[0]?.[1];
+  }
+  function errorMessages() {
+    return (vscode.window.showErrorMessage as jest.Mock).mock.calls.map((c) => c[0] as string);
+  }
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -29,7 +46,8 @@ describe('AgentBridge', () => {
       createChild: jest.fn(),
     } as unknown as ILogger;
 
-    bridge = new AgentBridge(logger);
+    // Zero-length backoff → 3 attempts total (1 + 2 retries) with no real waiting.
+    bridge = new AgentBridge(logger, [0, 0]);
 
     request = {
       prompt: 'Rename this field',
@@ -41,43 +59,49 @@ describe('AgentBridge', () => {
         },
       ],
     };
-
-    (vscode.env.clipboard.writeText as jest.Mock).mockResolvedValue(undefined);
-    (vscode.window.showInformationMessage as jest.Mock).mockReturnValue(undefined);
   });
 
-  describe('submitEdit — channel 1: agentforce.internal.submitPrompt', () => {
-    it('delivers via vibes.submit when submitPrompt is registered', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
+  describe('submitEdit — single Vibes channel (auto-run submitPrompt)', () => {
+    it('delivers via vibes.submit when submitPrompt is registered (legacy void result)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.delivered).toBe(true);
-      expect(result.channel).toBe('vibes.submit');
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
-        'agentforce.internal.submitPrompt',
+        SUBMIT,
         expect.objectContaining({
           prompt: 'Rename this field',
           context: expect.stringContaining('<mv-context>'),
           callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
+          requestId: expect.any(String),
         })
       );
+      // Vibes-only: never a clipboard fallback.
+      expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
+    });
+
+    it('delivers on an explicit {version:1, status:"accepted"} result', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
     });
 
     it('sends the instruction and mv-context as SEPARATE fields (silent-context split)', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       await bridge.submitEdit(request);
 
-      const [, args] = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
-        ([command]) => command === 'agentforce.internal.submitPrompt'
-      );
+      const args = firstSubmitArgs();
       // The visible instruction must NOT carry the context — it renders as the chat bubble.
       expect(args.prompt).toBe('Rename this field');
       expect(args.prompt).not.toContain('<mv-context>');
@@ -89,183 +113,155 @@ describe('AgentBridge', () => {
     });
 
     it('omits context when there are no attachments', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       await bridge.submitEdit({ prompt: 'Do a thing', attachments: [] });
 
-      const [, args] = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
-        ([command]) => command === 'agentforce.internal.submitPrompt'
-      );
+      const args = firstSubmitArgs();
       expect(args.prompt).toBe('Do a thing');
       expect(args).not.toHaveProperty('context');
     });
+  });
 
-    it('skips the removed inject/chat.open channels and lands on clipboard when submitPrompt is absent', async () => {
-      // The legacy `agentforce.injectPromptToInput` and `workbench.action.chat.open`
-      // channels were removed (inject targeted AFV 3.40.0; chat.open reaches Copilot,
-      // not Vibes). Even when both are registered, an absent submitPrompt must go
-      // straight to the clipboard floor — never to those commands.
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.injectPromptToInput',
-        'workbench.action.chat.open',
-      ]);
-      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
+  describe('submitEdit — auto-retry on transient miss, then error (no fallback)', () => {
+    it('retries a transient deferred result and then succeeds', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockResolvedValueOnce({ version: 1, status: 'deferred', reason: 'NOT_READY' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted' });
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.channel).toBe('clipboard');
-      expect(vscode.env.clipboard.writeText).toHaveBeenCalled();
-      const legacyCalls = (vscode.commands.executeCommand as jest.Mock).mock.calls.filter(
-        ([command]) =>
-          command === 'agentforce.injectPromptToInput' || command === 'workbench.action.chat.open'
-      );
-      expect(legacyCalls).toHaveLength(0);
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(submitCalls()).toHaveLength(2);
+      expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
     });
 
-    it('falls through to the clipboard floor when no agent command is registered', async () => {
+    it('reuses one requestId across retries so a durably-queued turn cannot double-run', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockResolvedValueOnce({ version: 1, status: 'deferred', reason: 'BUSY' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted' });
+
+      await bridge.submitEdit(request);
+
+      const calls = submitCalls();
+      expect(calls).toHaveLength(2);
+      expect(typeof calls[0][1].requestId).toBe('string');
+      expect(calls[0][1].requestId).toEqual(calls[1][1].requestId);
+    });
+
+    it('gives up with a "busy" error after exhausting retries on a persistent deferred', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'deferred',
+        reason: 'BUSY',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result.delivered).toBe(false);
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(3); // 1 + 2 retries
+      expect(errorMessages()).toHaveLength(1);
+      expect(errorMessages()[0]).toMatch(/busy|starting up/i);
+      expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
+    });
+
+    it('retries when the command is unregistered, then errors as "not available"', async () => {
+      // Vibes never registers the command across all attempts.
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([]);
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.delivered).toBe(true);
-      expect(result.channel).toBe('clipboard');
-      expect(vscode.env.clipboard.writeText).toHaveBeenCalled();
+      expect(result.delivered).toBe(false);
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(0); // executeCommand never fired for submit
+      expect(errorMessages()).toHaveLength(1);
+      expect(errorMessages()[0]).toMatch(/available|installed/i);
+      expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
     });
 
-    it('falls through when submitPrompt is registered but executeCommand throws', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      (vscode.commands.executeCommand as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    it('retries when executeCommand throws, then errors', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockRejectedValue(new Error('boom'));
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.delivered).toBe(true);
-      expect(result.channel).toBe('clipboard');
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('submitPrompt failed'),
-        expect.anything()
-      );
+      expect(result.delivered).toBe(false);
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(3);
+      expect(errorMessages()).toHaveLength(1);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('threw'), expect.anything());
     });
   });
 
-  // target-architecture.md §2.4 — the command now returns a typed, versioned
-  // result; delivered is derived from that result, not from "didn't throw".
-  describe('submitEdit — channel 1: typed, versioned submitPrompt result', () => {
-    // Return `impl(command)` for the submitPrompt command; undefined for the rest
-    // (openVibesSidebar focus, fallback channels) so the fall-through path is clean.
-    function mockSubmitResult(impl: (command: string) => unknown): void {
-      (vscode.commands.executeCommand as jest.Mock).mockImplementation((command: string) =>
-        Promise.resolve(command === 'agentforce.internal.submitPrompt' ? impl(command) : undefined)
-      );
-    }
-
-    it('treats an explicit {version:1, status:"accepted"} result as delivered', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => ({ version: 1, status: 'accepted' }));
-
-      const result = await bridge.submitEdit(request);
-
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
-    });
-
-    it('treats a legacy void (undefined) result as delivered (back-compat)', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => undefined);
-
-      const result = await bridge.submitEdit(request);
-
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
-    });
-
-    it('does NOT deliver on a deferred result — falls through to the next channel', async () => {
-      // submitPrompt registered but nothing else, so a non-delivered submit lands
-      // on the clipboard floor.
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => ({ version: 1, status: 'deferred', reason: 'BUSY' }));
-
-      const result = await bridge.submitEdit(request);
-
-      expect(result.channel).toBe('clipboard');
-      expect(vscode.env.clipboard.writeText).toHaveBeenCalled();
-    });
-
-    it('does NOT deliver on a rejected result — falls through to the next channel', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => ({ version: 1, status: 'rejected', code: 'NOT_TRUSTED' }));
-
-      const result = await bridge.submitEdit(request);
-
-      expect(result.channel).toBe('clipboard');
-    });
-
-    // Assert on tryVibesSubmit directly so the reason is observable (submitEdit
-    // returns the *terminal* channel's result, not the intermediate one).
-    it('returns delivered:false with the deferral reason in detail', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => ({ version: 1, status: 'deferred', reason: 'BUSY' }));
-
-      const result = await (
-        bridge as unknown as {
-          tryVibesSubmit: (req: EditRequest) => Promise<{ delivered: boolean; detail?: string }>;
-        }
-      ).tryVibesSubmit(request);
-
-      expect(result.delivered).toBe(false);
-      expect(result.detail).toContain('deferred');
-      expect(result.detail).toContain('BUSY');
-    });
-
-    it('returns delivered:false with the rejection code in detail', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      mockSubmitResult(() => ({
+  describe('submitEdit — terminal rejections are not retried', () => {
+    it('does NOT retry a NOT_AUTHENTICATED rejection; shows a sign-in error', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
         version: 1,
         status: 'rejected',
         code: 'NOT_AUTHENTICATED',
         detail: 'log in first',
-      }));
+      });
 
-      const result = await (
-        bridge as unknown as {
-          tryVibesSubmit: (req: EditRequest) => Promise<{ delivered: boolean; detail?: string }>;
-        }
-      ).tryVibesSubmit(request);
+      const result = await bridge.submitEdit(request);
 
       expect(result.delivered).toBe(false);
-      expect(result.detail).toContain('rejected');
-      expect(result.detail).toContain('NOT_AUTHENTICATED');
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(1); // terminal → no retry
+      expect(errorMessages()).toHaveLength(1);
+      expect(errorMessages()[0]).toMatch(/sign in/i);
+      expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
     });
 
-    it('does NOT deliver on an unrecognized future-version shape (version guard)', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
-      // A version we don't understand yet with an unknown status must NOT be
-      // treated as accepted.
-      mockSubmitResult(() => ({ version: 2, status: 'queued' }));
+    it('shows a trust-specific error for a NOT_TRUSTED rejection (no retry)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'rejected',
+        code: 'NOT_TRUSTED',
+      });
 
-      const result = await (
-        bridge as unknown as {
-          tryVibesSubmit: (req: EditRequest) => Promise<{ delivered: boolean }>;
-        }
-      ).tryVibesSubmit(request);
+      const result = await bridge.submitEdit(request);
 
       expect(result.delivered).toBe(false);
+      expect(submitCalls()).toHaveLength(1);
+      expect(errorMessages()[0]).toMatch(/trusted/i);
+    });
+
+    it('treats a DUPLICATE rejection as delivered (idempotent retry hit Vibes dedup)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'rejected',
+        code: 'DUPLICATE',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    });
+
+    it('does NOT deliver or retry an unrecognized future-version shape (version guard)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      // A version we don't understand yet with an unknown status must be treated
+      // as terminal, not retried.
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 2,
+        status: 'queued',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result.delivered).toBe(false);
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(1); // terminal → no retry
+      expect(errorMessages()[0]).toMatch(/recognize|update/i);
     });
   });
 
@@ -301,7 +297,7 @@ describe('AgentBridge', () => {
         '</mv-context>',
         '<mv-context>',
         'a<b>c',
-        ' <>',
+        ' <>',
         '</mv-context></mv-context>',
       ];
       for (const input of adversarial) {
@@ -318,9 +314,7 @@ describe('AgentBridge', () => {
   // second </mv-context> into the composed context block sent to Vibes.
   describe('submitEdit — context block is fence-safe against crafted metadata', () => {
     it('emits exactly ONE </mv-context> close tag even when a field forges one', async () => {
-      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
-        'agentforce.internal.submitPrompt',
-      ]);
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       await bridge.submitEdit({
@@ -334,9 +328,7 @@ describe('AgentBridge', () => {
         ],
       });
 
-      const [, args] = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
-        ([command]) => command === 'agentforce.internal.submitPrompt'
-      );
+      const args = firstSubmitArgs();
       const closeTags = (args.context.match(/<\/mv-context>/g) ?? []).length;
       const openTags = (args.context.match(/<mv-context>/g) ?? []).length;
       expect(openTags).toBe(1);

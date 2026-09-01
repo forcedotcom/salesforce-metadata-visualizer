@@ -120,16 +120,18 @@ export interface EditRequest {
 /**
  * Result of a host's attempt to deliver an EditRequest to the embedded agent.
  *
- * `channel` records which delivery mechanism actually fired (see the fallback
- * chain in the design doc): an auto-run Agentforce Vibes submission, or the
- * universal clipboard floor when Vibes doesn't accept the submit.
+ * Delivery is a single stream channel — an auto-run Agentforce Vibes submission
+ * (`vibes.submit`). There is no fallback: `channel` is `'vibes.submit'` on
+ * success, or `'none'` when the edit could not be delivered (Vibes unavailable
+ * after retries, or a terminal rejection) — in which case the host surfaces an
+ * error to the user.
  */
 export interface EditHandoffResult {
-  /** Whether the request was delivered to (or staged for) the agent. */
+  /** Whether the request was delivered to (or durably queued for) the agent. */
   delivered: boolean;
-  /** Which delivery channel was used. */
-  channel: 'vibes.submit' | 'clipboard' | 'none';
-  /** Optional human-readable detail (e.g. why a channel was skipped). */
+  /** Which delivery channel was used (`'none'` when delivery failed). */
+  channel: 'vibes.submit' | 'none';
+  /** Optional human-readable detail (e.g. why delivery failed). */
   detail?: string;
 }
 

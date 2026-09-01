@@ -39,7 +39,8 @@ export class VibeEditHost {
   /**
    * Handle a SUBMIT_EDIT message payload from the plugin iframe: validate it,
    * then hand it to the AgentBridge which delivers it to the embedded
-   * Agentforce Vibes agent (submitPrompt → clipboard fallback). Never throws.
+   * Agentforce Vibes agent via the single submitPrompt channel (auto-retry on a
+   * transient miss, then a user-facing error — no clipboard fallback). Never throws.
    */
   async handleSubmitEdit(payload: unknown): Promise<void> {
     const request = this.sanitizeEditRequest(payload);

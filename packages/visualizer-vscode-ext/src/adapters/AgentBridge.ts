@@ -6,95 +6,153 @@
  **/
 
 import * as vscode from 'vscode';
+import { randomUUID } from 'node:crypto';
 import {
   ILogger,
   EditRequest,
   EditHandoffResult,
   SpatialContext,
 } from '@salesforce/metadata-core-sdk';
-import { SubmitPromptRequest, SubmitPromptResult } from './agentforceVibesApi';
+import {
+  SubmitPromptErrorCode,
+  SubmitPromptRequest,
+  SubmitPromptResult,
+} from './agentforceVibesApi';
+
+/**
+ * Outcome of a SINGLE submitPrompt attempt, before the retry policy in
+ * {@link AgentBridge.submitEdit} decides what to do with it.
+ *
+ * - `delivered` — Vibes accepted the turn (or an idempotent retry hit its
+ *   dedup); we're done.
+ * - `retry` — a transient miss (Vibes still activating, busy/not-ready, or the
+ *   command threw). Safe to try again with the same idempotency key. `registered`
+ *   records whether the command was even present, so an exhausted run can tell
+ *   "not available" from "reachable but never accepted".
+ * - `reject` — a terminal refusal (a stable `rejected` code, or a result shape we
+ *   don't recognize). Retrying won't help; surface `userMessage` now.
+ */
+type SubmitAttempt =
+  | { kind: 'delivered' }
+  | { kind: 'retry'; registered: boolean; detail: string }
+  | { kind: 'reject'; detail: string; userMessage: string };
 
 /**
  * Delivers a vibe-edit request to the Agentforce Vibes agent the VS Code host
- * has embedded. This is the single host-specific seam of the feature (see the
- * design doc, "Capability Abstraction + Fallback Chain"): the framework and
- * plugins never know which agent exists — only this adapter does.
+ * has embedded. This is the single host-specific seam of the feature: the
+ * framework and plugins never know which agent exists — only this adapter does.
  *
- * Delivery is a priority-ordered fallback chain:
- *   1. `agentforce.internal.submitPrompt` — Agentforce Vibes' auto-run command,
- *      when registered. Pushes the prompt into Vibes AND submits it, so the agent
- *      starts running without the user having to hit send. The Vibes command owns
- *      its own webview-ready handling, so the caller needs no settle/retry
- *      choreography. Feature-detected, so it's a no-op on Vibes builds that don't
- *      ship it yet, and it can also return a typed deferred/rejected result.
- *   2. Clipboard + focus the Vibes sidebar — the universal floor, taken whenever
- *      channel 1 doesn't accept (unregistered on an older build, or a
- *      deferred/rejected result). Copies the assembled prompt and focuses the chat
- *      view so the user pastes (Cmd/Ctrl+V) and sends. Guarantees the composed
- *      edit is never silently lost, with zero coupling to agent internals.
+ * Delivery is a SINGLE stream channel — Agentforce Vibes' `agentforce.internal.
+ * submitPrompt` auto-run command. There is intentionally NO clipboard (or other)
+ * fallback: an edit either reaches Vibes or it surfaces an error. On a transient
+ * miss (Vibes still activating, `deferred` busy/not-ready, or the command
+ * throwing) the request is retried a few times with a short backoff, reusing one
+ * idempotency key so a durably-queued turn can't double-run. If every attempt
+ * misses, or Vibes returns a terminal `rejected` result, the user is shown an
+ * actionable error and the returned {@link EditHandoffResult} reports
+ * `delivered:false` with `channel:'none'`.
  *
- * (Two earlier fallbacks were removed: `agentforce.injectPromptToInput` targeted
- * AFV 3.40.0 and was dropped in 4.x in favor of this submitPrompt contract, and
- * `workbench.action.chat.open` reaches Copilot — not Vibes — so it mis-delivered
- * rather than fell back.)
+ * (Earlier designs carried a clipboard floor plus two legacy command fallbacks —
+ * `agentforce.injectPromptToInput` (AFV 3.40.0) and `workbench.action.chat.open`
+ * (reaches Copilot, not Vibes). All were removed: the contract is now vibes-only,
+ * so a delivery failure is reported rather than silently downgraded.)
  *
  * The prompt is assembled from user-authored metadata (field labels, api names,
- * attributes), which is untrusted: {@link composePrompt} wraps that content in a
- * fenced sentinel block and {@link sanitizeField} strips backticks/control chars
- * AND angle brackets (`<`/`>`) and length-caps each field, so a crafted label
- * can't smuggle instructions to the file-writing agent nor forge a `</mv-context>`
- * close tag to break out of the data fence (applies to both channels — each sends
- * this same fenced content).
+ * attributes), which is untrusted: {@link composeContextBlock} wraps that content
+ * in a fenced sentinel block and {@link sanitizeField} strips backticks/control
+ * chars AND angle brackets (`<`/`>`) and length-caps each field, so a crafted
+ * label can't smuggle instructions to the file-writing agent nor forge a
+ * `</mv-context>` close tag to break out of the data fence.
  */
 export class AgentBridge {
-  /** Known chat-sidebar view containers, in priority order, to focus for the clipboard fallback. */
-  private static readonly AGENT_VIEW_CONTAINERS = [
-    'workbench.view.extension.agentic-chat', // Agentforce Vibes
-    'workbench.panel.chat', // GitHub Copilot Chat
-  ];
+  /**
+   * Backoff (ms) BETWEEN retry attempts. Its length sets how many retries follow
+   * the first try, so total attempts = `retryBackoffMs.length + 1`. Injectable
+   * via the constructor so tests can pass `[0, 0]` and not actually wait.
+   */
+  private static readonly DEFAULT_RETRY_BACKOFF_MS: readonly number[] = [400, 900];
 
-  constructor(private readonly logger: ILogger) {}
+  constructor(
+    private readonly logger: ILogger,
+    private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS
+  ) {}
 
   /**
-   * Hand the edit request to the embedded agent. Never throws — delivery
-   * failures are reported via the returned EditHandoffResult.
+   * Hand the edit request to Agentforce Vibes. Never throws — the delivery
+   * outcome (including terminal failure after retries) is reported via the
+   * returned {@link EditHandoffResult}, and a user-facing error is shown on
+   * failure.
+   *
+   * One idempotency key is generated here and reused across every retry so a turn
+   * Vibes durably queued on an earlier attempt is de-duplicated rather than run
+   * twice (agentforceVibesApi.ts > SubmitPromptRequest.requestId).
    */
   public async submitEdit(request: EditRequest): Promise<EditHandoffResult> {
-    // Channel 1: Agentforce Vibes' auto-run submit command, when present.
-    // `agentforce.internal.submitPrompt` pushes the prompt into Vibes AND runs
-    // it. Feature-detected, so it's a no-op on Vibes builds that don't ship the
-    // command yet. Passed the whole request so it can send the instruction and
-    // mv-context separately — the silent-context split (only the instruction
-    // shows in the chat bubble).
-    const submitResult = await this.tryVibesSubmit(request);
-    if (submitResult.delivered) {
-      return submitResult;
+    const requestId = randomUUID();
+    const maxAttempts = this.retryBackoffMs.length + 1;
+    let sawCommand = false;
+    let lastDetail = '';
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const outcome = await this.attemptVibesSubmit(request, requestId);
+
+      if (outcome.kind === 'delivered') {
+        return { delivered: true, channel: 'vibes.submit' };
+      }
+      if (outcome.kind === 'reject') {
+        this.showSubmitError(outcome.userMessage);
+        return { delivered: false, channel: 'none', detail: outcome.detail };
+      }
+
+      // Transient miss — retry unless we've run out of attempts.
+      sawCommand = sawCommand || outcome.registered;
+      lastDetail = outcome.detail;
+      if (attempt < maxAttempts) {
+        this.logger.debug(
+          `[AgentBridge] submit attempt ${attempt}/${maxAttempts} missed (${outcome.detail}); retrying`
+        );
+        await this.delay(this.retryBackoffMs[attempt - 1]);
+      }
     }
 
-    // Channel 2 (floor): clipboard + focus the Vibes sidebar. Reached whenever
-    // channel 1 doesn't accept. The floor merges instruction + mv-context into
-    // one string the user pastes verbatim.
-    return this.clipboardFallback(this.composePrompt(request));
+    // Every attempt missed. If we never even saw the command, Vibes isn't there;
+    // otherwise it was reachable but never accepted (busy / not-ready / erroring).
+    const userMessage = sawCommand
+      ? 'Agentforce Vibes didn’t accept the edit — it may be busy or still starting up. Please try again in a moment.'
+      : 'Agentforce Vibes isn’t available. Make sure it’s installed and enabled, then try again.';
+    this.showSubmitError(userMessage);
+    this.logger.warn(
+      `[AgentBridge] submitPrompt exhausted ${maxAttempts} attempt(s); last miss: ${lastDetail}`
+    );
+    return {
+      delivered: false,
+      channel: 'none',
+      detail: `exhausted ${maxAttempts} attempts: ${lastDetail}`,
+    };
   }
 
   /**
-   * Channel 1 (highest priority): push the prompt into Agentforce Vibes AND
-   * auto-run it, via its `agentforce.internal.submitPrompt` command. The Vibes
-   * command itself owns webview-ready waiting, so this stays lean — no
-   * settle-delay + retry choreography is needed here. Feature-detected — returns
-   * delivered:false when the command isn't registered (older Vibes builds), so
-   * the caller falls through to the clipboard floor.
+   * One attempt to push the prompt into Agentforce Vibes AND auto-run it via its
+   * `agentforce.internal.submitPrompt` command, classified into a
+   * {@link SubmitAttempt} the retry policy acts on. Does not itself retry, sleep,
+   * or show UI.
    *
    * Sends the user's instruction and the mv-context block as SEPARATE fields:
    * Vibes shows only `prompt` in the chat bubble and appends `context` to the
-   * model text alone (the silent-context split). `context` is omitted when
-   * there are no attachments so a context-free edit keeps the plain shape.
+   * model text alone (the silent-context split). `context` is omitted when there
+   * are no attachments so a context-free edit keeps the plain shape.
    */
-  private async tryVibesSubmit(request: EditRequest): Promise<EditHandoffResult> {
+  private async attemptVibesSubmit(
+    request: EditRequest,
+    requestId: string
+  ): Promise<SubmitAttempt> {
     try {
       const commands = await vscode.commands.getCommands(true);
       if (!commands.includes('agentforce.internal.submitPrompt')) {
-        return { delivered: false, channel: 'none', detail: 'submitPrompt not registered' };
+        // Vibes may just be mid-activation, so treat an unregistered command as
+        // retryable rather than terminal — but flag that we never saw it, so an
+        // exhausted run can say "not available" instead of "busy".
+        return { kind: 'retry', registered: false, detail: 'submitPrompt not registered' };
       }
 
       await this.openVibesSidebar(commands);
@@ -105,50 +163,74 @@ export class AgentBridge {
         prompt: request.prompt.trim(),
         ...(context ? { context } : {}),
         callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
+        requestId,
       };
-      // The command now returns a typed, versioned result (target-arch §2.4).
-      // Older Vibes builds registered it as a void command → `undefined`.
+      // The command returns a typed, versioned result (target-arch §2.4). Older
+      // Vibes builds registered it as a void command → `undefined`.
       const res = await vscode.commands.executeCommand<SubmitPromptResult | undefined>(
         'agentforce.internal.submitPrompt',
         payload
       );
 
       // Back-compat: a `void` (undefined) result is a legacy Vibes build that
-      // pre-dates the typed contract. It has no way to signal deferral/rejection,
-      // so we treat "didn't throw" as the legacy `accepted`.
+      // pre-dates the typed contract; treat "didn't throw" as legacy `accepted`.
       if (res === undefined) {
         this.logger.debug(
           '[AgentBridge] Delivered edit via agentforce.internal.submitPrompt (legacy void result)'
         );
-        return { delivered: true, channel: 'vibes.submit' };
+        return { kind: 'delivered' };
       }
 
       // Runtime version guard: only trust the typed shape when it declares a
-      // version we understand. `accepted` is the sole delivered outcome.
+      // version we understand.
       if (res.version >= 1 && res.status === 'accepted') {
         this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
-        return { delivered: true, channel: 'vibes.submit' };
+        return { kind: 'delivered' };
       }
 
-      // deferred / rejected (or an unrecognized/older-version shape) → NOT
-      // delivered. Return delivered:false with the reason so submitEdit falls
-      // through to the next fallback channel and telemetry stops recording a
-      // silent drop as a success.
-      const detail = this.describeSubmitResult(res);
-      this.logger.debug(
-        `[AgentBridge] submitPrompt did not accept (${detail}), falling through to next channel`
-      );
-      return { delivered: false, channel: 'none', detail };
+      // `deferred` (busy / not-ready) is explicitly the contract's retry signal.
+      if (res.version >= 1 && res.status === 'deferred') {
+        return { kind: 'retry', registered: true, detail: this.describeSubmitResult(res) };
+      }
+
+      if (res.version >= 1 && res.status === 'rejected') {
+        // A retry of ours (same requestId) that hits Vibes' idempotency dedup
+        // comes back as DUPLICATE — the turn was already accepted on an earlier
+        // attempt, so that's a success, not a failure.
+        if (res.code === 'DUPLICATE') {
+          this.logger.debug(
+            '[AgentBridge] submitPrompt returned DUPLICATE — idempotent retry already delivered'
+          );
+          return { kind: 'delivered' };
+        }
+        // Any other `rejected` code is a stable, terminal refusal.
+        return {
+          kind: 'reject',
+          detail: this.describeSubmitResult(res),
+          userMessage: this.rejectMessage(res.code, res.detail),
+        };
+      }
+
+      // A shape / version we don't recognize at runtime: don't assume it's
+      // transient — treat as terminal so we don't retry a response we can't read.
+      return {
+        kind: 'reject',
+        detail: this.describeSubmitResult(res),
+        userMessage:
+          'Agentforce Vibes returned a response this extension doesn’t recognize. Update the extensions and try again.',
+      };
     } catch (err) {
-      this.logger.warn('[AgentBridge] submitPrompt failed, falling through:', err);
-      return { delivered: false, channel: 'none', detail: String(err) };
+      // A thrown command is a transient runtime error (webview not ready, etc.);
+      // it can only throw after the command was found registered.
+      this.logger.warn('[AgentBridge] submitPrompt threw:', err);
+      return { kind: 'retry', registered: true, detail: String(err) };
     }
   }
 
   /**
    * Render a non-accepted (or unrecognized) {@link SubmitPromptResult} as a short
-   * human-readable reason string for the {@link EditHandoffResult.detail} field and
-   * the fall-through log line.
+   * human-readable reason for the {@link EditHandoffResult.detail} field and the
+   * retry/exhaustion log lines.
    */
   private describeSubmitResult(res: SubmitPromptResult): string {
     if (res.status === 'deferred') {
@@ -160,6 +242,33 @@ export class AgentBridge {
     // status === 'accepted' but the version guard failed, or a shape we don't
     // recognize at runtime — surface what we can.
     return `unrecognized result (version ${String((res as { version?: unknown }).version)})`;
+  }
+
+  /** Map a terminal {@link SubmitPromptErrorCode} to an actionable user message. */
+  private rejectMessage(code: SubmitPromptErrorCode, detail?: string): string {
+    switch (code) {
+      case 'NOT_AUTHENTICATED':
+      case 'NO_ORG':
+        return 'Agentforce Vibes couldn’t send the edit: sign in to your org, then try again.';
+      case 'NOT_TRUSTED':
+        return 'Agentforce Vibes declined the edit because this workspace isn’t trusted.';
+      case 'NOT_INSTALLED':
+        return 'Agentforce Vibes isn’t available. Make sure it’s installed and enabled, then try again.';
+      case 'EMPTY_PROMPT':
+        return 'Enter a description of the change before sending it to the agent.';
+      default:
+        return `Agentforce Vibes couldn’t run the edit (${code})${detail ? `: ${detail}` : ''}.`;
+    }
+  }
+
+  /** Show a user-facing delivery error (kept in one place for consistency). */
+  private showSubmitError(message: string): void {
+    void vscode.window.showErrorMessage(message);
+  }
+
+  /** Resolve after `ms` — the inter-attempt backoff (see {@link retryBackoffMs}). */
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /** Open + focus the Agentforce Vibes chat sidebar so its webview mounts. */
@@ -209,15 +318,6 @@ export class AgentBridge {
     // eslint-disable-next-line no-control-regex
     const cleaned = value.replace(/[\x00-\x1f\x7f`<>]/g, ' ').trim();
     return cleaned.length > max ? `${cleaned.slice(0, max)}…` : cleaned;
-  }
-
-  /**
-   * Compose a single prompt string from the user's instruction plus the
-   * mv-context block. Used only by the fallback channels, which can't carry the
-   * instruction and context as separate fields — Channel 1 splits them instead.
-   */
-  private composePrompt(request: EditRequest): string {
-    return `${request.prompt.trim()}\n\n${this.composeContextBlock(request.attachments)}`;
   }
 
   /**
@@ -272,37 +372,5 @@ export class AgentBridge {
       parts.push(`  attributes: ${attrs}`);
     }
     return parts.join('\n');
-  }
-
-  /**
-   * Channel 2 (floor): copy the prompt to the clipboard and focus the agent's
-   * chat sidebar, then tell the user to paste. Always "delivered" — the clipboard
-   * write is the guaranteed step; focusing a view is best-effort.
-   */
-  private async clipboardFallback(prompt: string): Promise<EditHandoffResult> {
-    await vscode.env.clipboard.writeText(prompt);
-    await this.focusAnAgentSidebar();
-
-    vscode.window.showInformationMessage(
-      'Edit prompt copied to your clipboard (replacing its previous contents). ' +
-        'Paste it into the chat (Cmd/Ctrl+V) and send.'
-    );
-    this.logger.debug('[AgentBridge] Delivered edit via clipboard fallback');
-    return { delivered: true, channel: 'clipboard' };
-  }
-
-  /** Best-effort focus of the first available agent chat view container. */
-  private async focusAnAgentSidebar(): Promise<void> {
-    const available = await vscode.commands.getCommands(true);
-    for (const view of AgentBridge.AGENT_VIEW_CONTAINERS) {
-      if (available.includes(view)) {
-        try {
-          await vscode.commands.executeCommand(view);
-          return;
-        } catch (err) {
-          this.logger.warn(`[AgentBridge] Failed to focus ${view}:`, err);
-        }
-      }
-    }
   }
 }

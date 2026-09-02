@@ -16,6 +16,8 @@ export const WebviewMessageType = {
   PLUGIN_ERROR: 'PLUGIN_ERROR',
   /** Retry visualization after error */
   RETRY_VISUALIZATION: 'RETRY_VISUALIZATION',
+  /** Close the correlated visualizer panel */
+  CLOSE_VISUALIZER: 'CLOSE_VISUALIZER',
   /** Copy stack trace to clipboard */
   COPY_STACK_TRACE: 'COPY_STACK_TRACE',
   /** Open settings panel */
@@ -60,6 +62,11 @@ export interface PluginDataResponse<T = unknown> {
   context: PluginDataContext;
   /** Unique file ID for tracking file changes */
   fileId: string;
+  /**
+   * Monotonic within one render and reset when a new render starts. Consumers
+   * must use the surrounding message's renderId as the outer ordering key.
+   */
+  revision?: number;
   /**
    * SelectionGraph (C1): the flat, normalized selectable nodes for this file,
    * emitted by the parser's optional `getSelectableNodes()`. Optional — absent

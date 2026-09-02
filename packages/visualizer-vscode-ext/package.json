@@ -128,11 +128,6 @@
         "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
         "title": "Visualize",
         "category": "Visualization"
-      },
-      {
-        "command": "sf.metadata.viz.showVisualizerData",
-        "title": "Visualize in-memory metadata",
-        "category": "Visualization"
       }
     ],
     "menus": {
@@ -151,10 +146,6 @@
         },
         {
           "command": "sf.metadata.viz.showVisualizerFromEditorTitle",
-          "when": "false"
-        },
-        {
-          "command": "sf.metadata.viz.showVisualizerData",
           "when": "false"
         }
       ],

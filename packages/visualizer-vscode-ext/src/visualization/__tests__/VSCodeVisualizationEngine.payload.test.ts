@@ -21,7 +21,11 @@ jest.mock('../webview/WebviewHost');
 (vscode.workspace as any).textDocuments = [];
 
 function createMockHost() {
-  let receiveHandler: ((message: any) => Promise<void> | void) | undefined;
+  const receiveHandlers: Array<{
+    active: boolean;
+    handler: (message: any) => Promise<void> | void;
+    dispose: jest.Mock;
+  }> = [];
   let disposeHandler: (() => void) | undefined;
   const panel = {
     webview: { asWebviewUri: jest.fn((uri: any) => uri), postMessage: jest.fn() },
@@ -32,7 +36,7 @@ function createMockHost() {
       return { dispose: jest.fn() };
     }),
   };
-  return {
+  const host = {
     showLoading: jest.fn(),
     showContent: jest.fn(),
     showUnsupported: jest.fn(),
@@ -40,15 +44,30 @@ function createMockHost() {
     setHeaderTitle: jest.fn(),
     setCurrentRenderId: jest.fn(),
     onDidReceiveMessage: jest.fn((handler) => {
-      receiveHandler = handler;
-      return { dispose: jest.fn() };
+      const registration = {
+        active: true,
+        handler,
+        dispose: jest.fn(() => {
+          registration.active = false;
+        }),
+      };
+      receiveHandlers.push(registration);
+      return registration;
     }),
     postMessage: jest.fn().mockResolvedValue(true),
-    emitMessage: async (message: any) => receiveHandler?.(message),
+    emitMessage: async (message: any) => {
+      for (const registration of receiveHandlers) {
+        if (registration.active) {
+          await registration.handler(message);
+        }
+      }
+    },
     emitDispose: () => disposeHandler?.(),
-    dispose: jest.fn(),
+    dispose: jest.fn(() => disposeHandler?.()),
     getPanel: jest.fn(() => panel),
+    receiveHandlers,
   };
+  return host;
 }
 
 describe('VSCodeVisualizationEngine payload generations', () => {
@@ -157,10 +176,106 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    expect(result.updateToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(host.setHeaderTitle).toHaveBeenCalledWith('Flow Intent');
     expect(host.setCurrentRenderId).toHaveBeenCalledWith(expect.any(String));
     expect(host.showContent).toHaveBeenCalledTimes(1);
     expect(engine.activeVizPaths).toEqual([]);
+    expect(
+      JSON.stringify([
+        host.setCurrentRenderId.mock.calls,
+        host.showContent.mock.calls,
+        host.postMessage.mock.calls,
+        telemetry.sendEvent.mock.calls,
+      ])
+    ).not.toContain(result.updateToken);
+  });
+
+  it('rotates the private update capability for every payload render', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const first = await engine.visualizeDataAndRender({}, extensionUri, options);
+    const second = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!first.ok || !second.ok) {
+      throw new Error('expected successful payload renders');
+    }
+
+    expect(second.updateToken).not.toBe(first.updateToken);
+    expect(engine.authorizePayloadUpdate(first.renderId, first.updateToken)).toEqual({
+      ok: false,
+      code: 'stale_render',
+    });
+    expect(engine.authorizePayloadUpdate(second.renderId, first.updateToken)).toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
+    expect(engine.authorizePayloadUpdate(second.renderId, second.updateToken)).toEqual({
+      ok: true,
+      pluginId: 'flowintent',
+      claimedCallerId: 'salesforce.flowjam',
+      updateToken: second.updateToken,
+    });
+  });
+
+  it('fails closed when the stored update capability is not a Buffer', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    const ticket = (engine as any).currentTicket;
+    const tokenBytes = Buffer.from(result.updateToken, 'base64url');
+    for (const malformedToken of [
+      result.updateToken,
+      'A'.repeat(32),
+      new Uint8Array(tokenBytes),
+      null,
+      undefined,
+    ]) {
+      ticket.updateToken = malformedToken;
+      expect(engine.authorizePayloadUpdate(result.renderId, result.updateToken)).toEqual({
+        ok: false,
+        code: 'unauthorized',
+      });
+    }
+  });
+
+  it('clears a malformed stored update capability during revocation', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const first = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!first.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    const firstTicket = (engine as any).currentTicket;
+    firstTicket.updateToken = 'A'.repeat(32);
+
+    await expect(engine.visualizeDataAndRender({}, extensionUri, options)).resolves.toEqual(
+      expect.objectContaining({ ok: true })
+    );
+    expect(firstTicket.updateToken).toBeUndefined();
+  });
+
+  it('withholds selectable nodes from the initial plugin data response', async () => {
+    const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: { ...visualization, selectableNodes },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
+
+    const response = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
+    )?.[0];
+    expect(response?.payload).not.toHaveProperty('selectableNodes');
   });
 
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
@@ -184,7 +299,11 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     await expect(
       engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options)
-    ).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+    ).resolves.toEqual({
+      ok: true,
+      renderId: expect.any(String),
+      updateToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
 
     expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', undefined);
     expect(logger.warn).toHaveBeenCalledWith(
@@ -243,8 +362,11 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(host.showContent).toHaveBeenCalledTimes(1);
     const errorHtml = host.showContent.mock.calls[0][0] as string;
     expect(errorHtml).not.toContain('Retry');
+    expect(errorHtml).toContain('Close');
+    expect(errorHtml).toContain('closeVisualizer');
     expect(errorHtml).not.toContain('section-label">File');
     expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+    expect((engine as any).currentTicket.updateToken).toBeUndefined();
   });
 
   it('keeps a payload plugin failure structured when its error card cannot be painted', async () => {
@@ -363,7 +485,11 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       claimedCallerId: 'salesforce.flowjam',
     });
 
-    await expect(second).resolves.toEqual({ ok: true, renderId: expect.any(String) });
+    await expect(second).resolves.toEqual({
+      ok: true,
+      renderId: expect.any(String),
+      updateToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
     resolveFirst(success);
     await expect(first).resolves.toEqual({ ok: false, code: 'superseded' });
     expect(host.showContent).toHaveBeenCalledTimes(1);
@@ -448,6 +574,55 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(host.showContent).not.toHaveBeenCalled();
   });
 
+  it('returns explicit failed, superseded, and disposed file outcomes', async () => {
+    jest.spyOn(engine, 'visualize').mockResolvedValueOnce(null);
+    await expect(
+      engine.visualizeAndRender(vscode.Uri.file('/failed.xml'), extensionUri)
+    ).resolves.toBe('failed');
+
+    let resolveSuperseded!: (value: FileVisualizationResult) => void;
+    jest
+      .spyOn(engine, 'visualize')
+      .mockReturnValueOnce(
+        new Promise<FileVisualizationResult>((resolve) => (resolveSuperseded = resolve))
+      );
+    const superseded = engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+    await new Promise((resolve) => setImmediate(resolve));
+    jest.spyOn(engine, 'canVisualize').mockReturnValueOnce(false);
+    await engine.visualizeAndRender(vscode.Uri.file('/other.xml'), extensionUri);
+    resolveSuperseded(fileVisualization);
+    await expect(superseded).resolves.toBe('superseded');
+
+    let resolveDisposed!: (value: FileVisualizationResult) => void;
+    jest
+      .spyOn(engine, 'visualize')
+      .mockReturnValueOnce(
+        new Promise<FileVisualizationResult>((resolve) => (resolveDisposed = resolve))
+      );
+    const disposed = engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
+    await new Promise((resolve) => setImmediate(resolve));
+    host.emitDispose();
+    resolveDisposed(fileVisualization);
+    await expect(disposed).resolves.toBe('disposed');
+  });
+
+  it('registers disposal cleanup for an existing panel before an early unsupported paint', async () => {
+    (WebviewHost.fromExisting as jest.Mock).mockReturnValue(host);
+    jest.spyOn(engine, 'canVisualize').mockReturnValue(false);
+
+    await expect(
+      engine.visualizeAndRender(
+        vscode.Uri.file('/unsupported.txt'),
+        extensionUri,
+        undefined,
+        host.getPanel() as any
+      )
+    ).resolves.toBe('success');
+    expect(host.getPanel().onDidDispose).toHaveBeenCalledTimes(1);
+    host.emitDispose();
+    expect(engine.activeVizPaths).toEqual([]);
+  });
+
   it('drops missing/stale webview messages and attributes the current data response', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const result = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
@@ -467,8 +642,415 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         data: { parsed: true },
         context: { kind: 'payload', pluginId: 'flowintent' },
         fileId: result.renderId,
+        revision: 0,
       },
     });
+  });
+
+  it('updates mounted payload data without repainting and advances committed revisions', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    host.postMessage.mockClear();
+    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValue({
+      result: {
+        plugin,
+        data: { parsed: 'updated' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+
+    await expect(
+      engine.updateVisualizerData(
+        { version: 1 },
+        {
+          renderId: initial.renderId,
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
+
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'PLUGIN_DATA_UPDATE',
+      renderId: initial.renderId,
+      payload: {
+        data: { parsed: 'updated' },
+        context: { kind: 'payload', pluginId: 'flowintent' },
+        fileId: `${initial.renderId}@1`,
+        revision: 1,
+      },
+    });
+    const update = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_UPDATE'
+    )?.[0];
+    expect(update?.payload).not.toHaveProperty('selectableNodes');
+
+    host.postMessage.mockClear();
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
+    expect(host.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'PLUGIN_DATA_RESPONSE',
+        payload: expect.objectContaining({ data: { parsed: 'updated' }, revision: 1 }),
+      })
+    );
+    const response = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
+    )?.[0];
+    expect(response?.payload).not.toHaveProperty('selectableNodes');
+
+    host.postMessage.mockClear();
+    await expect(
+      engine.updateVisualizerData(
+        { version: 2 },
+        {
+          renderId: initial.renderId,
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 2 });
+
+    const replacement = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!replacement.ok) {
+      throw new Error('expected replacement payload render');
+    }
+    await expect(
+      engine.updateVisualizerData(
+        { version: 1 },
+        {
+          renderId: replacement.renderId,
+          updateToken: replacement.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: true, renderId: replacement.renderId, revision: 1 });
+  });
+
+  it('keeps the mounted data and view when an update fails parsing or delivery', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValueOnce({
+      result: null,
+      error: {
+        category: ErrorCategory.Parsing,
+        message: 'private update detail',
+        context: { phase: 'parsing', sourceKind: 'payload' },
+      },
+    });
+    host.postMessage.mockClear();
+
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: initial.renderId,
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({
+      ok: false,
+      code: 'plugin_error',
+      error: { category: ErrorCategory.Parsing, phase: 'parsing' },
+    });
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+    expect(host.postMessage).not.toHaveBeenCalled();
+
+    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValueOnce({
+      result: {
+        plugin,
+        data: { parsed: 'not-delivered' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+    host.postMessage.mockResolvedValueOnce(false);
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: initial.renderId,
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: false, code: 'delivery_failed' });
+
+    host.postMessage.mockClear();
+    host.postMessage.mockResolvedValue(true);
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
+    expect(host.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ data: { parsed: true }, revision: 0 }),
+      })
+    );
+
+    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValueOnce({
+      result: {
+        plugin,
+        data: { parsed: 'delivered' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+    host.postMessage.mockClear();
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: initial.renderId,
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
+  });
+
+  it('applies latest-started-wins before the update post boundary', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveFirst!: (value: any) => void;
+    jest
+      .spyOn(engine, 'parseAndValidateData')
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce({
+        result: {
+          plugin,
+          data: { parsed: 'second' },
+          source: { kind: 'payload', pluginId: 'flowintent' },
+        },
+        error: null,
+      });
+
+    const first = engine.updateVisualizerData(
+      { order: 1 },
+      {
+        renderId: initial.renderId,
+        updateToken: initial.updateToken,
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    const second = engine.updateVisualizerData(
+      { order: 2 },
+      {
+        renderId: initial.renderId,
+        updateToken: initial.updateToken,
+      }
+    );
+    await expect(second).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
+    resolveFirst({
+      result: {
+        plugin,
+        data: { parsed: 'first' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+    await expect(first).resolves.toEqual({ ok: false, code: 'superseded' });
+  });
+
+  it('invalidates an in-flight update when a new render starts', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveUpdate!: (value: any) => void;
+    jest
+      .spyOn(engine, 'parseAndValidateData')
+      .mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)));
+    const pending = engine.updateVisualizerData(
+      {},
+      {
+        renderId: initial.renderId,
+        updateToken: initial.updateToken,
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    await engine.visualizeDataAndRender({ newer: true }, extensionUri, options);
+    resolveUpdate({
+      result: {
+        plugin,
+        data: { parsed: 'stale update' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+
+    await expect(pending).resolves.toEqual({ ok: false, code: 'superseded' });
+  });
+
+  it('reauthenticates an update after asynchronous plugin parsing', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveUpdate!: (value: any) => void;
+    jest
+      .spyOn(engine, 'parseAndValidateData')
+      .mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)));
+    const pending = engine.updateVisualizerData(
+      {},
+      { renderId: initial.renderId, updateToken: initial.updateToken }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    (engine as any).revokeUpdateCapability((engine as any).currentTicket);
+    resolveUpdate({
+      result: {
+        plugin,
+        data: { parsed: 'must not be delivered' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+
+    await expect(pending).resolves.toEqual({ ok: false, code: 'unauthorized' });
+    expect(host.postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PLUGIN_DATA_UPDATE' })
+    );
+  });
+
+  it('cancels an in-flight update when the panel is disposed', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveUpdate!: (value: any) => void;
+    jest
+      .spyOn(engine, 'parseAndValidateData')
+      .mockReturnValue(new Promise((resolve) => (resolveUpdate = resolve)));
+    const pending = engine.updateVisualizerData(
+      {},
+      {
+        renderId: initial.renderId,
+        updateToken: initial.updateToken,
+      }
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    host.emitDispose();
+    resolveUpdate({
+      result: {
+        plugin,
+        data: { parsed: 'stale update' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+      },
+      error: null,
+    });
+
+    await expect(pending).resolves.toEqual({ ok: false, code: 'cancelled' });
+    expect(host.postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PLUGIN_DATA_UPDATE' })
+    );
+  });
+
+  it('rejects stale and unauthorized updates before parsing', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    const parse = jest.spyOn(engine, 'parseAndValidateData');
+
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: 'stale',
+          updateToken: initial.updateToken,
+        }
+      )
+    ).resolves.toEqual({ ok: false, code: 'stale_render' });
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: initial.renderId,
+          updateToken: 'A'.repeat(43),
+        }
+      )
+    ).resolves.toEqual({ ok: false, code: 'unauthorized' });
+    await expect(
+      engine.updateVisualizerData(
+        {},
+        {
+          renderId: initial.renderId,
+          updateToken: 'malformed',
+        }
+      )
+    ).resolves.toEqual({ ok: false, code: 'unauthorized' });
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('closes only the current correlated payload error card', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: null,
+      error: {
+        category: ErrorCategory.Validation,
+        message: 'bad payload',
+        context: { phase: 'validation', sourceKind: 'payload' },
+      },
+    });
+    await engine.visualizeDataAndRender({}, extensionUri, options);
+    const renderId = host.setCurrentRenderId.mock.calls[0][0] as string;
+
+    await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId: 'stale' });
+    expect(host.dispose).not.toHaveBeenCalled();
+    await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId });
+    expect(host.dispose).toHaveBeenCalledTimes(1);
+    expect(engine.activeVizPaths).toEqual([]);
+  });
+
+  it('ignores a correlated close message for successful payload content', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId: result.renderId });
+
+    expect(host.dispose).not.toHaveBeenCalled();
+  });
+
+  it('does not let an old payload error card close a newer visualization', async () => {
+    const visualizeData = jest.spyOn(engine, 'visualizeData').mockResolvedValueOnce({
+      result: null,
+      error: {
+        category: ErrorCategory.Validation,
+        message: 'bad payload',
+        context: { phase: 'validation', sourceKind: 'payload' },
+      },
+    });
+    await engine.visualizeDataAndRender({}, extensionUri, options);
+    const staleRenderId = host.setCurrentRenderId.mock.calls[0][0] as string;
+    visualizeData.mockResolvedValueOnce(success);
+    await engine.visualizeDataAndRender({}, extensionUri, options);
+    host.dispose.mockClear();
+
+    await host.emitMessage({ type: 'CLOSE_VISUALIZER', renderId: staleRenderId });
+
+    expect(host.dispose).not.toHaveBeenCalled();
+  });
+
+  it('replaces the render message handler without retaining active duplicates', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    await engine.visualizeDataAndRender({ order: 1 }, extensionUri, options);
+    await engine.visualizeDataAndRender({ order: 2 }, extensionUri, options);
+
+    expect(host.receiveHandlers).toHaveLength(2);
+    expect(host.receiveHandlers.filter((entry) => entry.active)).toHaveLength(1);
+    expect(host.receiveHandlers[0].dispose).toHaveBeenCalledTimes(1);
   });
 
   it('shows and emits content-free telemetry for a current payload iframe error only', async () => {

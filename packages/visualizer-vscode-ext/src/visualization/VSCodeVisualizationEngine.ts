@@ -6,7 +6,7 @@
  **/
 
 import * as vscode from 'vscode';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import {
   VisualizationEngine,
   VisualizationResult,
@@ -34,6 +34,7 @@ import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 import { VisualizerFileSystem } from '../adapters/VisualizerFileSystem';
 import { ErrorTemplate } from './webview/templates/ErrorTemplate';
 import { ShowVisualizerDataResult } from '../types/ShowVisualizerData';
+import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
 import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
 
 type RenderTarget =
@@ -43,7 +44,41 @@ type RenderRequest =
   | { kind: 'file'; filePath: string }
   | { kind: 'payload'; pluginId: string; claimedCallerId: string };
 export type RenderCause = 'manual' | 'autoload' | 'saveRefresh' | 'textChangeRefresh' | 'retry';
-type RenderState = 'loading' | 'content' | 'error';
+export type FileRenderOutcome = 'success' | 'failed' | 'superseded' | 'disposed';
+
+type StoredPluginDataContext = Pick<
+  PluginDataResponse,
+  'data' | 'context' | 'fileId' | 'revision'
+> & { renderId: string };
+type PaintedRenderState =
+  | { kind: 'none' }
+  | {
+      kind: 'loading' | 'pluginContent' | 'error' | 'unsupported' | 'unsaved';
+      renderId: string;
+      target: RenderTarget;
+      host: WebviewHost;
+    };
+
+interface RenderTicket {
+  generation: number;
+  target: RenderTarget;
+  updateToken?: Buffer;
+  invalidatedBy?: 'superseded' | 'disposed';
+}
+
+type RenderTransition =
+  | { kind: 'begin'; ticket: RenderTicket; preserveActivePaths: boolean }
+  | {
+      kind: 'paint';
+      view: Exclude<PaintedRenderState['kind'], 'none'>;
+      target: RenderTarget;
+      host: WebviewHost;
+      pluginDataContext?: StoredPluginDataContext;
+      activeVizPaths?: string[];
+    }
+  | { kind: 'paintFailed' }
+  | { kind: 'payloadData'; context: StoredPluginDataContext }
+  | { kind: 'clear' };
 
 //Tracks the lifecycle of a single visualization session (panel open -> panel close).
 interface SessionState {
@@ -70,6 +105,8 @@ const SAFE_ERROR_NAMES = new Set([
   'URIError',
   'AggregateError',
 ]);
+const UPDATE_TOKEN_BYTES = 32;
+const UPDATE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 function getSafeErrorName(error: unknown): string {
   try {
@@ -97,7 +134,7 @@ function generateSessionId(): string {
 export class VSCodeVisualizationEngine extends VisualizationEngine {
   private configStore: VisualizerConfigStore;
   private fileSystem: VisualizerFileSystem;
-  activeVizPaths: string[] = [];
+  private activeVisualizationPaths: string[] = [];
   private extensionUriVSCode?: vscode.Uri; // VS Code specific URI (for webview operations)
   private vsCodeLogger: ILogger; // VS Code specific logger (separate from base class logger)
   private telemetry: ITelemetry;
@@ -106,18 +143,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   private panelLayoutTimer?: ReturnType<typeof setTimeout>;
   private currentHost?: WebviewHost; // Track current webview host for error panel display
   /** Current plugin data context for message-based data requests */
-  private currentPluginDataContext?: {
-    data: PluginDataResponse['data'];
-    context: PluginDataResponse['context'];
-    fileId: string;
-    renderId: string;
-  };
+  private currentPluginDataContext?: StoredPluginDataContext;
   private messageHandlerDisposable?: vscode.Disposable;
   private errorListenerUnsubscribe?: () => void;
   private generation = 0;
+  private updateAttemptGeneration = 0;
+  private committedPayloadRevision = 0;
+  private currentTicket?: RenderTicket;
   private currentTarget?: RenderTarget;
   private disposed = false;
-  private renderState: RenderState = 'loading';
+  private renderState: PaintedRenderState = { kind: 'none' };
   /**
    * The WebviewHost the engine's `onDidDispose` cleanup is currently attached to.
    * Used to attach that hook exactly once per panel (see
@@ -141,6 +176,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return this.session;
   }
 
+  get activeVizPaths(): readonly string[] {
+    return this.activeVisualizationPaths;
+  }
+
   /**
    * Get the VS Code logger instance
    */
@@ -162,15 +201,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return this.fileSystem;
   }
 
-  private beginRender(
-    target: RenderRequest,
-    cause: RenderCause = 'manual'
-  ): {
-    generation: number;
-    target: RenderTarget;
-  } {
+  private beginRender(target: RenderRequest, cause: RenderCause = 'manual'): RenderTicket {
+    const updateToken = target.kind === 'payload' ? randomBytes(UPDATE_TOKEN_BYTES) : undefined;
     const previousTarget = this.currentTarget;
-    const previousState = this.renderState;
+    const previousState = this.renderState.kind;
     const isSameFileRefresh =
       previousTarget?.kind === 'file' &&
       target.kind === 'file' &&
@@ -179,18 +213,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       clearTimeout(this.panelLayoutTimer);
       this.panelLayoutTimer = undefined;
     }
+    if (this.currentTicket) {
+      this.revokeUpdateCapability(this.currentTicket);
+      this.currentTicket.invalidatedBy = 'superseded';
+    }
     const generation = ++this.generation;
     const nextTarget = { ...target, renderId: randomUUID() } as RenderTarget;
-    this.currentPluginDataContext = undefined;
     // Keep the last painted dependency set alive while the same file refreshes.
     // Text changes during the refresh must still be able to schedule a newer
     // generation. Source changes clear it immediately to avoid refreshing a
     // file that is no longer represented by the panel.
-    if (!isSameFileRefresh) {
-      this.activeVizPaths = [];
-    }
-    this.renderState = 'loading';
-    this.currentTarget = nextTarget;
+    const ticket: RenderTicket = { generation, target: nextTarget, updateToken };
+    this.transition({ kind: 'begin', ticket, preserveActivePaths: isSameFileRefresh });
     if (
       previousTarget?.kind === 'payload' &&
       target.kind === 'file' &&
@@ -203,11 +237,106 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         cause,
       });
     }
-    return { generation, target: nextTarget };
+    return ticket;
   }
 
-  private isCurrentRender(generation: number): boolean {
-    return !this.disposed && generation === this.generation;
+  private transition(event: RenderTransition): void {
+    switch (event.kind) {
+      case 'begin':
+        this.updateAttemptGeneration += 1;
+        this.committedPayloadRevision = 0;
+        this.currentTicket = event.ticket;
+        this.currentTarget = event.ticket.target;
+        this.currentPluginDataContext = undefined;
+        if (!event.preserveActivePaths) {
+          this.activeVisualizationPaths = [];
+        }
+        return;
+      case 'paint':
+        this.renderState = {
+          kind: event.view,
+          renderId: event.target.renderId,
+          target: event.target,
+          host: event.host,
+        };
+        if (event.view === 'pluginContent') {
+          this.currentPluginDataContext = event.pluginDataContext;
+          this.activeVisualizationPaths = event.activeVizPaths ?? [];
+        } else if (
+          event.view === 'error' ||
+          event.view === 'unsupported' ||
+          event.view === 'unsaved'
+        ) {
+          this.currentPluginDataContext = undefined;
+          this.activeVisualizationPaths = [];
+        }
+        return;
+      case 'paintFailed':
+        this.revokeUpdateCapability(this.currentTicket);
+        this.renderState = { kind: 'none' };
+        this.currentPluginDataContext = undefined;
+        this.activeVisualizationPaths = [];
+        return;
+      case 'payloadData':
+        this.currentPluginDataContext = event.context;
+        return;
+      case 'clear':
+        this.revokeUpdateCapability(this.currentTicket);
+        this.updateAttemptGeneration += 1;
+        this.committedPayloadRevision = 0;
+        this.renderState = { kind: 'none' };
+        this.currentTarget = undefined;
+        this.currentPluginDataContext = undefined;
+        this.activeVisualizationPaths = [];
+        this.currentTicket = undefined;
+        return;
+    }
+  }
+
+  private isCurrentRender(ticket: RenderTicket): boolean {
+    return !this.disposed && this.currentTicket === ticket && ticket.invalidatedBy === undefined;
+  }
+
+  private revokeUpdateCapability(ticket: RenderTicket | undefined): void {
+    if (!ticket) {
+      return;
+    }
+
+    const updateToken = ticket.updateToken;
+    ticket.updateToken = undefined;
+    if (Buffer.isBuffer(updateToken)) {
+      updateToken.fill(0);
+    }
+  }
+
+  private hasValidUpdateCapability(
+    ticket: RenderTicket,
+    updateToken: unknown
+  ): updateToken is string {
+    const storedToken = ticket.updateToken;
+    if (
+      !Buffer.isBuffer(storedToken) ||
+      storedToken.length !== UPDATE_TOKEN_BYTES ||
+      typeof updateToken !== 'string' ||
+      !UPDATE_TOKEN_PATTERN.test(updateToken)
+    ) {
+      return false;
+    }
+
+    const candidate = Buffer.from(updateToken, 'base64url');
+    try {
+      return (
+        candidate.length === UPDATE_TOKEN_BYTES &&
+        candidate.toString('base64url') === updateToken &&
+        timingSafeEqual(storedToken, candidate)
+      );
+    } finally {
+      candidate.fill(0);
+    }
+  }
+
+  private outcomeFor(ticket: RenderTicket): 'superseded' | 'disposed' {
+    return ticket.invalidatedBy === 'disposed' || this.disposed ? 'disposed' : 'superseded';
   }
 
   /**
@@ -229,9 +358,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     mode: VisualizationMode = VisualizationMode.PRO_CODE,
     existingPanel?: vscode.WebviewPanel,
     cause: RenderCause = 'manual'
-  ): Promise<void> {
+  ): Promise<FileRenderOutcome> {
     if (this.disposed) {
-      return;
+      return 'disposed';
     }
     const filePath = documentUri.fsPath;
     const request = this.beginRender({ kind: 'file', filePath }, cause);
@@ -249,8 +378,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // 3. React apps have CSS/JS assets that need to be loaded from {PLUGINS_DIST_DIR}/plugins/{pluginId}/ui/assets/
     // 4. Without adding this directory to localResourceRoots, the webview will block loading those assets
     const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
-    if (!this.isCurrentRender(request.generation)) {
-      return;
+    if (!this.isCurrentRender(request)) {
+      return this.outcomeFor(request);
     }
 
     if (pluginsReactBuildUri) {
@@ -287,9 +416,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.currentHost = host;
     host.setHeaderTitle(this.fileSystem.basename(filePath));
     host.setCurrentRenderId(request.target.renderId);
-    if (!existingPanel) {
-      this.registerPanelDisposeHook(host);
-    }
+    this.registerPanelDisposeHook(host);
 
     // Setup postMessage handlers for error actions
     this.setupPostMessageHandlers(host, request.target);
@@ -299,23 +426,27 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // painting the unsupported template over a prior payload preview means the panel
     // no longer shows the preview.
     if (!this.canVisualize(filePath)) {
-      this.renderState = 'content';
       await this.handleUnsupportedFile(host, filePath);
-      return;
+      if (!this.isCurrentRender(request)) {
+        return this.outcomeFor(request);
+      }
+      this.transition({ kind: 'paint', view: 'unsupported', target: request.target, host });
+      return 'success';
     }
 
     // The dirty-file template is likewise a file-side paint that short-circuits before
     // displayVisualization, so it clears the preview flag at its paint too.
     if (await this.isDocumentDirty(filePath)) {
-      if (!this.isCurrentRender(request.generation)) {
-        return;
+      if (!this.isCurrentRender(request)) {
+        return this.outcomeFor(request);
       }
-      this.renderState = 'content';
       host.showUnsavedChanges();
-      return;
+      this.transition({ kind: 'paint', view: 'unsaved', target: request.target, host });
+      return 'success';
     }
 
     host.showLoading('Loading visualization...');
+    this.transition({ kind: 'paint', view: 'loading', target: request.target, host });
 
     this.vsCodeLogger.debug(
       'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
@@ -324,8 +455,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Call framework's visualize method (handles errors internally)
     const result = await this.visualize(filePath, request.target.renderId);
 
-    if (!this.isCurrentRender(request.generation)) {
-      return;
+    if (!this.isCurrentRender(request)) {
+      return this.outcomeFor(request);
     }
 
     // Check if visualization succeeded
@@ -333,18 +464,22 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Error occurred - already reported to ErrorManager
       // ErrorManager listener will trigger showErrorPanel()
       this.vsCodeLogger.warn('Visualization failed - errors reported to ErrorManager');
-      return;
+      return 'failed';
     }
 
     // Display the successful visualization
-    await this.displayVisualization(
+    const painted = await this.displayVisualization(
       result,
       host,
       request.target,
-      request.generation,
+      request,
       pluginsReactBuildUri
     );
+    if (!painted) {
+      return this.outcomeFor(request);
+    }
     this.vsCodeLogger.success('Visualization displayed successfully');
+    return 'success';
   }
 
   /**
@@ -374,12 +509,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         clearTimeout(this.panelLayoutTimer);
         this.panelLayoutTimer = undefined;
       }
-      this.activeVizPaths = [];
-      this.currentPluginDataContext = undefined;
-      this.currentTarget = undefined;
+      if (this.currentTicket) {
+        this.currentTicket.invalidatedBy = 'disposed';
+      }
       this.currentHost = undefined;
-      this.renderState = 'loading';
       this.generation += 1;
+      this.transition({ kind: 'clear' });
       this.messageHandlerDisposable?.dispose();
       this.messageHandlerDisposable = undefined;
       this.disposeHookAttachedFor = undefined;
@@ -412,59 +547,221 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
     const { pluginId, claimedCallerId } = options;
     const request = this.beginRender({ kind: 'payload', pluginId, claimedCallerId });
-    this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
+    let capabilityIssued = false;
+    try {
+      this.vsCodeLogger.info(`Visualizing in-memory payload with plugin: ${pluginId}`);
 
-    // Store VS Code extensionUri for use in asset path conversion
-    this.extensionUriVSCode = extensionUri;
+      // Store VS Code extensionUri for use in asset path conversion
+      this.extensionUriVSCode = extensionUri;
 
-    // Find React builds directory for localResourceRoots (same as the file path;
-    // required before creating the WebviewHost so CSP/localResourceRoots allow assets).
-    const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
-    if (!this.isCurrentRender(request.generation)) {
-      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
-    }
+      // Find React builds directory for localResourceRoots (same as the file path;
+      // required before creating the WebviewHost so CSP/localResourceRoots allow assets).
+      const pluginsReactBuildUri = await this.findPluginsReactBuildUri();
+      if (!this.isCurrentRender(request)) {
+        return {
+          ok: false,
+          code: this.outcomeFor(request) === 'disposed' ? 'cancelled' : 'superseded',
+        };
+      }
 
-    const hadExistingPanel = WebviewHost.currentPanel !== undefined;
-    const modeImpl = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
-    const panelOptions = modeImpl.getPanelOptions();
-    const host = WebviewHost.createOrShow(extensionUri, '', panelOptions, pluginsReactBuildUri);
+      const hadExistingPanel = WebviewHost.currentPanel !== undefined;
+      const modeImpl = VisualizerModeFactory.getMode(VisualizationMode.PRO_CODE);
+      const panelOptions = modeImpl.getPanelOptions();
+      const host = WebviewHost.createOrShow(extensionUri, '', panelOptions, pluginsReactBuildUri);
 
-    this.currentHost = host;
-    const plugin = this.pluginManager.getVisualizerPluginById(pluginId);
-    host.setHeaderTitle(plugin?.metadata.displayName ?? plugin?.metadata.name ?? pluginId);
-    host.setCurrentRenderId(request.target.renderId);
-    this.registerPanelDisposeHook(host);
-    this.setupPostMessageHandlers(host, request.target);
-    if (!hadExistingPanel) {
-      this.startSession(request.target);
-    }
-    this.schedulePanelLayoutTracking(host);
+      this.currentHost = host;
+      const plugin = this.pluginManager.getVisualizerPluginById(pluginId);
+      host.setHeaderTitle(plugin?.metadata.displayName ?? plugin?.metadata.name ?? pluginId);
+      host.setCurrentRenderId(request.target.renderId);
+      this.registerPanelDisposeHook(host);
+      this.setupPostMessageHandlers(host, request.target);
+      if (!hadExistingPanel) {
+        this.startSession(request.target);
+      }
+      this.schedulePanelLayoutTracking(host);
 
-    host.showLoading('Loading visualization...');
+      host.showLoading('Loading visualization...');
+      this.transition({ kind: 'paint', view: 'loading', target: request.target, host });
 
-    const outcome: VisualizeDataOutcome = await this.visualizeData(
-      raw,
-      pluginId,
-      request.target.renderId
-    );
-    if (!this.isCurrentRender(request.generation)) {
-      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
-    }
-    if (outcome.error) {
-      this.vsCodeLogger.warn(
-        `In-memory visualization failed during ${String(outcome.error.context?.phase ?? 'unknown')}.`
+      const outcome: VisualizeDataOutcome = await this.visualizeData(
+        raw,
+        pluginId,
+        request.target.renderId
       );
-      if (this.renderState !== 'error') {
-        this.showErrorPanel({
-          ...outcome.error,
+      if (!this.isCurrentRender(request)) {
+        return {
+          ok: false,
+          code: this.outcomeFor(request) === 'disposed' ? 'cancelled' : 'superseded',
+        };
+      }
+      if (outcome.error) {
+        this.vsCodeLogger.warn(
+          `In-memory visualization failed during ${String(outcome.error.context?.phase ?? 'unknown')}.`
+        );
+        if (
+          this.renderState.kind !== 'error' ||
+          this.renderState.renderId !== request.target.renderId
+        ) {
+          this.showErrorPanel({
+            ...outcome.error,
+            pluginId,
+            context: {
+              ...outcome.error.context,
+              sourceKind: 'payload',
+              renderId: request.target.renderId,
+            },
+          });
+        }
+        return {
+          ok: false,
+          code: 'plugin_error',
+          error: {
+            category: outcome.error.category,
+            phase:
+              typeof outcome.error.context?.phase === 'string'
+                ? outcome.error.context.phase
+                : undefined,
+          },
+        };
+      }
+
+      let painted: boolean;
+      try {
+        painted = await this.displayVisualization(
+          outcome.result,
+          host,
+          request.target,
+          request,
+          pluginsReactBuildUri
+        );
+      } catch (error) {
+        if (!this.isCurrentRender(request) || this.currentHost !== host) {
+          return {
+            ok: false,
+            code: this.outcomeFor(request) === 'disposed' ? 'cancelled' : 'superseded',
+          };
+        }
+        this.transition({ kind: 'paintFailed' });
+        this.vsCodeLogger.error(
+          `Failed to display in-memory visualization (${getSafeErrorName(error)}).`
+        );
+        this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
+          pluginId,
+          claimedCallerId,
+          category: ErrorCategory.Rendering,
+          phase: 'display',
+          reason: 'paint_failed',
+        });
+        const displayError: PluginError = {
+          category: ErrorCategory.Rendering,
+          message: 'Unable to display the visualization.',
           pluginId,
           context: {
-            ...outcome.error.context,
+            phase: 'display',
+            reason: 'paint_failed',
             sourceKind: 'payload',
             renderId: request.target.renderId,
           },
-        });
+        };
+        try {
+          this.showErrorPanel(displayError, { reportPayloadPaintFailure: false });
+        } catch (fallbackError) {
+          this.vsCodeLogger.error(
+            `Failed to display payload error panel (${getSafeErrorName(fallbackError)}).`
+          );
+        }
+        return {
+          ok: false,
+          code: 'plugin_error',
+          error: { category: ErrorCategory.Rendering, phase: 'display' },
+        };
       }
+      if (!painted) {
+        return {
+          ok: false,
+          code: this.outcomeFor(request) === 'disposed' ? 'cancelled' : 'superseded',
+        };
+      }
+      this.vsCodeLogger.success('In-memory visualization displayed successfully');
+      const updateToken = request.updateToken!.toString('base64url');
+      capabilityIssued = true;
+      return { ok: true, renderId: request.target.renderId, updateToken };
+    } finally {
+      if (!capabilityIssued) {
+        this.revokeUpdateCapability(request);
+      }
+    }
+  }
+
+  /** Authenticate an update capability before any caller-controlled payload traversal. */
+  authorizePayloadUpdate(
+    renderId: string,
+    updateToken: unknown
+  ):
+    | { ok: true; pluginId: string; claimedCallerId: string; updateToken: string }
+    | { ok: false; code: 'cancelled' | 'stale_render' | 'unauthorized' } {
+    if (this.disposed) {
+      return { ok: false, code: 'cancelled' };
+    }
+    if (this.getPayloadUpdateMismatch(renderId)) {
+      return { ok: false, code: 'stale_render' };
+    }
+
+    const ticket = this.currentTicket!;
+    if (!this.hasValidUpdateCapability(ticket, updateToken)) {
+      return { ok: false, code: 'unauthorized' };
+    }
+
+    const target = ticket.target as Extract<RenderTarget, { kind: 'payload' }>;
+    return {
+      ok: true,
+      pluginId: target.pluginId,
+      claimedCallerId: target.claimedCallerId,
+      updateToken,
+    };
+  }
+
+  /**
+   * Parse and deliver a new payload data version to an already-mounted payload
+   * visualization without regenerating or repainting its HTML.
+   */
+  async updateVisualizerData(
+    raw: unknown,
+    options: {
+      renderId: string;
+      updateToken: string;
+    }
+  ): Promise<UpdateVisualizerDataResult> {
+    const authorization = this.authorizePayloadUpdate(options.renderId, options.updateToken);
+    if (!authorization.ok) {
+      return authorization;
+    }
+
+    const { pluginId } = authorization;
+    const host = this.currentHost!;
+    const renderTicket = this.currentTicket!;
+    const attempt = ++this.updateAttemptGeneration;
+    const previousContext = this.currentPluginDataContext!;
+    const previousRevision = this.committedPayloadRevision;
+    const outcome = await this.parseAndValidateData(raw, pluginId);
+
+    if (this.disposed) {
+      return { ok: false, code: 'cancelled' };
+    }
+    if (attempt !== this.updateAttemptGeneration) {
+      return {
+        ok: false,
+        code: renderTicket.invalidatedBy === 'disposed' ? 'cancelled' : 'superseded',
+      };
+    }
+    const postParseAuthorization = this.authorizePayloadUpdate(
+      options.renderId,
+      options.updateToken
+    );
+    if (!postParseAuthorization.ok) {
+      return postParseAuthorization;
+    }
+    if (outcome.error) {
       return {
         ok: false,
         code: 'plugin_error',
@@ -478,61 +775,70 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       };
     }
 
-    let painted: boolean;
+    const revision = previousRevision + 1;
+    const context: StoredPluginDataContext = {
+      data: outcome.result.data,
+      context: { kind: 'payload', pluginId },
+      fileId: `${options.renderId}@${revision}`,
+      revision,
+      renderId: options.renderId,
+    };
+
+    // Committing before postMessage makes subsequent REQUEST_PLUGIN_DATA calls
+    // observe the same version that is being delivered. A failed delivery rolls
+    // back only while this attempt is still current.
+    this.transition({ kind: 'payloadData', context });
+    this.committedPayloadRevision = revision;
+    let delivered: boolean;
     try {
-      painted = await this.displayVisualization(
-        outcome.result,
-        host,
-        request.target,
-        request.generation,
-        pluginsReactBuildUri
-      );
-    } catch (error) {
-      if (!this.isCurrentRender(request.generation) || this.currentHost !== host) {
-        return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
-      }
-      this.currentPluginDataContext = undefined;
-      this.activeVizPaths = [];
-      this.renderState = 'error';
-      this.vsCodeLogger.error(
-        `Failed to display in-memory visualization (${getSafeErrorName(error)}).`
-      );
-      this.telemetry.sendEvent(PayloadTelemetryEvent.DISPLAY_ERROR, {
-        pluginId,
-        claimedCallerId,
-        category: ErrorCategory.Rendering,
-        phase: 'display',
-        reason: 'paint_failed',
+      delivered = await host.postMessage({
+        type: WebviewMessageType.PLUGIN_DATA_UPDATE,
+        payload: {
+          data: context.data,
+          context: context.context,
+          fileId: context.fileId,
+          revision: context.revision,
+        } satisfies PluginDataResponse,
+        renderId: options.renderId,
       });
-      const displayError: PluginError = {
-        category: ErrorCategory.Rendering,
-        message: 'Unable to display the visualization.',
-        pluginId,
-        context: {
-          phase: 'display',
-          reason: 'paint_failed',
-          sourceKind: 'payload',
-          renderId: request.target.renderId,
-        },
-      };
-      try {
-        this.showErrorPanel(displayError, { reportPayloadPaintFailure: false });
-      } catch (fallbackError) {
-        this.vsCodeLogger.error(
-          `Failed to display payload error panel (${getSafeErrorName(fallbackError)}).`
-        );
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) {
+      if (
+        attempt === this.updateAttemptGeneration &&
+        this.authorizePayloadUpdate(options.renderId, options.updateToken).ok
+      ) {
+        this.transition({ kind: 'payloadData', context: previousContext });
+        this.committedPayloadRevision = previousRevision;
+        return { ok: false, code: 'delivery_failed' };
       }
       return {
         ok: false,
-        code: 'plugin_error',
-        error: { category: ErrorCategory.Rendering, phase: 'display' },
+        code:
+          renderTicket.invalidatedBy === 'disposed' || this.disposed ? 'cancelled' : 'superseded',
       };
     }
-    if (!painted) {
-      return { ok: false, code: this.disposed ? 'cancelled' : 'superseded' };
+
+    return { ok: true, renderId: options.renderId, revision };
+  }
+
+  private getPayloadUpdateMismatch(renderId: string): 'stale_render' | undefined {
+    const target = this.currentTarget;
+    if (
+      !this.currentTicket ||
+      !target ||
+      target.kind !== 'payload' ||
+      target.renderId !== renderId ||
+      !this.currentHost ||
+      this.renderState.kind !== 'pluginContent' ||
+      this.renderState.renderId !== renderId ||
+      this.renderState.host !== this.currentHost ||
+      this.currentPluginDataContext?.renderId !== renderId
+    ) {
+      return 'stale_render';
     }
-    this.vsCodeLogger.success('In-memory visualization displayed successfully');
-    return { ok: true, renderId: request.target.renderId };
+    return undefined;
   }
 
   /**
@@ -585,7 +891,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     result: VisualizationResult,
     host: WebviewHost,
     target: RenderTarget,
-    generation: number,
+    ticket: RenderTicket,
     pluginsReactBuildUri?: vscode.Uri
   ): Promise<boolean> {
     const { plugin, rendered, validation, data } = result;
@@ -593,6 +899,17 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       throw new Error(
         `Visualization source mismatch: expected ${target.kind}, received ${result.source.kind}`
       );
+    }
+    if (result.source.kind === 'file') {
+      if (target.kind !== 'file' || result.source.filePath !== target.filePath) {
+        throw new Error('Visualization source identity does not match the active render target');
+      }
+    } else if (
+      target.kind !== 'payload' ||
+      result.source.pluginId !== target.pluginId ||
+      plugin.metadata.id !== target.pluginId
+    ) {
+      throw new Error('Visualization source identity does not match the active render target');
     }
     const metadata = plugin.metadata;
     this.vsCodeLogger.info(`Using plugin: ${metadata.name} (${metadata.id})`);
@@ -622,7 +939,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       pluginsReactBuildUri
     );
     if (
-      !this.isCurrentRender(generation) ||
+      !this.isCurrentRender(ticket) ||
       this.currentHost !== host ||
       this.currentTarget?.renderId !== target.renderId
     ) {
@@ -645,18 +962,16 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             fileName: this.fileSystem.basename(target.filePath),
           }
         : { kind: 'payload', pluginId: target.pluginId };
-    this.currentPluginDataContext = {
+    const pluginDataContext: StoredPluginDataContext = {
       data,
       context,
       fileId: target.renderId,
       renderId: target.renderId,
+      revision: 0,
     };
-
-    host.showContent(processedHtml, trustedSources);
-    this.renderState = 'content';
-
+    const activeVizPaths: string[] = [];
     if (target.kind === 'file') {
-      const activeVizPaths = [target.filePath];
+      activeVizPaths.push(target.filePath);
 
       if (plugin?.parser.getVizDependentFilePaths) {
         const dependentPaths = await plugin?.parser?.getVizDependentFilePaths(target.filePath);
@@ -664,13 +979,24 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           activeVizPaths.push(...dependentPaths);
         }
       }
-      if (!this.isCurrentRender(generation)) {
-        return false;
-      }
-      this.activeVizPaths = activeVizPaths;
-    } else {
-      this.activeVizPaths = [];
     }
+    if (
+      !this.isCurrentRender(ticket) ||
+      this.currentHost !== host ||
+      this.currentTarget?.renderId !== target.renderId
+    ) {
+      return false;
+    }
+
+    host.showContent(processedHtml, trustedSources);
+    this.transition({
+      kind: 'paint',
+      view: 'pluginContent',
+      target,
+      host,
+      pluginDataContext,
+      activeVizPaths,
+    });
 
     this.trackVisualization(target, pluginId);
 
@@ -974,24 +1300,23 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return false;
     }
 
-    this.currentPluginDataContext = undefined;
-    this.activeVizPaths = [];
-    this.renderState = 'error';
-
     // Payload retry belongs to the command caller because only it can safely
     // resubmit the original data. Future work: add a host-to-caller callback
     // protocol so callers can react to post-command payload rendering failures.
     const html = ErrorTemplate.generate(error, {
       showRetry: target.kind === 'file',
       showFile: target.kind === 'file',
+      showClose: target.kind === 'payload',
     });
     if (this.disposed || this.currentHost !== host || this.currentTarget?.renderId !== renderId) {
       return false;
     }
     try {
       host.showContent(html);
+      this.transition({ kind: 'paint', view: 'error', target, host });
       return true;
     } catch (paintError) {
+      this.transition({ kind: 'paintFailed' });
       if (target.kind !== 'payload') {
         throw paintError;
       }
@@ -1041,7 +1366,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       switch (message.type) {
         case WebviewMessageType.PLUGIN_ERROR:
           // Error from plugin webview (postMessage from iframe)
-          if (this.isPluginErrorPayload(message.payload)) {
+          if (
+            this.renderState.kind === 'pluginContent' &&
+            this.renderState.renderId === target.renderId &&
+            this.isPluginErrorPayload(message.payload)
+          ) {
             this.handleIframeError(message.payload, target);
           } else {
             this.vsCodeLogger.warn('Rejected malformed plugin error message');
@@ -1050,19 +1379,43 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
         case WebviewMessageType.REQUEST_PLUGIN_DATA:
           // Plugin requests data via message passing
-          this.handlePluginDataRequest(host, target.renderId);
+          if (
+            this.renderState.kind === 'pluginContent' &&
+            this.renderState.renderId === target.renderId
+          ) {
+            this.handlePluginDataRequest(host, target.renderId);
+          }
           break;
 
         case WebviewMessageType.RETRY_VISUALIZATION:
           // Retry visualization
-          if (target.kind === 'file') {
+          if (
+            target.kind === 'file' &&
+            this.renderState.kind === 'error' &&
+            this.renderState.renderId === target.renderId
+          ) {
             await this.retryVisualization(host, target.filePath);
+          }
+          break;
+
+        case WebviewMessageType.CLOSE_VISUALIZER:
+          if (
+            target.kind === 'payload' &&
+            this.renderState.kind === 'error' &&
+            this.renderState.renderId === target.renderId &&
+            this.renderState.host === host
+          ) {
+            host.dispose();
           }
           break;
 
         case WebviewMessageType.COPY_STACK_TRACE:
           // Copy stack trace to clipboard
-          if (typeof message.payload === 'string') {
+          if (
+            this.renderState.kind === 'error' &&
+            this.renderState.renderId === target.renderId &&
+            typeof message.payload === 'string'
+          ) {
             await vscode.env.clipboard.writeText(message.payload);
             vscode.window.showInformationMessage('Stack trace copied to clipboard');
           }
@@ -1164,6 +1517,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       data: pluginDataContext.data,
       context: pluginDataContext.context,
       fileId: pluginDataContext.fileId,
+      revision: pluginDataContext.revision,
     };
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
@@ -1395,6 +1749,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return;
     }
     this.disposed = true;
+    if (this.currentTicket) {
+      this.currentTicket.invalidatedBy = 'disposed';
+    }
     this.generation += 1;
     if (this.panelLayoutTimer) {
       clearTimeout(this.panelLayoutTimer);
@@ -1407,10 +1764,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.messageHandlerDisposable = undefined;
     this.errorListenerUnsubscribe?.();
     this.errorListenerUnsubscribe = undefined;
-    this.currentTarget = undefined;
-    this.currentPluginDataContext = undefined;
     this.currentHost = undefined;
-    this.activeVizPaths = [];
+    this.transition({ kind: 'clear' });
     host?.dispose();
     super.dispose();
   }

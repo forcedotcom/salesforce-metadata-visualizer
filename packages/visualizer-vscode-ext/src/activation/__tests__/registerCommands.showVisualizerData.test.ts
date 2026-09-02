@@ -13,6 +13,7 @@ import { resolvePluginSettings } from '../../utils/resolvePluginSettings';
 jest.mock('@salesforce/metadata-plugins', () => ({ getAllVisualizers: jest.fn(() => []) }));
 
 describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
+  const UPDATE_TOKEN = 'A'.repeat(43);
   const handlers = new Map<string, (...args: any[]) => any>();
   let engine: any;
   let telemetry: any;
@@ -73,7 +74,20 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       onDidChangePluginRegistry: jest.fn(() => jest.fn()),
     };
     engine = {
-      visualizeDataAndRender: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1' }),
+      visualizeDataAndRender: jest
+        .fn()
+        .mockResolvedValue({ ok: true, renderId: 'r1', updateToken: UPDATE_TOKEN }),
+      authorizePayloadUpdate: jest.fn((_renderId: string, updateToken: unknown) =>
+        updateToken === UPDATE_TOKEN
+          ? {
+              ok: true,
+              pluginId: 'flowintent',
+              claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+              updateToken,
+            }
+          : { ok: false, code: 'unauthorized' }
+      ),
+      updateVisualizerData: jest.fn().mockResolvedValue({ ok: true, renderId: 'r1', revision: 1 }),
       getLogger: jest.fn(() => ({ warn: jest.fn(), info: jest.fn() })),
       getPluginManager: jest.fn(() => pluginManager),
       canVisualize: jest.fn(),
@@ -93,14 +107,14 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       pluginId: 'flowintent',
       callerId: 'salesforce.salesforcedx-vscode-flow-jam',
     });
-    expect(result).toEqual({ ok: true, renderId: 'r1' });
+    expect(result).toEqual({ ok: true, renderId: 'r1', updateToken: UPDATE_TOKEN });
     expect(engine.visualizeDataAndRender).toHaveBeenCalledWith(data, expect.anything(), {
       pluginId: 'flowintent',
       claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
     });
   });
 
-  it('reports an unexpected payload-command failure without customer-authored error content', async () => {
+  it('sanitizes unexpected payload-command failures by default', async () => {
     const thrown = new Error('customer-authored secret');
     engine.visualizeDataAndRender.mockRejectedValueOnce(thrown);
 
@@ -255,7 +269,7 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
 
     await expect(
       command({ data: {}, pluginId: acceptedId, callerId: acceptedId })
-    ).resolves.toEqual({ ok: true, renderId: 'r1' });
+    ).resolves.toEqual({ ok: true, renderId: 'r1', updateToken: UPDATE_TOKEN });
     expect(engine.visualizeDataAndRender).toHaveBeenCalledWith({}, expect.anything(), {
       pluginId: acceptedId,
       claimedCallerId: acceptedId,
@@ -291,8 +305,12 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
     expect(submitted).toEqual({ nested: { label: 'before' }, ignored: ['safe'] });
     expect(submitted).not.toBe(data);
     expect(submitted.nested).not.toBe(data.nested);
-    finish({ ok: true, renderId: 'r1' });
-    await expect(pending).resolves.toEqual({ ok: true, renderId: 'r1' });
+    finish({ ok: true, renderId: 'r1', updateToken: UPDATE_TOKEN });
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      renderId: 'r1',
+      updateToken: UPDATE_TOKEN,
+    });
   });
 
   it('emits large-payload telemetry only on the false-to-true edge per caller and plugin', async () => {
@@ -311,5 +329,175 @@ describe('registerCommands — sf.metadata.viz.showVisualizerData', () => {
       ([name]: [string]) => name === 'visualization.data.largePayload'
     );
     expect(events).toHaveLength(2);
+  });
+
+  it('validates, snapshots, and forwards the payload update contract', async () => {
+    const authenticatedToken = 'C'.repeat(43);
+    engine.authorizePayloadUpdate.mockReturnValueOnce({
+      ok: true,
+      pluginId: 'flowintent',
+      claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      updateToken: authenticatedToken,
+    });
+    const data = { nested: { label: 'before' } };
+    const pending = handlers.get('sf.metadata.viz.updateVisualizerData')!({
+      renderId: 'r1',
+      updateToken: UPDATE_TOKEN,
+      data,
+    });
+    data.nested.label = 'after';
+
+    await expect(pending).resolves.toEqual({ ok: true, renderId: 'r1', revision: 1 });
+    expect(engine.updateVisualizerData).toHaveBeenCalledWith(
+      { nested: { label: 'before' } },
+      {
+        renderId: 'r1',
+        updateToken: authenticatedToken,
+      }
+    );
+    expect(telemetry.sendEvent).toHaveBeenCalledWith(
+      'command.executed',
+      {
+        commandId: 'sf.metadata.viz.updateVisualizerData',
+        status: 'success',
+        entryPoint: 'externalExtension',
+        pluginId: 'flowintent',
+        claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      },
+      expect.objectContaining({ executionTimeMs: expect.any(Number) })
+    );
+  });
+
+  it('rejects an unsafe or missing update render id before reaching the engine', async () => {
+    const command = handlers.get('sf.metadata.viz.updateVisualizerData')!;
+    const getter = jest.fn(() => 'r1');
+    const envelope = {
+      data: {},
+      updateToken: UPDATE_TOKEN,
+    } as Record<string, unknown>;
+    Object.defineProperty(envelope, 'renderId', { enumerable: true, get: getter });
+
+    await expect(command(envelope)).resolves.toEqual({ ok: false, code: 'unsafe_payload' });
+    expect(getter).not.toHaveBeenCalled();
+    await expect(
+      command({
+        data: {},
+        updateToken: UPDATE_TOKEN,
+      })
+    ).resolves.toEqual({ ok: false, code: 'invalid_arguments' });
+    expect(engine.updateVisualizerData).not.toHaveBeenCalled();
+  });
+
+  it('returns unauthorized for a missing or malformed update capability', async () => {
+    const command = handlers.get('sf.metadata.viz.updateVisualizerData')!;
+
+    await expect(command({ renderId: 'r1', data: {} })).resolves.toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
+    await expect(command({ renderId: 'r1', updateToken: 'malformed', data: {} })).resolves.toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
+    expect(engine.updateVisualizerData).not.toHaveBeenCalled();
+  });
+
+  it('authenticates before traversing caller-controlled update data', async () => {
+    const reflectTrap = jest.fn(() => Object.prototype);
+    const data = new Proxy({}, { getPrototypeOf: reflectTrap });
+
+    await expect(
+      handlers.get('sf.metadata.viz.updateVisualizerData')!({
+        renderId: 'r1',
+        updateToken: 'B'.repeat(43),
+        data,
+      })
+    ).resolves.toEqual({ ok: false, code: 'unauthorized' });
+
+    expect(reflectTrap).not.toHaveBeenCalled();
+    expect(engine.updateVisualizerData).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsafe envelope descriptors and prototypes for both payload commands', async () => {
+    const show = handlers.get('sf.metadata.viz.showVisualizerData')!;
+    const update = handlers.get('sf.metadata.viz.updateVisualizerData')!;
+    const getter = jest.fn(() => 'secret');
+    const showBase = {
+      callerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      pluginId: 'flowintent',
+      data: {},
+    };
+    const updateBase = { renderId: 'r1', updateToken: UPDATE_TOKEN, data: {} };
+
+    for (const key of ['callerId', 'pluginId', 'data'] as const) {
+      const envelope = { ...showBase } as Record<string, unknown>;
+      Object.defineProperty(envelope, key, { enumerable: true, get: getter });
+      await expect(show(envelope)).resolves.toEqual({ ok: false, code: 'unsafe_payload' });
+    }
+    for (const key of ['renderId', 'updateToken', 'data'] as const) {
+      const envelope = { ...updateBase } as Record<string, unknown>;
+      Object.defineProperty(envelope, key, { enumerable: true, get: getter });
+      await expect(update(envelope)).resolves.toEqual({ ok: false, code: 'unsafe_payload' });
+    }
+
+    const nonEnumerable = { ...updateBase } as Record<string, unknown>;
+    Object.defineProperty(nonEnumerable, 'updateToken', {
+      value: UPDATE_TOKEN,
+      enumerable: false,
+    });
+    await expect(update(nonEnumerable)).resolves.toEqual({
+      ok: false,
+      code: 'unsafe_payload',
+    });
+
+    const customPrototype = Object.assign(Object.create({ inherited: true }), showBase);
+    await expect(show(customPrototype)).resolves.toEqual({
+      ok: false,
+      code: 'unsafe_payload',
+    });
+
+    expect(getter).not.toHaveBeenCalled();
+    expect(engine.visualizeDataAndRender).not.toHaveBeenCalled();
+    expect(engine.updateVisualizerData).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes unexpected update exceptions by default using authenticated ticket telemetry', async () => {
+    const thrown = new Error('private updated payload detail');
+    engine.updateVisualizerData.mockRejectedValueOnce(thrown);
+
+    const result = handlers.get('sf.metadata.viz.updateVisualizerData')!({
+      renderId: 'r1',
+      updateToken: UPDATE_TOKEN,
+      data: {},
+    });
+
+    await expect(result).rejects.toBe(thrown);
+    expect(telemetry.sendException).toHaveBeenCalledWith(
+      'command.error',
+      expect.objectContaining({ message: 'Payload visualization failed.' }),
+      {
+        commandId: 'sf.metadata.viz.updateVisualizerData',
+        entryPoint: 'externalExtension',
+        pluginId: 'flowintent',
+        claimedCallerId: 'salesforce.salesforcedx-vscode-flow-jam',
+      }
+    );
+    expect(JSON.stringify(telemetry.sendException.mock.calls)).not.toContain(
+      'private updated payload detail'
+    );
+  });
+
+  it('preserves exception detail for commands that do not process untrusted payloads', async () => {
+    const thrown = new Error('local plugin registry detail');
+    pluginManager.getAllVisualizerPlugins = jest.fn(() => {
+      throw thrown;
+    });
+
+    const result = handlers.get('sf.metadata.viz.listPlugins')!();
+
+    await expect(result).rejects.toBe(thrown);
+    expect(telemetry.sendException).toHaveBeenCalledWith('command.error', thrown, {
+      commandId: 'sf.metadata.viz.listPlugins',
+    });
   });
 });

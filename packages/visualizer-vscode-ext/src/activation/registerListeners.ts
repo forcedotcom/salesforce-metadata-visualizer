@@ -7,15 +7,12 @@
 
 import * as vscode from 'vscode';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
-import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import {
+  VSCodeVisualizationEngine,
+  type FileRenderOutcome,
+} from '../visualization/VSCodeVisualizationEngine';
 import { WebviewHost } from '../visualization/webview/WebviewHost';
 import { VisualizationMode } from '../types/VisualizationMode';
-
-/**
- * Tracking state for listener (needs to be module-level to allow reset from commands)
- */
-let debounceTimer: NodeJS.Timeout | undefined;
-let lastProcessedFile: string | undefined;
 
 /**
  * Register event listeners for automatic visualization updates
@@ -27,6 +24,10 @@ export function registerListeners(
   engine: VSCodeVisualizationEngine,
   telemetry?: ITelemetry
 ): void {
+  let debounceTimer: NodeJS.Timeout | undefined;
+  let pendingAutoload: { filePath: string; token: symbol } | undefined;
+  let lastSuccessfullyProcessedFile: string | undefined;
+
   /**
    * Check if autoLoadVisualization is enabled
    */
@@ -49,12 +50,12 @@ export function registerListeners(
   // Update context variable when active editor changes
   const onDidChangeActiveTextEditor = vscode.window.onDidChangeActiveTextEditor(
     async (editor: vscode.TextEditor | undefined) => {
-      // Clear any pending debounce
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
-
       if (!editor) {
+        if (debounceTimer) {
+          clearTimeout(debounceTimer);
+          debounceTimer = undefined;
+          pendingAutoload = undefined;
+        }
         await setShowVisualizationBtnContext(false);
         return;
       }
@@ -64,28 +65,51 @@ export function registerListeners(
       // Update context variable based on file visualization capability
       await setShowVisualizationBtnContext(engine.canVisualize(filePath));
 
-      // Skip if we just processed this file (prevent duplicate renders)
-      if (filePath === lastProcessedFile) {
-        return;
-      }
-
       // Only auto-load if autoLoadVisualization is enabled
       if (!isAutoLoadEnabled()) {
-        lastProcessedFile = undefined;
+        if (debounceTimer) {
+          clearTimeout(debounceTimer);
+          debounceTimer = undefined;
+        }
+        pendingAutoload = undefined;
+        lastSuccessfullyProcessedFile = undefined;
 
         // Track context preservation when autoload is disabled
         sendContextPreservedEvent(engine, telemetry, filePath, 'autoloadDisabled');
         return;
       }
 
+      // Suppress duplicate events for the latest scheduled/running autoload.
+      // A last-success match is suppressible only when no different request is
+      // pending: returning from B to A must supersede B even if A was the last
+      // successful view.
+      if (
+        filePath === pendingAutoload?.filePath ||
+        (!pendingAutoload && filePath === lastSuccessfullyProcessedFile)
+      ) {
+        return;
+      }
+
+      // A different editor event replaces a render that is still only in its
+      // debounce window. Running renders have debounceTimer cleared below and
+      // are superseded when the new render begins.
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = undefined;
+        pendingAutoload = undefined;
+      }
+
       // Show side panel visualization
       if (engine.canVisualize(filePath)) {
+        const token = Symbol(filePath);
+        pendingAutoload = { filePath, token };
         // Debounce to prevent rapid re-renders
         debounceTimer = setTimeout(async () => {
-          lastProcessedFile = filePath;
+          debounceTimer = undefined;
           try {
+            let outcome: FileRenderOutcome;
             if (telemetry) {
-              await telemetry.withSpan(
+              outcome = await telemetry.withSpan(
                 'command.autoload',
                 async (span) => {
                   span.setAttribute('trigger', 'onDidChangeActiveTextEditor');
@@ -93,7 +117,7 @@ export function registerListeners(
                     'fileExtension',
                     engine.getFileSystem().extname(filePath) || 'unknown'
                   );
-                  await engine.visualizeAndRender(
+                  return engine.visualizeAndRender(
                     editor.document.uri,
                     context.extensionUri,
                     VisualizationMode.PRO_CODE,
@@ -105,7 +129,7 @@ export function registerListeners(
               );
             } else {
               // Fallback when telemetry is not available
-              await engine.visualizeAndRender(
+              outcome = await engine.visualizeAndRender(
                 editor.document.uri,
                 context.extensionUri,
                 VisualizationMode.PRO_CODE,
@@ -113,12 +137,20 @@ export function registerListeners(
                 'autoload'
               );
             }
+            if (pendingAutoload?.token === token && outcome === 'success') {
+              lastSuccessfullyProcessedFile = filePath;
+            }
           } catch {
             // Error already recorded by withSpan (status: 'error', errorType, errorMessage)
+          } finally {
+            if (pendingAutoload?.token === token) {
+              pendingAutoload = undefined;
+            }
           }
         }, 50);
       } else {
-        lastProcessedFile = undefined;
+        pendingAutoload = undefined;
+        lastSuccessfullyProcessedFile = undefined;
 
         // Track context preservation when the new file has no matching plugin
         sendContextPreservedEvent(engine, telemetry, filePath, 'fileNotVisualizable');

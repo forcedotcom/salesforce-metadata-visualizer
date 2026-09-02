@@ -8,7 +8,10 @@
 import type { SanitizedPluginError, ShowVisualizerDataFailureCode } from './ShowVisualizerData';
 
 export type UpdateVisualizerDataFailureCode =
-  ShowVisualizerDataFailureCode | 'stale_render' | 'unauthorized' | 'delivery_failed';
+  | ShowVisualizerDataFailureCode
+  | 'stale_render'
+  | 'unauthorized'
+  | 'delivery_failed';
 
 export type UpdateVisualizerDataResult =
   | {

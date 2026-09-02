@@ -93,11 +93,13 @@ export interface PayloadVisualizationResult<T = unknown> extends BaseVisualizati
 
 /** Discriminated result contract shared by platform adapters. */
 export type VisualizationResult<T = unknown> =
-  FileVisualizationResult<T> | PayloadVisualizationResult<T>;
+  | FileVisualizationResult<T>
+  | PayloadVisualizationResult<T>;
 
 /** In-band outcome for an in-memory visualization request. */
 export type VisualizeDataOutcome<T = unknown> =
-  { result: PayloadVisualizationResult<T>; error: null } | { result: null; error: PluginError };
+  | { result: PayloadVisualizationResult<T>; error: null }
+  | { result: null; error: PluginError };
 
 export interface ParsedPayloadData<T = unknown> {
   plugin: RegisteredPlugin<T>;
@@ -108,7 +110,8 @@ export interface ParsedPayloadData<T = unknown> {
 }
 
 export type ParseAndValidateDataOutcome<T = unknown> =
-  { result: ParsedPayloadData<T>; error: null } | { result: null; error: PluginError };
+  | { result: ParsedPayloadData<T>; error: null }
+  | { result: null; error: PluginError };
 
 /**
  * Main visualization engine

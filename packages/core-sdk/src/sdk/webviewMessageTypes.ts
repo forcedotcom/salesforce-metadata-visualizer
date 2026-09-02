@@ -52,7 +52,8 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
  * keep working unchanged.
  */
 export type PluginDataContext =
-  { kind: 'file'; filePath: string; fileName: string } | { kind: 'payload'; pluginId: string };
+  | { kind: 'file'; filePath: string; fileName: string }
+  | { kind: 'payload'; pluginId: string };
 
 export interface PluginDataResponse<T = unknown> {
   /** Plugin data */

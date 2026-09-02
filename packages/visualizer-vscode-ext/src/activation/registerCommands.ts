@@ -27,7 +27,8 @@ const normalizeIdentifier = (value: unknown): string | undefined => {
 };
 
 type CommandEnvelopeResult =
-  { ok: true; values: Record<string, unknown> } | { ok: false; unsafe: boolean };
+  | { ok: true; values: Record<string, unknown> }
+  | { ok: false; unsafe: boolean };
 
 /** Read the cross-extension command envelope without invoking accessors. */
 const readCommandEnvelope = (

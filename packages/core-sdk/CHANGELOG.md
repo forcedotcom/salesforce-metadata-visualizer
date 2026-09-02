@@ -2,6 +2,18 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.7.0
+
+## Added
+
+- We added a **by-id in-memory rendering seam**: parsers can implement the optional `parseContent(raw)` hook on `IMetadataParser` to visualize a structured payload without a file on disk, routed via `VisualizationEngine.visualizeData(raw, pluginId)`.
+- We added **render correlation** via an optional `renderId` on `WebviewMessage`; `HostCommunicationUtils` filters stale `PLUGIN_DATA_RESPONSE` / `PLUGIN_DATA_UPDATE` messages against `window.__ExtensionHostExpectedRenderId` when the host installs one.
+- We added the **`CLOSE_VISUALIZER`** `WebviewMessageType` and an optional `revision` counter on `PluginDataResponse`.
+
+## Changed
+
+- We reshaped **`PluginDataResponse.context`** into a discriminated union: `{ kind: 'file'; filePath; fileName }` or `{ kind: 'payload'; pluginId }`.
+
 # 1.6.0
 
 ## Added

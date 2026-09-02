@@ -353,7 +353,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'schema', name: 'Schema' } },
         data: { foo: 'bar' },
-        filePath: '/abs/Account.object',
+        source: { kind: 'file', filePath: '/abs/Account.object' },
         rendered: { html: '<html></html>' },
       });
       const engine = new WebVisualizationEngine({
@@ -465,7 +465,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        source: { kind: 'file', filePath },
         rendered: { html: '' },
       });
 
@@ -481,6 +481,7 @@ describe('WebVisualizationEngine', () => {
       expect(pluginDataUpdateMessage).not.toBeNull();
       expect(pluginDataUpdateMessage?.type).toBe(WebviewMessageType.PLUGIN_DATA_UPDATE);
       expect(pluginDataUpdateMessage?.payload.context).toEqual({
+        kind: 'file',
         filePath,
         fileName: 'Home.flexipage',
       });
@@ -503,7 +504,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        source: { kind: 'file', filePath },
         rendered: { html: '' },
         selectableNodes,
       });
@@ -525,7 +526,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        source: { kind: 'file', filePath },
         rendered: { html: '' },
         // no selectableNodes emitted
       });
@@ -547,7 +548,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: { regions: [] },
-        filePath,
+        source: { kind: 'file', filePath },
         rendered: { html: '' },
       });
 
@@ -573,7 +574,7 @@ describe('WebVisualizationEngine', () => {
       const visualize = jest.fn().mockResolvedValue({
         plugin: { metadata: { id: 'flexipage', name: 'Flexipage' } },
         data: {},
-        filePath: 'BareFile.flexipage',
+        source: { kind: 'file', filePath: 'BareFile.flexipage' },
         rendered: { html: '' },
       });
 
@@ -586,7 +587,11 @@ describe('WebVisualizationEngine', () => {
       const { pluginDataUpdateMessage } =
         await engine.getUpdatedParsedMetadata('BareFile.flexipage');
 
-      expect(pluginDataUpdateMessage?.payload.context.fileName).toBe('BareFile.flexipage');
+      expect(pluginDataUpdateMessage?.payload.context).toEqual({
+        kind: 'file',
+        filePath: 'BareFile.flexipage',
+        fileName: 'BareFile.flexipage',
+      });
     });
   });
 

@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type { VisualizationResult } from '@salesforce/metadata-visualizer-core';
+import type { FileVisualizationResult } from '@salesforce/metadata-visualizer-core';
 import type { PluginError } from '@salesforce/metadata-core-sdk';
 
 /**
@@ -15,6 +15,6 @@ import type { PluginError } from '@salesforce/metadata-core-sdk';
  * callers don't need to read shared engine state.
  */
 export interface VisualizeOutcome {
-  readonly result: VisualizationResult | null;
+  readonly result: FileVisualizationResult | null;
   readonly error: PluginError | null;
 }

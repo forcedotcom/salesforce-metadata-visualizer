@@ -2,6 +2,12 @@
 
 All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
+# 1.4.0
+
+## Added
+
+- We shipped improvements to the **Agent Visualizer**.
+
 # 1.3.0
 
 ## Added

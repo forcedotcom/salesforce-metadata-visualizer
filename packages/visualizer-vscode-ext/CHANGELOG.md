@@ -1,66 +1,45 @@
-# Changelog
+# [1.4.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.3.0...vscode-ext@1.4.0) (2026-09-03)
 
-All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
-# 1.3.0
+### Features
 
-## Added
+* **vscode-ext:** add by-id in-memory render seam @W-23729683@ ([#125](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/125)) ([466ba44](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/466ba445cc9152f21627552691d3ac05910d5aa2)), closes [#61](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/61) [#61](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/61) [#128](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/128) [#133](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/133)
 
-- We added **Permission Set visualization**, so you can now open permission set metadata files and explore their contents as an interactive diagram.
 
-# 1.2.0
 
-## Added
+# [1.3.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.2.0...vscode-ext@1.3.0) (2026-08-13)
 
-- We added a **Flow Visualizer** that renders Salesforce Flow metadata as an interactive diagram, so you can inspect flow elements, connectors, and decision paths visually.
 
-## Changed
+### Bug Fixes
 
-- We raised the minimum required Node.js version to **22**. If you build or contribute to the extension locally, make sure your environment runs Node.js 22 or later.
+* **vibe-edit:** harden host seam against untrusted iframe/metadata input @W-23038638@ ([4bad443](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4bad4437edcf612342bdd69f873753eee61e9ef8))
 
-# 1.1.0
 
-## Added
+### Features
 
-- We added an **Agent Visualizer** that renders agent script metadata as an interactive diagram, so you can explore agent's subagents, actions, and their relationships visually alongside the agent script.
-- We added a build-time generator that expands **`salesforce.metadataVisualizer.enabledPlugins`** in your VS Code settings to include every registered plugin, so newly added visualizers show up automatically as toggleable settings without editing `package.json` by hand.
+* **selection:** selectionGraph engine in core-sdk + KO-3 fix (W-23038638) ([7cc6b0f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7cc6b0fa71c34e726c3640ca66e32f03ca738487)), closes [#97](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/97)
 
-## Changed
 
-- We switched host-to-webview plugin data delivery to **`postMessage`**, replacing global-scope injection. Visualizations now request their data at runtime, which is more secure and lets plugins receive live updates without a full reload.
-- We isolated errors on a per-invocation basis so concurrent visualizations no longer bleed error state across each other, and plugins can surface file-specific titles and subtitles derived from the parsed metadata via the new `extractMetadataInfo` hook.
 
-# 1.0.2
+# [1.2.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.1.0...vscode-ext@1.2.0) (2026-07-22)
 
-## Fixed
 
-- We fixed an issue where visualizations stopped rendering after updating to **VS Code 1.116** due to a change in how VS Code handles webview content.
 
-# 1.0.1
+# [1.1.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/vscode-ext@1.0.2...vscode-ext@1.1.0) (2026-07-10)
 
-## Fixed
 
-- We fixed an issue where the editor tab group remained locked after closing a visualization panel.
-- We fixed a spelling error in the unsupported file type message.
+### Bug Fixes
 
-## Changed
+* addressing review comments ([c7a57c6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c7a57c6460949a52bde9109cc1efea2ad4ee77de))
+* visualization not visible with vscode version update ([37f7388](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/37f738871ad6692089dc8f72932f272a9f142ef5))
+* vscode 1.116 added banner - remove that for e2e tests ([4726f47](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4726f4740cdec6ebc4e0774130ed56b602685d94))
 
-- We updated plugin names in settings to be more user-friendly: **FlexiPage** is now **Flexipages (Beta)** and **DataModel** is now **Data Model**.
-- We improved the description for the **Enabled Plugins** setting to be clearer about how to show or hide visualizations.
 
-# 1.0.0
+### Features
 
-## Added
+* **framework,vscode-ext:** error isolation, label derivation, message-based plugin data ([#78](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/78)) ([5781edc](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5781edc48159432f58586b4a13c4dabfe49dfae5))
+* using postMessage to communicate between host and webview for plugin data ([ba8d75c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ba8d75c033319c87f1318dc4ba81f71986e9c8c2))
+* **visualizer-vscode-ext:** auto-generate enabledPlugins VS Code settings @W-23227517@ ([#95](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/95)) ([8fd13c4](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/8fd13c43bf75defa9ff4454a4eaa2200e4dbe065))
 
-- We added interactive metadata visualization directly in VS Code — open any supported Salesforce metadata file and click "Visualize" to see it as a diagram.
-- We added multiple entry points for visualization: editor title button, right-click context menu in the Explorer, and the Command Palette.
-- We added a split-panel layout that shows the metadata XML alongside its visualization, with full-screen mode for an immersive view.
-- We added real-time updates so the visualization refreshes automatically as you edit the metadata file.
-- We added a plugin system powered by `@salesforce/metadata-visualizer-core` and `@salesforce/metadata-plugins`, with built-in support for FlexiPage (Lightning Page) and Schema (Data Model ERD) visualizations.
-- We added per-plugin enable/disable toggles via `salesforce.metadataVisualizer.enabledPlugins` settings, so you can control which visualizations are active.
-- We added an auto-load setting (`salesforce.metadataVisualizer.autoLoadVisualization`) that automatically opens the visualization when you switch to a supported metadata file.
-- We added a "List Visualizer Plugins" command to view all loaded plugins with their metadata, supported file types, and authors.
-- We added cross-extension integration support so other extensions (like Agentforce) can query visualization capabilities and register custom visualizers.
-- We added telemetry for tracking visualization sessions, plugin usage, and performance metrics.
-- We added VS Code theme support including light, dark, and high-contrast themes with consistent styling across all visualizations.
-- We added Content Security Policy enforcement for all webview content to prevent XSS and other injection attacks.
+
+

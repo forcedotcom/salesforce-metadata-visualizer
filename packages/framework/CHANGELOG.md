@@ -2,6 +2,13 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.11.0
+
+## Added
+
+- We added `getVisualizerPluginById()` and `visualizeData(raw, pluginId)` on `VisualizationEngine` — so hosts can render a typed payload through a plugin without a file on disk.
+- We added `payloadOnly` plugin support: plugins with no file patterns.
+
 # 1.10.0
 
 Maintenance release. No user-facing changes — this version aligns `@salesforce/metadata-visualizer-core` with the coordinated monorepo release.

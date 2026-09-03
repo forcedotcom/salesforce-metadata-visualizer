@@ -12,11 +12,7 @@ All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documen
 
 ## Added
 
-- We added a **selection graph engine** that powers cross-plugin selection linking, so selecting a node in one visualization can highlight related metadata across others.
-
-## Fixed
-
-- We hardened the host-to-webview seam against untrusted iframe and metadata input to prevent malformed payloads from destabilizing visualizations.
+- We added **Permission Set visualization**, so you can now open permission set metadata files and explore their contents as an interactive diagram.
 
 # 1.2.0
 

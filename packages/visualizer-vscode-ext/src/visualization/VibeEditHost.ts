@@ -71,6 +71,16 @@ export class VibeEditHost {
   }
 
   /**
+   * Session-reset seam for vibe-edit: drop any conversationId the AgentBridge is
+   * reusing so the next edit starts a fresh Agentforce Vibes conversation. The
+   * engine calls this when a genuinely new edit session begins (fresh visualizer
+   * panel). No-op if no submit has happened yet (bridge not created).
+   */
+  resetConversation(): void {
+    this.agentBridge?.resetConversation();
+  }
+
+  /**
    * Validate + defensively bound an untrusted SUBMIT_EDIT payload from the iframe.
    *
    * The iframe is a plugin UI we don't fully control and its data derives from

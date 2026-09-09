@@ -33,6 +33,11 @@ export type SubmitPromptErrorCode =
   | 'EMPTY_PROMPT'
   | 'DUPLICATE'
   | 'TIMEOUT'
+  // The `conversationId` the caller asked to continue no longer exists / has been
+  // evicted server-side. The caller self-heals: it drops the remembered id and
+  // retries once as a fresh submit (no conversationId).
+  | 'CONVERSATION_NOT_FOUND'
+  | 'CONVERSATION_EXPIRED'
   | 'UNKNOWN';
 
 /**
@@ -46,7 +51,17 @@ export type SubmitPromptErrorCode =
  * (`version >= N`) before trusting any field introduced at N.
  */
 export type SubmitPromptResult =
-  | { readonly version: 1; readonly status: 'accepted' }
+  | {
+      readonly version: 1;
+      readonly status: 'accepted';
+      /**
+       * Conversation id of the accepted turn. The caller remembers this for the
+       * rest of the edit session and sends it back on subsequent submits
+       * (`SubmitPromptRequest.conversationId`) so re-edits continue the SAME
+       * external-submit conversation instead of starting a new one each time.
+       */
+      readonly conversationId: string;
+    }
   | { readonly version: 1; readonly status: 'deferred'; readonly reason: 'BUSY' | 'NOT_READY' }
   | {
       readonly version: 1;
@@ -65,6 +80,13 @@ export interface SubmitPromptRequest {
   readonly callerId: string;
   /** Optional idempotency key so a retry with the same key doesn't double-run (target-arch §3). */
   readonly requestId?: string;
+  /**
+   * Existing external-submit conversation to continue. Omitted on the first
+   * submit of a session (the provider starts a fresh conversation and returns
+   * its id on the `accepted` result); sent on every subsequent re-edit so the
+   * provider appends the turn to the same conversation.
+   */
+  readonly conversationId?: string;
 }
 
 /** The typed API object Vibes' `activate()` returns via `extension.exports`. */

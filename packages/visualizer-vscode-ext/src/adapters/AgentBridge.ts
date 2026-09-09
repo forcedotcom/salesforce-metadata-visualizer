@@ -31,10 +31,15 @@ import {
  *   "not available" from "reachable but never accepted".
  * - `reject` — a terminal refusal (a stable `rejected` code, or a result shape we
  *   don't recognize). Retrying won't help; surface `userMessage` now.
+ * - `retry-fresh` — the server-side conversation we asked to continue is gone
+ *   (`CONVERSATION_NOT_FOUND` / `CONVERSATION_EXPIRED`). The caller drops the
+ *   remembered conversationId and retries ONCE as a fresh submit, so an evicted
+ *   conversation self-heals rather than surfacing an error.
  */
 type SubmitAttempt =
   | { kind: 'delivered' }
   | { kind: 'retry'; registered: boolean; detail: string }
+  | { kind: 'retry-fresh'; detail: string }
   | { kind: 'reject'; detail: string; userMessage: string };
 
 /**
@@ -72,10 +77,31 @@ export class AgentBridge {
    */
   private static readonly DEFAULT_RETRY_BACKOFF_MS: readonly number[] = [400, 900];
 
+  /**
+   * Session-scoped Agentforce Vibes conversation id. `undefined` until the first
+   * turn is accepted; thereafter every re-edit in the SAME session sends it back
+   * so the provider continues the same external-submit conversation instead of
+   * opening a new one per edit. It is deliberately NOT per-file / per-element —
+   * one id spans the whole edit session. Cleared by {@link resetConversation}
+   * (the session-reset seam) and whenever the provider reports the conversation
+   * was evicted (CONVERSATION_NOT_FOUND / CONVERSATION_EXPIRED).
+   */
+  private conversationId?: string;
+
   constructor(
     private readonly logger: ILogger,
     private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS
   ) {}
+
+  /**
+   * Session-reset seam. Forget the remembered {@link conversationId} so the NEXT
+   * submit starts a brand-new Vibes conversation (no conversationId). Call when
+   * the extension begins a genuinely new edit session; the engine wires this to
+   * its fresh-panel "start a new session" path.
+   */
+  public resetConversation(): void {
+    this.conversationId = undefined;
+  }
 
   /**
    * Hand the edit request to Agentforce Vibes. Never throws — the delivery
@@ -92,15 +118,37 @@ export class AgentBridge {
     const maxAttempts = this.retryBackoffMs.length + 1;
     let sawCommand = false;
     let lastDetail = '';
+    let freshRetried = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const outcome = await this.attemptVibesSubmit(request, requestId);
+      let outcome = await this.attemptVibesSubmit(request, requestId);
+
+      // Self-heal an evicted server-side conversation: drop the remembered id
+      // (so the payload rebuilds WITHOUT a conversationId) and retry ONCE, in
+      // place, as a fresh submit. Done inline so the fresh retry always runs and
+      // doesn't burn a transient-retry attempt.
+      if (outcome.kind === 'retry-fresh') {
+        this.conversationId = undefined;
+        if (!freshRetried) {
+          freshRetried = true;
+          this.logger.debug(
+            `[AgentBridge] conversation evicted (${outcome.detail}); retrying once as a fresh submit`
+          );
+          outcome = await this.attemptVibesSubmit(request, requestId);
+        }
+      }
 
       if (outcome.kind === 'delivered') {
         return { delivered: true, channel: 'vibes.submit' };
       }
       if (outcome.kind === 'reject') {
         this.showSubmitError(outcome.userMessage);
+        return { delivered: false, channel: 'none', detail: outcome.detail };
+      }
+      if (outcome.kind === 'retry-fresh') {
+        // The fresh retry ALSO reported the conversation gone (shouldn't happen
+        // once we've cleared conversationId) — treat as a terminal refusal.
+        this.showSubmitError(this.rejectMessage('CONVERSATION_NOT_FOUND'));
         return { delivered: false, channel: 'none', detail: outcome.detail };
       }
 
@@ -162,6 +210,10 @@ export class AgentBridge {
       const payload: SubmitPromptRequest = {
         prompt: request.prompt.trim(),
         ...(context ? { context } : {}),
+        // Session-scoped reuse: send the remembered conversationId (if any) so a
+        // re-edit continues the same conversation; omit it on the first submit of
+        // a session so the provider opens a fresh one.
+        ...(this.conversationId ? { conversationId: this.conversationId } : {}),
         callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
         requestId,
       };
@@ -184,6 +236,12 @@ export class AgentBridge {
       // Runtime version guard: only trust the typed shape when it declares a
       // version we understand.
       if (res.version >= 1 && res.status === 'accepted') {
+        // Capture the accepted turn's conversation id so every subsequent re-edit
+        // in this session continues the SAME conversation. Guarded defensively:
+        // a legacy build may omit it, in which case the next submit stays fresh.
+        if (typeof res.conversationId === 'string' && res.conversationId.length > 0) {
+          this.conversationId = res.conversationId;
+        }
         this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
         return { kind: 'delivered' };
       }
@@ -197,11 +255,17 @@ export class AgentBridge {
         // A retry of ours (same requestId) that hits Vibes' idempotency dedup
         // comes back as DUPLICATE — the turn was already accepted on an earlier
         // attempt, so that's a success, not a failure.
+        // Known limitation TODO(W-XXXXXXXX): DUPLICATE carries no conversationId, so if this fires on a session's first submit the created conversation isn't captured and the next re-edit starts fresh (degraded continuity, not data loss; self-heals next session). Fix needs the provider to echo conversationId on DUPLICATE.
         if (res.code === 'DUPLICATE') {
           this.logger.debug(
             '[AgentBridge] submitPrompt returned DUPLICATE — idempotent retry already delivered'
           );
           return { kind: 'delivered' };
+        }
+        // The conversation we tried to continue is gone: not terminal — the
+        // caller drops the remembered id and retries once as a fresh submit.
+        if (res.code === 'CONVERSATION_NOT_FOUND' || res.code === 'CONVERSATION_EXPIRED') {
+          return { kind: 'retry-fresh', detail: this.describeSubmitResult(res) };
         }
         // Any other `rejected` code is a stable, terminal refusal.
         return {

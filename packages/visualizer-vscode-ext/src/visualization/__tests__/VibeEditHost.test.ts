@@ -95,4 +95,36 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
     expect(deliveredContext()).toContain('"region":"EMEA"');
     expect(deliveredContext()).not.toContain('circular');
   });
+
+  describe('resetConversation — session-reset seam', () => {
+    const SUBMIT = 'agentforce.internal.submitPrompt';
+    function submitCalls() {
+      return (vscode.commands.executeCommand as jest.Mock).mock.calls.filter(
+        (c) => c[0] === SUBMIT
+      );
+    }
+    const req = { prompt: 'Rename this field', attachments: [] };
+
+    it('is a no-op before any submit (bridge not yet created)', () => {
+      expect(() => host.resetConversation()).not.toThrow();
+    });
+
+    it('reuses the conversationId across re-edits, and drops it after a reset', async () => {
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-xyz',
+      });
+
+      await host.handleSubmitEdit(req); // fresh
+      await host.handleSubmitEdit(req); // continues conv-xyz
+      host.resetConversation();
+      await host.handleSubmitEdit(req); // fresh again after reset
+
+      const calls = submitCalls();
+      expect(calls[0][1]).not.toHaveProperty('conversationId');
+      expect(calls[1][1].conversationId).toBe('conv-xyz');
+      expect(calls[2][1]).not.toHaveProperty('conversationId');
+    });
+  });
 });

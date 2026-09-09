@@ -27,6 +27,9 @@ describe('AgentBridge', () => {
   function firstSubmitArgs() {
     return submitCalls()[0]?.[1];
   }
+  function submitArgsAt(index: number) {
+    return submitCalls()[index]?.[1];
+  }
   function errorMessages() {
     return (vscode.window.showErrorMessage as jest.Mock).mock.calls.map((c) => c[0] as string);
   }
@@ -262,6 +265,134 @@ describe('AgentBridge', () => {
       expect(result.channel).toBe('none');
       expect(submitCalls()).toHaveLength(1); // terminal → no retry
       expect(errorMessages()[0]).toMatch(/recognize|update/i);
+    });
+  });
+
+  describe('submitEdit — session-scoped conversationId reuse for re-edits', () => {
+    it('sends NO conversationId on the first submit of a session (fresh conversation)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-abc',
+      });
+
+      await bridge.submitEdit(request);
+
+      expect(firstSubmitArgs()).not.toHaveProperty('conversationId');
+    });
+
+    it('reuses the accepted conversationId on the NEXT submit in the same session', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-abc',
+      });
+
+      // First edit: fresh. Second edit (same bridge = same session): continues it.
+      await bridge.submitEdit(request);
+      await bridge.submitEdit(request);
+
+      expect(submitArgsAt(0)).not.toHaveProperty('conversationId');
+      expect(submitArgsAt(1).conversationId).toBe('conv-abc');
+    });
+
+    it('keeps requestId UNIQUE per re-edit even though conversationId is reused', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-abc',
+      });
+
+      await bridge.submitEdit(request);
+      await bridge.submitEdit(request);
+
+      expect(submitArgsAt(1).conversationId).toBe(submitArgsAt(0).conversationId ?? 'conv-abc');
+      // The idempotency key must NOT be shared across distinct re-edits.
+      expect(submitArgsAt(0).requestId).not.toBe(submitArgsAt(1).requestId);
+    });
+
+    it('does NOT remember a conversationId from a legacy accepted result (no field)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+      });
+
+      await bridge.submitEdit(request);
+      await bridge.submitEdit(request);
+
+      // Nothing to reuse — both submits stay fresh.
+      expect(submitArgsAt(0)).not.toHaveProperty('conversationId');
+      expect(submitArgsAt(1)).not.toHaveProperty('conversationId');
+    });
+
+    it('CONVERSATION_NOT_FOUND clears the remembered id and retries once as a FRESH submit', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        // First edit establishes the conversation.
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-1' })
+        // Second edit tries to continue conv-1 but it's gone…
+        .mockResolvedValueOnce({ version: 1, status: 'rejected', code: 'CONVERSATION_NOT_FOUND' })
+        // …so the bridge retries fresh, which the provider accepts on a new conv.
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-2' });
+
+      await bridge.submitEdit(request);
+      const result = await bridge.submitEdit(request);
+
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      // Call 1: fresh. Call 2: attempted with the stale id. Call 3: retried fresh.
+      expect(submitArgsAt(1).conversationId).toBe('conv-1');
+      expect(submitArgsAt(2)).not.toHaveProperty('conversationId');
+      expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    });
+
+    it('CONVERSATION_EXPIRED self-heals the same way (clear + fresh retry)', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-1' })
+        .mockResolvedValueOnce({ version: 1, status: 'rejected', code: 'CONVERSATION_EXPIRED' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-2' });
+
+      await bridge.submitEdit(request);
+      const result = await bridge.submitEdit(request);
+
+      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(submitArgsAt(2)).not.toHaveProperty('conversationId');
+    });
+
+    it('after an eviction+fresh-retry, the NEW conversationId is reused going forward', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-1' })
+        .mockResolvedValueOnce({ version: 1, status: 'rejected', code: 'CONVERSATION_NOT_FOUND' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-2' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-2' });
+
+      await bridge.submitEdit(request); // conv-1
+      await bridge.submitEdit(request); // conv-1 evicted → fresh → conv-2
+      await bridge.submitEdit(request); // should continue conv-2
+
+      expect(submitArgsAt(3).conversationId).toBe('conv-2');
+    });
+
+    it('resetConversation() forgets the id so the next submit starts fresh', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-abc',
+      });
+
+      await bridge.submitEdit(request);
+      bridge.resetConversation();
+      await bridge.submitEdit(request);
+
+      // Both submits are fresh because the session was reset between them.
+      expect(submitArgsAt(0)).not.toHaveProperty('conversationId');
+      expect(submitArgsAt(1)).not.toHaveProperty('conversationId');
     });
   });
 

@@ -782,6 +782,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   // --- Session Tracking ---
 
   private startSession(filePath: string): void {
+    // A genuinely new edit session begins here (fresh visualizer panel), so drop
+    // any conversationId the vibe-edit bridge was reusing — the next edit should
+    // start a fresh Agentforce Vibes conversation rather than continue the old one.
+    this.vibeEdit.resetConversation();
     try {
       const fileExtension = this.fileSystem.extname(filePath) || 'unknown';
       const plugin = this.pluginManager.findVisualizerPluginForFile(filePath);

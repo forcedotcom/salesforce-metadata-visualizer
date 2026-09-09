@@ -88,6 +88,24 @@ export class AgentBridge {
    */
   private conversationId?: string;
 
+  /**
+   * Monotonic session generation, bumped by {@link resetConversation}. Each
+   * submit captures it at the start; an `accepted` write-back only adopts the
+   * returned conversationId when the epoch is still current, so a reset that
+   * lands while a submit is in flight can't be undone by that submit's late
+   * accept resurrecting the abandoned conversation.
+   */
+  private sessionEpoch = 0;
+
+  /**
+   * Tail of the serialized-submit chain. Overlapping {@link submitEdit} calls run
+   * one-at-a-time on this chain rather than concurrently, so a second edit fired
+   * before the first is accepted sees (and reuses) the first's captured
+   * conversationId instead of both reading `undefined` and each opening a fresh
+   * Vibes conversation.
+   */
+  private submitChain: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly logger: ILogger,
     private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS
@@ -101,6 +119,9 @@ export class AgentBridge {
    */
   public resetConversation(): void {
     this.conversationId = undefined;
+    // Bump the epoch so an accept still in flight from a PRIOR session can't
+    // write its (now-stale) conversationId back — see {@link sessionEpoch}.
+    this.sessionEpoch++;
   }
 
   /**
@@ -109,19 +130,37 @@ export class AgentBridge {
    * returned {@link EditHandoffResult}, and a user-facing error is shown on
    * failure.
    *
-   * One idempotency key is generated here and reused across every retry so a turn
-   * Vibes durably queued on an earlier attempt is de-duplicated rather than run
-   * twice (agentforceVibesApi.ts > SubmitPromptRequest.requestId).
+   * One idempotency key is generated here and reused across every TRANSIENT retry
+   * so a turn Vibes durably queued on an earlier attempt is de-duplicated rather
+   * than run twice (agentforceVibesApi.ts > SubmitPromptRequest.requestId). The
+   * retry-fresh self-heal is the deliberate exception — it mints a new key (below).
+   *
+   * Serialized against other in-flight submits so overlapping edits reuse one
+   * conversation — see {@link submitChain}.
    */
-  public async submitEdit(request: EditRequest): Promise<EditHandoffResult> {
-    const requestId = randomUUID();
+  public submitEdit(request: EditRequest): Promise<EditHandoffResult> {
+    const run = this.submitChain.then(() => this.submitEditExclusive(request));
+    // Keep the chain alive past this submit's outcome; submitEditExclusive never
+    // rejects, but swallow defensively so one throw can't wedge the chain.
+    this.submitChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  private async submitEditExclusive(request: EditRequest): Promise<EditHandoffResult> {
+    let requestId = randomUUID();
+    // Snapshot the session generation so a resetConversation() landing mid-flight
+    // invalidates this submit's accept write-back (see {@link sessionEpoch}).
+    const epoch = this.sessionEpoch;
     const maxAttempts = this.retryBackoffMs.length + 1;
     let sawCommand = false;
     let lastDetail = '';
     let freshRetried = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      let outcome = await this.attemptVibesSubmit(request, requestId);
+      let outcome = await this.attemptVibesSubmit(request, requestId, epoch);
 
       // Self-heal an evicted server-side conversation: drop the remembered id
       // (so the payload rebuilds WITHOUT a conversationId) and retry ONCE, in
@@ -131,10 +170,14 @@ export class AgentBridge {
         this.conversationId = undefined;
         if (!freshRetried) {
           freshRetried = true;
+          // New idempotency key: attempt 1 was REJECTED (not queued), so reusing
+          // its key would hit the provider's dedup and replay the same
+          // CONVERSATION_NOT_FOUND instead of running a genuinely fresh submit.
+          requestId = randomUUID();
           this.logger.debug(
             `[AgentBridge] conversation evicted (${outcome.detail}); retrying once as a fresh submit`
           );
-          outcome = await this.attemptVibesSubmit(request, requestId);
+          outcome = await this.attemptVibesSubmit(request, requestId, epoch);
         }
       }
 
@@ -192,7 +235,8 @@ export class AgentBridge {
    */
   private async attemptVibesSubmit(
     request: EditRequest,
-    requestId: string
+    requestId: string,
+    epoch: number
   ): Promise<SubmitAttempt> {
     try {
       const commands = await vscode.commands.getCommands(true);
@@ -239,7 +283,13 @@ export class AgentBridge {
         // Capture the accepted turn's conversation id so every subsequent re-edit
         // in this session continues the SAME conversation. Guarded defensively:
         // a legacy build may omit it, in which case the next submit stays fresh.
-        if (typeof res.conversationId === 'string' && res.conversationId.length > 0) {
+        // Epoch check: discard the id if a resetConversation() landed while this
+        // submit was in flight, so a stale accept can't resurrect it (Finding 3).
+        if (
+          typeof res.conversationId === 'string' &&
+          res.conversationId.length > 0 &&
+          this.sessionEpoch === epoch
+        ) {
           this.conversationId = res.conversationId;
         }
         this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');

@@ -396,6 +396,73 @@ describe('AgentBridge', () => {
     });
   });
 
+  describe('submitEdit — session-state races (review findings 1-3)', () => {
+    // Finding 1: the fresh retry after an eviction must NOT reuse attempt 1's
+    // idempotency key, or it hits the provider's dedup and replays the same
+    // CONVERSATION_NOT_FOUND — so the self-heal never actually heals.
+    it('mints a NEW requestId for the fresh retry after CONVERSATION_NOT_FOUND', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-1' })
+        .mockResolvedValueOnce({ version: 1, status: 'rejected', code: 'CONVERSATION_NOT_FOUND' })
+        .mockResolvedValueOnce({ version: 1, status: 'accepted', conversationId: 'conv-2' });
+
+      await bridge.submitEdit(request);
+      await bridge.submitEdit(request);
+
+      // Call 1 = stale attempt, call 2 = fresh retry (same submitEdit): distinct keys.
+      expect(submitArgsAt(1).requestId).not.toBe(submitArgsAt(2).requestId);
+    });
+
+    // Finding 2: two overlapping submits must not each open a fresh conversation.
+    // Serialized, the second awaits the first and reuses its captured id.
+    it('serializes overlapping submits so the second reuses the first conversation', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-abc',
+      });
+
+      // Fire BOTH before awaiting either — they overlap.
+      const p1 = bridge.submitEdit(request);
+      const p2 = bridge.submitEdit(request);
+      await Promise.all([p1, p2]);
+
+      expect(submitArgsAt(0)).not.toHaveProperty('conversationId');
+      expect(submitArgsAt(1).conversationId).toBe('conv-abc');
+    });
+
+    // Finding 3: a resetConversation() landing WHILE a submit's accept is in
+    // flight must not have that stale accept resurrect the abandoned id.
+    it('does not resurrect a conversationId when a reset lands mid-accept', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      let resolveAccept!: (value: unknown) => void;
+      let markReachedSubmit!: () => void;
+      const reachedSubmit = new Promise<void>((resolve) => {
+        markReachedSubmit = resolve;
+      });
+      (vscode.commands.executeCommand as jest.Mock)
+        .mockImplementationOnce(() => {
+          markReachedSubmit();
+          return new Promise((resolve) => {
+            resolveAccept = resolve;
+          });
+        })
+        .mockResolvedValue({ version: 1, status: 'accepted', conversationId: 'conv-late' });
+
+      const p1 = bridge.submitEdit(request);
+      await reachedSubmit; // the first submit has captured its epoch and is awaiting the accept
+      bridge.resetConversation(); // reset lands mid-flight
+      resolveAccept({ version: 1, status: 'accepted', conversationId: 'conv-stale' });
+      await p1;
+
+      await bridge.submitEdit(request);
+      // The stale accept was discarded by the epoch guard, so the next submit is fresh.
+      expect(submitArgsAt(1)).not.toHaveProperty('conversationId');
+    });
+  });
+
   // target-architecture.md §7.1 — the Layer-4 host-side tag-escape fix. A crafted
   // org field must never be able to carry `<`, `>`, or a forged `</mv-context>`
   // through sanitizeField and break out of the DATA fence.

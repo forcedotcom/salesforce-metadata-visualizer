@@ -6,7 +6,13 @@
  **/
 
 import * as vscode from 'vscode';
-import { ILogger, ITelemetry, EditRequest, SpatialContext } from '@salesforce/metadata-core-sdk';
+import {
+  ILogger,
+  ITelemetry,
+  EditRequest,
+  SpatialContext,
+  ChatTarget,
+} from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../adapters/AgentBridge';
 
 /** Caps for the untrusted SUBMIT_EDIT payload from the iframe. */
@@ -58,8 +64,17 @@ export class VibeEditHost {
       this.agentBridge = new AgentBridge(this.logger);
     }
 
+    // Chat routing: a `new` target forgets the remembered conversation so this
+    // edit opens a fresh Vibes conversation; `existing` (or an absent target,
+    // i.e. the classic panel) reuses the session's conversationId. This is the
+    // sole consumer of the composer's routing choice — see spec.md > Chat routing.
+    if (request.chatTarget?.kind === 'new') {
+      this.agentBridge.resetConversation();
+    }
+
     this.telemetry.sendEvent('vibeEdit.submit', {
       attachmentCount: String(request.attachments.length),
+      chatTarget: request.chatTarget?.kind ?? 'default',
     });
 
     const result = await this.agentBridge.submitEdit(request);
@@ -112,7 +127,36 @@ export class VibeEditHost {
         attachments.push(ctx);
       }
     }
-    return { prompt: this.cap(raw.prompt, MAX_PROMPT_LEN), attachments };
+    const request: EditRequest = { prompt: this.cap(raw.prompt, MAX_PROMPT_LEN), attachments };
+    const chatTarget = this.sanitizeChatTarget(raw.chatTarget);
+    if (chatTarget) {
+      request.chatTarget = chatTarget;
+    }
+    return request;
+  }
+
+  /**
+   * Validate the optional chat-routing hint from the untrusted iframe payload.
+   * Unknown / malformed shapes collapse to `undefined` — the caller then treats
+   * the edit as the default (reuse the session conversation), never trusting a
+   * partial `existing` target that's missing its handles.
+   */
+  private sanitizeChatTarget(raw: unknown): ChatTarget | undefined {
+    if (!raw || typeof raw !== 'object') {
+      return undefined;
+    }
+    const t = raw as Record<string, unknown>;
+    if (t.kind === 'new') {
+      return { kind: 'new' };
+    }
+    if (t.kind === 'existing' && typeof t.id === 'string' && typeof t.label === 'string') {
+      return {
+        kind: 'existing',
+        id: this.cap(t.id, MAX_FIELD_LEN),
+        label: this.cap(t.label, MAX_FIELD_LEN),
+      };
+    }
+    return undefined;
   }
 
   /** Validate + bound one SpatialContext; returns null if required fields are missing. */

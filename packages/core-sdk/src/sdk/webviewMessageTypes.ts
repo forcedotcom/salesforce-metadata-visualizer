@@ -107,6 +107,16 @@ export interface SpatialContext {
 }
 
 /**
+ * Where a vibe edit should land in the agent chat: a brand-new conversation, or
+ * a continuation of the current one. The webview composer's routing control
+ * produces this; the host maps it onto the Agentforce Vibes conversation
+ * lifecycle (a `new` target resets the session so a fresh conversation opens;
+ * `existing` reuses the remembered conversationId). `id`/`label` are the
+ * composer's own display handles — the host branches only on `kind`.
+ */
+export type ChatTarget = { kind: 'new' } | { kind: 'existing'; id: string; label: string };
+
+/**
  * Payload for SUBMIT_EDIT: the user's instruction plus one SpatialContext per
  * selected element. The host assembles this into an agent prompt.
  */
@@ -115,6 +125,12 @@ export interface EditRequest {
   prompt: string;
   /** Spatial context for each selected element (one entry per element). */
   attachments: SpatialContext[];
+  /**
+   * Optional chat routing for this edit. Omitted by the classic panel (web /
+   * Builder Central), so those hosts keep the pre-existing shape byte-for-byte;
+   * the VS Code composer sets it to drive new-vs-current conversation routing.
+   */
+  chatTarget?: ChatTarget;
 }
 
 /**

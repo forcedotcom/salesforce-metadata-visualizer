@@ -201,13 +201,17 @@
             },
             "Flow": {
               "type": "boolean"
+            },
+            "Permission Set": {
+              "type": "boolean"
             }
           },
           "default": {
             "Agent Script": true,
             "Data Model": true,
             "Flexipages (Beta)": false,
-            "Flow": true
+            "Flow": true,
+            "Permission Set": true
           },
           "description": "To show or hide visualizations for a plugin, select or clear the corresponding checkbox and then reload the window.",
           "scope": "resource",

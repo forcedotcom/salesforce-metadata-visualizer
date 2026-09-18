@@ -78,6 +78,11 @@ const HOOK_CSS = [
   path.join('vibe-edit', 'ui', 'MarqueeSelection.css'),
   path.join('vibe-edit', 'ui', 'VibeEditPanel.css'),
   path.join('vibe-edit', 'ui', 'useVibeEdit.css'),
+  // VS Code composer (vendored vibes-ui fork). The composer module imports these
+  // as side-effects; tsc doesn't emit .css, so mirror them next to the compiled
+  // module in dist for the plugin bundler to resolve.
+  path.join('vibe-edit', 'ui', 'composer', 'vendor', 'vibes-ui', 'vibes-ui-tokens.css'),
+  path.join('vibe-edit', 'ui', 'composer', 'vibes-theme-bridge.css'),
 ];
 const HOOKS_SRC_DIR = path.join('src', 'sdk', 'hooks');
 const HOOKS_DIST_DIR = path.join('dist', 'sdk', 'hooks');

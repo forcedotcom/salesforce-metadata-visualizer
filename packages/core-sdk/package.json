@@ -68,17 +68,25 @@
   },
   "peerDependencies": {
     "@xyflow/react": "^12.10.1",
+    "lucide-react": "^0.552.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "tailwind-merge": "^2.5.4"
   },
   "peerDependenciesMeta": {
     "@xyflow/react": {
+      "optional": true
+    },
+    "lucide-react": {
       "optional": true
     },
     "react": {
       "optional": true
     },
     "react-dom": {
+      "optional": true
+    },
+    "tailwind-merge": {
       "optional": true
     }
   },
@@ -89,9 +97,11 @@
     "@types/react-dom": "^18.3.7",
     "@xyflow/react": "^12.11.0",
     "esbuild": "^0.27.2",
+    "lucide-react": "^0.552.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "rimraf": "^6.1.3",
+    "tailwind-merge": "^2.5.4",
     "typescript": "^5.7.2"
   },
   "files": [

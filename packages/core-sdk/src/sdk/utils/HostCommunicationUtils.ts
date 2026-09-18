@@ -17,7 +17,32 @@ let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
 declare global {
   interface Window {
     __ExtensionHostPostMessage?: (message: WebviewMessage) => void;
+    /**
+     * VS Code webview API accessor installed by the extension's bootstrap
+     * (`vscodeHostApiBootstrap`), which wraps `acquireVsCodeApi()`. Present ONLY
+     * in the VS Code host — the web adapter's bootstrap provides
+     * `__ExtensionHostPostMessage` but never `getHostApi`. Used purely as the
+     * host discriminator by {@link isVsCodeHost}; `__ExtensionHostPostMessage`
+     * itself is provided by BOTH hosts, so it can't tell them apart.
+     */
+    getHostApi?: () => unknown;
   }
+}
+
+/**
+ * True when the plugin iframe is running inside the VS Code extension host.
+ *
+ * The VS Code webview bootstrap installs `window.getHostApi` (its
+ * `acquireVsCodeApi()` wrapper) before plugin code loads; browser hosts (the web
+ * adapter, App Studio / Builder Central) never define it — they provide only
+ * `__ExtensionHostPostMessage`. The vibe-edit hook uses this to render the new
+ * composer UI ONLY in VS Code and keep the classic panel on the web — and,
+ * because the composer is lazily imported behind this gate, to keep the vendored
+ * vibes-ui fork out of the web bundles entirely. SSR/eval-safe: false when there
+ * is no `window`.
+ */
+export function isVsCodeHost(): boolean {
+  return typeof window !== 'undefined' && typeof window.getHostApi === 'function';
 }
 
 /**

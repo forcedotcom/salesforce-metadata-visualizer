@@ -85,7 +85,7 @@ export class WebVisualizationEngine {
     this.pluginManager = deps.pluginManager;
     this.assetReader = deps.pluginAssetReader;
   }
-
+  // change ineligible for label
   /**
    * Generate a complete HTML bundle for a plugin's visualization UI.
    * Returns a self-contained HTML file with all assets (JS, CSS, platform styles) inlined,

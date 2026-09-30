@@ -51,7 +51,7 @@
     "test:watch": "jest --watch",
     "test:architecture": "jest architecture.test",
     "test:integration": "npm run test-compile && node ./out/test/runTest.js",
-    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js -o src/test/e2e/e2e-settings.json",
+    "test:e2e": "npm run test-compile && extest run-tests out/test/e2e/specs/*.e2e.js -o src/test/e2e/e2e-settings.json -c max",
     "test-compile": "tsc -p ./ && npm run copy:e2e-assets",
     "copy:e2e-assets": "node scripts/copy-e2e-assets.js",
     "lint": "eslint src",
@@ -93,7 +93,7 @@
     "ts-node": "^10.9.1",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.15.0",
-    "vscode-extension-tester": "^8.16.0",
+    "vscode-extension-tester": "^8.27.0",
     "webpack": "^5.104.0",
     "webpack-cli": "^6.0.1"
   },

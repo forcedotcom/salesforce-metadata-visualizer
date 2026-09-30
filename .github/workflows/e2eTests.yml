@@ -68,7 +68,10 @@ jobs:
         run: xvfb-run -a npm run automation-test
         env:
           DISPLAY: ':99'
-          TEST_RESOURCES: ${{ github.workspace }}/salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources
+          # Keep this path SHORT. VS Code's IPC uses a Unix domain socket, capped
+          # at ~107 bytes; the default nested repo path (181 bytes) makes newer
+          # ExTester abort with "storage path is too long for VS Code's IPC socket".
+          TEST_RESOURCES: /home/runner/vsce
 
       # -----------------------------------------------------------------------
       # Upload test artifacts on failure
@@ -79,8 +82,8 @@ jobs:
         with:
           name: e2e-screenshots-${{ github.sha }}
           path: |
-            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/screenshots
-            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/settings
-            salesforce-metadata-visualizer/packages/visualizer-vscode-ext/test-resources/*.log
+            /home/runner/vsce/screenshots
+            /home/runner/vsce/settings
+            /home/runner/vsce/*.log
           retention-days: 7
           if-no-files-found: ignore

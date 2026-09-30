@@ -29,6 +29,7 @@ export interface ParsedPath {
  */
 export interface IFileSystem {
   dummtMethod(): void;
+  anotherbadmethod(): string;
   /**
    * Read file content as string
    */

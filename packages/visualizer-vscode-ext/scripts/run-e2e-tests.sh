@@ -9,10 +9,17 @@
 
 set -e  # Exit immediately if any command fails
 
+# Pin the VS Code version used for E2E tests. ExTester downloads "latest stable"
+# by default, so every new VS Code release can silently break the tester's UI
+# automation (e.g. "File did not open during activation wait"). Override via the
+# CODE_VERSION env var when intentionally moving the pin forward (bump ExTester too).
+CODE_VERSION="${CODE_VERSION:-1.136.0}"
+
 echo ""
 echo "=========================================="
 echo "  E2E Automation Test Runner"
 echo "=========================================="
+echo "  VS Code version (pinned): ${CODE_VERSION}"
 echo ""
 
 # Step 1: Build all packages
@@ -30,10 +37,10 @@ echo " Setting up test environment..."
 cd packages/visualizer-vscode-ext
 
 echo " Downloading VS Code test instance..."
-npx extest get-vscode
+npx extest get-vscode -c "$CODE_VERSION"
 
 echo " Downloading ChromeDriver..."
-npx extest get-chromedriver
+npx extest get-chromedriver -c "$CODE_VERSION"
 
 # Step 4: Install the extension and its dependencies in test VS Code
 echo ""

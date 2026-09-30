@@ -28,6 +28,7 @@ export interface ParsedPath {
  * - Browser: Uses Fetch API or File API
  */
 export interface IFileSystem {
+  dummyAdditionalMethod(): void; // This is a dummy method to illustrate adding new methods in the future without breaking existing implementations.
   /**
    * Read file content as string
    */

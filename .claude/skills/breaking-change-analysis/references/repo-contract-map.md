@@ -1,6 +1,6 @@
 # Repo contract map (breaking-change analysis KB)
 
-Navigation map for the breaking-change skill. It answers "how does this repo function and **where does the consumer-facing surface live**" so the analysis reads a handful of known files instead of grepping the tree. Trust this map; only fall back to searching when the diff touches a path this map doesn't cover (then extend the map).
+Navigation map for the breaking-change skill. It answers "how does this repo function and **where does the consumer-facing surface live**" so the analysis reads a handful of known files instead of grepping the tree. Trust this map; only fall back to searching when the diff touches a path this map doesn't cover. The skill never edits this map — it reports uncovered paths as a follow-up, and a developer extends the map by hand.
 
 Paths are the **source of truth** (what you edit); the shipped `.d.ts` is generated from them. For subpath exports, `package.json` `exports` is authoritative — read it, don't guess a `src/` path.
 
@@ -36,9 +36,9 @@ The watch-list in SKILL.md names the load-bearing symbols. This is where each li
 
 ## Baseline & build (Step 3 / Step 6 quick reference)
 
-- Baseline = last npm release, fetched ephemerally: `npm pack "$PKG@$(npm view "$PKG" version)"`, extract, diff `package/dist/*.d.ts`. No published version → SKIP that package.
-- Local surface to diff: built `packages/<pkg>/dist/*.d.ts`, else build only what changed: `npm run build:core-sdk` / `build:framework` / `build:visualizer`, else read exported types from the `src/index.ts` entries above.
-- In-repo consumer proof (PR mode, when core-sdk/framework changed): `npm run typecheck` (all packages) — a downstream type error is concrete proof of a break shipped in the same PR.
+- Baseline = last **published** npm release only, fetched in a temp dir outside the repo from `https://registry.npmjs.org/`: `npm view "$PKG" version`, then `npm pack "$PKG@<semver>" --ignore-scripts`, extract, read `package/dist/*.d.ts`. Never pack local code, a path, or a git/GitHub source (even merged to `main`). No published semver version → SKIP that package (`continue`, don't pack).
+- Head surface = source at `HEAD`: the `src/index.ts` entries above + `package.json` `exports`. Never build; don't trust local `dist/`.
+- In-repo consumer check (when core-sdk/framework changed): static only — `rg` the changed symbols in `packages/visualizer-vscode-ext/src` and `packages/visualizer-web-adapter/src`, read each call site against the new signature. No `npm run typecheck`.
 
 ## Maintenance
 

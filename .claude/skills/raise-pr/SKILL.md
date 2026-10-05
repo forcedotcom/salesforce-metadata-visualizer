@@ -1,6 +1,6 @@
 ---
 name: raise-pr
-description: Ship the current local work as a GitHub PR end-to-end — ensure a feature branch, commit outstanding changes with a conventional message, push, then open a PR (ready for review by default) or update the existing one, and fill its body via the pr-description skill. Creates a PR when none exists and refreshes the body when one does. Reuses .claude/skills/raise-pr/create-pr.sh for the create step. Use when someone says "open a PR", "create a PR", "update the PR", "ship this", "send for review", or "afv-pr"-style requests. Confirms before every mutating step; never merges and never flips a PR's draft/ready state without explicit confirmation.
+description: Ship the current local work as a GitHub PR end-to-end — ensure a feature branch, commit outstanding changes with a conventional message, push, then open a PR (ready for review by default) or update the existing one, and fill its body via the pr-description skill. Creates a PR when none exists and refreshes the body when one does. Reuses .claude/skills/raise-pr/create-pr.sh for the create step. The developer must say which task the PR is for when invoking it (e.g. `/raise-pr fix e2e VS Code version mismatch`); the skill uses that to pick only the files/changes belonging to that task for the commit and PR, and asks if no task is given. Use when someone says "open a PR", "create a PR", "update the PR", "ship this", "send for review", or "afv-pr"-style requests. Confirms before every mutating step; never merges and never flips a PR's draft/ready state without explicit confirmation.
 ---
 
 # raise-pr
@@ -12,6 +12,13 @@ Take whatever is on the developer's machine right now and turn it into a reviewa
 **Reuses the primitives — does not reinvent them.** The create step calls `.claude/skills/raise-pr/create-pr.sh` (opens a ready-for-review PR by default — set `CREATE_PR_DRAFT=1` for a draft — and seeds the body markers). The body is written by the `pr-description` skill via the Skill tool. This skill is the orchestrator around them.
 
 ## Workflow
+
+### Step 0 — Get the task
+
+The developer names the task with the invocation, e.g. `/raise-pr fix e2e VS Code version mismatch` (see `ARGUMENTS` below). The task decides what goes into the commit and PR — only changes that belong to it.
+
+- **Task given** → use it to scope Step 3's path list, the commit message, and the PR description.
+- **No task given** → ask what the PR is for before doing anything else. Don't guess from the diff.
 
 ### Step 1 — Read the working state
 
@@ -37,8 +44,18 @@ From this, decide which of the cases below applies.
 
 If `git status` shows uncommitted changes:
 
-1. Summarize what changed (group by package/area) and propose a commit message following the **commit conventions** below.
-2. On confirmation: `git add -A && git commit -m "<message>"`. If the developer wants to stage only a subset, respect that.
+1. **Propose an explicit path list, scoped to the task.** List every change with `git status --porcelain=v1 -uall`. Read the diffs and pick only the paths that belong to the Step 0 task; group them by package/area. List the rest as "not part of this task — left out". If a file mixes task and non-task changes, say so and suggest the developer split it (don't stage hunks on your own). If it's unclear whether a change belongs, ask. Leave out by default, and call out, anything that looks unrelated or sensitive: `.env*`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `.npmrc`, `*credentials*`, `*.log`, scratch/diagnostic files, and changes outside the branch's area. The developer confirms or edits the list.
+2. **Stage only that list:** `git add -- <path> <path> …`. **Never** `git add -A`, `git add .`, `git add -u`, or `git commit -a`.
+3. **Show the exact staged snapshot:** `git --no-pager diff --cached --name-status` and the full `git --no-pager diff --cached`.
+4. **Scan the staged snapshot for secrets:**
+   ```bash
+   git --no-pager diff --cached -U0 | rg '^\+' | rg -n -i \
+     -e '(api[_-]?key|secret|token|passw(or)?d|client[_-]?secret)["'"'"']?\s*[:=]\s*["'"'"'][^"'"'"'\s]{8,}' \
+     -e 'BEGIN [A-Z ]*PRIVATE KEY' -e 'AKIA[0-9A-Z]{16}' -e 'gh[pousr]_[A-Za-z0-9]{30,}' -e 'xox[baprs]-[A-Za-z0-9-]{10,}'
+   ```
+   It checks added lines only, and only for value-shaped secrets (`key = "…"`, known token formats) — plain mentions of "token" or "secret" in prose don't trip it.
+   Any hit → stop, show it, and let the developer unstage or confirm it's a false positive. Never commit past a hit on your own.
+5. **Confirm that exact snapshot**, then propose the commit message (per the **commit conventions** below) and, on confirmation, `git commit -m "<message>"`. If the staged set changes after confirmation, repeat steps 3–5.
 
 **Commit conventions (this repo):**
 
@@ -92,6 +109,7 @@ Print the PR URL and a one-line summary of what was done (branch created?, commi
 ## Rules
 
 - Every mutating step (commit, push, PR create, body edit) is confirmed first. Default to showing, not doing.
+- Stage an explicit, reviewed path list only — never blanket staging (`git add -A` / `.` / `-u`, `git commit -a`). Show the full staged diff and secret-scan it before every commit.
 - Never merge, never flip a PR's draft/ready state, never force-push, never bypass hooks on your own initiative.
 - One PR per branch — reuse the open one; never open a duplicate.
 - Ground the commit message and description in the real diff; never invent a work item or a rationale. If the "why" isn't evident, ask.

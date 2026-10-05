@@ -12,8 +12,9 @@ set -e  # Exit immediately if any command fails
 # VS Code version for E2E tests. "max" = the latest VS Code that THIS ExTester
 # version officially supports (not latest-stable), so it self-advances as ExTester
 # is upgraded and never outruns the tester's UI automation. Override via CODE_VERSION
-# to pin a specific version (e.g. to reproduce a failure).
-CODE_VERSION="${CODE_VERSION:-max}"
+# to pin a specific version (e.g. to reproduce a failure). Exported so `npm run test:e2e`
+# runs against the same version downloaded below.
+export CODE_VERSION="${CODE_VERSION:-max}"
 
 echo ""
 echo "=========================================="

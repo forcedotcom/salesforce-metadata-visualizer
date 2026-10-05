@@ -2,11 +2,11 @@
 #
 # create-pr.sh — open a PR (ready for review) for the current branch.
 #
-# Used by the `breaking-change-analysis` and `raise-pr` skills when the developer
-# confirms they want a PR but none exists yet for the current branch. It ONLY creates the PR
-# (or reuses an already-open one) and prints its number on stdout — it writes no
-# description and posts no comments. The skill then runs the `pr-description`
-# skill to fill the body, and finally its own breaking-change analysis.
+# Used by the `raise-pr` skill when the developer confirms they want a PR but
+# none exists yet for the current branch. It ONLY creates the PR (or reuses an
+# already-open one) and prints its number on stdout — it writes no description
+# and posts no comments. raise-pr then runs the `pr-description` skill to fill
+# the body. Breaking-change analysis is a separate skill the developer runs.
 #
 # It seeds two marker-delimited regions in the body so the description and the
 # breaking-change analysis have stable, idempotent anchors to update in place:
@@ -64,7 +64,7 @@ DRAFT_FLAG=()
 [ "${CREATE_PR_DRAFT:-}" = "1" ] && DRAFT_FLAG=(--draft)
 err "creating PR for '$BRANCH' (base: $BASE)${CREATE_PR_DRAFT:+ [draft]}: $TITLE"
 gh pr create \
-  "${DRAFT_FLAG[@]}" \
+  ${DRAFT_FLAG[@]+"${DRAFT_FLAG[@]}"} \
   --base "$BASE" \
   --head "$BRANCH" \
   --title "$TITLE" \

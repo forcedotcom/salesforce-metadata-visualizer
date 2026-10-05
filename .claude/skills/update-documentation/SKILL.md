@@ -40,9 +40,13 @@ git --no-pager diff "$MB"..HEAD --stat          # committed on this branch
 git --no-pager diff --stat                       # unstaged
 git --no-pager diff --cached --stat              # staged
 git --no-pager diff "$MB"..HEAD                  # full committed diff
+git --no-pager diff --cached                     # full staged diff
+git --no-pager diff                              # full unstaged diff
 ```
 
-If nothing under `packages/*/src`, `packages/*/README.md`, root `README.md`, or `CLAUDE.md` changed, there is no documented surface to drift — report "docs in sync" and stop.
+The change set is the **union** of all three full diffs (committed + staged + unstaged). Analyze every one — never rely on `--stat` alone for drift detection.
+
+If nothing in that union under `packages/*/src`, `packages/*/README.md`, root `README.md`, or `CLAUDE.md` changed, there is no documented surface to drift — report "docs in sync" and stop.
 
 ### Step 2 — Map each changed source file to its doc(s) of record
 
@@ -56,7 +60,7 @@ On a large diff, dispatch an `Explore` subagent to read the candidate docs and r
 
 ### Step 3 — Detect drift, doc by doc
 
-For each candidate doc, walk its content against the diff and classify every mismatch as **stale / missing / resolved** (table above). Ground each finding in a specific diff hunk and a specific doc passage. Read the changed source in full when the diff alone is ambiguous — never guess at behavior.
+For each candidate doc, walk its content against the full change set (all three diffs) and classify every mismatch as **stale / missing / resolved** (table above). Ground each finding in a specific diff hunk and a specific doc passage. Read the changed source in full when the diff alone is ambiguous — never guess at behavior.
 
 Concrete tripwires in this repo:
 

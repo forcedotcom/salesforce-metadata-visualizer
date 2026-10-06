@@ -49,6 +49,20 @@ describe('ErrorTemplate', () => {
       expect(html).toContain('Retry');
       expect(html).toContain('retryVisualization');
     });
+
+    it('renders the allowlisted Close action only when requested', () => {
+      const withoutClose = ErrorTemplate.generate(fullError);
+      const withClose = ErrorTemplate.generate(fullError, {
+        showRetry: false,
+        showFile: false,
+        showClose: true,
+      });
+
+      expect(withoutClose).not.toContain('data-action="closeVisualizer"');
+      expect(withClose).toContain('Close');
+      expect(withClose).toContain('data-action="closeVisualizer"');
+      expect(withClose).not.toContain('data-action="retryVisualization"');
+    });
   });
 
   describe('generate with null error', () => {

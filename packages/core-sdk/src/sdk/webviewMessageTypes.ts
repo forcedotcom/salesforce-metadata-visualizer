@@ -16,6 +16,8 @@ export const WebviewMessageType = {
   PLUGIN_ERROR: 'PLUGIN_ERROR',
   /** Retry visualization after error */
   RETRY_VISUALIZATION: 'RETRY_VISUALIZATION',
+  /** Close the correlated visualizer panel */
+  CLOSE_VISUALIZER: 'CLOSE_VISUALIZER',
   /** Copy stack trace to clipboard */
   COPY_STACK_TRACE: 'COPY_STACK_TRACE',
   /** Open settings panel */
@@ -49,16 +51,22 @@ export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof W
  * call sites that don't know the shape (host-side message routing, etc.)
  * keep working unchanged.
  */
+export type PluginDataContext =
+  | { kind: 'file'; filePath: string; fileName: string }
+  | { kind: 'payload'; pluginId: string };
+
 export interface PluginDataResponse<T = unknown> {
   /** Plugin data */
   data: T;
-  /** Plugin context (file path, file name) */
-  context: {
-    filePath: string;
-    fileName: string;
-  };
+  /** Source-aware plugin context. Payloads never expose a synthetic file path. */
+  context: PluginDataContext;
   /** Unique file ID for tracking file changes */
   fileId: string;
+  /**
+   * Monotonic within one render and reset when a new render starts. Consumers
+   * must use the surrounding message's renderId as the outer ordering key.
+   */
+  revision?: number;
   /**
    * SelectionGraph (C1): the flat, normalized selectable nodes for this file,
    * emitted by the parser's optional `getSelectableNodes()`. Optional — absent
@@ -162,4 +170,13 @@ export interface WebviewMessage {
   type: WebviewMessageTypeValue;
   /** Optional payload data (type depends on message type) */
   payload?: unknown;
+  /**
+   * Host-provided render correlation identifier.
+   *
+   * Optional in the platform-neutral contract because browser hosts do not yet
+   * implement render correlation. The VS Code bootstrap stamps this value onto
+   * every outbound message and filters scoped responses against its immutable
+   * expected value.
+   */
+  renderId?: string;
 }

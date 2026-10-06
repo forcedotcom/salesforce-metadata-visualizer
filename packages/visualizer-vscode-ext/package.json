@@ -2,7 +2,7 @@
   "name": "salesforcedx-metadata-visualizer-vscode",
   "displayName": "Metadata Visualizer",
   "description": "VS Code Extension to visualize Salesforce metadata with interactive diagrams",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "publisher": "salesforce",
   "icon": "icon.png",
   "galleryBanner": {
@@ -98,8 +98,8 @@
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
-    "@salesforce/metadata-core-sdk": "^1.6.0",
-    "@salesforce/metadata-visualizer-core": "^1.7.0"
+    "@salesforce/metadata-core-sdk": "^1.7.0",
+    "@salesforce/metadata-visualizer-core": "^1.11.0"
   },
   "contributes": {
     "commands": [

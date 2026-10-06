@@ -10,6 +10,7 @@ import { PluginManager } from '@salesforce/metadata-visualizer-core';
 import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { VisualizerPlatformContext } from '../adapters';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
+import { resolvePluginSettings } from '../utils/resolvePluginSettings';
 import { VisualizerConfigStore } from '../utils/VisualizerConfigStore';
 
 /**
@@ -35,21 +36,12 @@ export async function initializeFramework(
   const enabledPlugins = configStore.get<Record<string, boolean>>('enabledPlugins', {}) ?? {};
   const advancedSettings = configStore.get<Record<string, unknown>>('advanced', {}) ?? {};
 
-  // Map user-facing display names to internal plugin IDs
   const pluginDisplayNameToIdMap: Map<string, string> = PluginManager.getPluginDisplayNameToIdMap();
-  const enabledPluginsByIds: Record<string, boolean> = {};
-  for (const [displayName, enabled] of Object.entries(enabledPlugins ?? {})) {
-    const pluginId = pluginDisplayNameToIdMap.get(displayName);
-    if (pluginId) {
-      enabledPluginsByIds[pluginId] = enabled;
-    }
-  }
-
-  // Merge: enabledPlugins toggles take precedence over advanced
-  const pluginSettings: Record<string, unknown> = {
-    ...advancedSettings,
-    ...enabledPluginsByIds,
-  };
+  const pluginSettings = resolvePluginSettings(
+    enabledPlugins,
+    advancedSettings,
+    pluginDisplayNameToIdMap
+  );
 
   const debugEnabled = (advancedSettings.enableDebugLogging as boolean) ?? false;
 

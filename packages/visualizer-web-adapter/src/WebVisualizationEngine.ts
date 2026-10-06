@@ -52,6 +52,9 @@ export interface VisualizeMetadataOptions {
  * for embedding in iframes. All methods are safe to call concurrently.
  */
 export class WebVisualizationEngine {
+  // This adapter currently exposes only file-backed parsing. If a payload API is
+  // added later, it must introduce an explicit payload result/update contract
+  // instead of manufacturing a file path for an in-memory source.
   private readonly framework: VisualizationEngine;
   private readonly pluginManager: PluginManager;
   private readonly assetReader: BundledPluginAssetReader;
@@ -339,18 +342,20 @@ export class WebVisualizationEngine {
     }
 
     // Extract filename from full path (plugins often display just the filename, not full path)
-    const fileName = outcome.result.filePath.split('/').pop() || outcome.result.filePath;
-    const nextSeq = (this.fileIdCounters.get(outcome.result.filePath) ?? 0) + 1;
-    this.fileIdCounters.set(outcome.result.filePath, nextSeq);
+    const filePath = outcome.result.source.filePath;
+    const fileName = filePath.split('/').pop() || filePath;
+    const nextSeq = (this.fileIdCounters.get(filePath) ?? 0) + 1;
+    this.fileIdCounters.set(filePath, nextSeq);
     return {
       type: WebviewMessageType.PLUGIN_DATA_UPDATE,
       payload: {
         data: outcome.result.data,
         context: {
-          filePath: outcome.result.filePath,
+          kind: 'file',
+          filePath,
           fileName: fileName,
         },
-        fileId: `${outcome.result.filePath}@${nextSeq}`,
+        fileId: `${filePath}@${nextSeq}`,
         // Forward the SelectionGraph nodes on the live-update path too, mirroring
         // the initial PLUGIN_DATA_RESPONSE. Without this a web/AppStudio host using
         // getUpdatedParsedMetadata for file-watch updates sees vibe-edit ON at first

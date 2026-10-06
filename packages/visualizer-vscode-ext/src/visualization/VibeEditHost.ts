@@ -127,7 +127,8 @@ export class VibeEditHost {
         attachments.push(ctx);
       }
     }
-    const request: EditRequest = { prompt: this.cap(raw.prompt, MAX_PROMPT_LEN), attachments };
+    const prompt = this.cap(this.stripAttachmentMentions(raw.prompt, attachments), MAX_PROMPT_LEN);
+    const request: EditRequest = { prompt, attachments };
     const chatTarget = this.sanitizeChatTarget(raw.chatTarget);
     if (chatTarget) {
       request.chatTarget = chatTarget;
@@ -222,5 +223,21 @@ export class VibeEditHost {
   /** Length-cap a string field (defense against unbounded prompt growth). */
   private cap(value: string, max: number): string {
     return value.length > max ? value.slice(0, max) : value;
+  }
+
+  /**
+   * Strip the `@<apiName>` selection-chip tokens the composer serializer folds
+   * into the prompt text. Each selection already rides to the agent as an
+   * attachment (silent context), so the chat prompt must carry only the user's
+   * typed instruction — never the redundant selection mentions. The composer
+   * seeds each chip's label from its `apiName`, so the tokens are exactly
+   * `@<apiName>` for the attachments we just sanitized.
+   */
+  private stripAttachmentMentions(prompt: string, attachments: SpatialContext[]): string {
+    let out = prompt;
+    for (const { apiName } of attachments) {
+      out = out.split(`@${apiName}`).join('');
+    }
+    return out.trim();
   }
 }

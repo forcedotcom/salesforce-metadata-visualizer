@@ -40,13 +40,34 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
     (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
   });
 
-  /** The `<mv-context>` block delivered to the submitPrompt command, or '' if none. */
+  /** The silent context block delivered to the submitPrompt command, or '' if none. */
   function deliveredContext(): string {
     const call = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
       ([command]) => command === 'agentforce.internal.submitPrompt'
     );
     return (call?.[1]?.context as string | undefined) ?? '';
   }
+
+  /** The visible prompt delivered to the submitPrompt command, or '' if none. */
+  function deliveredPrompt(): string {
+    const call = (vscode.commands.executeCommand as jest.Mock).mock.calls.find(
+      ([command]) => command === 'agentforce.internal.submitPrompt'
+    );
+    return (call?.[1]?.prompt as string | undefined) ?? '';
+  }
+
+  it('strips the @apiName selection-mention tokens the composer folds into the prompt, leaving only the typed instruction', async () => {
+    // The composer serializes each selection chip into the text as `@<apiName>`
+    // (no separator), so "Agent Router" + "explain this" arrives concatenated.
+    await host.handleSubmitEdit({
+      prompt: '@Agent Routerexplain this',
+      attachments: [{ elementType: 'flow', apiName: 'Agent Router' }],
+    });
+
+    expect(deliveredPrompt()).toBe('explain this');
+    // The selection still reaches the agent — silently, via the context block.
+    expect(deliveredContext()).toContain('Agent Router');
+  });
 
   it('keeps a valid non-negative integer sourceLocation', async () => {
     await host.handleSubmitEdit({

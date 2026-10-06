@@ -33,6 +33,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
 import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
@@ -58,6 +59,17 @@ import './useVibeEdit.css';
  */
 const ComposerEditPanel = React.lazy(() => import('./composer/ComposerEditPanel.js'));
 
+/**
+ * DOM id of the host-chrome header-actions slot the VS Code extension renders
+ * (see HeaderBarTemplate in visualizer-vscode-ext). The extension wraps the
+ * plugin's HTML with the header in the SAME document (there is no iframe), so
+ * the plugin can portal its select-mode toggle into this slot to place it in
+ * the visualization's top header bar next to the filename — matching the
+ * design. The literal MUST stay in sync with the id emitted by
+ * HeaderBarTemplate. Absent on non-VS-Code hosts (the toggle stays inline).
+ */
+const HEADER_ACTIONS_SLOT_ID = 'viz-header-actions';
+
 /** Optional ergonomics for the hook's built-in UI pieces. */
 export interface UseVibeEditOptions {
   /** Placeholder for the VibeEditPanel prompt textarea. */
@@ -77,6 +89,16 @@ export interface UseVibeEditOptions {
    * leaving select-mode. Receives the node id (data-mv-id) of the activated element.
    */
   onActivate?: (nodeId: string) => void;
+  /**
+   * VS Code host only. When false (default), the select-mode toggle is portaled
+   * into the extension's header-bar slot (#viz-header-actions) so it renders in
+   * the visualization's top header next to the filename, matching the design.
+   * Set true to keep the toggle inline where the plugin mounts it — used by
+   * nested overlays (e.g. the agent subagent-detail panel) that have their own
+   * inline header and must NOT collide in the single shared header slot. No
+   * effect on non-VS-Code hosts, which always render the toggle inline.
+   */
+  toggleInline?: boolean;
 }
 
 export interface UseVibeEditResult {
@@ -187,6 +209,26 @@ export function useVibeEdit(args: {
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
   const chipFor = options?.chipFor ?? defaultChipFor;
   const onActivate = options?.onActivate;
+  const toggleInline = options?.toggleInline ?? false;
+
+  // VS Code host chrome renders a header-actions slot (#viz-header-actions) into
+  // the SAME document as the plugin (the extension wraps the plugin HTML with
+  // HeaderBarTemplate — no iframe). When present and header placement is enabled,
+  // the select-mode toggle is portaled there so it sits in the top header bar.
+  // Resolved lazily on mount — the slot exists in the painted HTML before plugin
+  // JS runs — with an effect fallback to survive any remount ordering. Null on
+  // non-VS-Code hosts and when `toggleInline` is set, so the toggle renders inline.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(() =>
+    !toggleInline && isVsCodeHost() && typeof document !== 'undefined'
+      ? document.getElementById(HEADER_ACTIONS_SLOT_ID)
+      : null
+  );
+  useEffect(() => {
+    if (toggleInline || headerSlot || !isVsCodeHost() || typeof document === 'undefined') {
+      return;
+    }
+    setHeaderSlot(document.getElementById(HEADER_ACTIONS_SLOT_ID));
+  }, [toggleInline, headerSlot]);
 
   const [selectMode, setSelectMode] = useState(false);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
@@ -456,7 +498,7 @@ export function useVibeEdit(args: {
     };
   }
 
-  const toggleButton = (
+  const toggleButtonEl = (
     <button
       className={`mv-vibe-edit-toggle ${selectMode ? 'mv-vibe-edit-toggle--active' : ''}`}
       onClick={handleToggleSelectMode}
@@ -468,6 +510,11 @@ export function useVibeEdit(args: {
       <span>{selectMode ? selectingLabel : selectLabel}</span>
     </button>
   );
+
+  // In the VS Code host, portal the toggle into the header-bar slot so it renders
+  // next to the filename (design placement). Where no slot is resolved (web hosts,
+  // or `toggleInline`), it renders inline wherever the plugin mounts `toggleButton`.
+  const toggleButton = headerSlot ? createPortal(toggleButtonEl, headerSlot) : toggleButtonEl;
 
   const overlay = (
     <MarqueeSelection

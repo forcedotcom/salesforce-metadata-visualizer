@@ -26,6 +26,8 @@ declare global {
      * itself is provided by BOTH hosts, so it can't tell them apart.
      */
     getHostApi?: () => unknown;
+    /** Immutable correlation id installed by hosts that support render scoping. */
+    __ExtensionHostExpectedRenderId?: string;
   }
 }
 
@@ -43,6 +45,15 @@ declare global {
  */
 export function isVsCodeHost(): boolean {
   return typeof window !== 'undefined' && typeof window.getHostApi === 'function';
+}
+
+/**
+ * Browser hosts do not install an expected id, so correlation is intentionally
+ * a no-op there. VS Code installs an immutable id in its page bootstrap.
+ */
+function matchesExpectedRender(message: WebviewMessage): boolean {
+  const expectedRenderId = window.__ExtensionHostExpectedRenderId;
+  return expectedRenderId === undefined || message.renderId === expectedRenderId;
 }
 
 /**
@@ -143,7 +154,10 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
       }
       const message = event.data as WebviewMessage;
 
-      if (message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE) {
+      if (
+        message.type === WebviewMessageType.PLUGIN_DATA_RESPONSE &&
+        matchesExpectedRender(message)
+      ) {
         cleanup();
         resolve(message.payload as PluginDataResponse);
       }
@@ -247,7 +261,7 @@ export function onDataUpdate(callback: (data: PluginDataResponse) => void): () =
       return;
     }
     const message = event.data as WebviewMessage;
-    if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE) {
+    if (message.type === WebviewMessageType.PLUGIN_DATA_UPDATE && matchesExpectedRender(message)) {
       const payload = message.payload as PluginDataResponse;
       callback(payload);
     }

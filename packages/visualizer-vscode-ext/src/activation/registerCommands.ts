@@ -10,6 +10,77 @@ import { ITelemetry } from '@salesforce/metadata-core-sdk';
 import { RegisteredPlugin } from '@salesforce/metadata-visualizer-core';
 import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationEngine';
 import { VisualizerInfo } from '../types/VisualizerInfo';
+import {
+  ShowVisualizerDataResult,
+  type ShowVisualizerDataFailureCode,
+} from '../types/ShowVisualizerData';
+import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
+import { validateAndSnapshotPayload } from '../utils/validatePayload';
+import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
+
+const normalizeIdentifier = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const normalized = value.trim();
+  return normalized.length >= 1 && normalized.length <= 128 ? normalized : undefined;
+};
+
+type CommandEnvelopeResult =
+  | { ok: true; values: Record<string, unknown> }
+  | { ok: false; unsafe: boolean };
+
+/** Read the cross-extension command envelope without invoking accessors. */
+const readCommandEnvelope = (
+  value: unknown,
+  requiredKeys: readonly string[]
+): CommandEnvelopeResult => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { ok: false, unsafe: false };
+  }
+  try {
+    const prototype = Reflect.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      return { ok: false, unsafe: true };
+    }
+    const values: Record<string, unknown> = {};
+    for (const key of requiredKeys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor) {
+        return { ok: false, unsafe: false };
+      }
+      if (!descriptor.enumerable || !('value' in descriptor)) {
+        return { ok: false, unsafe: true };
+      }
+      values[key] = descriptor.value as unknown;
+    }
+    return { ok: true, values };
+  } catch {
+    return { ok: false, unsafe: true };
+  }
+};
+
+const readPayloadCommandEnvelope = (value: unknown): CommandEnvelopeResult =>
+  readCommandEnvelope(value, ['callerId', 'pluginId', 'data']);
+
+const readPayloadUpdateEnvelope = (value: unknown): CommandEnvelopeResult => {
+  const envelope = readCommandEnvelope(value, ['renderId', 'data']);
+  if (!envelope.ok) {
+    return envelope;
+  }
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, 'updateToken');
+    if (!descriptor) {
+      return { ok: true, values: { ...envelope.values, updateToken: undefined } };
+    }
+    if (!descriptor.enumerable || !('value' in descriptor)) {
+      return { ok: false, unsafe: true };
+    }
+    return { ok: true, values: { ...envelope.values, updateToken: descriptor.value } };
+  } catch {
+    return { ok: false, unsafe: true };
+  }
+};
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -36,6 +107,123 @@ export function registerCommands(
   engine: VSCodeVisualizationEngine,
   telemetry: ITelemetry
 ): void {
+  const largePayloadState = new Map<string, Map<string, boolean>>();
+  const clearLargePayloadPlugin = (pluginId: string): void => {
+    for (const [claimedCallerId, plugins] of largePayloadState) {
+      plugins.delete(pluginId);
+      if (plugins.size === 0) {
+        largePayloadState.delete(claimedCallerId);
+      }
+    }
+  };
+  const unsubscribeRegistry = engine.getPluginManager().onDidChangePluginRegistry((event) => {
+    if (event.type === 'unregistered') {
+      clearLargePayloadPlugin(event.pluginId);
+    }
+  });
+  context.subscriptions.push({
+    dispose: () => {
+      unsubscribeRegistry();
+      largePayloadState.clear();
+    },
+  });
+
+  const validatePayloadSubmission = (
+    callerIdValue: unknown,
+    pluginIdValue: unknown,
+    data: unknown
+  ):
+    | { ok: true; claimedCallerId: string; pluginId: string; snapshot: unknown }
+    | { ok: false; code: ShowVisualizerDataFailureCode } => {
+    const claimedCallerId = normalizeIdentifier(callerIdValue);
+    const pluginId = normalizeIdentifier(pluginIdValue);
+    if (!pluginId || !claimedCallerId || data === null || data === undefined) {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'invalid_arguments',
+      });
+      return { ok: false, code: 'invalid_arguments' };
+    }
+
+    // VS Code exposes only a caller-provided extension id. Installation and
+    // equality checks provide correlation, not caller authentication.
+    if (!vscode.extensions.getExtension(claimedCallerId)) {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'caller_not_installed',
+        claimedCallerId,
+        pluginId,
+      });
+      engine.getLogger().warn('Rejected in-memory visualization from an unknown caller.');
+      return { ok: false, code: 'caller_not_installed' };
+    }
+
+    const status = engine.getPluginManager().getPluginStatus(pluginId);
+    if (!status) {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'plugin_not_found',
+        claimedCallerId,
+        pluginId,
+      });
+      return { ok: false, code: 'plugin_not_found' };
+    }
+    if (status.availability === 'disabled') {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'plugin_disabled',
+        claimedCallerId,
+        pluginId,
+      });
+      return { ok: false, code: 'plugin_disabled' };
+    }
+    if (status.availability === 'unavailable' || !status.plugin) {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'plugin_unavailable',
+        claimedCallerId,
+        pluginId,
+      });
+      return { ok: false, code: 'plugin_unavailable' };
+    }
+    if (!status.payloadCapable) {
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: 'plugin_not_payload_capable',
+        claimedCallerId,
+        pluginId,
+      });
+      return { ok: false, code: 'plugin_not_payload_capable' };
+    }
+
+    const inspection = validateAndSnapshotPayload(data);
+    if (!inspection.valid) {
+      const code = inspection.reason === 'too_large' ? 'payload_too_large' : 'unsafe_payload';
+      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+        status: 'invalid',
+        reason: inspection.reason,
+        claimedCallerId,
+        pluginId,
+      });
+      engine.getLogger().warn(`Rejected in-memory visualization payload: ${inspection.reason}.`);
+      return { ok: false, code };
+    }
+
+    const callerState = largePayloadState.get(claimedCallerId) ?? new Map<string, boolean>();
+    const wasLarge = callerState.get(pluginId) ?? false;
+    callerState.set(pluginId, inspection.exceedsSoftLimit);
+    largePayloadState.set(claimedCallerId, callerState);
+    if (inspection.exceedsSoftLimit && !wasLarge) {
+      telemetry.sendEvent(
+        PayloadTelemetryEvent.LARGE_PAYLOAD,
+        { claimedCallerId, pluginId, sizeBand: 'over_256k' },
+        { payloadBytes: inspection.byteSize }
+      );
+    }
+
+    return { ok: true, claimedCallerId, pluginId, snapshot: inspection.snapshot };
+  };
+
   // Visualize command - mode-agnostic, opens in rightmost column
   // Accepts either a vscode.Uri (from context menus) or a string path (from external extensions)
   context.subscriptions.push(
@@ -54,7 +242,8 @@ export function registerCommands(
           'sf.metadata.viz.showVisualizer',
           telemetry,
           () => visualizeHandler(uri, context, engine),
-          { entryPoint: trigger }
+          { entryPoint: trigger },
+          { reportDetailedException: true }
         );
       }
     )
@@ -70,7 +259,8 @@ export function registerCommands(
           'sf.metadata.viz.showVisualizer',
           telemetry,
           () => visualizeHandler(uri, context, engine),
-          { entryPoint: 'editorTitle' }
+          { entryPoint: 'editorTitle' },
+          { reportDetailedException: true }
         );
       }
     )
@@ -81,41 +271,147 @@ export function registerCommands(
   // Additionally will preserve the opened tabs in other columns upon minimizing. Minimize icon is show upon executing maximize toggle.
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.visualizeFullScreen', () =>
-      commandWrapper('sf.metadata.viz.visualizeFullScreen', telemetry, () => {
-        // This command is the key: it uses the built-in command.
-        vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
-      })
+      commandWrapper(
+        'sf.metadata.viz.visualizeFullScreen',
+        telemetry,
+        () => {
+          // This command is the key: it uses the built-in command.
+          vscode.commands.executeCommand('workbench.action.toggleMaximizeEditorGroup');
+        },
+        {},
+        { reportDetailedException: true }
+      )
     )
   );
 
   // List plugins
   context.subscriptions.push(
     vscode.commands.registerCommand('sf.metadata.viz.listPlugins', () =>
-      commandWrapper('sf.metadata.viz.listPlugins', telemetry, () => {
-        const plugins = engine.getPluginManager().getAllVisualizerPlugins();
+      commandWrapper(
+        'sf.metadata.viz.listPlugins',
+        telemetry,
+        () => {
+          const plugins = engine.getPluginManager().getAllVisualizerPlugins();
 
-        if (plugins.length === 0) {
-          vscode.window.showInformationMessage('No visualizer plugins loaded.');
-          return;
-        }
-
-        const pluginInfo = plugins
-          .map((p: RegisteredPlugin) => {
-            return (
-              `• ${p.metadata.name}\n` +
-              `  Author: ${p.metadata.author}\n` +
-              `  Supports: ${p.metadata.filePatterns.join(', ')}`
-            );
-          })
-          .join('\n\n');
-
-        vscode.window.showInformationMessage(
-          `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
-          {
-            modal: true,
+          if (plugins.length === 0) {
+            vscode.window.showInformationMessage('No visualizer plugins loaded.');
+            return;
           }
+
+          const pluginInfo = plugins
+            .map((p: RegisteredPlugin) => {
+              return (
+                `• ${p.metadata.name}\n` +
+                `  Author: ${p.metadata.author}\n` +
+                `  Supports: ${p.metadata.filePatterns.join(', ')}`
+              );
+            })
+            .join('\n\n');
+
+          vscode.window.showInformationMessage(
+            `Loaded Plugins (${plugins.length}):\n\n${pluginInfo}`,
+            {
+              modal: true,
+            }
+          );
+        },
+        {},
+        { reportDetailedException: true }
+      )
+    )
+  );
+
+  // *** In-memory payload render command (programmatic-only) ***
+  // Lets another extension push a typed payload to be visualized by a plugin
+  // selected by id, with no file on disk. Hidden from the command palette
+  // ("when": "false" in package.json contributions) — invoked only via
+  // executeCommand by a host that already holds the payload + plugin id.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.showVisualizerData',
+      async (arg?: unknown): Promise<ShowVisualizerDataResult> => {
+        const envelope = readPayloadCommandEnvelope(arg);
+        if (!envelope.ok) {
+          telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+            status: 'invalid',
+            reason: envelope.unsafe ? 'unsafe_shape' : 'invalid_arguments',
+          });
+          return {
+            ok: false,
+            code: envelope.unsafe ? 'unsafe_payload' : 'invalid_arguments',
+          };
+        }
+        const validated = validatePayloadSubmission(
+          envelope.values.callerId,
+          envelope.values.pluginId,
+          envelope.values.data
         );
-      })
+        if (!validated.ok) {
+          return validated;
+        }
+        const { claimedCallerId, pluginId, snapshot } = validated;
+
+        return commandWrapper(
+          'sf.metadata.viz.showVisualizerData',
+          telemetry,
+          () =>
+            engine.visualizeDataAndRender(snapshot, context.extensionUri, {
+              pluginId,
+              claimedCallerId,
+            }),
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
+        );
+      }
+    )
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      'sf.metadata.viz.updateVisualizerData',
+      async (arg?: unknown): Promise<UpdateVisualizerDataResult> => {
+        const envelope = readPayloadUpdateEnvelope(arg);
+        if (!envelope.ok) {
+          telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+            status: 'invalid',
+            reason: envelope.unsafe ? 'unsafe_shape' : 'invalid_arguments',
+          });
+          return {
+            ok: false,
+            code: envelope.unsafe ? 'unsafe_payload' : 'invalid_arguments',
+          };
+        }
+        const renderId = normalizeIdentifier(envelope.values.renderId);
+        if (!renderId) {
+          return { ok: false, code: 'invalid_arguments' };
+        }
+        const authorization = engine.authorizePayloadUpdate(renderId, envelope.values.updateToken);
+        if (!authorization.ok) {
+          telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+            status: 'invalid',
+            reason: authorization.code,
+          });
+          return authorization;
+        }
+        const validated = validatePayloadSubmission(
+          authorization.claimedCallerId,
+          authorization.pluginId,
+          envelope.values.data
+        );
+        if (!validated.ok) {
+          return validated;
+        }
+        const { claimedCallerId, pluginId, snapshot } = validated;
+        return commandWrapper(
+          'sf.metadata.viz.updateVisualizerData',
+          telemetry,
+          () =>
+            engine.updateVisualizerData(snapshot, {
+              renderId,
+              updateToken: authorization.updateToken,
+            }),
+          { entryPoint: 'externalExtension', pluginId, claimedCallerId }
+        );
+      }
     )
   );
 
@@ -170,27 +466,36 @@ function resolvePathToUri(
   return vscode.Uri.parse(resolved.toString());
 }
 
-async function commandWrapper(
+async function commandWrapper<T>(
   commandId: string,
   telemetry: ITelemetry,
-  fn: () => Promise<void> | void,
-  properties: Record<string, string> = {}
-): Promise<void> {
+  fn: () => Promise<T> | T,
+  properties: Record<string, string> = {},
+  options: { reportDetailedException?: true } = {}
+): Promise<T> {
   const start = Date.now();
   try {
-    await fn();
+    const result = await fn();
+    const status =
+      typeof result === 'object' && result !== null && 'ok' in result && result.ok === false
+        ? 'failure'
+        : 'success';
     telemetry.sendEvent(
       'command.executed',
-      { commandId, status: 'success', ...properties },
+      { commandId, status, ...properties },
       { executionTimeMs: Date.now() - start }
     );
+    return result;
   } catch (error) {
     telemetry.sendEvent(
       'command.error',
       { commandId, status: 'error', ...properties },
       { executionTimeMs: Date.now() - start }
     );
-    telemetry.sendException('command.error', error, {
+    const reportedError = options.reportDetailedException
+      ? error
+      : new Error('Payload visualization failed.');
+    telemetry.sendException('command.error', reportedError, {
       commandId,
       ...properties,
     });

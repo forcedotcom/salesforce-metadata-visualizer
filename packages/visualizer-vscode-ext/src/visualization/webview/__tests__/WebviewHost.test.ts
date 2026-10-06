@@ -150,10 +150,21 @@ describe('WebviewHost', () => {
     });
   });
 
-  describe('setCurrentFile', () => {
+  describe('showUnsavedChanges', () => {
+    it('injects the same CSP used by the other host-owned templates', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      host.showUnsavedChanges();
+
+      expect(panel.webview.html).toContain('Content-Security-Policy');
+    });
+  });
+
+  describe('setHeaderTitle', () => {
     it('updates the current file name used in headers', () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
-      host.setCurrentFile('myFile.xml');
+      host.setHeaderTitle('myFile.xml');
       // Verify it doesn't throw and the file name is used on next showContent
       host.showContent('<div>content</div>');
       const { HeaderBarTemplate } = jest.requireMock('../templates/HeaderBarTemplate') as any;
@@ -176,6 +187,16 @@ describe('WebviewHost', () => {
         false
       );
     });
+
+    it('is idempotent', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+
+      host.dispose();
+      host.dispose();
+
+      expect(panel.dispose).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('postMessage', () => {
@@ -189,6 +210,20 @@ describe('WebviewHost', () => {
   });
 
   describe('onDidReceiveMessage', () => {
+    it('leaves render-scoped subscription ownership with the caller', () => {
+      const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+      const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+      const subscription = { dispose: jest.fn() };
+      panel.webview.onDidReceiveMessage.mockReturnValue(subscription);
+
+      const returned = host.onDidReceiveMessage(jest.fn());
+      returned.dispose();
+      host.dispose();
+
+      expect(panel.webview.onDidReceiveMessage.mock.calls[0]).toHaveLength(1);
+      expect(subscription.dispose).toHaveBeenCalledTimes(1);
+    });
+
     it('invokes handler with received message', async () => {
       const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
       const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
@@ -266,5 +301,28 @@ describe('WebviewHost', () => {
 
       expect(panel.webview.html).toBe('');
     });
+
+    for (const view of ['loading', 'unsupported', 'unsaved'] as const) {
+      it(`reloads the current ${view} host view instead of stale plugin content`, () => {
+        const host = WebviewHost.createOrShow(extensionUri, 'test.xml');
+        const panel = (vscode.window.createWebviewPanel as jest.Mock).mock.results[0].value;
+        host.showContent('<div>stale plugin</div>');
+        if (view === 'loading') {
+          host.showLoading();
+        } else if (view === 'unsupported') {
+          host.showUnsupported('bad.txt');
+        } else {
+          host.showUnsavedChanges();
+        }
+        const currentHtml = panel.webview.html;
+
+        const themeCallback = (vscode.window.onDidChangeActiveColorTheme as jest.Mock).mock
+          .calls[0][0];
+        themeCallback();
+
+        expect(panel.webview.html).toBe(currentHtml);
+        expect(panel.webview.html).not.toContain('stale plugin');
+      });
+    }
   });
 });

@@ -120,7 +120,46 @@ describe('PluginManager', () => {
     });
   });
 
+  describe('plugin settings catalog', () => {
+    it('derives the Enabled Plugins map from metadata and excludes payload-only plugins', () => {
+      const filePlugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      const payloadPlugin = createMockPlugin('payload-two', 'Payload Two', []);
+      payloadPlugin.getMetadataPluginInfo().payloadOnly = true;
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([filePlugin, payloadPlugin]);
+
+      expect(PluginManager.getPluginDisplayNameToIdMap()).toEqual(new Map([['Flow', 'flow']]));
+    });
+  });
+
   describe('loadPlugins', () => {
+    it('validates and clones file trusted sources during registration', async () => {
+      const plugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      const metadata = plugin.getMetadataPluginInfo();
+      metadata.trustedSources = { scripts: ['https://cdn.example.com'] };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      expect(await pluginManager.loadPlugins()).toBe(1);
+      metadata.trustedSources.scripts![0] = 'https://mutated.example.com';
+      expect(
+        pluginManager.getPluginStatus('flow')?.plugin?.metadata.trustedSources?.scripts
+      ).toEqual(['https://cdn.example.com']);
+    });
+
+    it('marks malformed file trusted sources unavailable before initialization', async () => {
+      const plugin = createMockPlugin('flow', 'Flow', ['.xml']);
+      plugin.getMetadataPluginInfo().trustedSources = {
+        scripts: ['http://insecure.example.com'],
+      };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(plugin.initialize).not.toHaveBeenCalled();
+      expect(pluginManager.getPluginStatus('flow')).toMatchObject({
+        availability: 'unavailable',
+        origin: 'bundled',
+      });
+    });
+
     it('should load plugins successfully', async () => {
       const plugin1 = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
       const plugin2 = createMockPlugin('plugin2', 'Plugin 2', ['.json']);
@@ -294,7 +333,7 @@ describe('PluginManager', () => {
       );
     });
 
-    it('should pass pluginSettings to getAllVisualizers when available', async () => {
+    it('discovers the full plugin catalog before applying pluginSettings', async () => {
       const plugin = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
       (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
 
@@ -304,12 +343,14 @@ describe('PluginManager', () => {
       const newManager = new PluginManager(mockContext);
       await newManager.loadPlugins();
 
-      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith({
-        pluginSettings: { plugin1: false },
+      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith();
+      expect(newManager.getPluginStatus('plugin1')).toMatchObject({
+        availability: 'disabled',
+        origin: 'bundled',
       });
     });
 
-    it('should not pass config when no pluginSettings in context', async () => {
+    it('discovers the full plugin catalog when no pluginSettings are present', async () => {
       const plugin = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
       (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
 
@@ -319,7 +360,7 @@ describe('PluginManager', () => {
       const newManager = new PluginManager(mockContext);
       await newManager.loadPlugins();
 
-      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith(undefined);
+      expect(pluginsModule.getAllVisualizers).toHaveBeenCalledWith();
     });
 
     it('should handle fatal errors during loading', async () => {
@@ -574,6 +615,155 @@ describe('PluginManager', () => {
     });
   });
 
+  describe('payloadOnly plugins', () => {
+    // A payload-only plugin is reached only by id (via visualizeData), never by
+    // file path. It ships honest `filePatterns: []` + `payloadOnly: true` and a
+    // `parseContent` hook, and its `canHandle` always returns false.
+    const createPayloadOnlyPlugin = (
+      id: string,
+      filePatterns: unknown,
+      canHandleResult: boolean = false
+    ): IVisualizationPlugin => {
+      const metadata = {
+        id,
+        name: `${id} plugin`,
+        author: 'Test Author',
+        filePatterns,
+        payloadOnly: true,
+      } as unknown as MetadataPluginInfo;
+
+      const parser: IMetadataParser<any> = {
+        parse: jest.fn().mockResolvedValue({}),
+        parseContent: jest.fn().mockResolvedValue({}),
+      };
+
+      return {
+        getMetadataPluginInfo: jest.fn().mockReturnValue(metadata),
+        parser,
+        canHandle: jest.fn().mockReturnValue(canHandleResult),
+        initialize: jest.fn().mockResolvedValue(undefined),
+        dispose: jest.fn(),
+        metadata,
+      } as any;
+    };
+
+    it('should load a payloadOnly plugin that ships empty filePatterns and make it retrievable by id', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+      (mockContext as any).pluginSettings = { payloadPlugins: ['flowintent'] };
+      pluginManager = new PluginManager(mockContext);
+
+      const result = await pluginManager.loadPlugins();
+
+      expect(result).toBe(1);
+      expect(pluginManager.getVisualizerPluginById('flowintent')).toBeDefined();
+      // It must not leak into the file-pattern surface (honest empty patterns).
+      expect(pluginManager.getSupportedFilePatterns()).toEqual([]);
+      expect(pluginManager.findVisualizerPluginForFile('anything.json')).toBeUndefined();
+    });
+
+    it('records a known payload plugin as disabled without initializing it when absent from the allowlist', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(plugin.initialize).not.toHaveBeenCalled();
+      expect(pluginManager.getPluginStatus('flowintent')).toMatchObject({
+        availability: 'disabled',
+        payloadCapable: true,
+        origin: 'bundled',
+      });
+    });
+
+    it('applies the same payload allowlist before dynamically initializing a plugin', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+
+      await pluginManager.registerVisualizer(plugin);
+
+      expect(plugin.initialize).not.toHaveBeenCalled();
+      expect(pluginManager.getPluginStatus('flowintent')).toMatchObject({
+        availability: 'disabled',
+        origin: 'dynamic',
+      });
+    });
+
+    it('validates and caches payload-specific trusted sources independently', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+      const metadata = plugin.getMetadataPluginInfo();
+      metadata.payloadTrustedSources = { scripts: ['https://cdn.example.com'] };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+      (mockContext as any).pluginSettings = { payloadPlugins: ['flowintent'] };
+      pluginManager = new PluginManager(mockContext);
+
+      expect(await pluginManager.loadPlugins()).toBe(1);
+      metadata.payloadTrustedSources.scripts![0] = 'https://mutated.example.com';
+      expect(
+        pluginManager.getPluginStatus('flowintent')?.plugin?.metadata.payloadTrustedSources?.scripts
+      ).toEqual(['https://cdn.example.com']);
+    });
+
+    it('marks malformed payload trusted-source metadata unavailable before initialization', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', []);
+      plugin.getMetadataPluginInfo().payloadTrustedSources = {
+        scripts: ['http://insecure.example.com'],
+      };
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+      (mockContext as any).pluginSettings = { payloadPlugins: ['flowintent'] };
+      pluginManager = new PluginManager(mockContext);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(plugin.initialize).not.toHaveBeenCalled();
+      expect(pluginManager.getPluginStatus('flowintent')).toMatchObject({
+        availability: 'unavailable',
+        origin: 'bundled',
+      });
+    });
+
+    it('should still reject a payloadOnly plugin whose filePatterns is not an array', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', 'not-an-array');
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      const result = await pluginManager.loadPlugins();
+
+      expect(result).toBe(0);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to load visualizer plugin')
+      );
+    });
+
+    it('should still reject a payloadOnly plugin with a non-string pattern element', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', [123]);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+
+      const result = await pluginManager.loadPlugins();
+
+      expect(result).toBe(0);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to load visualizer plugin')
+      );
+    });
+
+    it('rejects payloadOnly plugins with file patterns or without parseContent before initialize', async () => {
+      const withPattern = createPayloadOnlyPlugin('with-pattern', ['.json']);
+      const withoutParser = createPayloadOnlyPlugin('without-parser', []);
+      withoutParser.parser.parseContent = undefined;
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([withPattern, withoutParser]);
+
+      expect(await pluginManager.loadPlugins()).toBe(0);
+      expect(withPattern.initialize).not.toHaveBeenCalled();
+      expect(withoutParser.initialize).not.toHaveBeenCalled();
+    });
+
+    it('never calls canHandle for a payloadOnly plugin, even when it would return true', async () => {
+      const plugin = createPayloadOnlyPlugin('flowintent', [], true);
+      (pluginsModule.getAllVisualizers as jest.Mock).mockReturnValue([plugin]);
+      await pluginManager.loadPlugins();
+
+      expect(pluginManager.findVisualizerPluginForFile('anything.json')).toBeUndefined();
+      expect(plugin.canHandle).not.toHaveBeenCalled();
+    });
+  });
+
   describe('registerVisualizer', () => {
     it('should register a valid plugin', async () => {
       const plugin = createMockPlugin('test', 'Test Plugin', ['.xml']);
@@ -585,6 +775,22 @@ describe('PluginManager', () => {
         expect.stringContaining('Registered visualizer plugin: Test Plugin')
       );
       expect(pluginManager.getAllVisualizerPlugins()).toContain(plugin);
+    });
+
+    it('enforces payloadOnly invariants before direct-registration initialization', async () => {
+      const plugin = createMockPlugin('payload', 'Payload', []);
+      (plugin.getMetadataPluginInfo as jest.Mock).mockReturnValue({
+        id: 'payload',
+        name: 'Payload',
+        author: 'Test Author',
+        filePatterns: [],
+        payloadOnly: true,
+      });
+
+      await expect(pluginManager.registerVisualizer(plugin)).rejects.toThrow(
+        'Invalid visualizer plugin structure'
+      );
+      expect(plugin.initialize).not.toHaveBeenCalled();
     });
 
     it('should overwrite existing plugin with same ID', async () => {
@@ -601,6 +807,42 @@ describe('PluginManager', () => {
       );
       expect(pluginManager.getAllVisualizerPlugins()).toHaveLength(1);
       expect(pluginManager.getAllVisualizerPlugins()[0]).toBe(plugin2);
+    });
+
+    it('keeps the initialized replacement when the old plugin dispose throws', async () => {
+      const plugin1 = createMockPlugin('test', 'Plugin 1', ['.xml']);
+      const plugin2 = createMockPlugin('test', 'Plugin 2', ['.json']);
+      (plugin1.dispose as jest.Mock).mockImplementation(() => {
+        throw new Error('Dispose failed');
+      });
+
+      await pluginManager.registerVisualizer(plugin1);
+      await pluginManager.registerVisualizer(plugin2);
+
+      expect(pluginManager.getAllVisualizerPlugins()).toEqual([plugin2]);
+      expect(pluginManager.getPluginStatus('test')).toMatchObject({
+        availability: 'ready',
+        plugin: plugin2,
+      });
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'Failed to replace visualizer plugin test:',
+        expect.any(Error)
+      );
+    });
+
+    it('treats re-registration of the same live instance as idempotent', async () => {
+      const plugin = createMockPlugin('test', 'Plugin', ['.xml']);
+
+      await pluginManager.registerVisualizer(plugin);
+      await pluginManager.registerVisualizer(plugin);
+
+      expect(plugin.initialize).toHaveBeenCalledTimes(1);
+      expect(plugin.dispose).not.toHaveBeenCalled();
+      expect(pluginManager.getAllVisualizerPlugins()).toEqual([plugin]);
+      expect(pluginManager.getPluginStatus('test')).toMatchObject({
+        availability: 'ready',
+        plugin,
+      });
     });
 
     it('should handle initialization errors during registration', async () => {
@@ -649,6 +891,8 @@ describe('PluginManager', () => {
 
     it('should handle dispose errors gracefully', async () => {
       const plugin = createMockPlugin('test', 'Test Plugin', ['.xml']);
+      const listener = jest.fn();
+      pluginManager.onDidChangePluginRegistry(listener);
       (plugin.dispose as jest.Mock).mockImplementation(() => {
         throw new Error('Dispose failed');
       });
@@ -660,6 +904,9 @@ describe('PluginManager', () => {
         'Failed to unregister visualizer plugin test:',
         expect.any(Error)
       );
+      expect(pluginManager.getAllVisualizerPlugins()).toHaveLength(0);
+      expect(pluginManager.getPluginStatus('test')).toBeUndefined();
+      expect(listener).toHaveBeenLastCalledWith({ type: 'unregistered', pluginId: 'test' });
     });
   });
 
@@ -747,6 +994,44 @@ describe('PluginManager', () => {
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.stringContaining('Multiple visualizer plugins can handle')
       );
+    });
+  });
+
+  describe('getVisualizerPluginById', () => {
+    it('should return the plugin registered under the given id', async () => {
+      const plugin1 = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
+      const plugin2 = createMockPlugin('plugin2', 'Plugin 2', ['.json']);
+
+      await pluginManager.registerVisualizer(plugin1);
+      await pluginManager.registerVisualizer(plugin2);
+
+      expect(pluginManager.getVisualizerPluginById('plugin1')).toBe(plugin1);
+      expect(pluginManager.getVisualizerPluginById('plugin2')).toBe(plugin2);
+    });
+
+    it('should return undefined when no plugin has the given id', async () => {
+      const plugin = createMockPlugin('plugin1', 'Plugin 1', ['.xml']);
+      await pluginManager.registerVisualizer(plugin);
+
+      expect(pluginManager.getVisualizerPluginById('nonexistent')).toBeUndefined();
+    });
+
+    it('should return undefined when no plugins are registered', () => {
+      expect(pluginManager.getVisualizerPluginById('plugin1')).toBeUndefined();
+    });
+
+    it('should resolve each id to its own plugin regardless of registration order', async () => {
+      // By-id lookup is order-agnostic and independent of file patterns / canHandle:
+      // two plugins can share the same filePatterns yet each id resolves to its own plugin,
+      // even when registered in reverse.
+      const alpha = createMockPlugin('alpha', 'Alpha', ['.xml']);
+      const beta = createMockPlugin('beta', 'Beta', ['.xml']);
+
+      await pluginManager.registerVisualizer(beta);
+      await pluginManager.registerVisualizer(alpha);
+
+      expect(pluginManager.getVisualizerPluginById('alpha')).toBe(alpha);
+      expect(pluginManager.getVisualizerPluginById('beta')).toBe(beta);
     });
   });
 

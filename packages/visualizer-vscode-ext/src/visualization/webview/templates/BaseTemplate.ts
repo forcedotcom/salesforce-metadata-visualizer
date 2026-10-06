@@ -60,6 +60,7 @@ export class BaseTemplate {
   private static readonly ALLOWED_ACTIONS: ReadonlyArray<string> = [
     'copyError',
     'retryVisualization',
+    'closeVisualizer',
   ];
 
   /**

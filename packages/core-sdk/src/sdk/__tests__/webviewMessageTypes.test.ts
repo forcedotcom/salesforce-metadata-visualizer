@@ -32,6 +32,11 @@ describe('WebviewMessageTypes - postMessage validation', () => {
       expect(VALID_MESSAGE_TYPES.has(WebviewMessageType.RETRY_VISUALIZATION)).toBe(true);
     });
 
+    it('should contain CLOSE_VISUALIZER type', () => {
+      expect(VALID_MESSAGE_TYPES.has('CLOSE_VISUALIZER')).toBe(true);
+      expect(VALID_MESSAGE_TYPES.has(WebviewMessageType.CLOSE_VISUALIZER)).toBe(true);
+    });
+
     it('should contain COPY_STACK_TRACE type', () => {
       expect(VALID_MESSAGE_TYPES.has('COPY_STACK_TRACE')).toBe(true);
       expect(VALID_MESSAGE_TYPES.has(WebviewMessageType.COPY_STACK_TRACE)).toBe(true);
@@ -75,6 +80,7 @@ describe('WebviewMessageTypes - postMessage validation', () => {
     it('should have all expected keys', () => {
       expect(WebviewMessageType).toHaveProperty('PLUGIN_ERROR');
       expect(WebviewMessageType).toHaveProperty('RETRY_VISUALIZATION');
+      expect(WebviewMessageType).toHaveProperty('CLOSE_VISUALIZER');
       expect(WebviewMessageType).toHaveProperty('COPY_STACK_TRACE');
       expect(WebviewMessageType).toHaveProperty('OPEN_SETTINGS');
     });

@@ -16,6 +16,7 @@ import { CoreExtensionService, type ExtensionPackageJson } from './services/Core
 import { VSCodeTelemetryProvider } from './telemetry/VSCodeTelemetryProvider';
 import { VisualizerConfigStore } from './utils/VisualizerConfigStore';
 import { WebviewHost } from './visualization/webview/WebviewHost';
+import { VisualizationMode } from './types/VisualizationMode';
 
 /**
  * Metadata API for external extensions (like Einstein GPT)
@@ -139,7 +140,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<IMetad
               async () => {
                 await visualizationEngine.visualizeAndRender(
                   activeEditor.document.uri,
-                  context.extensionUri
+                  context.extensionUri,
+                  VisualizationMode.PRO_CODE,
+                  undefined,
+                  'autoload'
                 );
               },
               {
@@ -199,6 +203,8 @@ export function deactivate(): void {
     // eslint-disable-next-line no-console
     console.error('[Metadata Visualizer] Failed to send deactivation event:', error);
   }
+  visualizationEngine?.dispose();
+
   if (genericEditorDisposable) {
     genericEditorDisposable.dispose();
     genericEditorDisposable = undefined;

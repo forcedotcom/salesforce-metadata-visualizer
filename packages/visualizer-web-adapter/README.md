@@ -176,7 +176,7 @@ app.post('/visualizer/parse', async (req, res) => {
   res.json({
     data: outcome.result.data,
     metadata: outcome.result.metadata,
-    filePath: outcome.result.filePath,
+    filePath: outcome.result.source.filePath,
   });
 });
 ```

@@ -24,18 +24,20 @@ export interface WebviewLayoutOptions {
 }
 
 /**
- * Apply layout: when showHeader is true, wrap with header using host's current file name; then inject webview setup.
+ * Apply layout: when showHeader is true, wrap with the host's source-aware title; then inject webview setup.
  */
 function applyWebviewLayout(
   html: string,
   options: WebviewLayoutOptions,
-  currentFileName: string
+  headerTitle: string,
+  renderId?: string
 ): string {
   if (options?.showHeader === false) {
-    return injectWebviewSetup(html);
+    return injectWebviewSetup(html, renderId);
   }
   return injectWebviewSetup(
-    HeaderBarTemplate.wrapContent(html, { fileName: currentFileName || '' })
+    HeaderBarTemplate.wrapContent(html, { fileName: headerTitle || '' }),
+    renderId
   );
 }
 
@@ -54,9 +56,12 @@ export class WebviewHost {
   private panel: vscode.WebviewPanel;
   private logger: Logger;
   private disposables: vscode.Disposable[] = [];
+  private disposed = false;
   private lastHtml: string = '';
-  /** File name for header; set once per file via setCurrentFile(). */
-  private currentFileName: string = '';
+  /** Source-aware title shown in the header. */
+  private headerTitle: string = '';
+  /** Render correlation id embedded into the next page bootstrap. */
+  private currentRenderId?: string;
   /** Current nonce for CSP script-src */
   private currentNonce: string = '';
 
@@ -65,7 +70,7 @@ export class WebviewHost {
     this.logger = new Logger('WebviewHost');
 
     // Handle panel disposal
-    this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
+    this.panel.onDidDispose(() => this.disposeInternal(false), null, this.disposables);
 
     // Update context variable when panel visibility changes
     // webviewActive context variable helps in tracking if the current tab in focus/active is a webview and if so decide on showing certain
@@ -149,6 +154,8 @@ export class WebviewHost {
     styles?: string[];
     connect?: string[];
   }): string {
+    // This nonce is bound to the HTML produced by the enclosing injectCsp call;
+    // generation, CSP insertion, and script-tag insertion must remain in lockstep.
     this.currentNonce = randomBytes(16).toString('base64');
     const cspSource = this.panel.webview.cspSource;
 
@@ -360,15 +367,19 @@ export class WebviewHost {
   }
 
   /**
-   * Set the current file name for the header. Call once when opening a file; header uses this for all views (error, plugin, unsupported).
+   * Set the source-aware header title used by all views (error, plugin, unsupported).
    */
-  public setCurrentFile(fileName: string): void {
-    this.currentFileName = fileName;
+  public setHeaderTitle(title: string): void {
+    this.headerTitle = title;
+  }
+
+  public setCurrentRenderId(renderId: string): void {
+    this.currentRenderId = renderId;
   }
 
   /**
    * Show HTML content from a plugin (or error/unsupported templates).
-   * Header is shown using current file name. CSP is injected with plugin-declared trusted sources.
+   * Header is shown using the current source title. CSP is injected with plugin-declared trusted sources.
    *
    * @param html Plugin-rendered HTML content
    * @param trustedSources Optional CDN sources for CSP (validated to HTTPS only, added to script-src/style-src/connect-src)
@@ -377,9 +388,13 @@ export class WebviewHost {
     html: string,
     trustedSources?: { scripts?: string[]; styles?: string[]; connect?: string[] }
   ): void {
-    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
-    this.lastHtml = this.injectCsp(layoutHtml, trustedSources);
-    this.panel.webview.html = this.lastHtml;
+    const layoutHtml = applyWebviewLayout(
+      html,
+      { showHeader: true },
+      this.headerTitle,
+      this.currentRenderId
+    );
+    this.paintHtml(this.injectCsp(layoutHtml, trustedSources));
   }
 
   /**
@@ -397,26 +412,38 @@ export class WebviewHost {
   }
 
   /**
+   * Paint and remember the exact page that is currently visible. Theme reloads
+   * must restore every host view, not only plugin content.
+   */
+  private paintHtml(html: string): void {
+    this.panel.webview.html = html;
+    this.lastHtml = html;
+  }
+
+  /**
    * Show loading state with spinner. Header is not shown for loading.
    */
   public showLoading(message: string = 'Loading visualization...'): void {
     const layoutHtml = applyWebviewLayout(
       LoadingTemplate.generate(message),
       { showHeader: false },
-      this.currentFileName
+      this.headerTitle,
+      this.currentRenderId
     );
-    this.panel.webview.html = this.injectCsp(layoutHtml);
+    this.paintHtml(this.injectCsp(layoutHtml));
   }
 
   /**
    * Show unsaved changes state. Header is not shown.
    */
   public showUnsavedChanges(): void {
-    this.panel.webview.html = applyWebviewLayout(
+    const layoutHtml = applyWebviewLayout(
       UnsavedChangesTemplate.generate(),
       { showHeader: false },
-      this.currentFileName
+      this.headerTitle,
+      this.currentRenderId
     );
+    this.paintHtml(this.injectCsp(layoutHtml));
   }
 
   /**
@@ -424,8 +451,13 @@ export class WebviewHost {
    */
   public showUnsupported(fileName?: string): void {
     const html = UnsupportedTemplate.generate(fileName);
-    const layoutHtml = applyWebviewLayout(html, { showHeader: true }, this.currentFileName);
-    this.panel.webview.html = this.injectCsp(layoutHtml);
+    const layoutHtml = applyWebviewLayout(
+      html,
+      { showHeader: true },
+      this.headerTitle,
+      this.currentRenderId
+    );
+    this.paintHtml(this.injectCsp(layoutHtml));
   }
 
   /**
@@ -434,27 +466,22 @@ export class WebviewHost {
   public onDidReceiveMessage(
     handler: (message: WebviewMessage) => Promise<void> | void
   ): vscode.Disposable {
-    const disposable = this.panel.webview.onDidReceiveMessage(
-      async (rawMessage: unknown) => {
-        try {
-          const msg = rawMessage as Record<string, unknown>;
-          if (typeof msg?.type !== 'string' || !VALID_MESSAGE_TYPES.has(msg.type)) {
-            this.logger.warn('Ignoring unknown webview message type:', msg?.type);
-            return;
-          }
-          await handler(rawMessage as WebviewMessage);
-        } catch (error) {
-          this.logger.error('Error handling message:', error);
-          const message = rawMessage as { type?: unknown };
-          WebviewHost.telemetry?.sendException('webview.messageHandler.error', error, {
-            messageType: typeof message?.type === 'string' ? message.type : 'unknown',
-          });
+    return this.panel.webview.onDidReceiveMessage(async (rawMessage: unknown) => {
+      try {
+        const msg = rawMessage as Record<string, unknown>;
+        if (typeof msg?.type !== 'string' || !VALID_MESSAGE_TYPES.has(msg.type)) {
+          this.logger.warn('Ignoring unknown webview message type:', msg?.type);
+          return;
         }
-      },
-      null,
-      this.disposables
-    );
-    return disposable;
+        await handler(rawMessage as WebviewMessage);
+      } catch (error) {
+        this.logger.error('Error handling message:', error);
+        const message = rawMessage as { type?: unknown };
+        WebviewHost.telemetry?.sendException('webview.messageHandler.error', error, {
+          messageType: typeof message?.type === 'string' ? message.type : 'unknown',
+        });
+      }
+    });
   }
 
   /**
@@ -489,13 +516,25 @@ export class WebviewHost {
    * Dispose the panel
    */
   public dispose(): void {
-    WebviewHost.currentInstance = undefined;
+    this.disposeInternal(true);
+  }
+
+  private disposeInternal(disposePanel: boolean): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    if (WebviewHost.currentInstance === this) {
+      WebviewHost.currentInstance = undefined;
+    }
 
     // Clear context variable
     vscode.commands.executeCommand('setContext', 'sf.metadata.viz.ctx.webviewActive', false);
 
     // Dispose all subscriptions
-    this.panel.dispose();
+    if (disposePanel) {
+      this.panel.dispose();
+    }
 
     while (this.disposables.length) {
       const disposable = this.disposables.pop();

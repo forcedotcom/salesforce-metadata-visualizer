@@ -802,6 +802,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: `${options.renderId}@${revision}`,
       revision,
       renderId: options.renderId,
+      selectableNodes: outcome.result.selectableNodes,
     };
 
     // Committing before postMessage makes subsequent REQUEST_PLUGIN_DATA calls
@@ -818,6 +819,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           context: context.context,
           fileId: context.fileId,
           revision: context.revision,
+          selectableNodes: context.selectableNodes,
         } satisfies PluginDataResponse,
         renderId: options.renderId,
       });

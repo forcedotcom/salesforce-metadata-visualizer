@@ -259,7 +259,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(firstTicket.updateToken).toBeUndefined();
   });
 
-  it('withholds selectable nodes from the initial plugin data response', async () => {
+  it('includes selectable nodes in the initial plugin data response', async () => {
     const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: { ...visualization, selectableNodes },
@@ -275,7 +275,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     const response = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
-    expect(response?.payload).not.toHaveProperty('selectableNodes');
+    expect(response?.payload.selectableNodes).toEqual(selectableNodes);
   });
 
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
@@ -683,12 +683,15 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         context: { kind: 'payload', pluginId: 'flowintent' },
         fileId: `${initial.renderId}@1`,
         revision: 1,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
       },
     });
     const update = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_UPDATE'
     )?.[0];
-    expect(update?.payload).not.toHaveProperty('selectableNodes');
+    expect(update?.payload.selectableNodes).toEqual([
+      { id: 'node-1', type: 'node', apiName: 'Start' },
+    ]);
 
     host.postMessage.mockClear();
     await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
@@ -701,7 +704,9 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     const response = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
-    expect(response?.payload).not.toHaveProperty('selectableNodes');
+    expect(response?.payload.selectableNodes).toEqual([
+      { id: 'node-1', type: 'node', apiName: 'Start' },
+    ]);
 
     host.postMessage.mockClear();
     await expect(

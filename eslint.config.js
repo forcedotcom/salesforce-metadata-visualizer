@@ -39,8 +39,10 @@ export default tseslint.config(
       '**/coverage/**',
       '**/__mocks__/**',
       '**/scripts/**',
-      // Vendored third-party vibes-ui fork; kept close to upstream, not linted against repo rules.
-      'packages/core-sdk/src/sdk/hooks/vibe-edit/ui/composer/vendor/**',
+      // Pre-bundled @forcedotcom/vibes-ui Select-to-Edit runtime, generated into
+      // src by scripts/build-vibes-js.cjs (gitignored). Third-party bundle output,
+      // not authored here — not linted against repo rules.
+      '**/vibe-edit/ui/composer/vibes-ui.bundle.js',
       '**/.vscode-test/**',
       'packages/visualizer-vscode-ext/out/**',
       'packages/visualizer-vscode-ext/dist/**',

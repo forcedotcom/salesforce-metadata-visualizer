@@ -47,6 +47,22 @@ jobs:
           node-version: '22'
 
       # -----------------------------------------------------------------------
+      # Authenticate to GitHub Packages
+      # -----------------------------------------------------------------------
+      # core-sdk's build pulls @forcedotcom/vibes-ui (a build-time devDependency)
+      # from npm.pkg.github.com to pre-bundle its Select-to-Edit UI. The committed
+      # .npmrc points the @forcedotcom scope there but carries no token; append it
+      # at runtime from the secret (never committed). Requires a token with the
+      # read:packages scope and read access to the forcedotcom/vibes-ui package.
+      # shell: bash so the ${VAR} / >> syntax works on the Windows runner.
+      - name: Authenticate to GitHub Packages
+        working-directory: salesforce-metadata-visualizer
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> .npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.IDEE_GH_TOKEN }}
+
+      # -----------------------------------------------------------------------
       # Install dependencies and build
       # -----------------------------------------------------------------------
       - name: Install dependencies

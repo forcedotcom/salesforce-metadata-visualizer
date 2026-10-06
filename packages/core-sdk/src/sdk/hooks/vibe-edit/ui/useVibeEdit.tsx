@@ -46,18 +46,18 @@ import { VibeEditPanel, type VibeEditChip } from './VibeEditPanel.js';
 import { sendToHost, isVsCodeHost } from '../../../utils/HostCommunicationUtils.js';
 import { WebviewMessageType } from '../../../webviewMessageTypes.js';
 import type { ChatTarget, EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
-import type { ComposerElement } from './composer/ComposerEditPanel.js';
+import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
 import './useVibeEdit.css';
 
 /**
- * The VS-Code-only composer panel, lazily imported so the vendored vibes-ui fork
- * (plus lucide-react / tailwind-merge) lands in a separate async chunk that only
- * the VS Code host ever fetches. The classic web / Builder Central path renders
- * VibeEditPanel and never loads this chunk — see the `panel` branch below and
- * isVsCodeHost(). Declared at module scope so its lazy identity is stable across
- * renders.
+ * The VS-Code-only composer, lazily imported so the pre-bundled @forcedotcom/vibes-ui
+ * Select-to-Edit runtime (vibes-ui.bundle.js) plus its scoped styling land in a
+ * separate async chunk that only the VS Code host ever fetches. The classic web /
+ * Builder Central path renders VibeEditPanel and never loads this chunk — see the
+ * `panel` branch below and isVsCodeHost(). Declared at module scope so its lazy
+ * identity is stable across renders.
  */
-const ComposerEditPanel = React.lazy(() => import('./composer/ComposerEditPanel.js'));
+const VibeEditComposer = React.lazy(() => import('./composer/VibeEditComposer.js'));
 
 /**
  * DOM id of the host-chrome header-actions slot the VS Code extension renders
@@ -238,16 +238,11 @@ export function useVibeEdit(args: {
   const [previewed, setPreviewed] = useState<SelectedItem[]>([]);
   const marquee = useMarqueeSelection();
 
-  // Post-Send processing/confirmation state for the VS Code composer's
-  // ProcessingPulseOverlay (no-op on the classic web path, which never mounts
-  // it). `pulseRegistry` is a snapshot of the submitted elements' live DOM nodes
-  // captured at Send time — the overlay re-measures them every frame, and the
-  // snapshot outlives the selection clear that tears down the engine's live tag
-  // map (see handleSubmitTargeted).
-  const [processingIds, setProcessingIds] = useState<string[]>([]);
-  const [successIds, setSuccessIds] = useState<string[]>([]);
-  const pulseRegistry = useRef<Map<string, HTMLElement>>(new Map());
-  const pulseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // NOTE: the VS Code composer's "applying → successful" pulse is no longer
+  // owned here. @forcedotcom/vibes-ui's SelectToEditProvider auto-mounts its own
+  // ProcessingPulseOverlay and owns the processing/success lifecycle, driven by
+  // the composer's onEdit promise (see VibeEditComposer + composerOnEdit below).
+  // The classic web path has no pulse (its VibeEditPanel never had one).
 
   // The plugin rendered data-mv-id={node.id}; the engine stamps the hit-test
   // contract (data-mv-selectable / -type) onto those elements and keeps it live
@@ -366,75 +361,91 @@ export function useVibeEdit(args: {
     [contexts, marquee]
   );
 
-  // Dismiss the composer's "Edit successful" confirmation (outside click / after
-  // rating). Stable so ProcessingPulseOverlay's effects don't re-run.
-  const clearSuccess = useCallback(() => {
-    setSuccessIds([]);
-  }, []);
-
-  // Play the shimmer on the just-submitted elements, then flip to the success
-  // confirmation. Mirrors the prototype's timing (shimmer holds ~3.6s — the
-  // stand-in for the agent's working duration — then the pill shows until the
-  // user rates it or clicks away). VS-Code-only in effect: the overlay that
-  // reads this state is mounted only by the composer panel.
-  const startProcessingPulse = useCallback((ids: string[]) => {
-    if (ids.length === 0) {
-      return;
-    }
-    if (pulseTimeoutRef.current) {
-      clearTimeout(pulseTimeoutRef.current);
-    }
-    setSuccessIds([]);
-    setProcessingIds(ids);
-    pulseTimeoutRef.current = setTimeout(() => {
-      setProcessingIds([]);
-      setSuccessIds(ids);
-      pulseTimeoutRef.current = null;
-    }, 3600);
-  }, []);
-
-  // Clear the pending shimmer→success timer if the hook unmounts mid-pulse.
-  useEffect(
-    () => () => {
-      if (pulseTimeoutRef.current) {
-        clearTimeout(pulseTimeoutRef.current);
-      }
-    },
-    []
+  // The engine's selection, projected into the shape the vibes-ui composer wants
+  // (id + type + label + data). Built per-item straight from the nodes so each
+  // element carries its own id (SpatialContext has none); items whose id has no
+  // node are dropped, mirroring buildContextsFromNodes. The composer's
+  // SelectionBridge mirrors these into vibes-ui's provider selection.
+  const composerElements = useMemo<VibeEditComposerElement[]>(
+    () =>
+      marquee.items.flatMap((item) => {
+        const [ctx] = buildContextsFromNodes([item], nodes, fileName);
+        if (!ctx) {
+          return [];
+        }
+        return [
+          {
+            id: item.id,
+            elementType: ctx.elementType,
+            label: chipFor(ctx).label,
+            // The structured payload vibes-ui surfaces as the element's context.
+            data: ctx as unknown as Record<string, unknown>,
+          },
+        ];
+      }),
+    [marquee.items, nodes, fileName, chipFor]
   );
 
-  // Composer variant of the handoff: same SUBMIT_EDIT emit as handleSubmit, but
-  // carries the composer's `chatTarget` routing and starts the processing pulse.
-  // Snapshots the selected elements' live DOM nodes BEFORE clearing the selection
-  // (which tears down the engine's live tag map) so the overlay can keep
-  // re-measuring them as the canvas pans/zooms.
-  const handleSubmitTargeted = useCallback(
-    (prompt: string, chatTarget: ChatTarget): boolean => {
+  // Resolve a selected element's live DOM node for the composer: the engine's
+  // tag map first (kept live by the MutationObserver), falling back to a direct
+  // data-mv-id lookup for nodes outside the tagger's current set. Used for the
+  // popover anchor rect and ProcessingPulseOverlay's per-frame measurement.
+  const nodeFor = useCallback((id: string): HTMLElement | null => {
+    const tagged = graphTagRef.current.get(id);
+    if (tagged) {
+      return tagged;
+    }
+    if (typeof document === 'undefined') {
+      return null;
+    }
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
+    return document.querySelector<HTMLElement>(`[data-mv-id="${escaped}"]`);
+  }, []);
+
+  // The composer's edit dispatch — the vibes-ui onEdit contract. Rebuilds the
+  // SpatialContext attachments straight from the ids vibes-ui hands back (which
+  // reflect any chips the user deleted), carries the composer's chatTarget, and
+  // hands off via the SAME SUBMIT_EDIT emit as the web path. Resolving the
+  // promise lets vibes-ui play its success confirmation; THROWING drives its
+  // error path (composer reopens with the draft restored to retry). We resolve
+  // on a successful host handoff — the host owns the asynchronous edit from here
+  // (there is no completion ack wired back, so "success" means "accepted").
+  const composerOnEdit = useCallback(
+    async (elementIds: string[], instruction: string, chatTarget: ChatTarget): Promise<void> => {
+      const items = elementIds.map((id) => ({ type: '', id }));
       const request: EditRequest = {
-        prompt: prompt.trim(),
-        attachments: contexts,
+        prompt: instruction.trim(),
+        attachments: buildContextsFromNodes(items, nodes, fileName),
         chatTarget,
       };
-      const ids = marquee.items.map((it) => it.id);
-      pulseRegistry.current.clear();
-      for (const { id } of marquee.items) {
-        const el = graphTagRef.current.get(id);
-        if (el) {
-          pulseRegistry.current.set(id, el);
-        }
-      }
       const sent = sendToHost({
         type: WebviewMessageType.SUBMIT_EDIT,
         payload: request,
       });
-      if (sent) {
-        startProcessingPulse(ids);
-        marquee.clear();
-        setSelectMode(false);
+      if (!sent) {
+        throw new Error('vibe-edit: host did not accept the edit request');
       }
-      return sent;
+      // Mirror the web path: clear the selection and leave select-mode on a
+      // successful handoff. The provider's ProcessingPulseOverlay keeps its own
+      // node snapshot, so the applying/success pulse survives this clear.
+      marquee.clear();
+      setSelectMode(false);
     },
-    [contexts, marquee, startProcessingPulse]
+    [nodes, fileName, marquee]
+  );
+
+  // Mirror a composer chip-delete back to the engine: drop the matching item
+  // from the one unified selection set. The SelectionBridge guards against the
+  // reverse (engine-driven) removals bouncing back, so this never loops.
+  const handleComposerDeselect = useCallback(
+    (id: string) => {
+      const item = marquee.items.find((it) => it.id === id);
+      if (item) {
+        marquee.toggle(item);
+      }
+    },
+    [marquee]
   );
 
   // Explicit, gesture-free deselect: remove one selected element by its chip
@@ -530,31 +541,23 @@ export function useVibeEdit(args: {
     />
   );
 
-  // VS Code renders the new vibes composer (lazily loaded so its vendored fork
-  // stays out of the web bundles); every other host keeps the classic panel
-  // unchanged, which emits no chatTarget (the host then reuses the session
-  // conversation). Chips/contexts are the single selection source both consume,
-  // so the two panels never drift.
+  // VS Code renders the vibes-ui composer (lazily loaded so the pre-bundled
+  // vibes-ui chunk stays out of the web bundles); every other host keeps the
+  // classic VibeEditPanel unchanged, which emits no chatTarget (the host then
+  // reuses the session conversation). The engine's selection is the single
+  // source of truth both consume (composerElements vs chips both derive from
+  // marquee.items), so the two panels never drift. The composer stays mounted
+  // regardless of selectMode so the provider's post-send pulse can play out.
   let panel: React.ReactNode;
   if (isVsCodeHost()) {
-    // Composer chips: one entry per attachment actually sent, so the seeded
-    // @mentions match the SpatialContext handoff. The id is a stable per-element
-    // key for mention de-dup only (cosmetic — never sent on the wire).
-    const selected: ComposerElement[] = contexts.map((ctx, i) => ({
-      id: `${ctx.elementType}:${ctx.apiName}:${i}`,
-      label: chips[i]?.label ?? ctx.apiName,
-    }));
     panel = (
       <React.Suspense fallback={null}>
-        <ComposerEditPanel
-          selected={selected}
-          onSend={handleSubmitTargeted}
-          onExit={marquee.clear}
-          placeholder={placeholder}
-          pulseRegistry={pulseRegistry.current}
-          processingIds={processingIds}
-          successIds={successIds}
-          clearSuccess={clearSuccess}
+        <VibeEditComposer
+          elements={composerElements}
+          active={selectMode}
+          nodeFor={nodeFor}
+          onEdit={composerOnEdit}
+          onDeselect={handleComposerDeselect}
         />
       </React.Suspense>
     );

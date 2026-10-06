@@ -9,10 +9,18 @@
 
 set -e  # Exit immediately if any command fails
 
+# VS Code version for E2E tests. "max" = the latest VS Code that THIS ExTester
+# version officially supports (not latest-stable), so it self-advances as ExTester
+# is upgraded and never outruns the tester's UI automation. Override via CODE_VERSION
+# to pin a specific version (e.g. to reproduce a failure). Exported so `npm run test:e2e`
+# runs against the same version downloaded below.
+export CODE_VERSION="${CODE_VERSION:-max}"
+
 echo ""
 echo "=========================================="
 echo "  E2E Automation Test Runner"
 echo "=========================================="
+echo "  VS Code version (pinned): ${CODE_VERSION}"
 echo ""
 
 # Step 1: Build all packages
@@ -30,10 +38,10 @@ echo " Setting up test environment..."
 cd packages/visualizer-vscode-ext
 
 echo " Downloading VS Code test instance..."
-npx extest get-vscode
+npx extest get-vscode -c "$CODE_VERSION"
 
 echo " Downloading ChromeDriver..."
-npx extest get-chromedriver
+npx extest get-chromedriver -c "$CODE_VERSION"
 
 # Step 4: Install the extension and its dependencies in test VS Code
 echo ""

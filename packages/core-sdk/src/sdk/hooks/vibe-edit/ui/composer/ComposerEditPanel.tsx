@@ -24,7 +24,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, MessageSquare, MessageSquarePlus, SendHorizontal, X, Check } from 'lucide-react';
+import {
+  ChevronDown,
+  MessageSquare,
+  MessageSquarePlus,
+  SendHorizontal,
+  X,
+  Check,
+} from 'lucide-react';
 import type { ChatTarget } from '../../../../webviewMessageTypes.js';
 import { ChatComposer } from './vendor/vibes-ui/chat/ChatComposer';
 import { CURSOR_ICON, ProcessingPulseOverlay } from './designModeBridge.js';
@@ -100,18 +107,32 @@ function RoutingItem({
         width: '100%',
       }}
       onMouseEnter={(e) => {
-        if (!active) e.currentTarget.style.background = 'var(--color-surface-hover)';
+        if (!active) {
+          e.currentTarget.style.background = 'var(--color-surface-hover)';
+        }
       }}
       onMouseLeave={(e) => {
-        if (!active) e.currentTarget.style.background = 'transparent';
+        if (!active) {
+          e.currentTarget.style.background = 'transparent';
+        }
       }}
     >
-      <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center', paddingTop: 1, color: 'var(--color-interactive)' }}>
-        {active ? <Check size={12} /> : icon ?? null}
+      <span
+        style={{
+          width: 14,
+          display: 'inline-flex',
+          justifyContent: 'center',
+          paddingTop: 1,
+          color: 'var(--color-interactive)',
+        }}
+      >
+        {active ? <Check size={12} /> : (icon ?? null)}
       </span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
         <span style={{ fontSize: 13, fontWeight: 500 }}>{label}</span>
-        {hint ? <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{hint}</span> : null}
+        {hint ? (
+          <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{hint}</span>
+        ) : null}
       </span>
     </button>
   );
@@ -190,9 +211,13 @@ function SplitSendButton({
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const handler = (event: MouseEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
+      if (rootRef.current?.contains(event.target as Node)) {
+        return;
+      }
       setOpen(false);
     };
     document.addEventListener('mousedown', handler, true);
@@ -208,7 +233,9 @@ function SplitSendButton({
     justifyContent: 'center',
     height: 36,
     border: 'none',
-    background: disabled ? 'color-mix(in srgb, var(--color-primary-action) 55%, transparent)' : 'var(--color-primary-action)',
+    background: disabled
+      ? 'color-mix(in srgb, var(--color-primary-action) 55%, transparent)'
+      : 'var(--color-primary-action)',
     color: 'var(--color-primary-action-foreground)',
     cursor: disabled ? 'default' : 'pointer',
     fontFamily: 'inherit',
@@ -218,7 +245,14 @@ function SplitSendButton({
 
   return (
     <div ref={rootRef} style={{ position: 'relative', display: 'inline-flex' }}>
-      <div style={{ display: 'inline-flex', alignItems: 'stretch', borderRadius: 8, overflow: 'hidden' }}>
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'stretch',
+          borderRadius: 8,
+          overflow: 'hidden',
+        }}
+      >
         <button
           type="button"
           onClick={send}
@@ -243,12 +277,16 @@ function SplitSendButton({
             ...zoneBase,
             width: 30,
             cursor: 'pointer',
-            borderLeft: '1px solid color-mix(in srgb, var(--color-primary-action-foreground) 28%, transparent)',
+            borderLeft:
+              '1px solid color-mix(in srgb, var(--color-primary-action-foreground) 28%, transparent)',
           }}
         >
           <ChevronDown
             size={14}
-            style={{ transition: 'transform 120ms ease', transform: open ? 'rotate(180deg)' : 'none' }}
+            style={{
+              transition: 'transform 120ms ease',
+              transform: open ? 'rotate(180deg)' : 'none',
+            }}
           />
         </button>
       </div>
@@ -328,9 +366,13 @@ export default function ComposerEditPanel({
   const pumpingRef = useRef(false);
 
   const pump = useCallback(() => {
-    if (pumpingRef.current) return;
+    if (pumpingRef.current) {
+      return;
+    }
     const next = pendingRef.current.shift();
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     pumpingRef.current = true;
     seqRef.current += 1;
     setMentionSignal({ seq: seqRef.current, id: next.id, type: 'symbol', label: next.label });
@@ -352,7 +394,9 @@ export default function ComposerEditPanel({
       return;
     }
     const fresh = selected.filter((e) => !seededRef.current.has(e.id));
-    if (fresh.length === 0) return;
+    if (fresh.length === 0) {
+      return;
+    }
     fresh.forEach((e) => seededRef.current.add(e.id));
     pendingRef.current.push(...fresh);
     pump();
@@ -365,12 +409,15 @@ export default function ComposerEditPanel({
   // placeholder as ghost text right after the chips, and clears once you type.
   useEffect(() => {
     const editable = containerRef.current?.querySelector<HTMLElement>('.composer-editable');
-    if (!editable) return;
+    if (!editable) {
+      return;
+    }
     const recompute = () => {
       let prose = '';
       editable.childNodes.forEach((node) => {
-        if (node.nodeType === Node.TEXT_NODE) prose += node.textContent ?? '';
-        else if (node instanceof HTMLElement && !node.classList.contains('mention-token')) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          prose += node.textContent ?? '';
+        } else if (node instanceof HTMLElement && !node.classList.contains('mention-token')) {
           prose += node.textContent ?? '';
         }
       });
@@ -384,7 +431,9 @@ export default function ComposerEditPanel({
 
   const handleSend = useCallback(
     (message: string) => {
-      if (!message.trim()) return;
+      if (!message.trim()) {
+        return;
+      }
       const ok = onSend(message.trim(), chatTarget);
       if (ok) {
         seededRef.current.clear();

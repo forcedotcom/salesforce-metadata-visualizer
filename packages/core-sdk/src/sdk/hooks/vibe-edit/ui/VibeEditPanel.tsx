@@ -65,15 +65,10 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   placeholder,
 }) => {
   const [prompt, setPrompt] = useState('');
-  const [sent, setSent] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const count = chips.length;
   const empty = count === 0;
-  const signature = chips
-    .map((c) => c.title ?? c.label)
-    .sort()
-    .join(',');
 
   // Focus the textarea as soon as a selection brings the panel up.
   useEffect(() => {
@@ -81,11 +76,6 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
       textareaRef.current?.focus();
     }
   }, [empty]);
-
-  // Reset the transient "sent" confirmation when the selection changes.
-  useEffect(() => {
-    setSent(false);
-  }, [signature]);
 
   if (empty) {
     return null;
@@ -99,7 +89,6 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
     }
     const ok = onSubmit(prompt);
     if (ok) {
-      setSent(true);
       setPrompt('');
     }
   };
@@ -175,9 +164,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
       </div>
 
       <div className="vibe-edit-panel__footer">
-        <span className="vibe-edit-panel__hint">
-          {sent ? '✓ Sent to agent' : '⌘/Ctrl + Enter to send'}
-        </span>
+        <span className="vibe-edit-panel__hint">⌘/Ctrl + Enter to send</span>
       </div>
     </div>
   );

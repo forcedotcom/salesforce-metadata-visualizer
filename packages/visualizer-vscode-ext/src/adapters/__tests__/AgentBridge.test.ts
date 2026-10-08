@@ -65,13 +65,17 @@ describe('AgentBridge', () => {
   });
 
   describe('submitEdit — single Vibes channel (auto-run submitPrompt)', () => {
-    it('delivers via vibes.submit when submitPrompt is registered (legacy void result)', async () => {
+    it('rejects an unacknowledged legacy void result', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
 
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(result).toEqual({
+        delivered: false,
+        channel: 'none',
+        detail: expect.stringContaining('unacknowledged'),
+      });
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
         SUBMIT,
         expect.objectContaining({
@@ -94,7 +98,10 @@ describe('AgentBridge', () => {
 
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(result).toEqual({
+        delivered: true,
+        channel: 'vibes.submit',
+      });
       expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
     });
 
@@ -135,7 +142,10 @@ describe('AgentBridge', () => {
 
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(result).toEqual({
+        delivered: true,
+        channel: 'vibes.submit',
+      });
       expect(submitCalls()).toHaveLength(2);
       expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
     });
@@ -235,7 +245,7 @@ describe('AgentBridge', () => {
       expect(errorMessages()[0]).toMatch(/trusted/i);
     });
 
-    it('treats a DUPLICATE rejection as delivered (idempotent retry hit Vibes dedup)', async () => {
+    it('does not treat a first-attempt DUPLICATE rejection as delivered', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
         version: 1,
@@ -245,8 +255,8 @@ describe('AgentBridge', () => {
 
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
-      expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+      expect(result).toEqual({ delivered: false, channel: 'none', detail: expect.any(String) });
+      expect(vscode.window.showErrorMessage).toHaveBeenCalled();
     });
 
     it('does NOT deliver or retry an unrecognized future-version shape (version guard)', async () => {
@@ -268,6 +278,17 @@ describe('AgentBridge', () => {
   });
 
   describe('submitEdit — session-scoped conversationId reuse for re-edits', () => {
+    it('does not send a queued edit after its render is superseded', async () => {
+      const result = await bridge.submitEdit(request, () => false);
+
+      expect(result).toEqual({
+        delivered: false,
+        channel: 'none',
+        detail: 'edit submission superseded',
+      });
+      expect(submitCalls()).toHaveLength(0);
+    });
+
     it('sends NO conversationId on the first submit of a session (fresh conversation)', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
@@ -341,7 +362,11 @@ describe('AgentBridge', () => {
       await bridge.submitEdit(request);
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(result).toEqual({
+        delivered: true,
+        channel: 'vibes.submit',
+        conversationId: 'conv-2',
+      });
       // Call 1: fresh. Call 2: attempted with the stale id. Call 3: retried fresh.
       expect(submitArgsAt(1).conversationId).toBe('conv-1');
       expect(submitArgsAt(2)).not.toHaveProperty('conversationId');
@@ -358,7 +383,11 @@ describe('AgentBridge', () => {
       await bridge.submitEdit(request);
       const result = await bridge.submitEdit(request);
 
-      expect(result).toEqual({ delivered: true, channel: 'vibes.submit' });
+      expect(result).toEqual({
+        delivered: true,
+        channel: 'vibes.submit',
+        conversationId: 'conv-2',
+      });
       expect(submitArgsAt(2)).not.toHaveProperty('conversationId');
     });
 

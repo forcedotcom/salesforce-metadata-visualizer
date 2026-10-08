@@ -10,6 +10,8 @@ import {
   ILogger,
   ITelemetry,
   EditRequest,
+  EditHandoffResult,
+  SelectableNode,
   SpatialContext,
   ChatTarget,
 } from '@salesforce/metadata-core-sdk';
@@ -20,6 +22,7 @@ const MAX_PROMPT_LEN = 8192;
 const MAX_FIELD_LEN = 512;
 const MAX_ATTRS_JSON_LEN = 4096;
 const MAX_ATTACHMENTS = 200;
+const MAX_SELECTION_ID_LEN = 512;
 
 /**
  * Host-side orchestration for the vibe-edit feature, kept OUT of
@@ -48,16 +51,41 @@ export class VibeEditHost {
    * Agentforce Vibes agent via the single submitPrompt channel (auto-retry on a
    * transient miss, then a user-facing error — no clipboard fallback). Never throws.
    */
-  async handleSubmitEdit(payload: unknown): Promise<void> {
+  async handleSubmitEdit(
+    payload: unknown,
+    selectableNodes?: SelectableNode[],
+    isCurrent?: () => boolean
+  ): Promise<EditHandoffResult> {
     const request = this.sanitizeEditRequest(payload);
     if (!request) {
-      return;
+      return { delivered: false, channel: 'none', detail: 'malformed edit request' };
     }
     if (request.prompt.trim().length === 0) {
       vscode.window.showWarningMessage(
         'Enter a description of the change before sending to the agent.'
       );
-      return;
+      return { delivered: false, channel: 'none', detail: 'empty edit prompt' };
+    }
+    if (selectableNodes && !this.matchesSelectableNodes(request, selectableNodes)) {
+      this.logger.warn('Rejected SUBMIT_EDIT request with contexts outside the current render');
+      return { delivered: false, channel: 'none', detail: 'stale or invalid edit selection' };
+    }
+
+    const selectedItems = request.attachments.map((attachment) => attachment.apiName).join(', ');
+    const destination =
+      request.chatTarget?.kind === 'existing'
+        ? `the current Vibes chat (${request.chatTarget.label})`
+        : 'a new Vibes chat';
+    const confirmation = await vscode.window.showWarningMessage(
+      `Send “${request.prompt}” for ${selectedItems || 'no selected metadata'} to ${destination}?`,
+      { modal: true },
+      'Send edit'
+    );
+    if (confirmation !== 'Send edit') {
+      return { delivered: false, channel: 'none', detail: 'edit submission cancelled' };
+    }
+    if (isCurrent && !isCurrent()) {
+      return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
     }
 
     if (!this.agentBridge) {
@@ -68,21 +96,18 @@ export class VibeEditHost {
     // edit opens a fresh Vibes conversation; `existing` (or an absent target,
     // i.e. the classic panel) reuses the session's conversationId. This is the
     // sole consumer of the composer's routing choice — see spec.md > Chat routing.
-    if (request.chatTarget?.kind === 'new') {
-      this.agentBridge.resetConversation();
-    }
-
     this.telemetry.sendEvent('vibeEdit.submit', {
       attachmentCount: String(request.attachments.length),
       chatTarget: request.chatTarget?.kind ?? 'default',
     });
 
-    const result = await this.agentBridge.submitEdit(request);
+    const result = await this.agentBridge.submitEdit(request, isCurrent);
     this.logger.debug(`[VibeEdit] handoff delivered=${result.delivered} channel=${result.channel}`);
     this.telemetry.sendEvent('vibeEdit.handoff', {
       delivered: String(result.delivered),
       channel: result.channel,
     });
+    return result;
   }
 
   /**
@@ -129,6 +154,9 @@ export class VibeEditHost {
     }
     const prompt = this.cap(this.stripAttachmentMentions(raw.prompt, attachments), MAX_PROMPT_LEN);
     const request: EditRequest = { prompt, attachments };
+    if (Array.isArray(raw.selectionIds) && raw.selectionIds.every((id) => typeof id === 'string')) {
+      request.selectionIds = raw.selectionIds.map((id) => this.cap(id, MAX_SELECTION_ID_LEN));
+    }
     const chatTarget = this.sanitizeChatTarget(raw.chatTarget);
     if (chatTarget) {
       request.chatTarget = chatTarget;
@@ -225,6 +253,27 @@ export class VibeEditHost {
     return value.length > max ? value.slice(0, max) : value;
   }
 
+  /** Require every submitted context to match a node in the currently painted selection graph. */
+  private matchesSelectableNodes(request: EditRequest, selectableNodes: SelectableNode[]): boolean {
+    if (!request.selectionIds || request.selectionIds.length !== request.attachments.length) {
+      return false;
+    }
+    const byId = new Map(selectableNodes.map((node) => [node.id, node]));
+    const parentNames = new Map(selectableNodes.map((node) => [node.id, node.apiName]));
+    const attachments = request.selectionIds.map((id) => byId.get(id));
+    if (attachments.some((attachment) => !attachment)) {
+      return false;
+    }
+    request.attachments = attachments.map((node) => ({
+      elementType: node!.type,
+      apiName: node!.apiName,
+      ...(node!.parentId ? { parent: parentNames.get(node!.parentId) } : {}),
+      ...(node!.attributes ? { attributes: node!.attributes } : {}),
+      ...(node!.filePath ? { filePath: node!.filePath } : {}),
+    }));
+    return true;
+  }
+
   /**
    * Strip the `@<apiName>` selection-chip tokens the composer serializer folds
    * into the prompt text. Each selection already rides to the agent as an
@@ -235,8 +284,14 @@ export class VibeEditHost {
    */
   private stripAttachmentMentions(prompt: string, attachments: SpatialContext[]): string {
     let out = prompt;
+    // Composer mentions are serialized at the beginning of the value. Removing
+    // only that prefix preserves literal @apiName text in the user's instruction.
     for (const { apiName } of attachments) {
-      out = out.split(`@${apiName}`).join('');
+      const mention = `@${apiName}`;
+      if (!out.startsWith(mention)) {
+        break;
+      }
+      out = out.slice(mention.length);
     }
     return out.trim();
   }

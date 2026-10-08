@@ -38,6 +38,7 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
       'agentforce.internal.submitPrompt',
     ]);
     (vscode.commands.executeCommand as jest.Mock).mockResolvedValue(undefined);
+    (vscode.window.showWarningMessage as jest.Mock).mockResolvedValue('Send edit');
   });
 
   /** The silent context block delivered to the submitPrompt command, or '' if none. */
@@ -67,6 +68,87 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
     expect(deliveredPrompt()).toBe('explain this');
     // The selection still reaches the agent — silently, via the context block.
     expect(deliveredContext()).toContain('Agent Router');
+  });
+
+  it('preserves @apiName text that the user typed after serialized selection chips', async () => {
+    await host.handleSubmitEdit({
+      prompt: '@Accountchange help@Account to admin@Account',
+      attachments: [{ elementType: 'object', apiName: 'Account' }],
+    });
+
+    expect(deliveredPrompt()).toBe('change help@Account to admin@Account');
+  });
+
+  it('rejects attachments that are not selectable in the current render', async () => {
+    const result = await host.handleSubmitEdit(
+      {
+        prompt: 'Rename this field',
+        attachments: [{ elementType: 'field', apiName: 'Unrelated__c' }],
+        selectionIds: ['unrelated'],
+      },
+      [{ id: 'industry', type: 'field', apiName: 'Industry__c' }]
+    );
+
+    expect(result).toEqual({
+      delivered: false,
+      channel: 'none',
+      detail: 'stale or invalid edit selection',
+    });
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith(
+      'agentforce.internal.submitPrompt',
+      expect.anything()
+    );
+  });
+
+  it('reconstructs matching attachment context from the current selection graph', async () => {
+    await host.handleSubmitEdit(
+      {
+        prompt: 'Rename this field',
+        attachments: [
+          {
+            elementType: 'field',
+            apiName: 'Industry__c',
+            filePath: '/forged.xml',
+            attributes: { label: 'Forged' },
+          },
+        ],
+        selectionIds: ['industry'],
+      },
+      [
+        {
+          id: 'industry',
+          type: 'field',
+          apiName: 'Industry__c',
+          filePath: '/objects/Account.object-meta.xml',
+          attributes: { label: 'Industry' },
+        },
+      ]
+    );
+
+    expect(deliveredContext()).toContain('/objects/Account.object-meta.xml');
+    expect(deliveredContext()).toContain('Industry');
+    expect(deliveredContext()).not.toContain('/forged.xml');
+    expect(deliveredContext()).not.toContain('Forged');
+  });
+
+  it('does not submit after the current render is superseded during confirmation', async () => {
+    (vscode.window.showWarningMessage as jest.Mock).mockResolvedValue('Send edit');
+    const result = await host.handleSubmitEdit(
+      {
+        prompt: 'Rename this field',
+        attachments: [{ elementType: 'field', apiName: 'Industry__c' }],
+        selectionIds: ['industry'],
+      },
+      [{ id: 'industry', type: 'field', apiName: 'Industry__c' }],
+      () => false
+    );
+
+    expect(result).toEqual({
+      delivered: false,
+      channel: 'none',
+      detail: 'edit submission superseded',
+    });
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
   });
 
   it('keeps a valid non-negative integer sourceLocation', async () => {
@@ -146,6 +228,21 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
       expect(calls[0][1]).not.toHaveProperty('conversationId');
       expect(calls[1][1].conversationId).toBe('conv-xyz');
       expect(calls[2][1]).not.toHaveProperty('conversationId');
+    });
+
+    it('routes an explicit existing chat target to the selected conversation', async () => {
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'accepted',
+        conversationId: 'conv-selected',
+      });
+
+      await host.handleSubmitEdit({
+        ...req,
+        chatTarget: { kind: 'existing', id: 'conv-selected', label: 'Selected chat' },
+      });
+
+      expect(submitCalls()[0][1].conversationId).toBe('conv-selected');
     });
   });
 });

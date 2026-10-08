@@ -39,6 +39,8 @@ export const WebviewMessageType = {
    * platform embeds.
    */
   SUBMIT_EDIT: 'SUBMIT_EDIT',
+  /** Host reports the outcome of a correlated VS Code edit submission. */
+  SUBMIT_EDIT_RESULT: 'SUBMIT_EDIT_RESULT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -139,6 +141,8 @@ export interface EditRequest {
    * the VS Code composer sets it to drive new-vs-current conversation routing.
    */
   chatTarget?: ChatTarget;
+  /** Stable SelectionGraph ids for host-side reconstruction in trusted hosts. */
+  selectionIds?: string[];
 }
 
 /**
@@ -157,6 +161,14 @@ export interface EditHandoffResult {
   channel: 'vibes.submit' | 'none';
   /** Optional human-readable detail (e.g. why delivery failed). */
   detail?: string;
+  /** Conversation created or continued by a typed Vibes acceptance. */
+  conversationId?: string;
+}
+
+/** A correlated VS Code result for one SUBMIT_EDIT request. */
+export interface SubmitEditResult {
+  requestId: string;
+  result: EditHandoffResult;
 }
 
 /** Set of all valid message types for whitelist validation */
@@ -179,4 +191,6 @@ export interface WebviewMessage {
    * expected value.
    */
   renderId?: string;
+  /** Correlates a request/response pair when the host supports acknowledgements. */
+  requestId?: string;
 }

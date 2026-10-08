@@ -52,6 +52,7 @@ export type {
   SpatialContext,
   EditRequest,
   EditHandoffResult,
+  SubmitEditResult,
   ChatTarget,
 } from './sdk/webviewMessageTypes.js';
 
@@ -61,6 +62,7 @@ export {
   sendToHost,
   onDataUpdate,
   isVsCodeHost,
+  submitEditToHost,
 } from './sdk/utils/HostCommunicationUtils.js';
 
 // Version Types

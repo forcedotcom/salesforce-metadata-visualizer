@@ -37,7 +37,7 @@ import {
  *   conversation self-heals rather than surfacing an error.
  */
 type SubmitAttempt =
-  | { kind: 'delivered' }
+  | { kind: 'delivered'; conversationId?: string }
   | { kind: 'retry'; registered: boolean; detail: string }
   | { kind: 'retry-fresh'; detail: string }
   | { kind: 'reject'; detail: string; userMessage: string };
@@ -139,8 +139,8 @@ export class AgentBridge {
    * Serialized against other in-flight submits so overlapping edits reuse one
    * conversation — see {@link submitChain}.
    */
-  public submitEdit(request: EditRequest): Promise<EditHandoffResult> {
-    const run = this.submitChain.then(() => this.submitEditExclusive(request));
+  public submitEdit(request: EditRequest, canSubmit?: () => boolean): Promise<EditHandoffResult> {
+    const run = this.submitChain.then(() => this.submitEditExclusive(request, canSubmit));
     // Keep the chain alive past this submit's outcome; submitEditExclusive never
     // rejects, but swallow defensively so one throw can't wedge the chain.
     this.submitChain = run.then(
@@ -150,7 +150,14 @@ export class AgentBridge {
     return run;
   }
 
-  private async submitEditExclusive(request: EditRequest): Promise<EditHandoffResult> {
+  private async submitEditExclusive(
+    request: EditRequest,
+    canSubmit?: () => boolean
+  ): Promise<EditHandoffResult> {
+    if (canSubmit && !canSubmit()) {
+      return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
+    }
+    this.applyChatTarget(request);
     let requestId = randomUUID();
     // Snapshot the session generation so a resetConversation() landing mid-flight
     // invalidates this submit's accept write-back (see {@link sessionEpoch}).
@@ -161,6 +168,9 @@ export class AgentBridge {
     let freshRetried = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (canSubmit && !canSubmit()) {
+        return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
+      }
       let outcome = await this.attemptVibesSubmit(request, requestId, epoch);
 
       // Self-heal an evicted server-side conversation: drop the remembered id
@@ -183,7 +193,11 @@ export class AgentBridge {
       }
 
       if (outcome.kind === 'delivered') {
-        return { delivered: true, channel: 'vibes.submit' };
+        return {
+          delivered: true,
+          channel: 'vibes.submit',
+          ...(outcome.conversationId ? { conversationId: outcome.conversationId } : {}),
+        };
       }
       if (outcome.kind === 'reject') {
         this.showSubmitError(outcome.userMessage);
@@ -221,6 +235,16 @@ export class AgentBridge {
       channel: 'none',
       detail: `exhausted ${maxAttempts} attempts: ${lastDetail}`,
     };
+  }
+
+  /** Apply composer routing inside the serialized submission, not at enqueue time. */
+  private applyChatTarget(request: EditRequest): void {
+    if (request.chatTarget?.kind === 'new') {
+      this.resetConversation();
+    } else if (request.chatTarget?.kind === 'existing') {
+      this.conversationId = request.chatTarget.id;
+      this.sessionEpoch++;
+    }
   }
 
   /**
@@ -270,13 +294,15 @@ export class AgentBridge {
         payload
       );
 
-      // Back-compat: a `void` (undefined) result is a legacy Vibes build that
-      // pre-dates the typed contract; treat "didn't throw" as legacy `accepted`.
+      // A command invocation alone does not prove that Vibes accepted a turn.
+      // Fail closed for pre-contract builds so the caller can retain its draft.
       if (res === undefined) {
-        this.logger.debug(
-          '[AgentBridge] Delivered edit via agentforce.internal.submitPrompt (legacy void result)'
-        );
-        return { kind: 'delivered' };
+        return {
+          kind: 'reject',
+          detail: 'unacknowledged legacy submitPrompt result',
+          userMessage:
+            'Agentforce Vibes did not confirm the edit. Update the extensions and try again.',
+        };
       }
 
       // Runtime version guard: only trust the typed shape when it declares a
@@ -295,7 +321,7 @@ export class AgentBridge {
           this.conversationId = res.conversationId;
         }
         this.logger.debug('[AgentBridge] Delivered edit via agentforce.internal.submitPrompt');
-        return { kind: 'delivered' };
+        return { kind: 'delivered', conversationId: res.conversationId };
       }
 
       // `deferred` (busy / not-ready) is explicitly the contract's retry signal.
@@ -304,15 +330,15 @@ export class AgentBridge {
       }
 
       if (res.version >= 1 && res.status === 'rejected') {
-        // A retry of ours (same requestId) that hits Vibes' idempotency dedup
-        // comes back as DUPLICATE — the turn was already accepted on an earlier
-        // attempt, so that's a success, not a failure.
-        // Known limitation TODO(W-XXXXXXXX): DUPLICATE carries no conversationId, so if this fires on a session's first submit the created conversation isn't captured and the next re-edit starts fresh (degraded continuity, not data loss; self-heals next session). Fix needs the provider to echo conversationId on DUPLICATE.
+        // DUPLICATE has no accepted-turn proof or conversation id. Treat it as a
+        // rejection instead of discarding the composer's retryable draft.
         if (res.code === 'DUPLICATE') {
-          this.logger.debug(
-            '[AgentBridge] submitPrompt returned DUPLICATE — idempotent retry already delivered'
-          );
-          return { kind: 'delivered' };
+          return {
+            kind: 'reject',
+            detail: this.describeSubmitResult(res),
+            userMessage:
+              'Agentforce Vibes may already have received this edit. Check the chat before sending it again.',
+          };
         }
         // The conversation we tried to continue is gone: not terminal — the
         // caller drops the remembered id and retries once as a fresh submit.

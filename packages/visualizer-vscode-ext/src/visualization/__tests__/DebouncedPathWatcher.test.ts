@@ -110,6 +110,19 @@ describe('DebouncedPathWatcher', () => {
     expect(second).not.toHaveBeenCalled();
   });
 
+  it('ignores an event emitted by a watcher that was already re-armed', async () => {
+    const first = jest.fn();
+    const watcher = new DebouncedPathWatcher(logger, 150);
+    watcher.watch(['/proj/a.xml'], first);
+    const firstWatcher = lastWatcher();
+
+    watcher.watch(['/proj/b.xml'], jest.fn());
+    firstWatcher.onDidChange.mock.calls[0][0]({ fsPath: '/proj/a.xml' });
+
+    await jest.advanceTimersByTimeAsync(150);
+    expect(first).not.toHaveBeenCalled();
+  });
+
   it('dispose() tears down watchers and cancels a pending callback; is idempotent', async () => {
     const onChange = jest.fn();
     const watcher = new DebouncedPathWatcher(logger, 150);

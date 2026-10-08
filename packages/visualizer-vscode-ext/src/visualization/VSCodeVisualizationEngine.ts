@@ -239,6 +239,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // generation. Source changes clear it immediately to avoid refreshing a
     // file that is no longer represented by the panel.
     const ticket: RenderTicket = { generation, target: nextTarget, updateToken };
+    if (!isSameFileRefresh) {
+      this.vizWatcher.dispose();
+    }
     this.transition({ kind: 'begin', ticket, preserveActivePaths: isSameFileRefresh });
     if (
       previousTarget?.kind === 'payload' &&
@@ -1036,9 +1039,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const extensionUri = this.extensionUriVSCode;
       if (extensionUri) {
         const triggerFilePath = target.filePath;
-        this.vizWatcher.watch(activeVizPaths, () => {
-          void this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri);
-        });
+        this.vizWatcher.watch(activeVizPaths, () =>
+          this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri).then(
+            () => undefined
+          )
+        );
       }
     }
 
@@ -1475,11 +1480,43 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
-        case WebviewMessageType.SUBMIT_EDIT:
+        case WebviewMessageType.SUBMIT_EDIT: {
           // Plugin handed us a vibe-edit request (prompt + selected elements);
           // the VibeEditHost validates it and delivers it to the coding agent.
-          await this.vibeEdit.handleSubmitEdit(message.payload);
+          if (
+            this.renderState.kind !== 'pluginContent' ||
+            this.renderState.renderId !== target.renderId ||
+            typeof message.requestId !== 'string'
+          ) {
+            break;
+          }
+          const selectableNodes = this.currentPluginDataContext?.selectableNodes;
+          if (!selectableNodes) {
+            this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
+            break;
+          }
+          const result = await this.vibeEdit.handleSubmitEdit(
+            message.payload,
+            selectableNodes,
+            () =>
+              this.currentTarget?.renderId === target.renderId &&
+              this.currentHost === host &&
+              this.renderState.kind === 'pluginContent' &&
+              this.renderState.renderId === target.renderId
+          );
+          if (
+            this.currentTarget?.renderId === target.renderId &&
+            this.currentHost === host &&
+            this.renderState.kind === 'pluginContent'
+          ) {
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: { requestId: message.requestId, result },
+              renderId: target.renderId,
+            });
+          }
           break;
+        }
 
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);

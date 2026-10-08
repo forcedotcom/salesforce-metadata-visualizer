@@ -46,6 +46,7 @@ export class DebouncedPathWatcher {
 
   private watchers: vscode.FileSystemWatcher[] = [];
   private debounceTimer?: ReturnType<typeof setTimeout>;
+  private generation = 0;
 
   constructor(
     private readonly logger: ILogger,
@@ -66,6 +67,7 @@ export class DebouncedPathWatcher {
    */
   watch(paths: string[], onChange: () => void | Promise<void>): void {
     this.dispose();
+    const generation = this.generation;
 
     if (paths.length === 0) {
       return;
@@ -89,7 +91,7 @@ export class DebouncedPathWatcher {
       const { dir, base } = splitPath(filePath);
       const pattern = new vscode.RelativePattern(vscode.Uri.file(dir), base);
       const watcher = vscode.workspace.createFileSystemWatcher(pattern);
-      const handler = (uri: vscode.Uri) => this.scheduleChange(uri, onChange);
+      const handler = (uri: vscode.Uri) => this.scheduleChange(uri, onChange, generation);
       watcher.onDidChange(handler);
       watcher.onDidCreate(handler);
       watcher.onDidDelete(handler);
@@ -102,6 +104,7 @@ export class DebouncedPathWatcher {
    * the instance can be re-armed afterwards via {@link watch}.
    */
   dispose(): void {
+    this.generation += 1;
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = undefined;
@@ -113,13 +116,23 @@ export class DebouncedPathWatcher {
   }
 
   /** Debounce a change event, then fire the callback with errors contained. */
-  private scheduleChange(changedUri: vscode.Uri, onChange: () => void | Promise<void>): void {
+  private scheduleChange(
+    changedUri: vscode.Uri,
+    onChange: () => void | Promise<void>,
+    generation: number
+  ): void {
+    if (generation !== this.generation) {
+      return;
+    }
     this.logger.debug(`[PathWatcher] Path changed on disk: ${changedUri.fsPath}`);
 
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
     this.debounceTimer = setTimeout(() => {
+      if (generation !== this.generation) {
+        return;
+      }
       this.debounceTimer = undefined;
       void Promise.resolve()
         .then(onChange)

@@ -43,7 +43,11 @@ import {
   buildContextsFromNodes,
 } from '../selection/selectionGraphEngine.js';
 import { VibeEditPanel, type VibeEditChip } from './VibeEditPanel.js';
-import { sendToHost, isVsCodeHost } from '../../../utils/HostCommunicationUtils.js';
+import {
+  sendToHost,
+  isVsCodeHost,
+  submitEditToHost,
+} from '../../../utils/HostCommunicationUtils.js';
 import { WebviewMessageType } from '../../../webviewMessageTypes.js';
 import type { ChatTarget, EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
 import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
@@ -412,25 +416,25 @@ export function useVibeEdit(args: {
   // on a successful host handoff — the host owns the asynchronous edit from here
   // (there is no completion ack wired back, so "success" means "accepted").
   const composerOnEdit = useCallback(
-    async (elementIds: string[], instruction: string, chatTarget: ChatTarget): Promise<void> => {
+    async (
+      elementIds: string[],
+      instruction: string,
+      chatTarget: ChatTarget
+    ): Promise<void | { chatId?: string; chatLabel?: string }> => {
       const items = elementIds.map((id) => ({ type: '', id }));
       const request: EditRequest = {
         prompt: instruction.trim(),
         attachments: buildContextsFromNodes(items, nodes, fileName),
         chatTarget,
+        selectionIds: elementIds,
       };
-      const sent = sendToHost({
-        type: WebviewMessageType.SUBMIT_EDIT,
-        payload: request,
-      });
-      if (!sent) {
-        throw new Error('vibe-edit: host did not accept the edit request');
-      }
+      const { result } = await submitEditToHost(request);
       // Mirror the web path: clear the selection and leave select-mode on a
       // successful handoff. The provider's ProcessingPulseOverlay keeps its own
       // node snapshot, so the applying/success pulse survives this clear.
       marquee.clear();
       setSelectMode(false);
+      return result.conversationId ? { chatId: result.conversationId } : undefined;
     },
     [nodes, fileName, marquee]
   );

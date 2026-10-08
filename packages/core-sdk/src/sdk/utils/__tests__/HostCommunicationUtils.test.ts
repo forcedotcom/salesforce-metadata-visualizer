@@ -6,7 +6,7 @@
  **/
 
 import { WebviewMessageType } from '../../webviewMessageTypes';
-import { getPluginData, onDataUpdate } from '../HostCommunicationUtils';
+import { getPluginData, onDataUpdate, submitEditToHost } from '../HostCommunicationUtils';
 
 describe('HostCommunicationUtils render correlation', () => {
   let listeners: Array<(event: MessageEvent) => void>;
@@ -99,5 +99,31 @@ describe('HostCommunicationUtils render correlation', () => {
 
     expect(callback).toHaveBeenCalledWith({ data: { browser: true } });
     unsubscribe();
+  });
+
+  it('resolves only the acknowledged VS Code edit request', async () => {
+    installWindow('render-current');
+    (window as unknown as { getHostApi: () => unknown }).getHostApi = () => ({});
+    const pending = submitEditToHost({ prompt: 'Rename this', attachments: [] });
+    const requestId = outbound.mock.calls[0][0].requestId;
+
+    emit({
+      type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+      renderId: 'render-current',
+      payload: { requestId: 'wrong', result: { delivered: true, channel: 'vibes.submit' } },
+    });
+    emit({
+      type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+      renderId: 'render-current',
+      payload: {
+        requestId,
+        result: { delivered: true, channel: 'vibes.submit', conversationId: 'conv-1' },
+      },
+    });
+
+    await expect(pending).resolves.toEqual({
+      requestId,
+      result: { delivered: true, channel: 'vibes.submit', conversationId: 'conv-1' },
+    });
   });
 });

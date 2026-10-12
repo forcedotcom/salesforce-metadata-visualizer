@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <description>Routes a support case down one of three outcomes, all reconverging before the case is saved. Exercises 262 expand/collapse of a multi-outcome Decision (collapse folds the three branches to the merge point).</description>
+    <interviewLabel>Route Support Case {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Route Support Case</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Active</status>
+
+    <start>
+        <locationX>176</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Route_By_Priority</targetReference>
+        </connector>
+    </start>
+
+    <decisions>
+        <name>Route_By_Priority</name>
+        <label>Route by Priority</label>
+        <locationX>176</locationX>
+        <locationY>120</locationY>
+        <defaultConnector>
+            <targetReference>Assign_To_Standard_Queue</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Standard</defaultConnectorLabel>
+        <rules>
+            <name>Critical</name>
+            <label>Critical</label>
+            <connector>
+                <targetReference>Escalate_To_Tier_2</targetReference>
+            </connector>
+        </rules>
+        <rules>
+            <name>High</name>
+            <label>High</label>
+            <connector>
+                <targetReference>Assign_To_Priority_Queue</targetReference>
+            </connector>
+        </rules>
+    </decisions>
+
+    <actionCalls>
+        <name>Escalate_To_Tier_2</name>
+        <label>Escalate to Tier 2</label>
+        <locationX>40</locationX>
+        <locationY>240</locationY>
+        <actionName>EscalateCase</actionName>
+        <actionType>apex</actionType>
+        <connector>
+            <targetReference>Update_Case_Record</targetReference>
+        </connector>
+    </actionCalls>
+
+    <recordUpdates>
+        <name>Assign_To_Priority_Queue</name>
+        <label>Assign to Priority Queue</label>
+        <locationX>176</locationX>
+        <locationY>240</locationY>
+        <object>Case</object>
+        <connector>
+            <targetReference>Update_Case_Record</targetReference>
+        </connector>
+    </recordUpdates>
+
+    <recordUpdates>
+        <name>Assign_To_Standard_Queue</name>
+        <label>Assign to Standard Queue</label>
+        <locationX>312</locationX>
+        <locationY>240</locationY>
+        <object>Case</object>
+        <connector>
+            <targetReference>Update_Case_Record</targetReference>
+        </connector>
+    </recordUpdates>
+
+    <!-- Merge point: all three outcomes reconverge here. -->
+    <recordUpdates>
+        <name>Update_Case_Record</name>
+        <label>Update Case Record</label>
+        <locationX>176</locationX>
+        <locationY>360</locationY>
+        <object>Case</object>
+        <connector>
+            <targetReference>Notify_Owner</targetReference>
+        </connector>
+    </recordUpdates>
+
+    <actionCalls>
+        <name>Notify_Owner</name>
+        <label>Notify Owner</label>
+        <locationX>176</locationX>
+        <locationY>480</locationY>
+        <actionName>emailSimple</actionName>
+        <actionType>emailSimple</actionType>
+    </actionCalls>
+
+    <variables>
+        <name>caseRecordId</name>
+        <dataType>String</dataType>
+        <isCollection>false</isCollection>
+        <isInput>true</isInput>
+        <isOutput>false</isOutput>
+    </variables>
+</Flow>

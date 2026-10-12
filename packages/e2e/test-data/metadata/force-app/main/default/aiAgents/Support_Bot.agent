@@ -1,0 +1,11 @@
+config:
+  agent_label: "Support Bot"
+  developer_name: "support_bot"
+
+start_agent Router:
+  label: "Main Router"
+  description: "Routes requests"
+
+subagent Greet:
+  label: "Greeter"
+  description: "Greets the user"

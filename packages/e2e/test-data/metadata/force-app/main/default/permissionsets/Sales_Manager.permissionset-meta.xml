@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+  <label>Sales Manager</label>
+  <description>Grants for the sales manager role</description>
+  <license>Salesforce</license>
+  <hasActivationRequired>false</hasActivationRequired>
+  <objectPermissions>
+    <object>Account</object>
+    <allowRead>true</allowRead>
+    <allowCreate>true</allowCreate>
+    <allowEdit>true</allowEdit>
+    <allowDelete>false</allowDelete>
+    <viewAllRecords>false</viewAllRecords>
+    <viewAllFields>true</viewAllFields>
+    <modifyAllRecords>false</modifyAllRecords>
+  </objectPermissions>
+  <fieldPermissions>
+    <field>Account.Industry</field>
+    <readable>true</readable>
+    <editable>false</editable>
+  </fieldPermissions>
+  <userPermissions>
+    <name>ViewSetup</name>
+    <enabled>true</enabled>
+  </userPermissions>
+  <classAccesses>
+    <apexClass>AccountService</apexClass>
+    <enabled>true</enabled>
+  </classAccesses>
+  <pageAccesses>
+    <apexPage>AccountView</apexPage>
+    <enabled>true</enabled>
+  </pageAccesses>
+  <customPermissions>
+    <name>ApproveDeals</name>
+    <enabled>true</enabled>
+  </customPermissions>
+  <flowAccesses>
+    <flow>Onboarding</flow>
+    <enabled>true</enabled>
+  </flowAccesses>
+  <tabSettings>
+    <tab>Account</tab>
+    <visibility>DefaultOn</visibility>
+  </tabSettings>
+  <applicationVisibilities>
+    <application>Sales</application>
+    <visible>true</visible>
+    <default>true</default>
+  </applicationVisibilities>
+  <recordTypeVisibilities>
+    <recordType>Account.Partner</recordType>
+    <visible>true</visible>
+    <default>false</default>
+  </recordTypeVisibilities>
+</PermissionSet>

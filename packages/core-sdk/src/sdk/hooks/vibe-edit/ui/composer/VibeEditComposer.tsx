@@ -374,10 +374,14 @@ export default function VibeEditComposer({
                     aria-multiline="true"
                     aria-label="Describe your edits…"
                     aria-busy={applying || undefined}
-                    data-placeholder="Describe your edits…"
                     onInput={onInput}
                     onKeyDown={onKeyDown}
                   />
+                  {draft.length === 0 && (
+                    <span className="vibe-edit-composer__placeholder" aria-hidden="true">
+                      Describe your edits…
+                    </span>
+                  )}
                 </div>
                 <div className="vibe-edit-composer__footer">
                   <div className="vibe-edit-composer__controls">

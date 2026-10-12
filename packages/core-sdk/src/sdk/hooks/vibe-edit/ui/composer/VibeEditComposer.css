@@ -221,22 +221,26 @@
   cursor: text;
 }
 
+/* An empty inline span cannot show a caret in Chrome, so the field is a 1px
+   inline-block and the placeholder is a separate, non-interactive sibling. */
 .vibe-edit-composer__text {
-  display: inline;
+  display: inline-block;
   min-width: 1px;
-  padding-left: 6px;
+  min-height: 22px;
+  margin-left: 6px;
+  vertical-align: top;
   outline: none;
   caret-color: var(--vec-text);
 }
 
 .vibe-edit-composer__text:first-child {
-  padding-left: 0;
+  margin-left: 0;
 }
 
-.vibe-edit-composer__text:empty::after {
-  content: attr(data-placeholder);
+.vibe-edit-composer__placeholder {
   color: var(--vec-text-secondary);
   pointer-events: none;
+  user-select: none;
 }
 
 .vibe-edit-composer__text[contenteditable='false'] {

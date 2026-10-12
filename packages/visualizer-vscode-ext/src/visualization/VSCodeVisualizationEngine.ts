@@ -1493,6 +1493,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           const selectableNodes = this.currentPluginDataContext?.selectableNodes;
           if (!selectableNodes) {
             this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
+            // Answer the request so the composer shows its error instead of
+            // spinning until the ack timeout.
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: {
+                requestId: message.requestId,
+                result: {
+                  delivered: false,
+                  channel: 'none',
+                  detail: 'No selection graph is available for the current visualization',
+                },
+              },
+              renderId: target.renderId,
+            });
             break;
           }
           const result = await this.vibeEdit.handleSubmitEdit(

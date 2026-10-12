@@ -1,0 +1,48 @@
+# =============================================================================
+# Engine E2E - Reusable Workflow
+# =============================================================================
+# Runs the web-engine Playwright seam suite (packages/e2e): builds the web
+# adapter, then exercises the real WebVisualizationEngine end to end — the
+# assembled bundle loaded in a real iframe via a node:http harness. Plugin-agnostic (schema is the representative).
+# =============================================================================
+
+name: Engine E2E
+
+on:
+  workflow_call:
+
+jobs:
+  engine-e2e:
+    name: Web Engine Seam Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The harness imports the assembled bundle from the built web adapter.
+      - name: Build web adapter (+ its deps)
+        run: npm run build:core-sdk && npm run build:framework && npm run build:web
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run web engine seam suite
+        run: npm run test:e2e:web
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-playwright-report
+          path: packages/e2e/playwright/playwright-report
+          retention-days: 7

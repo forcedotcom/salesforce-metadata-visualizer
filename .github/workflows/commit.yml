@@ -59,3 +59,11 @@ jobs:
     name: E2E Tests
     uses: ./.github/workflows/e2eTests.yml
     secrets: inherit
+
+  # ===========================================================================
+  # Job: Engine E2E (web-engine Playwright seam)
+  # ===========================================================================
+  engine-e2e:
+    name: Engine E2E
+    uses: ./.github/workflows/engineE2E.yml
+    secrets: inherit

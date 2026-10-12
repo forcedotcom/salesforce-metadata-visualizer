@@ -40,7 +40,7 @@ export default tseslint.config(
       '**/__mocks__/**',
       '**/scripts/**',
       // Pre-bundled @forcedotcom/vibes-ui Select-to-Edit runtime, generated into
-      // src by scripts/build-vibes-js.cjs (gitignored). Third-party bundle output,
+      // src by scripts/vibes-ui/build-vibes-js.cjs (committed). Third-party bundle output,
       // not authored here — not linted against repo rules.
       '**/vibe-edit/ui/composer/vibes-ui.bundle.js',
       '**/.vscode-test/**',

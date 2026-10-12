@@ -1,0 +1,3 @@
+# Generated, committed vibes-ui composer artifacts (regen: npm run regen:vibes-ui in packages/core-sdk)
+packages/core-sdk/src/sdk/hooks/vibe-edit/ui/composer/vibes-ui.css linguist-generated=true -diff
+packages/core-sdk/src/sdk/hooks/vibe-edit/ui/composer/vibes-ui.bundle.js linguist-generated=true -diff

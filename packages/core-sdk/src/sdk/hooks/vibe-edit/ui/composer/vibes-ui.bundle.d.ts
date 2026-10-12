@@ -7,7 +7,7 @@
 
 /**
  * Hand-written, SELF-CONTAINED type shim for the generated `vibes-ui.bundle.js`
- * (produced by scripts/build-vibes-js.cjs). It is the TypeScript resolution
+ * (produced by scripts/vibes-ui/build-vibes-js.cjs). It is the TypeScript resolution
  * target for the composer's `import … from './vibes-ui.bundle.js'`.
  *
  * Why not re-export the types from `@forcedotcom/vibes-ui/select-to-edit`?

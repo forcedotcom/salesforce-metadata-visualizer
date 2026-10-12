@@ -1,0 +1,15 @@
+/**
+ * Host-side overrides for the pre-bundled @forcedotcom/vibes-ui Select-to-Edit UI.
+ * Hand-authored (vibes-ui.css is generated — do not edit it).
+ *
+ * Hide the "Edit successful" pill (with 👍/👎). The provider's
+ * ProcessingPulseOverlay renders it unconditionally on success and exposes no
+ * opt-out, and the host has no completion ack, so "success" only means
+ * "accepted" — a confirmation we don't want to show. The pill is the
+ * `pointer-events-auto` rounded-[20px] child of the overlay's `fixed inset-0`
+ * container; the processing/highlight frames are NOT pointer-events-auto, so they
+ * keep rendering.
+ */
+.fixed.inset-0.pointer-events-none > .pointer-events-auto.rounded-\[20px\] {
+  display: none !important;
+}

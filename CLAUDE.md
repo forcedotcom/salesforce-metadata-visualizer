@@ -278,8 +278,29 @@ npm run test:framework
 npm run test:visualizer
 
 # E2E tests
-npm run automation-test
+npm run automation-test    # VS Code extension automation (packages/visualizer-vscode-ext)
+npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/playwright)
 ```
+
+### Web-engine E2E (Playwright seam)
+
+`packages/e2e` is a private `@salesforce/metadata-visualizer-e2e` workspace that
+exercises the real `WebVisualizationEngine` end to end — the assembled
+`visualizeMetadata()` bundle in a real iframe, driven through
+the browser postMessage contract via a `node:http` harness (no VS Code, no mock
+host). It is **plugin-agnostic**: `schema` is the representative; per-plugin
+render correctness lives in the plugins repo's `web-e2e` suite, not here.
+
+Layout: `packages/e2e/playwright/` (web-engine suite), `packages/e2e/test-data/`
+(shared sfdx fixtures), `packages/e2e/vscode/` (planned). READMEs: `packages/e2e/README.md`
+(shared, test data) and `packages/e2e/playwright/README.md` (numbered list of tests).
+
+- Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
+  then `npm run test:e2e:web`.
+- PRs touching `playwright/` `helpers/`/`specs/` get `e2e:tests-changed`. The labeler only labels and posts
+  one sticky comment. No review requests, no failing check. See `.github/labels.mjs`.
+- Jest ignores `*.e2e.ts`; `build --workspaces` hits a noop build script here.
+- See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 
 ## Conventions
 

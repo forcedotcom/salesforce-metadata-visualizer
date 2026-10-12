@@ -1,0 +1,78 @@
+# E2E tests (`@salesforce/metadata-visualizer-e2e`)
+
+Private workspace for end-to-end tests. No other package depends on it.
+It holds one folder per suite, plus the test data they share.
+
+| Suite                   | Folder        | Tests                                                                | Status  |
+| ----------------------- | ------------- | -------------------------------------------------------------------- | ------- |
+| Web engine (Playwright) | `playwright/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active  |
+| VS Code extension       | `vscode/`     | The extension in a real VS Code                                      | Planned |
+
+Until `vscode/` exists, the VS Code e2e lives in
+`packages/visualizer-vscode-ext/src/test/e2e/` (`npm run automation-test`).
+
+Suite details: [playwright/README.md](playwright/README.md).
+
+## Layout
+
+```
+packages/e2e/
+├── README.md          # this file (shared)
+├── package.json       # private, build = noop, scripts per suite
+├── tsconfig.json      # shared, covers every suite
+├── test-data/         # shared test data (fixtures), see below
+│   └── metadata/      # one sfdx workspace
+├── playwright/        # web-engine suite, see playwright/README.md
+└── vscode/            # VS Code suite (planned)
+```
+
+## Test data (fixtures)
+
+`test-data/metadata/` is a small, real sfdx workspace. Suites parse these files
+with the real plugins. Nothing is mocked. It sits outside the suite folders so
+the VS Code suite can reuse the same files later.
+
+```
+test-data/metadata/
+├── sfdx-project.json
+└── force-app/main/default/
+    ├── objects/SchemaTestA__c/        # + fields/RelatedB__c, fields/Status__c
+    ├── objects/SchemaTestB__c/        # + fields/Description__c
+    ├── aiAgents/Support_Bot.agent
+    ├── flows/Route_Support_Case.flow-meta.xml
+    ├── permissionsets/Sales_Manager.permissionset-meta.xml
+    └── flexipages/
+        ├── Account_Record_Page.flexipage-meta.xml
+        └── Malformed.flexipage-meta.xml
+```
+
+| File                                        | Plugin        | Used for                                                                                   |
+| ------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `objects/SchemaTestA__c` + `SchemaTestB__c` | schema        | Schema boot. `RelatedB__c` links A → B. B is also the second file in the live-update test. |
+| `aiAgents/Support_Bot.agent`                | agent         | Agent Script render                                                                        |
+| `flows/Route_Support_Case.flow-meta.xml`    | flow          | Flow render                                                                                |
+| `permissionsets/Sales_Manager…`             | permissionset | Permission Set render                                                                      |
+| `flexipages/Account_Record_Page…`           | flexipage     | Flexipage render                                                                           |
+| `flexipages/Malformed.flexipage-meta.xml`   | flexipage     | **Broken on purpose** (unclosed tag). Drives the parse-error path. Don't fix it.           |
+
+Rules:
+
+- **Treat it as frozen.** Tests assert on what these files contain. A change
+  here can hide a real contract break, so the PR must say why.
+- **Keep it small.** One file per plugin is enough. This repo tests the seam,
+  not each plugin's UI. Per-plugin render detail belongs in the plugins repo's
+  `web-e2e` suite.
+- **Fake data only.** No real org data, names, IDs or secrets.
+- **Adding a plugin.** Add one minimal, valid file in its normal sfdx folder.
+  Then add a boot case for it in the suite that needs it.
+
+## PR labels
+
+`.github/workflows/prLabeler.yml` (rules in `.github/labels.mjs`) labels the PR
+and posts one sticky comment listing the matched files. That is all. It never
+fails, never requests reviews and never tags anyone.
+
+| Label                              | Paths                                               |
+| ---------------------------------- | --------------------------------------------------- |
+| `e2e:tests-changed`                | `playwright/` specs, helpers, config                |
+| `contract:consumer-shapes-changed` | core-sdk contracts / message types, web-adapter API |

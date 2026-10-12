@@ -57,6 +57,7 @@ export default tseslint.config(
           'packages/framework/tsconfig.lint.json',
           'packages/visualizer-vscode-ext/tsconfig.lint.json',
           'packages/visualizer-web-adapter/tsconfig.lint.json',
+          'packages/e2e/tsconfig.json',
         ],
         tsconfigRootDir: import.meta.dirname,
         ecmaVersion: 2020,
@@ -144,6 +145,20 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       'prettier/prettier': 'off',
+      'no-console': 'off',
+    },
+  },
+
+  // Playwright e2e suite (packages/e2e): browser-facing specs + node harness.
+  {
+    files: ['packages/e2e/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
       'no-console': 'off',
     },
   },

@@ -239,8 +239,10 @@ export class AgentBridge {
 
   /** Apply composer routing inside the serialized submission, not at enqueue time. */
   private applyChatTarget(request: EditRequest): void {
+    // `new` only matters for the first edit of a session: once a conversation is
+    // remembered, every later edit continues it (reset on a fresh visualizer panel).
     if (request.chatTarget?.kind === 'new') {
-      this.resetConversation();
+      return;
     } else if (request.chatTarget?.kind === 'existing') {
       this.conversationId = request.chatTarget.id;
       this.sessionEpoch++;

@@ -1,0 +1,15 @@
+
+/*
+ * Dock the composer at the bottom-centre of the canvas, like the classic
+ * VibeEditPanel. vibes-ui's EditPopover positions itself next to the selected
+ * element via inline left/top (useSelectionAnchoredPosition), which makes it
+ * float mid-canvas / at the click. Inline styles lose to !important here; the
+ * inline `width` (clamped to the canvas by vibes-ui) is left untouched.
+ */
+.mv-vibes-scope .select-to-edit-popover {
+  top: auto !important;
+  left: 50% !important;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+}

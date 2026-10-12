@@ -71,19 +71,6 @@ export class VibeEditHost {
       return { delivered: false, channel: 'none', detail: 'stale or invalid edit selection' };
     }
 
-    const selectedItems = request.attachments.map((attachment) => attachment.apiName).join(', ');
-    const destination =
-      request.chatTarget?.kind === 'existing'
-        ? `the current Vibes chat (${request.chatTarget.label})`
-        : 'a new Vibes chat';
-    const confirmation = await vscode.window.showWarningMessage(
-      `Send “${request.prompt}” for ${selectedItems || 'no selected metadata'} to ${destination}?`,
-      { modal: true },
-      'Send edit'
-    );
-    if (confirmation !== 'Send edit') {
-      return { delivered: false, channel: 'none', detail: 'edit submission cancelled' };
-    }
     if (isCurrent && !isCurrent()) {
       return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
     }
@@ -92,10 +79,10 @@ export class VibeEditHost {
       this.agentBridge = new AgentBridge(this.logger);
     }
 
-    // Chat routing: a `new` target forgets the remembered conversation so this
-    // edit opens a fresh Vibes conversation; `existing` (or an absent target,
-    // i.e. the classic panel) reuses the session's conversationId. This is the
-    // sole consumer of the composer's routing choice — see spec.md > Chat routing.
+    // Chat routing: the first edit of a session opens a new Vibes conversation;
+    // every later edit (any target) continues it. A fresh visualizer panel
+    // resets it (see resetConversation). No confirmation dialog — the composer's
+    // explicit Send is the user's consent.
     this.telemetry.sendEvent('vibeEdit.submit', {
       attachmentCount: String(request.attachments.length),
       chatTarget: request.chatTarget?.kind ?? 'default',

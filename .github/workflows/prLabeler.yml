@@ -6,7 +6,6 @@
 #   contract:consumer-shapes-changed, e2e:tests-changed
 #
 # Label + comment only: never fails, never requests reviews, never tags anyone.
-# Runs the labeler from the base branch, so rule changes apply after merge.
 # =============================================================================
 
 name: PR Labeler
@@ -29,11 +28,8 @@ jobs:
     name: Label contract / e2e changes
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout base branch
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4

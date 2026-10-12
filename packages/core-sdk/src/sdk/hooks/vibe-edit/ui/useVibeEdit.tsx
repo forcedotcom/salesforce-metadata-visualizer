@@ -417,9 +417,14 @@ export function useVibeEdit(args: {
       chatTarget: ChatTarget
     ): Promise<void | { chatId?: string; chatLabel?: string }> => {
       const items = elementIds.map((id) => ({ type: '', id }));
+      const attachments = buildContextsFromNodes(items, nodes, fileName);
+      // The composer renders selections as chips outside the instruction text,
+      // so fold them back in as leading `@apiName` mentions — the chat bubble
+      // then reads like a normal @mention and the agent sees which elements.
+      const mentions = attachments.map((a) => `@${a.apiName}`).join(' ');
       const request: EditRequest = {
-        prompt: instruction.trim(),
-        attachments: buildContextsFromNodes(items, nodes, fileName),
+        prompt: [mentions, instruction.trim()].filter((part) => part.length > 0).join(' '),
+        attachments,
         chatTarget,
         selectionIds: elementIds,
       };

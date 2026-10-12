@@ -9,10 +9,11 @@
  * VibeEditComposer — the VS Code vibe-edit "Select to Edit" composer: a
  * bottom-docked card with a "N selected" header, @element chips inline with the
  * instruction, an inline error + draft-restore retry, a "Send to Agent" CTA, and
- * an applying pulse around the just-sent elements.
+ * an applying pulse around the just-sent elements. Looks and behaves like the
+ * Agentforce Vibes select-to-edit composer.
  *
- * Self-contained and dependency-free (React only), styled with the host design
- * system's `--mv-*` tokens so it follows the VS Code theme. The engine
+ * Self-contained and dependency-free (React only), styled with the VS Code
+ * theme variables so it follows the active theme. The engine
  * (useVibeEdit) stays the single source of truth for WHAT is selected; this
  * component only renders that selection and reports edits and chip-deletes back.
  *
@@ -20,8 +21,9 @@
  * path renders VibeEditPanel and never fetches this chunk.
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatTarget } from '../../../../webviewMessageTypes.js';
+import { AGENTFORCE_ICON_PATHS, SELECT_ICON_PATHS } from './iconPaths.js';
 import './VibeEditComposer.css';
 
 /** One selected element, as the engine hands it to the composer. */
@@ -70,31 +72,66 @@ interface PulseRect {
 
 function SelectIcon(): React.ReactElement {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M2 5V3a1 1 0 0 1 1-1h2M11 2h2a1 1 0 0 1 1 1v2M14 11v2a1 1 0 0 1-1 1h-2M5 14H3a1 1 0 0 1-1-1v-2"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-      <path d="M7 7l5.5 2.2-2.2.9-.9 2.2L7 7z" fill="currentColor" />
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      {SELECT_ICON_PATHS.map((d) => (
+        <path key={d} d={d} fill="currentColor" />
+      ))}
     </svg>
   );
 }
 
-function SendIcon(): React.ReactElement {
+function AgentforceIcon(): React.ReactElement {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M14.5 1.5L7 9M14.5 1.5L10 14.5l-3-5.5-5.5-3L14.5 1.5z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg
+      width="40"
+      height="48"
+      viewBox="0 0 40 48.3291"
+      preserveAspectRatio="xMidYMid meet"
+      overflow="visible"
+      fill="none"
+      aria-hidden="true"
+    >
+      {AGENTFORCE_ICON_PATHS.map((d) => (
+        <path key={d} d={d} fill="currentColor" />
+      ))}
     </svg>
   );
 }
+
+/** Lucide-style stroke glyph (24x24, 2px round stroke). */
+function StrokeIcon({
+  size,
+  className,
+  children,
+}: {
+  size: number;
+  className?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const CloseGlyph = (
+  <>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </>
+);
 
 /**
  * Applying pulse: a themed, pulsing outline around each just-sent element. It
@@ -166,7 +203,7 @@ export default function VibeEditComposer({
   const [draft, setDraft] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
   const [pulseIds, setPulseIds] = useState<string[]>([]);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
   // Follow-up edits in the same session continue the first edit's chat.
   const chatRef = useRef<{ id: string; label: string } | null>(null);
   const mountedRef = useRef(true);
@@ -185,18 +222,16 @@ export default function VibeEditComposer({
   // Focus the instruction field whenever a selection brings the composer up.
   useEffect(() => {
     if (hasSelection) {
-      textareaRef.current?.focus();
+      textRef.current?.focus();
     }
   }, [hasSelection]);
 
-  // Grow the textarea with its content (capped by CSS max-height).
-  useLayoutEffect(() => {
-    const ta = textareaRef.current;
-    if (ta) {
-      ta.style.height = 'auto';
-      ta.style.height = `${ta.scrollHeight}px`;
+  const clearDraft = useCallback((): void => {
+    setDraft('');
+    if (textRef.current) {
+      textRef.current.textContent = '';
     }
-  }, [draft, hasSelection]);
+  }, []);
 
   const send = useCallback(async (): Promise<void> => {
     if (!canSend) {
@@ -215,7 +250,7 @@ export default function VibeEditComposer({
         chatRef.current = { id: result.chatId, label: result.chatLabel ?? 'Edits' };
       }
       if (mountedRef.current) {
-        setDraft('');
+        clearDraft();
         setPhase('idle');
       }
     } catch {
@@ -225,7 +260,7 @@ export default function VibeEditComposer({
         setPhase('error');
       }
     }
-  }, [canSend, draft, elements, onEdit]);
+  }, [canSend, clearDraft, draft, elements, onEdit]);
 
   // The pulse is a brief confirmation of acceptance, then fades out.
   useEffect(() => {
@@ -236,13 +271,31 @@ export default function VibeEditComposer({
     return () => clearTimeout(t);
   }, [phase, pulseIds]);
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+  const onInput = (e: React.FormEvent<HTMLSpanElement>): void => {
+    setDraft(e.currentTarget.textContent ?? '');
+    if (phase === 'error') {
+      setPhase('idle');
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>): void => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void send();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       elements.forEach((el) => onDeselect(el.id));
+    } else if (e.key === 'Backspace' && draft.length === 0 && count > 0) {
+      // Backspace at the start removes the last chip, like a mention token.
+      e.preventDefault();
+      onDeselect(elements[count - 1].id);
+    }
+  };
+
+  // Clicking the empty area of the editable focuses the text run.
+  const focusText = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (e.target === e.currentTarget) {
+      textRef.current?.focus();
     }
   };
 
@@ -254,72 +307,108 @@ export default function VibeEditComposer({
           className="vibe-edit-composer"
           role="dialog"
           aria-label="Edit selected metadata with the agent"
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
         >
-          <div className="vibe-edit-composer__header">
-            <span className="vibe-edit-composer__title">
-              <SelectIcon />
-              {count} selected
-            </span>
-            <button
-              type="button"
-              className="vibe-edit-composer__close"
-              aria-label="Clear selection"
-              onClick={() => elements.forEach((el) => onDeselect(el.id))}
-              disabled={applying}
-            >
-              ✕
-            </button>
-          </div>
-
-          {phase === 'error' && (
-            <div className="vibe-edit-composer__error" role="alert">
-              That edit couldn’t be sent. Try again.
-            </div>
-          )}
-
-          <div className="vibe-edit-composer__box">
-            <div className="vibe-edit-composer__input-row">
-              {elements.map((el) => (
-                <span key={el.id} className="vibe-edit-composer__chip" title={el.label}>
-                  <span className="vibe-edit-composer__chip-label">{el.label}</span>
-                  <button
-                    type="button"
-                    className="vibe-edit-composer__chip-remove"
-                    aria-label={`Remove ${el.label} from selection`}
-                    onClick={() => onDeselect(el.id)}
-                    disabled={applying}
-                  >
-                    ✕
-                  </button>
+          <div className="vibe-edit-composer__card">
+            <div className="vibe-edit-composer__header">
+              <span className="vibe-edit-composer__title">
+                <span className="vibe-edit-composer__title-icon">
+                  <SelectIcon />
                 </span>
-              ))}
-              <textarea
-                ref={textareaRef}
-                className="vibe-edit-composer__textarea"
-                rows={1}
-                value={draft}
-                placeholder="Describe your edits…"
-                disabled={applying}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  if (phase === 'error') {
-                    setPhase('idle');
-                  }
-                }}
-                onKeyDown={onKeyDown}
-              />
-            </div>
-            <div className="vibe-edit-composer__footer">
+                <span className="vibe-edit-composer__title-text">{count} selected</span>
+              </span>
               <button
                 type="button"
-                className="vibe-edit-composer__send"
-                disabled={!canSend}
-                onClick={() => void send()}
-                aria-label="Send to Agent"
+                className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm"
+                aria-label="Exit select to edit"
+                title="Exit"
+                onClick={() => elements.forEach((el) => onDeselect(el.id))}
+                disabled={applying}
               >
-                <SendIcon />
-                {applying ? 'Sending…' : 'Send to Agent'}
+                <StrokeIcon size={16}>{CloseGlyph}</StrokeIcon>
               </button>
+            </div>
+
+            {phase === 'error' && (
+              <div className="vibe-edit-composer__error" role="alert">
+                That edit couldn’t be sent. Try again.
+              </div>
+            )}
+
+            <div className="vibe-edit-composer__panel">
+              <div className="vibe-edit-composer__input-container">
+                <div className="vibe-edit-composer__editable" onClick={focusText}>
+                  {elements.map((el) => (
+                    <span
+                      key={el.id}
+                      className="vibe-edit-composer__chip"
+                      role="img"
+                      aria-label={`symbol: ${el.label}`}
+                      title={el.label}
+                    >
+                      <button
+                        type="button"
+                        className="vibe-edit-composer__chip-icon-wrap"
+                        aria-label={`Remove ${el.label} from selection`}
+                        onClick={() => onDeselect(el.id)}
+                        disabled={applying}
+                      >
+                        <StrokeIcon size={12} className="vibe-edit-composer__chip-icon">
+                          <path d="M16 18l6-6-6-6" />
+                          <path d="M8 6l-6 6 6 6" />
+                        </StrokeIcon>
+                        <StrokeIcon size={12} className="vibe-edit-composer__chip-x">
+                          {CloseGlyph}
+                        </StrokeIcon>
+                      </button>
+                      <span className="vibe-edit-composer__chip-label">{el.label}</span>
+                    </span>
+                  ))}
+                  <span
+                    ref={textRef}
+                    className="vibe-edit-composer__text"
+                    contentEditable={applying ? false : 'plaintext-only'}
+                    suppressContentEditableWarning
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label="Describe your edits…"
+                    aria-busy={applying || undefined}
+                    data-placeholder="Describe your edits…"
+                    onInput={onInput}
+                    onKeyDown={onKeyDown}
+                  />
+                </div>
+                <div className="vibe-edit-composer__footer">
+                  <div className="vibe-edit-composer__controls">
+                    <button
+                      type="button"
+                      className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--lg"
+                      aria-label="Speech to text"
+                      title="Speech to text"
+                    >
+                      <StrokeIcon size={16}>
+                        <path d="M12 19v3" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                        <rect x="9" y="2" width="6" height="13" rx="3" />
+                      </StrokeIcon>
+                    </button>
+                    <button
+                      type="button"
+                      className="vibe-edit-composer__send"
+                      disabled={!canSend}
+                      onClick={() => void send()}
+                      aria-label="Send to Agent"
+                      title={chatRef.current ? 'Adds to the edits chat' : 'Opens in a new chat'}
+                    >
+                      <span className="vibe-edit-composer__send-icon">
+                        <AgentforceIcon />
+                      </span>
+                      Send to Agent
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -388,8 +388,12 @@ export class AgentBridge {
     return `unrecognized result (version ${String((res as { version?: unknown }).version)})`;
   }
 
-  /** Map a terminal {@link SubmitPromptErrorCode} to an actionable user message. */
-  private rejectMessage(code: SubmitPromptErrorCode, detail?: string): string {
+  /**
+   * Map a terminal {@link SubmitPromptErrorCode} to an actionable user message. Also
+   * accepts any string so codes from other/older providers (e.g. NOT_TRUSTED) still
+   * get a specific message instead of failing to compile or falling through.
+   */
+  private rejectMessage(code: SubmitPromptErrorCode | (string & {}), detail?: string): string {
     switch (code) {
       case 'NOT_AUTHENTICATED':
       case 'NO_ORG':

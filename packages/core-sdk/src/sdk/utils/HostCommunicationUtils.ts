@@ -45,8 +45,8 @@ declare global {
  * adapter, App Studio / Builder Central) never define it — they provide only
  * `__ExtensionHostPostMessage`. The vibe-edit hook uses this to render the new
  * composer UI ONLY in VS Code and keep the classic panel on the web — and,
- * because the composer is lazily imported behind this gate, to keep the vendored
- * vibes-ui fork out of the web bundles entirely. SSR/eval-safe: false when there
+ * because the composer is lazily imported behind this gate, to keep it out of
+ * the web bundles entirely. SSR/eval-safe: false when there
  * is no `window`.
  */
 export function isVsCodeHost(): boolean {

@@ -60,8 +60,7 @@
     "test": "jest --config ../../jest.config.js",
     "test:watch": "jest --config ../../jest.config.js --watch",
     "test:architecture": "jest --config ../../jest.config.js architecture.test",
-    "lint": "eslint src",
-    "regen:vibes-ui": "npm --prefix scripts/vibes-ui run regen"
+    "lint": "eslint src"
   },
   "dependencies": {
     "fast-xml-parser": "^5.5.8",

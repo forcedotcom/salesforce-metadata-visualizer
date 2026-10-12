@@ -57,7 +57,7 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
     return (call?.[1]?.prompt as string | undefined) ?? '';
   }
 
-  it('strips the @apiName selection-mention tokens the composer folds into the prompt, leaving only the typed instruction', async () => {
+  it('keeps the @apiName selection mentions in the prompt, separated from the typed instruction', async () => {
     // The composer serializes each selection chip into the text as `@<apiName>`
     // (no separator), so "Agent Router" + "explain this" arrives concatenated.
     await host.handleSubmitEdit({
@@ -65,18 +65,18 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
       attachments: [{ elementType: 'flow', apiName: 'Agent Router' }],
     });
 
-    expect(deliveredPrompt()).toBe('explain this');
-    // The selection still reaches the agent — silently, via the context block.
+    expect(deliveredPrompt()).toBe('@Agent Router explain this');
+    // The selection also reaches the agent via the context block.
     expect(deliveredContext()).toContain('Agent Router');
   });
 
-  it('preserves @apiName text that the user typed after serialized selection chips', async () => {
+  it('preserves @apiName text the user typed after the leading selection mentions', async () => {
     await host.handleSubmitEdit({
       prompt: '@Accountchange help@Account to admin@Account',
       attachments: [{ elementType: 'object', apiName: 'Account' }],
     });
 
-    expect(deliveredPrompt()).toBe('change help@Account to admin@Account');
+    expect(deliveredPrompt()).toBe('@Account change help@Account to admin@Account');
   });
 
   it('rejects attachments that are not selectable in the current render', async () => {

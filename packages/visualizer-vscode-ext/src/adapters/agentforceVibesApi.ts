@@ -8,34 +8,28 @@
 /**
  * Vendored copy of the Agentforce Vibes submit-prompt contract.
  *
- * These are the request/response shapes exchanged with Agentforce Vibes'
- * `agentforce.internal.submitPrompt` command (and, in future, its
- * `extension.exports` typed API). They are the accepted target-architecture
- * contract (target-architecture.md §2.4 / §2.5): a typed, versioned,
- * discriminated result so the caller can tell success from deferral from
- * rejection instead of guessing after a silent drop.
+ * Mirrors `@salesforce/agentforce-vibes-api` (Vibes repo, `packages/agentforce-vibes-api`,
+ * `src/index.ts`) — the types-only contract for the `agentforce.internal.submitPrompt`
+ * VS Code command. We vendor it on purpose instead of depending on the package: the
+ * transport is a plain command (JSON in, JSON out), so nothing from that package is
+ * needed at runtime, and the package is not published. Keep these shapes in sync with
+ * the Vibes copy by hand; because nothing links the two at compile time, the runtime
+ * handshake (`res.version >= N`) — not the compiled type — is what proves the installed
+ * Vibes build speaks this contract.
  *
- * TODO: replace with `@salesforce/agentforce-vibes-api` (file: devDependency)
- * once Vibes publishes the types-only package. Until then we vendor the
- * verbatim shapes here so the host can compile against them; a runtime version
- * handshake (`res.version >= N`) — not the compiled type — does the real work of
- * proving the installed Vibes build actually speaks this contract.
+ * Contract notes (from the Vibes spec):
+ * - `purpose:"external"` inside the provider is the sole trust gate; `callerId` is
+ *   attribution/telemetry only and grants nothing.
+ * - `context` is silent and non-persisted: folded into the model message only.
+ * - `requestId` is the caller-minted idempotency key.
+ * - Evolution is additive: a field introduced at version N is only trustworthy once
+ *   `res.version >= N`.
  */
 
-/** Stable reason codes a rejected `submitPrompt` can carry. */
+/** Why a submit was rejected. Transient back-pressure is a `deferred` outcome, not a rejection. */
 export type SubmitPromptErrorCode =
-  | 'NOT_TRUSTED'
-  | 'NOT_READY'
-  | 'BUSY'
-  | 'NOT_AUTHENTICATED'
-  | 'NO_ORG'
-  | 'NOT_INSTALLED'
   | 'EMPTY_PROMPT'
   | 'DUPLICATE'
-  | 'TIMEOUT'
-  // The `conversationId` the caller asked to continue no longer exists / has been
-  // evicted server-side. The caller self-heals: it drops the remembered id and
-  // retries once as a fresh submit (no conversationId).
   | 'CONVERSATION_NOT_FOUND'
   | 'CONVERSATION_EXPIRED'
   | 'UNKNOWN';
@@ -46,20 +40,12 @@ export type SubmitPromptErrorCode =
  * - `accepted` — the turn was initiated (or durably queued for) the agent.
  * - `deferred` — not run right now (busy / not-ready); the caller may retry.
  * - `rejected` — refused for a stable reason (`code`).
- *
- * `version` is a runtime discriminator: the consumer must gate on it
- * (`version >= N`) before trusting any field introduced at N.
  */
 export type SubmitPromptResult =
   | {
       readonly version: 1;
       readonly status: 'accepted';
-      /**
-       * Conversation id of the accepted turn. The caller remembers this for the
-       * rest of the edit session and sends it back on subsequent submits
-       * (`SubmitPromptRequest.conversationId`) so re-edits continue the SAME
-       * external-submit conversation instead of starting a new one each time.
-       */
+      /** Conversation id of the accepted turn; send it back to continue the same chat. */
       readonly conversationId: string;
     }
   | { readonly version: 1; readonly status: 'deferred'; readonly reason: 'BUSY' | 'NOT_READY' }
@@ -68,29 +54,20 @@ export type SubmitPromptResult =
       readonly status: 'rejected';
       readonly code: SubmitPromptErrorCode;
       readonly detail?: string;
+      /** Echoed only on `DUPLICATE`: the conversation the in-flight original is bound to. */
+      readonly conversationId?: string;
     };
 
-/** Payload accepted by `submitPrompt`. */
+/** A request to start a Vibes turn, optionally continuing a dedicated external-submit conversation. */
 export interface SubmitPromptRequest {
-  /** The user's visible instruction (rendered as the chat bubble). */
+  /** The instruction shown in the chat bubble and sent to the model. */
   readonly prompt: string;
-  /** Silent org-metadata context appended to the model text only (never shown / never persisted). */
+  /** Caller's extension id, for telemetry/attribution only. */
+  readonly callerId?: string;
+  /** Caller-minted idempotency and stream-correlation key for this turn. */
+  readonly requestId: string;
+  /** Silent spatial/org context folded into the model message only; never shown, never persisted. */
   readonly context?: string;
-  /** Advisory caller identity (un-authenticatable by design — a coordination contract, not auth). */
-  readonly callerId: string;
-  /** Optional idempotency key so a retry with the same key doesn't double-run (target-arch §3). */
-  readonly requestId?: string;
-  /**
-   * Existing external-submit conversation to continue. Omitted on the first
-   * submit of a session (the provider starts a fresh conversation and returns
-   * its id on the `accepted` result); sent on every subsequent re-edit so the
-   * provider appends the turn to the same conversation.
-   */
+  /** Existing dedicated external-submit conversation to continue; omitted creates a fresh one. */
   readonly conversationId?: string;
-}
-
-/** The typed API object Vibes' `activate()` returns via `extension.exports`. */
-export interface AgentforceVibesApi {
-  readonly version: 1;
-  submitPrompt(req: SubmitPromptRequest): Promise<SubmitPromptResult>;
 }

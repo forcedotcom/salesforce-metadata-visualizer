@@ -13,7 +13,13 @@
 
 .vibe-edit-composer {
   --vec-canvas: var(--vscode-editor-background, light-dark(#ffffff, #181818));
-  --vec-elevated: var(--vscode-editorWidget-background, light-dark(#e5e5e5, #242424));
+  /* The composer panel sits one step off the canvas. Derived from the canvas and
+     text colours so it tracks any theme and lands on the reference's #e5e5e5 /
+     #242424 on the default light / dark palettes. */
+  --vec-elevated: light-dark(
+    color-mix(in srgb, var(--vec-canvas), var(--vec-text) 12%),
+    color-mix(in srgb, var(--vec-canvas), var(--vec-text) 7%)
+  );
   --vec-hover: var(--vscode-list-hoverBackground, light-dark(#e5e5e5, #2e2e2e));
   --vec-text: var(--vscode-editor-foreground, light-dark(#2e2e2e, #c9c9c9));
   --vec-text-secondary: var(--vscode-descriptionForeground, light-dark(#5c5c5c, #939393));
@@ -227,7 +233,7 @@
   padding-left: 0;
 }
 
-.vibe-edit-composer__text:empty::before {
+.vibe-edit-composer__text:empty::after {
   content: attr(data-placeholder);
   color: var(--vec-text-secondary);
   pointer-events: none;

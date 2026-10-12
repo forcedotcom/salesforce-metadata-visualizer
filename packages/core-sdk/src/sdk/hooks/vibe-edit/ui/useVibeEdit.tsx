@@ -51,6 +51,7 @@ import {
 import { WebviewMessageType } from '../../../webviewMessageTypes.js';
 import type { ChatTarget, EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
 import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
+import { SELECT_ICON_PATHS } from './composer/iconPaths.js';
 import './useVibeEdit.css';
 
 /**
@@ -157,32 +158,16 @@ function defaultChipFor(ctx: SpatialContext): VibeEditChip {
 }
 
 /**
- * Toggle glyph: a pointer/cursor arrow sitting inside a dashed marquee box —
- * "select (drag a box) to edit". Matches the design's Select-to-Edit icon
- * (cursor + marquee), replacing the earlier dashed-box-with-checkmark.
+ * Toggle glyph: the Agentforce Vibes Select-to-Edit icon — a dashed marquee with
+ * an outlined (hollow) pointer arrow. Shares its path data with the composer
+ * header so the CTA and the "N selected" header always match.
  */
 function ToggleIcon(): React.ReactElement {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      {/* dashed marquee box — square corners (no rx) per design: the dashes
-          stay, the rounded corners do not. */}
-      <rect
-        x="1.5"
-        y="1.5"
-        width="9"
-        height="9"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeDasharray="2 1.75"
-      />
-      {/* cursor / pointer arrow, tip near the box's lower-right */}
-      <path
-        d="M7 7l7 2.6-2.9 0.9-0.9 2.9L7 7z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="0.5"
-        strokeLinejoin="round"
-      />
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      {SELECT_ICON_PATHS.map((d) => (
+        <path key={d} d={d} fill="currentColor" />
+      ))}
     </svg>
   );
 }

@@ -68,7 +68,7 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 - Returns fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
 - **No metadata parsing occurs** — this generates the static plugin UI only
 - Zero additional HTTP requests needed
-- Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
+- Embed in an iframe by URL (`<iframe src>`) or inline (`<iframe srcdoc>`, opaque origin)
 - The loaded plugin iframe requests its data separately via postMessage
 - Error handling: Check `error` field first, then use `bundle`
 - **Theming:** Pass `{ theme: 'light' }` to inline the light design-system sheet. Omitting `options` (or `options.theme`) yields the default dark-fallback bundle, byte-for-byte identical to the pre-theme behavior. An unknown theme returns a `Validation` error (no silent fallback), reported before any asset read. Valid theme names come from `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme` (re-exported from `@salesforce/metadata-core-sdk/design-system`).

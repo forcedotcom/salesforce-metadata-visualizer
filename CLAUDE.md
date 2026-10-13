@@ -154,7 +154,7 @@ The `WebVisualizationEngine` class exposes these methods:
    - Generates the plugin UI shell as fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
    - **No metadata parsing occurs** — this is UI-only
    - Zero additional HTTP requests needed
-   - Perfect for iframe embedding: `<iframe srcdoc="..."></iframe>`
+   - Embed in an iframe by URL (`<iframe src>`, as Codey Studio does) or inline (`<iframe srcdoc>`, opaque origin)
    - The loaded iframe requests its data via postMessage
 
 3. **`getParsedMetadata(metadataFilePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
@@ -280,6 +280,9 @@ npm run test:visualizer
 # E2E tests
 npm run automation-test    # VS Code extension automation (packages/visualizer-vscode-ext)
 npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/playwright)
+
+# CI script tests
+npm run test:scripts       # node:test unit tests for .github/scripts (PR labeler)
 ```
 
 ### Web-engine E2E (Playwright seam)
@@ -298,7 +301,11 @@ Layout: `packages/e2e/playwright/` (web-engine suite), `packages/e2e/test-data/`
 - Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
   then `npm run test:e2e:web`.
 - PRs touching `playwright/` `helpers/`/`specs/` get `e2e:tests-changed`. The labeler only labels and posts
-  one sticky comment. No review requests, no failing check. See `.github/labels.mjs`.
+  one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
+  and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
+  See `.github/labels.mjs`; unit tests via `npm run test:scripts`.
+- CI-only: not part of `verify` or git hooks (same as the plugins repo). Run
+  `npm run test:e2e:web` locally when touching the engine or bundle.
 - Jest ignores `*.e2e.ts`; `build --workspaces` hits a noop build script here.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 

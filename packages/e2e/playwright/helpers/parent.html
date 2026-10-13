@@ -13,6 +13,10 @@
   message, e.g. the engine's PLUGIN_DATA_UPDATE, to the bundle as-is) and
   __mvInbox (every message the bundle posted here, e.g. SUBMIT_EDIT). Posts
   come from this window, so from the bundle's view event.source === window.parent.
+  ?embed=srcdoc loads the bundle inline with an opaque origin instead of by URL.
+
+  TEST-ONLY: answers any sender and posts with targetOrigin '*'. Not a
+  production host pattern; real hosts check event.source/origin.
 -->
 <html lang="en">
   <head>
@@ -32,16 +36,24 @@
     </style>
   </head>
   <body>
-    <iframe
-      id="plugin"
-      src="/bundle"
-      sandbox="allow-scripts allow-same-origin"
-      title="plugin"
-    ></iframe>
+    <iframe id="plugin" title="plugin"></iframe>
     <script>
       const REQUEST = 'REQUEST_PLUGIN_DATA';
       const RESPONSE = 'PLUGIN_DATA_RESPONSE';
       const frame = document.getElementById('plugin');
+
+      // Default: load by URL, same origin (as Codey Studio embeds it).
+      // ?embed=srcdoc: inline the bundle, no allow-same-origin, so its origin is opaque.
+      // Sandbox is set before navigation, so it applies to the bundle document.
+      if (new URLSearchParams(location.search).get('embed') === 'srcdoc') {
+        frame.setAttribute('sandbox', 'allow-scripts');
+        fetch('/bundle')
+          .then((r) => r.text())
+          .then((html) => (frame.srcdoc = html));
+      } else {
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        frame.src = '/bundle';
+      }
 
       // Test hook: every message the bundle posts to this window.
       window.__mvInbox = [];

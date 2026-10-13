@@ -11,6 +11,10 @@ name: Engine E2E
 on:
   workflow_call:
 
+# Checkout and tests only. The report upload uses the Actions runtime token.
+permissions:
+  contents: read
+
 jobs:
   engine-e2e:
     name: Web Engine Seam Suite

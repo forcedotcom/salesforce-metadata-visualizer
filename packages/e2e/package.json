@@ -9,6 +9,9 @@
     "test:e2e": "playwright test -c playwright/playwright.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.63.0",
+    "@salesforce/metadata-core-sdk": "*",
+    "@salesforce/metadata-visualizer-web": "*",
+    "glob": "^11.0.0"
   }
 }

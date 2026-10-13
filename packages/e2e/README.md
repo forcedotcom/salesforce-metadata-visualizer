@@ -70,7 +70,9 @@ Rules:
 
 `.github/workflows/prLabeler.yml` (rules in `.github/labels.mjs`) labels the PR
 and posts one sticky comment listing the matched files. That is all. It never
-fails, never requests reviews and never tags anyone.
+requests reviews or tags anyone. A match never fails the job; a real API error
+(e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
+are skipped.
 
 | Label                              | Paths                                               |
 | ---------------------------------- | --------------------------------------------------- |

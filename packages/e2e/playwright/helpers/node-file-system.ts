@@ -6,12 +6,13 @@
  **/
 
 /**
- * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — a real Node `IFileSystem` for the seam suite.
+ * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — a read-only Node `IFileSystem` for the seam suite.
  *
- * Structurally the same reference implementation the browser-platform service
- * ships (`src/context/NodeFileSystem.ts`): fs/promises + glob, rooted at the
- * fixture workspace. The engine parses the committed metadata through this, so
- * the seam exercises the real framework parse path, not a stub.
+ * Real reads via fs/promises + glob over the fixture workspace, so the engine
+ * parses the committed metadata through the real framework parse path, not a
+ * stub. Modeled on the browser-platform service's `NodeFileSystem`, but
+ * test-only: `writeFile` always fails (nothing calls it today), and paths are
+ * expected absolute (only `findFiles` uses the root).
  */
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -42,8 +43,8 @@ export class NodeFileSystem implements IFileSystem {
     }
   }
 
-  async writeFile(): Promise<Result<void>> {
-    return ok(undefined);
+  async writeFile(filePath: string): Promise<Result<void>> {
+    return fail(new Error(`NodeFileSystem is read-only in e2e: ${filePath}`));
   }
 
   async exists(filePath: string): Promise<boolean> {

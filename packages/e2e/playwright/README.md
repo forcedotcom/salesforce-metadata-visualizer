@@ -32,12 +32,14 @@ npm run test:e2e:web -- --grep schema          # filter by title
 ```
 
 The builds must run first. The harness imports the built
-`@salesforce/metadata-visualizer-web`. Each spec starts its own harness on a
-free `127.0.0.1` port. There is no shared web server.
+`@salesforce/metadata-visualizer-web`. Tests share one engine per worker. Each
+test starts its own harness on a free `127.0.0.1` port, closed after the test.
+There is no shared web server.
 
 Reports go to `playwright/playwright-report/` and `playwright/test-results/` (git-ignored).
 
-CI: `.github/workflows/engineE2E.yml` runs the suite on every PR.
+CI: `.github/workflows/engineE2E.yml` runs the suite on every PR. It is CI-only:
+not part of `npm run verify` or the git hooks.
 
 ## Layout
 
@@ -47,6 +49,7 @@ playwright/
 ├── playwright.config.ts        # testDir specs/, chromium, no webServer
 ├── helpers/
 │   ├── engine-harness.ts       # createEngine() on ../test-data + node:http host
+│   ├── engine-test.ts          # test with engine (per worker) + serve (per test)
 │   ├── node-file-system.ts     # real Node IFileSystem (fs + glob)
 │   ├── parent.html             # iframe host + postMessage relay
 │   └── global.d.ts             # window types for the parent hooks
@@ -61,7 +64,8 @@ playwright/
 `helpers/parent.html` is the parent page. It plays the host side of the
 contract, the same way the browser-platform service does in production.
 
-1. The harness serves `parent.html`. It loads the bundle in `<iframe id="plugin">`.
+1. The harness serves `parent.html`. It loads the bundle in `<iframe id="plugin">`:
+   by URL, same origin, by default; inline via `srcdoc` with an opaque origin for `?embed=srcdoc`.
 2. The bundle's `__ExtensionHostPostMessage` posts `REQUEST_PLUGIN_DATA` to `window.parent`.
 3. The parent fetches `/data` from the harness and posts `PLUGIN_DATA_RESPONSE` back.
    It comes from the parent, so `event.source === window.parent`, and the bundle trusts it.
@@ -82,13 +86,16 @@ All in `specs/bundle-roundtrip.e2e.ts`.
 1. Each of the five file plugins boots: `getPlugin` → bundle → data → `#root`
    renders, bridge is a function, no frame-guard error, no extra requests.
 2. The engine's update message, posted as-is, swaps the view from A to B.
-3. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
+3. Embedded via `srcdoc` with an opaque origin (no `allow-same-origin`), the
+   bundle still boots and gets data.
+4. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
    the trimmed prompt and the field as the attachment. No prompt (or only
-   spaces) keeps submit off and sends nothing.
-4. Vibe-edit: 2 selected fields → 2 attachments.
-5. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
-6. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
-7. Malformed file → structured Parsing error, no throw (no browser).
+   spaces) keeps submit off and sends nothing. Plain Enter sends nothing.
+   Sends by button click and by Cmd/Ctrl+Enter.
+5. Vibe-edit: 2 selected fields → 2 attachments.
+6. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
+7. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
+8. Malformed file → structured Parsing error, no throw (no browser).
 
 ### Known gaps
 

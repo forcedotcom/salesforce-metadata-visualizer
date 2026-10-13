@@ -1,23 +1,25 @@
 # =============================================================================
 # PR Labeler Workflow
 # =============================================================================
-# Applies path-based PR labels defined in .github/labels.mjs and keeps one
-# sticky comment listing the matched labels + files:
-#   contract:consumer-shapes-changed, e2e:tests-changed
+# Applies path-based PR labels defined centrally in .github/labels.mjs:
+#   contract:consumer-shapes-changed, e2e:tests-changed.
+# Matched labels are listed, with their files, in one sticky PR comment.
+# Never requests reviews or tags anyone. A match never fails the job;
+# transient API errors are retried, and a real API error (e.g. 401/422) fails it.
 #
-# Label + comment only: never fails, never requests reviews, never tags anyone.
+# Runs on pull_request_target so fork PRs get labels too. The token can write,
+# so this job must only run trusted code from the base branch: the checkout
+# below uses the default (base) ref, and changed files come from the PR API.
+# Never check out the PR head here.
 # =============================================================================
 
 name: PR Labeler
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize]
+  pull_request_target:
+    # edited: a PR retargeted to main (filtered to base changes in the job).
+    types: [opened, reopened, synchronize, edited, ready_for_review]
     branches: [main]
-
-concurrency:
-  group: pr-labeler-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -26,10 +28,22 @@ permissions:
 jobs:
   label:
     name: Label contract / e2e changes
+    # Title/body edits don't change files; only a base change needs a rerun.
+    # Release PRs (release/<package>@<version>) only bump versions; skip them.
+    if: >-
+      (github.event.action != 'edited' || github.event.changes.base) &&
+      !startsWith(github.event.pull_request.head.ref, 'release/')
+    # Job-level, so a skipped title edit can't cancel a real run.
+    concurrency:
+      group: pr-labeler-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
+      # Base branch only. Do not add `ref:` pointing at the PR head.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4

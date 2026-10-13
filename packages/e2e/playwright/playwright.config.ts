@@ -8,16 +8,18 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Seam + round-trip suite for the web visualization engine. Each spec starts
- * its own `node:http` harness on an ephemeral port (see helpers/engine-harness),
- * so there is no shared webServer here.
+ * Seam + round-trip suite for the web visualization engine. Tests share one
+ * engine per worker, and each starts its own `node:http` harness on an
+ * ephemeral port (see helpers/engine-test), so there is no shared webServer here.
  */
 export default defineConfig({
   testDir: './specs',
   testMatch: '**/*.e2e.ts',
   outputDir: './test-results',
-  fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  // Serial: the suite takes ~3s, and one worker means one shared engine.
+  workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
   use: {
     trace: 'on-first-retry',

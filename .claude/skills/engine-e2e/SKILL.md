@@ -37,8 +37,10 @@ npm run test:e2e:web -- --grep schema
 ```
 
 The web-adapter build must run first — the harness imports the assembled bundle
-from the built `@salesforce/metadata-visualizer-web`. Each spec starts its own
-harness on an ephemeral `127.0.0.1` port; there is no shared webServer.
+from the built `@salesforce/metadata-visualizer-web`. Specs import `test` from
+`helpers/engine-test.ts`: one shared `engine` per worker, and `serve()` starts a
+harness on an ephemeral `127.0.0.1` port, closed after the test. There is no
+shared webServer.
 
 ## Layout
 
@@ -56,6 +58,7 @@ packages/e2e/
     ├── helpers/
     │   ├── node-file-system.ts # FROZEN — real Node IFileSystem (fs + glob)
     │   ├── engine-harness.ts   # FROZEN — createEngine + node:http harness
+    │   ├── engine-test.ts      # FROZEN — test + engine (worker) / serve (test) fixtures
     │   ├── parent.html         # FROZEN — iframe host + postMessage relay
     │   └── global.d.ts         # FROZEN — Window types for the parent hooks
     └── specs/
@@ -84,9 +87,11 @@ renders, no `.error-message`, `__ExtensionHostPostMessage` is a function in the
 frame, no "Not running inside a frame", and the frame fetches nothing beyond
 `/`, `/bundle`, `/data` (self-contained). Then the engine's
 `getUpdatedParsedMetadata()` message, posted as-is, changes the render and
-carries the new source. With the engine's `selectableNodes`, a selection +
-prompt reaches the parent as `SUBMIT_EDIT`; no prompt keeps submit off and sends
-nothing; 2 shift-selected fields → 2 attachments. The inlined
+carries the new source. Loaded via `?embed=srcdoc` (`srcdoc`, sandbox
+`allow-scripts` only, so `window.origin` is `'null'`), the bundle still boots
+and gets data. With the engine's `selectableNodes`, a selection +
+prompt reaches the parent as `SUBMIT_EDIT`, by click and by Cmd/Ctrl+Enter; no
+prompt or plain Enter sends nothing; 2 shift-selected fields → 2 attachments. The inlined
 platform CSS resolves `--mv-canvas-bg` to
 the right value for the default and light themes. Two no-browser tests: the
 schema parse reaches a sibling object through the host `IFileSystem`, and a
@@ -107,6 +112,9 @@ PR that touches the e2e baselines or the consumer-facing contract:
   web-adapter public types.
 - `e2e:tests-changed` — `helpers/`, `specs/`, playwright config.
 
-It only labels and posts one sticky comment listing the files. It never fails,
-never requests reviews and never tags anyone. A harness/fixture/spec edit can
+It only labels and posts one sticky comment listing the files (15 per label,
+then a link to the run summary). It never requests reviews or tags anyone. A
+match never fails the job; transient API errors are retried, and a real API
+error (e.g. 401/422) fails it. Runs on `pull_request_target` from the base
+branch, so rule changes apply after merge. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts`. A harness/fixture/spec edit can
 mask real contract drift, so call it out in the PR description.

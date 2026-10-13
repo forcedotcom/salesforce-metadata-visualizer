@@ -142,7 +142,7 @@ export class VibeEditHost {
         attachments.push(ctx);
       }
     }
-    const prompt = this.cap(this.formatAttachmentMentions(raw.prompt, attachments), MAX_PROMPT_LEN);
+    const prompt = this.cap(raw.prompt.trim(), MAX_PROMPT_LEN);
     const request: EditRequest = { prompt, attachments };
     if (Array.isArray(raw.selectionIds) && raw.selectionIds.every((id) => typeof id === 'string')) {
       request.selectionIds = raw.selectionIds.map((id) => this.cap(id, MAX_SELECTION_ID_LEN));
@@ -262,28 +262,5 @@ export class VibeEditHost {
       ...(node!.filePath ? { filePath: node!.filePath } : {}),
     }));
     return true;
-  }
-
-  /**
-   * Keep the `@<apiName>` selection-chip tokens the composer serializer folds
-   * into the prompt text, so the chat bubble reads like a normal @mention
-   * ("@Agent Router explain this"). The serializer concatenates each chip with
-   * the next text with no separator, so re-insert one space after every leading
-   * chip token. Only the leading prefix is touched — literal @apiName text the
-   * user typed later in the instruction is preserved as-is. Each selection also
-   * still rides to the agent as an attachment (context block).
-   */
-  private formatAttachmentMentions(prompt: string, attachments: SpatialContext[]): string {
-    let rest = prompt;
-    const mentions: string[] = [];
-    for (const { apiName } of attachments) {
-      const mention = `@${apiName}`;
-      if (!rest.startsWith(mention)) {
-        break;
-      }
-      mentions.push(mention);
-      rest = rest.slice(mention.length);
-    }
-    return [...mentions, rest.trim()].filter((part) => part.length > 0).join(' ');
   }
 }

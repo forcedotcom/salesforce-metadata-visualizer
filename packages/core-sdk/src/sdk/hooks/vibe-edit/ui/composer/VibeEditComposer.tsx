@@ -213,6 +213,7 @@ export default function VibeEditComposer({
   const textRef = useRef<HTMLSpanElement>(null);
   // Follow-up edits in the same session continue the first edit's chat.
   const chatRef = useRef<{ id: string; label: string } | null>(null);
+  const sendingRef = useRef(false);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -241,9 +242,12 @@ export default function VibeEditComposer({
   }, []);
 
   const send = useCallback(async (): Promise<void> => {
-    if (!canSend) {
+    // `phase` updates asynchronously, so a second Enter in the same tick would
+    // still pass `canSend`; the ref closes that window synchronously.
+    if (!canSend || sendingRef.current) {
       return;
     }
+    sendingRef.current = true;
     const instruction = draft.trim();
     const ids = elements.map((e) => e.id);
     const chatTarget: ChatTarget = chatRef.current
@@ -269,6 +273,8 @@ export default function VibeEditComposer({
         setErrorDetail(error instanceof Error ? error.message.replace(/^vibe-edit:\s*/, '') : '');
         setPhase('error');
       }
+    } finally {
+      sendingRef.current = false;
     }
   }, [canSend, clearDraft, draft, elements, onEdit, onSent]);
 
@@ -298,6 +304,12 @@ export default function VibeEditComposer({
     return () => clearTimeout(t);
   }, [phase, pulseIds]);
 
+  // Drop one chip and tell screen readers, since the selection changes silently.
+  const removeElement = (el: VibeEditComposerElement): void => {
+    onDeselect(el.id);
+    setStatus(`Removed ${el.label}, ${count - 1} selected`);
+  };
+
   const onInput = (e: React.FormEvent<HTMLSpanElement>): void => {
     setDraft(e.currentTarget.textContent ?? '');
     if (phase === 'error') {
@@ -315,7 +327,7 @@ export default function VibeEditComposer({
     } else if (e.key === 'Backspace' && draft.length === 0 && count > 0) {
       // Backspace at the start removes the last chip, like a mention token.
       e.preventDefault();
-      onDeselect(elements[count - 1].id);
+      removeElement(elements[count - 1]);
     }
   };
 
@@ -382,7 +394,7 @@ export default function VibeEditComposer({
                         type="button"
                         className="vibe-edit-composer__chip-icon-wrap"
                         aria-label={`Remove ${el.label} from selection`}
-                        onClick={() => onDeselect(el.id)}
+                        onClick={() => removeElement(el)}
                         disabled={applying}
                       >
                         <StrokeIcon size={12} className="vibe-edit-composer__chip-icon">

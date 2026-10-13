@@ -174,6 +174,8 @@ function ToggleIcon(): React.ReactElement {
 
 /** Most `@apiName` mentions folded into the prompt before collapsing to "and N more". */
 const MAX_PROMPT_MENTIONS = 20;
+/** Total characters of mentions folded into the prompt, well under the host's prompt cap. */
+const MAX_PROMPT_MENTION_CHARS = 2000;
 
 /**
  * The vibe-edit hook. Mount the three returned nodes (toggleButton, overlay,
@@ -413,7 +415,16 @@ export function useVibeEdit(args: {
       // so fold them back in as leading `@apiName` mentions — the chat bubble
       // then reads like a normal @mention and the agent sees which elements.
       // Capped: the host truncates the prompt's tail, which is the instruction.
-      const shown = attachments.slice(0, MAX_PROMPT_MENTIONS).map((a) => `@${a.apiName}`);
+      const shown: string[] = [];
+      let mentionChars = 0;
+      for (const a of attachments.slice(0, MAX_PROMPT_MENTIONS)) {
+        const mention = `@${a.apiName}`;
+        if (shown.length > 0 && mentionChars + mention.length + 1 > MAX_PROMPT_MENTION_CHARS) {
+          break;
+        }
+        shown.push(mention);
+        mentionChars += mention.length + 1;
+      }
       const hidden = attachments.length - shown.length;
       const mentions = (hidden > 0 ? [...shown, `and ${hidden} more`] : shown).join(' ');
       const request: EditRequest = {

@@ -166,6 +166,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * kept isolated so the feature is a minimal, removable seam here.
    */
   private readonly vibeEdit: VibeEditHost;
+  /** Render ids with a SUBMIT_EDIT handoff still in flight (one at a time per render). */
+  private readonly submitEditInFlight = new Set<string>();
   /**
    * Watches the active visualization's source files for on-disk changes (e.g. an
    * agent applying an edit) and re-renders. A generic mechanism owned here; the
@@ -1509,15 +1511,40 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             });
             break;
           }
-          const result = await this.vibeEdit.handleSubmitEdit(
-            message.payload,
-            selectableNodes,
-            () =>
-              this.currentTarget?.renderId === target.renderId &&
-              this.currentHost === host &&
-              this.renderState.kind === 'pluginContent' &&
-              this.renderState.renderId === target.renderId
-          );
+          // One submit at a time per render: the host can't observe the user's Send
+          // click, so this bounds how many agent turns a buggy or compromised
+          // plugin bundle can start without waiting for each handoff to settle.
+          if (this.submitEditInFlight.has(target.renderId)) {
+            this.vsCodeLogger.warn('Rejected SUBMIT_EDIT while another edit is being sent');
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: {
+                requestId: message.requestId,
+                result: {
+                  delivered: false,
+                  channel: 'none',
+                  detail: 'Another edit is still being sent',
+                },
+              },
+              renderId: target.renderId,
+            });
+            break;
+          }
+          this.submitEditInFlight.add(target.renderId);
+          let result: Awaited<ReturnType<VibeEditHost['handleSubmitEdit']>>;
+          try {
+            result = await this.vibeEdit.handleSubmitEdit(
+              message.payload,
+              selectableNodes,
+              () =>
+                this.currentTarget?.renderId === target.renderId &&
+                this.currentHost === host &&
+                this.renderState.kind === 'pluginContent' &&
+                this.renderState.renderId === target.renderId
+            );
+          } finally {
+            this.submitEditInFlight.delete(target.renderId);
+          }
           if (
             this.currentTarget?.renderId === target.renderId &&
             this.currentHost === host &&

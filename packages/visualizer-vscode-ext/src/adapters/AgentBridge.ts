@@ -157,7 +157,10 @@ export class AgentBridge {
     if (canSubmit && !canSubmit()) {
       return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
     }
-    this.applyChatTarget(request);
+    // Routing is host-owned: the first edit of a session opens a new conversation
+    // and later edits continue the id Vibes returned (reset on a fresh visualizer
+    // panel). The iframe's `chatTarget` hint is deliberately ignored — adopting an
+    // id it supplies would let a compromised plugin pick the receiving conversation.
     let requestId = randomUUID();
     // Snapshot the session generation so a resetConversation() landing mid-flight
     // invalidates this submit's accept write-back (see {@link sessionEpoch}).
@@ -241,17 +244,6 @@ export class AgentBridge {
   /** Whether a conversation is remembered, i.e. the next edit continues it. */
   get hasConversation(): boolean {
     return this.conversationId !== undefined;
-  }
-
-  private applyChatTarget(request: EditRequest): void {
-    // `new` only matters for the first edit of a session: once a conversation is
-    // remembered, every later edit continues it (reset on a fresh visualizer panel).
-    if (request.chatTarget?.kind === 'new') {
-      return;
-    } else if (request.chatTarget?.kind === 'existing') {
-      this.conversationId = request.chatTarget.id;
-      this.sessionEpoch++;
-    }
   }
 
   /**

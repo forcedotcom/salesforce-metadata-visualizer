@@ -58,10 +58,10 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
   }
 
   it('keeps the @apiName selection mentions in the prompt, separated from the typed instruction', async () => {
-    // The composer serializes each selection chip into the text as `@<apiName>`
-    // (no separator), so "Agent Router" + "explain this" arrives concatenated.
+    // The composer already joins the leading `@<apiName>` mentions and the
+    // instruction with single spaces; the host passes the prompt through.
     await host.handleSubmitEdit({
-      prompt: '@Agent Routerexplain this',
+      prompt: '@Agent Router explain this',
       attachments: [{ elementType: 'flow', apiName: 'Agent Router' }],
     });
 
@@ -70,9 +70,9 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
     expect(deliveredContext()).toContain('Agent Router');
   });
 
-  it('preserves @apiName text the user typed after the leading selection mentions', async () => {
+  it('trims surrounding whitespace and keeps @apiName text the user typed later', async () => {
     await host.handleSubmitEdit({
-      prompt: '@Accountchange help@Account to admin@Account',
+      prompt: '  @Account change help@Account to admin@Account  ',
       attachments: [{ elementType: 'object', apiName: 'Account' }],
     });
 
@@ -230,19 +230,22 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
       expect(calls[2][1]).not.toHaveProperty('conversationId');
     });
 
-    it('routes an explicit existing chat target to the selected conversation', async () => {
+    it('ignores a conversation id supplied by the iframe chat target', async () => {
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
         version: 1,
         status: 'accepted',
-        conversationId: 'conv-selected',
+        conversationId: 'conv-host',
       });
 
       await host.handleSubmitEdit({
         ...req,
-        chatTarget: { kind: 'existing', id: 'conv-selected', label: 'Selected chat' },
+        chatTarget: { kind: 'existing', id: 'conv-forged', label: 'Forged chat' },
       });
+      await host.handleSubmitEdit(req);
 
-      expect(submitCalls()[0][1].conversationId).toBe('conv-selected');
+      const calls = submitCalls();
+      expect(calls[0][1]).not.toHaveProperty('conversationId');
+      expect(calls[1][1].conversationId).toBe('conv-host');
     });
   });
 });

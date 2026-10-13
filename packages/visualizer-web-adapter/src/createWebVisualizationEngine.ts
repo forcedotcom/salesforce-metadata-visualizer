@@ -52,6 +52,10 @@ export async function createWebVisualizationEngine(
     // reads land on the adapter's bundled assets without the host's IFS
     // ever seeing them.
     reactBuildsBasePath: bundledPluginsRoot,
+    // Payload-only plugins are opt-in at the framework level. The web adapter
+    // enables all of them by default; a host can narrow or disable them by
+    // passing its own `payloadPlugins` (e.g. `[]` or `['flowintent']`).
+    pluginSettings: { payloadPlugins: ['*'], ...opts.pluginSettings },
   };
 
   const pluginManager = new PluginManager(platformContext);

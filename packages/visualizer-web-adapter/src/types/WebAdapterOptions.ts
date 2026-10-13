@@ -19,4 +19,11 @@ import type { IFileSystem, ITelemetry } from '@salesforce/metadata-core-sdk';
 export interface WebAdapterOptions {
   readonly fileSystem: IFileSystem;
   readonly telemetry?: ITelemetry;
+  /**
+   * Optional plugin configuration forwarded to the framework's
+   * `IPlatformContext.pluginSettings`. All payload-only plugins are enabled
+   * by default (`payloadPlugins: ['*']`); override `payloadPlugins` with a
+   * list of plugin ids, or `[]`, to restrict them.
+   */
+  readonly pluginSettings?: Record<string, unknown>;
 }

@@ -13,7 +13,8 @@
  * VS Code command. We vendor it on purpose instead of depending on the package: the
  * transport is a plain command (JSON in, JSON out), so nothing from that package is
  * needed at runtime, and the package is not published. Keep these shapes in sync with
- * the Vibes copy by hand; because nothing links the two at compile time, the runtime
+ * the Vibes copy by hand (last synced with Vibes PR #3000, `agentforce.internal.submitPrompt`
+ * contract version 1); because nothing links the two at compile time, the runtime
  * handshake (`res.version >= N`) — not the compiled type — is what proves the installed
  * Vibes build speaks this contract.
  *

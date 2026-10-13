@@ -172,6 +172,9 @@ function ToggleIcon(): React.ReactElement {
   );
 }
 
+/** Most `@apiName` mentions folded into the prompt before collapsing to "and N more". */
+const MAX_PROMPT_MENTIONS = 20;
+
 /**
  * The vibe-edit hook. Mount the three returned nodes (toggleButton, overlay,
  * panel) and render `data-mv-id={node.id}` on each selectable element; pass the
@@ -395,6 +398,9 @@ export function useVibeEdit(args: {
   // clear its draft; THROWING drives its inline error (draft kept to retry). We resolve
   // on a successful host handoff — the host owns the asynchronous edit from here
   // (there is no completion ack wired back, so "success" means "accepted").
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const focusToggle = useCallback(() => toggleRef.current?.focus(), []);
+
   const composerOnEdit = useCallback(
     async (
       elementIds: string[],
@@ -406,7 +412,10 @@ export function useVibeEdit(args: {
       // The composer renders selections as chips outside the instruction text,
       // so fold them back in as leading `@apiName` mentions — the chat bubble
       // then reads like a normal @mention and the agent sees which elements.
-      const mentions = attachments.map((a) => `@${a.apiName}`).join(' ');
+      // Capped: the host truncates the prompt's tail, which is the instruction.
+      const shown = attachments.slice(0, MAX_PROMPT_MENTIONS).map((a) => `@${a.apiName}`);
+      const hidden = attachments.length - shown.length;
+      const mentions = (hidden > 0 ? [...shown, `and ${hidden} more`] : shown).join(' ');
       const request: EditRequest = {
         prompt: [mentions, instruction.trim()].filter((part) => part.length > 0).join(' '),
         attachments,
@@ -500,6 +509,7 @@ export function useVibeEdit(args: {
 
   const toggleButtonEl = (
     <button
+      ref={toggleRef}
       className={`mv-vibe-edit-toggle ${selectMode ? 'mv-vibe-edit-toggle--active' : ''}`}
       onClick={handleToggleSelectMode}
       aria-label="Select components to edit with AI"
@@ -547,6 +557,7 @@ export function useVibeEdit(args: {
           nodeFor={nodeFor}
           onEdit={composerOnEdit}
           onDeselect={handleComposerDeselect}
+          onSent={focusToggle}
         />
       </React.Suspense>
     );

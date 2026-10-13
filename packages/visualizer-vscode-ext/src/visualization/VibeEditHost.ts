@@ -85,7 +85,10 @@ export class VibeEditHost {
     // explicit Send is the user's consent.
     this.telemetry.sendEvent('vibeEdit.submit', {
       attachmentCount: String(request.attachments.length),
-      chatTarget: request.chatTarget?.kind ?? 'default',
+      // The effective target: a remembered conversation is always continued.
+      chatTarget: this.agentBridge.hasConversation
+        ? 'existing'
+        : (request.chatTarget?.kind ?? 'default'),
     });
 
     const result = await this.agentBridge.submitEdit(request, isCurrent);

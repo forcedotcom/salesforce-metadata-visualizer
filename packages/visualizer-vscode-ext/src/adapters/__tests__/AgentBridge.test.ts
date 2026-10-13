@@ -259,6 +259,23 @@ describe('AgentBridge', () => {
       expect(vscode.window.showErrorMessage).toHaveBeenCalled();
     });
 
+    it('treats a DUPLICATE that echoes a conversationId as delivered and adopts the id', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'rejected',
+        code: 'DUPLICATE',
+        conversationId: 'conv-original',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result.delivered).toBe(true);
+      expect(result.conversationId).toBe('conv-original');
+      expect(bridge.hasConversation).toBe(true);
+      expect(errorMessages()).toHaveLength(0);
+    });
+
     it('does NOT deliver or retry an unrecognized future-version shape (version guard)', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       // A version we don't understand yet with an unknown status must be treated

@@ -58,6 +58,8 @@ export interface VibeEditComposerProps {
   ) => Promise<void | { chatId?: string; chatLabel?: string }>;
   /** Drop one element from the engine's selection (chip ✕ / close). */
   onDeselect: (id: string) => void;
+  /** Called after a successful send, e.g. to return focus to the select toggle. */
+  onSent?: () => void;
 }
 
 type Phase = 'idle' | 'applying' | 'error';
@@ -199,10 +201,15 @@ export default function VibeEditComposer({
   nodeFor,
   onEdit,
   onDeselect,
+  onSent,
 }: VibeEditComposerProps): React.ReactElement | null {
   const [draft, setDraft] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
   const [pulseIds, setPulseIds] = useState<string[]>([]);
+  // Why the last send failed (the host's reason), shown in the error alert.
+  const [errorDetail, setErrorDetail] = useState('');
+  // Polite screen-reader confirmation; lives outside the card, which unmounts on success.
+  const [status, setStatus] = useState('');
   const textRef = useRef<HTMLSpanElement>(null);
   // Follow-up edits in the same session continue the first edit's chat.
   const chatRef = useRef<{ id: string; label: string } | null>(null);
@@ -252,15 +259,35 @@ export default function VibeEditComposer({
       if (mountedRef.current) {
         clearDraft();
         setPhase('idle');
+        setStatus('Sent to Agentforce Vibes');
+        onSent?.();
       }
-    } catch {
+    } catch (error) {
       // Keep the draft and selection so the user can retry.
       if (mountedRef.current) {
         setPulseIds([]);
+        setErrorDetail(error instanceof Error ? error.message.replace(/^vibe-edit:\s*/, '') : '');
         setPhase('error');
       }
     }
-  }, [canSend, clearDraft, draft, elements, onEdit]);
+  }, [canSend, clearDraft, draft, elements, onEdit, onSent]);
+
+  // The text field is non-editable while applying, which drops focus; put it
+  // back so a failed send can be retried from the keyboard.
+  useEffect(() => {
+    if (phase === 'error') {
+      textRef.current?.focus();
+    }
+  }, [phase]);
+
+  // The confirmation is transient; clear it so a later send re-announces.
+  useEffect(() => {
+    if (!status) {
+      return undefined;
+    }
+    const t = setTimeout(() => setStatus(''), 4000);
+    return () => clearTimeout(t);
+  }, [status]);
 
   // The pulse is a brief confirmation of acceptance, then fades out.
   useEffect(() => {
@@ -301,6 +328,9 @@ export default function VibeEditComposer({
 
   return (
     <>
+      <span className="vibe-edit-composer__sr-only" role="status" aria-live="polite">
+        {status}
+      </span>
       {pulseIds.length > 0 && <ApplyingPulse ids={pulseIds} nodeFor={nodeFor} />}
       {hasSelection && (
         <div
@@ -333,6 +363,7 @@ export default function VibeEditComposer({
             {phase === 'error' && (
               <div className="vibe-edit-composer__error" role="alert">
                 That edit couldn’t be sent. Try again.
+                {errorDetail ? ` ${errorDetail}` : ''}
               </div>
             )}
 
@@ -343,8 +374,8 @@ export default function VibeEditComposer({
                     <span
                       key={el.id}
                       className="vibe-edit-composer__chip"
-                      role="img"
-                      aria-label={`symbol: ${el.label}`}
+                      role="group"
+                      aria-label={el.label}
                       title={el.label}
                     >
                       <button
@@ -388,8 +419,9 @@ export default function VibeEditComposer({
                     <button
                       type="button"
                       className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--lg"
-                      aria-label="Speech to text"
-                      title="Speech to text"
+                      aria-label="Speech to text (not available yet)"
+                      aria-disabled="true"
+                      title="Speech to text (not available yet)"
                     >
                       <StrokeIcon size={16}>
                         <path d="M12 19v3" />

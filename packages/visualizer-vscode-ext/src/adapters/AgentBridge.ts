@@ -238,6 +238,11 @@ export class AgentBridge {
   }
 
   /** Apply composer routing inside the serialized submission, not at enqueue time. */
+  /** Whether a conversation is remembered, i.e. the next edit continues it. */
+  get hasConversation(): boolean {
+    return this.conversationId !== undefined;
+  }
+
   private applyChatTarget(request: EditRequest): void {
     // `new` only matters for the first edit of a session: once a conversation is
     // remembered, every later edit continues it (reset on a fresh visualizer panel).
@@ -332,7 +337,21 @@ export class AgentBridge {
       }
 
       if (res.version >= 1 && res.status === 'rejected') {
-        // DUPLICATE has no accepted-turn proof or conversation id. Treat it as a
+        // DUPLICATE with an echoed conversation id is proof the original attempt
+        // was queued (the id is the conversation the in-flight original is bound
+        // to): treat it as delivered and adopt the id, so a retry after a thrown
+        // attempt doesn't tell the user a delivered edit failed.
+        if (
+          res.code === 'DUPLICATE' &&
+          typeof res.conversationId === 'string' &&
+          res.conversationId.length > 0
+        ) {
+          if (this.sessionEpoch === epoch) {
+            this.conversationId = res.conversationId;
+          }
+          return { kind: 'delivered', conversationId: res.conversationId };
+        }
+        // DUPLICATE without an id carries no accepted-turn proof. Treat it as a
         // rejection instead of discarding the composer's retryable draft.
         if (res.code === 'DUPLICATE') {
           return {
@@ -390,8 +409,10 @@ export class AgentBridge {
 
   /**
    * Map a terminal {@link SubmitPromptErrorCode} to an actionable user message. Also
-   * accepts any string so codes from other/older providers (e.g. NOT_TRUSTED) still
-   * get a specific message instead of failing to compile or falling through.
+   * accepts any string so codes from other/older providers still get a specific
+   * message instead of failing to compile or falling through. NOT_AUTHENTICATED,
+   * NO_ORG, NOT_TRUSTED and NOT_INSTALLED are legacy provider codes: they are no
+   * longer in the vendored contract but older Vibes builds still emit them.
    */
   private rejectMessage(code: SubmitPromptErrorCode | (string & {}), detail?: string): string {
     switch (code) {

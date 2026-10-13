@@ -181,6 +181,36 @@
   box-shadow: 0 0 0 2px var(--vec-interactive);
 }
 
+/* box-shadow is dropped in forced-colors / high-contrast modes; use real outlines. */
+@media (forced-colors: active) {
+  .vibe-edit-composer__icon-button:focus-visible,
+  .vibe-edit-composer__send:focus-visible,
+  .vibe-edit-composer__chip-icon-wrap:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .vibe-edit-composer__input-container:focus-within {
+    outline: 2px solid Highlight;
+  }
+
+  .vibe-edit-composer__send {
+    border: 1px solid ButtonText;
+  }
+}
+
+.vibe-edit-composer__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---- Error ----------------------------------------------------------- */
 
 .vibe-edit-composer__error {
@@ -204,6 +234,12 @@
   border-width: 1px 0 0;
   border-radius: calc(var(--vec-radius) + 4px);
   transition: border-color 150ms;
+}
+
+/* Visible focus indicator for the contenteditable field (it has no outline). */
+.vibe-edit-composer__input-container:focus-within {
+  border-top-color: var(--vec-interactive);
+  box-shadow: inset 0 1px 0 var(--vec-interactive);
 }
 
 .vibe-edit-composer__editable {

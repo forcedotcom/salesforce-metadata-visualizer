@@ -60,6 +60,12 @@ export interface VibeEditComposerProps {
   onDeselect: (id: string) => void;
   /** Called after a successful send, e.g. to return focus to the select toggle. */
   onSent?: () => void;
+  /**
+   * Called when a user action empties the selection and dismisses the card
+   * (Escape, Exit, or removing the last chip). Lets the host move focus back to
+   * the select toggle so it never falls to document.body (WCAG 2.4.3).
+   */
+  onClose?: () => void;
 }
 
 type Phase = 'idle' | 'applying' | 'error';
@@ -202,6 +208,7 @@ export default function VibeEditComposer({
   onEdit,
   onDeselect,
   onSent,
+  onClose,
 }: VibeEditComposerProps): React.ReactElement | null {
   const [draft, setDraft] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -302,10 +309,22 @@ export default function VibeEditComposer({
     return () => clearTimeout(t);
   }, [phase, pulseIds]);
 
+  // Clear the whole selection (Escape / Exit). Emptying unmounts the card, so
+  // hand focus back to the select toggle before it falls to document.body.
+  const dismiss = (): void => {
+    elements.forEach((el) => onDeselect(el.id));
+    onClose?.();
+  };
+
   // Drop one chip and tell screen readers, since the selection changes silently.
+  // Removing the last chip empties the selection and unmounts the card, so it
+  // restores focus like the other close paths; otherwise focus stays in the card.
   const removeElement = (el: VibeEditComposerElement): void => {
     onDeselect(el.id);
     setStatus(`Removed ${el.label}, ${count - 1} selected`);
+    if (count === 1) {
+      onClose?.();
+    }
   };
 
   const onInput = (e: React.FormEvent<HTMLSpanElement>): void => {
@@ -321,7 +340,7 @@ export default function VibeEditComposer({
       void send();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      elements.forEach((el) => onDeselect(el.id));
+      dismiss();
     } else if (e.key === 'Backspace' && draft.length === 0 && count > 0) {
       // Backspace at the start removes the last chip, like a mention token.
       e.preventDefault();
@@ -363,7 +382,7 @@ export default function VibeEditComposer({
                 className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm"
                 aria-label="Exit select to edit"
                 title="Exit"
-                onClick={() => elements.forEach((el) => onDeselect(el.id))}
+                onClick={dismiss}
                 disabled={applying}
               >
                 <StrokeIcon size={16}>{CloseGlyph}</StrokeIcon>

@@ -569,6 +569,7 @@ export function useVibeEdit(args: {
           onEdit={composerOnEdit}
           onDeselect={handleComposerDeselect}
           onSent={focusToggle}
+          onClose={focusToggle}
         />
       </React.Suspense>
     );

@@ -159,6 +159,10 @@ export class VibeEditHost {
    * Unknown / malformed shapes collapse to `undefined` — the caller then treats
    * the edit as the default (reuse the session conversation), never trusting a
    * partial `existing` target that's missing its handles.
+   *
+   * The hint is accepted for wire compatibility but intentionally NOT used for
+   * routing: the host owns the conversation (see AgentBridge.submitEditExclusive).
+   * It only feeds the `vibeEdit.submit` telemetry label.
    */
   private sanitizeChatTarget(raw: unknown): ChatTarget | undefined {
     if (!raw || typeof raw !== 'object') {

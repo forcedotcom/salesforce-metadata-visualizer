@@ -79,6 +79,15 @@ export class AgentBridge {
   private static readonly DEFAULT_RETRY_BACKOFF_MS: readonly number[] = [400, 900];
 
   /**
+   * Hard ceiling (ms) on a single Vibes command invocation (sidebar open +
+   * `submitPrompt`). If the command never resolves, the attempt rejects on this
+   * timer and is classified as a transient failure, so `submitEdit` always
+   * settles and the engine's per-render in-flight guard is released rather than
+   * wedged forever. Injectable so tests can drive the timeout without waiting.
+   */
+  private static readonly DEFAULT_SUBMIT_TIMEOUT_MS = 120_000;
+
+  /**
    * Session-scoped Agentforce Vibes conversation id. `undefined` until the first
    * turn is accepted; thereafter every re-edit in the SAME session sends it back
    * so the provider continues the same external-submit conversation instead of
@@ -109,7 +118,8 @@ export class AgentBridge {
 
   constructor(
     private readonly logger: ILogger,
-    private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS
+    private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS,
+    private readonly submitTimeoutMs: number = AgentBridge.DEFAULT_SUBMIT_TIMEOUT_MS
   ) {}
 
   /**
@@ -287,10 +297,16 @@ export class AgentBridge {
         requestId,
       };
       // The command returns a typed, versioned result (target-arch §2.4). Older
-      // Vibes builds registered it as a void command → `undefined`.
-      const res = await vscode.commands.executeCommand<SubmitPromptResult | undefined>(
-        'agentforce.internal.submitPrompt',
-        payload
+      // Vibes builds registered it as a void command → `undefined`. Capped by a
+      // timeout so a command that never resolves rejects into the catch below
+      // (transient retry) rather than hanging the submission indefinitely.
+      const res = await this.withTimeout(
+        vscode.commands.executeCommand<SubmitPromptResult | undefined>(
+          'agentforce.internal.submitPrompt',
+          payload
+        ),
+        this.submitTimeoutMs,
+        'agentforce.internal.submitPrompt'
       );
 
       // A command invocation alone does not prove that Vibes accepted a turn.
@@ -432,6 +448,31 @@ export class AgentBridge {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  /**
+   * Race a promise against a timeout so a Vibes command that never settles can't
+   * wedge the submission. On expiry the returned promise rejects with a labeled
+   * Error — the caller's catch classifies it as a transient `retry`, so the
+   * engine's per-render in-flight guard is released rather than stuck forever.
+   * The timer is always cleared, whether the work wins or loses the race.
+   */
+  private withTimeout<T>(work: Thenable<T>, ms: number, label: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`${label} timed out after ${ms}ms`));
+      }, ms);
+      Promise.resolve(work).then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      );
+    });
+  }
+
   /** Open + focus the Agentforce Vibes chat sidebar so its webview mounts. */
   private async openVibesSidebar(availableCommands: string[]): Promise<void> {
     const candidates = [
@@ -441,7 +482,7 @@ export class AgentBridge {
     for (const cmd of candidates) {
       if (availableCommands.includes(cmd)) {
         try {
-          await vscode.commands.executeCommand(cmd);
+          await this.withTimeout(vscode.commands.executeCommand(cmd), this.submitTimeoutMs, cmd);
           return;
         } catch (err) {
           this.logger.warn(`[AgentBridge] Failed to open Vibes sidebar via ${cmd}:`, err);

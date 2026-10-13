@@ -208,6 +208,27 @@ describe('AgentBridge', () => {
       expect(errorMessages()).toHaveLength(1);
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('threw'), expect.anything());
     });
+
+    it('settles (does not hang) when submitPrompt never resolves', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      // A command that never settles — without the timeout, submitEdit would hang
+      // forever and the engine's per-render in-flight guard would never release.
+      (vscode.commands.executeCommand as jest.Mock).mockImplementation(
+        () => new Promise(() => undefined)
+      );
+      const timedBridge = new AgentBridge(logger, [0, 0], 5);
+
+      const result = await timedBridge.submitEdit(request);
+
+      expect(result.delivered).toBe(false);
+      expect(result.channel).toBe('none');
+      expect(submitCalls()).toHaveLength(3);
+      expect(errorMessages()).toHaveLength(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('threw'),
+        expect.objectContaining({ message: expect.stringContaining('timed out') })
+      );
+    });
   });
 
   describe('submitEdit — terminal rejections are not retried', () => {

@@ -418,19 +418,6 @@ export default function VibeEditComposer({
                   <div className="vibe-edit-composer__controls">
                     <button
                       type="button"
-                      className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--lg"
-                      aria-label="Speech to text (not available yet)"
-                      aria-disabled="true"
-                      title="Speech to text (not available yet)"
-                    >
-                      <StrokeIcon size={16}>
-                        <path d="M12 19v3" />
-                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                        <rect x="9" y="2" width="6" height="13" rx="3" />
-                      </StrokeIcon>
-                    </button>
-                    <button
-                      type="button"
                       className="vibe-edit-composer__send"
                       disabled={!canSend}
                       onClick={() => void send()}

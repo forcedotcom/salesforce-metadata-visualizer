@@ -114,11 +114,6 @@
   height: 24px;
 }
 
-.vibe-edit-composer__icon-button--lg {
-  width: 36px;
-  height: 36px;
-}
-
 .vibe-edit-composer__icon-button:hover:not(:disabled) {
   background: var(--vec-hover);
   color: var(--vec-text);

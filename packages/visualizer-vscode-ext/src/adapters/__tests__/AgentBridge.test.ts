@@ -198,7 +198,8 @@ describe('AgentBridge', () => {
 
     it('retries when executeCommand throws, then errors', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
-      (vscode.commands.executeCommand as jest.Mock).mockRejectedValue(new Error('boom'));
+      const secret = '/Users/example/private prompt\naccess-token';
+      (vscode.commands.executeCommand as jest.Mock).mockRejectedValue(new Error(secret));
 
       const result = await bridge.submitEdit(request);
 
@@ -206,7 +207,8 @@ describe('AgentBridge', () => {
       expect(result.channel).toBe('none');
       expect(submitCalls()).toHaveLength(3);
       expect(errorMessages()).toHaveLength(1);
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('threw'), expect.anything());
+      expect(logger.warn).toHaveBeenCalledWith('[AgentBridge] submitPrompt threw');
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining(secret));
     });
 
     it('settles (does not hang) when submitPrompt never resolves', async () => {
@@ -224,10 +226,32 @@ describe('AgentBridge', () => {
       expect(result.channel).toBe('none');
       expect(submitCalls()).toHaveLength(3);
       expect(errorMessages()).toHaveLength(1);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('threw'),
-        expect.objectContaining({ message: expect.stringContaining('timed out') })
+      expect(logger.warn).toHaveBeenCalledWith('[AgentBridge] submitPrompt timed out');
+    });
+
+    it('stops retrying at the overall handoff deadline even when sidebar commands hang', async () => {
+      jest.useFakeTimers();
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
+        SUBMIT,
+        'agentic-chat.SidebarProvider.focus',
+        'workbench.view.extension.agentic-chat',
+      ]);
+      (vscode.commands.executeCommand as jest.Mock).mockImplementation(
+        () => new Promise(() => undefined)
       );
+      const deadlineBridge = new AgentBridge(logger, [0, 0], 5, 12);
+
+      const resultPromise = deadlineBridge.submitEdit(request);
+      // submitEdit starts through its serialized promise chain, so let it enqueue
+      // the first sidebar timeout before advancing the fake clock.
+      await Promise.resolve();
+      await jest.advanceTimersByTimeAsync(20);
+      const result = await resultPromise;
+
+      expect(result.delivered).toBe(false);
+      expect(submitCalls()).toHaveLength(1);
+      expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(3);
+      jest.useRealTimers();
     });
   });
 

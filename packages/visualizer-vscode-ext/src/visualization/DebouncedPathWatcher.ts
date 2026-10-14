@@ -124,7 +124,7 @@ export class DebouncedPathWatcher {
     if (generation !== this.generation) {
       return;
     }
-    this.logger.debug(`[PathWatcher] Path changed on disk: ${changedUri.fsPath}`);
+    this.logger.debug(`[PathWatcher] Path changed on disk: ${this.describePath(changedUri)}`);
 
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
@@ -136,7 +136,13 @@ export class DebouncedPathWatcher {
       this.debounceTimer = undefined;
       void Promise.resolve()
         .then(onChange)
-        .catch((err) => this.logger.warn('[PathWatcher] change callback failed:', err));
+        .catch(() => this.logger.warn('[PathWatcher] change callback failed'));
     }, this.debounceMs);
+  }
+
+  /** Return a workspace-relative path, falling back to the basename for external files. */
+  private describePath(uri: vscode.Uri): string {
+    const relative = vscode.workspace.asRelativePath(uri, false);
+    return /^(?:[A-Za-z]:[\\/]|[\\/])/.test(relative) ? splitPath(uri.fsPath).base : relative;
   }
 }

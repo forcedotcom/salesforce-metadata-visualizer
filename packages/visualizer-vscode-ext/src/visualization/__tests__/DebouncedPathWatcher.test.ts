@@ -46,6 +46,9 @@ describe('DebouncedPathWatcher', () => {
       onDidDelete: jest.fn(),
       dispose: jest.fn(),
     }));
+    (vscode.workspace as unknown as { asRelativePath: jest.Mock }).asRelativePath = jest.fn(
+      (uri: { fsPath: string }) => uri.fsPath
+    );
   });
 
   afterEach(() => {
@@ -89,6 +92,39 @@ describe('DebouncedPathWatcher', () => {
     // the debounce schedules the callback on.
     await jest.advanceTimersByTimeAsync(150);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs workspace-relative paths instead of absolute filesystem paths', () => {
+    (vscode.workspace.asRelativePath as jest.Mock).mockReturnValue(
+      'objects/Account.object-meta.xml'
+    );
+    const watcher = new DebouncedPathWatcher(logger, 150);
+    watcher.watch(['/Users/example/project/objects/Account.object-meta.xml'], jest.fn());
+
+    lastWatcher().onDidChange.mock.calls[0][0]({
+      fsPath: '/Users/example/project/objects/Account.object-meta.xml',
+    });
+
+    expect(logger.debug).toHaveBeenCalledWith(
+      '[PathWatcher] Path changed on disk: objects/Account.object-meta.xml'
+    );
+  });
+
+  it('logs only the basename for external POSIX, drive-letter, and UNC paths', () => {
+    for (const path of [
+      '/Users/example/external/Account.object-meta.xml',
+      'C:\\Users\\example\\external\\Account.object-meta.xml',
+      '\\\\server\\share\\external\\Account.object-meta.xml',
+    ]) {
+      const watcher = new DebouncedPathWatcher(logger, 150);
+      watcher.watch([path], jest.fn());
+
+      lastWatcher().onDidChange.mock.calls[0][0]({ fsPath: path });
+    }
+
+    expect(logger.debug).toHaveBeenCalledWith(
+      '[PathWatcher] Path changed on disk: Account.object-meta.xml'
+    );
   });
 
   it('re-arming via watch() disposes the previous watchers and cancels pending callback', async () => {
@@ -149,9 +185,6 @@ describe('DebouncedPathWatcher', () => {
     // the .catch runs.
     await jest.advanceTimersByTimeAsync(150);
 
-    expect(logger.warn).toHaveBeenCalledWith(
-      '[PathWatcher] change callback failed:',
-      expect.any(Error)
-    );
+    expect(logger.warn).toHaveBeenCalledWith('[PathWatcher] change callback failed');
   });
 });

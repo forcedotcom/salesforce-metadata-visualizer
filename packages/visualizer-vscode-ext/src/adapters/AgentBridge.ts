@@ -19,6 +19,8 @@ import {
   SubmitPromptResult,
 } from './agentforceVibesApi';
 
+class CommandTimeoutError extends Error {}
+
 /**
  * Outcome of a SINGLE submitPrompt attempt, before the retry policy in
  * {@link AgentBridge.submitEdit} decides what to do with it.
@@ -87,7 +89,13 @@ export class AgentBridge {
    * settles and the engine's per-render in-flight guard is released rather than
    * wedged forever. Injectable so tests can drive the timeout without waiting.
    */
-  private static readonly DEFAULT_SUBMIT_TIMEOUT_MS = 120_000;
+  // Each retry can open the sidebar and then submit the prompt. At 15 seconds
+  // per command, three attempts plus backoff remain below the composer's
+  // 120-second acknowledgement timeout even when every operation stalls.
+  private static readonly DEFAULT_SUBMIT_TIMEOUT_MS = 15_000;
+
+  /** Total time reserved for one handoff, below the composer's 120-second acknowledgement. */
+  private static readonly DEFAULT_SUBMISSION_DEADLINE_MS = 105_000;
 
   /**
    * Session-scoped Agentforce Vibes conversation id. `undefined` until the first
@@ -121,7 +129,8 @@ export class AgentBridge {
   constructor(
     private readonly logger: ILogger,
     private readonly retryBackoffMs: readonly number[] = AgentBridge.DEFAULT_RETRY_BACKOFF_MS,
-    private readonly submitTimeoutMs: number = AgentBridge.DEFAULT_SUBMIT_TIMEOUT_MS
+    private readonly submitTimeoutMs: number = AgentBridge.DEFAULT_SUBMIT_TIMEOUT_MS,
+    private readonly submissionDeadlineMs: number = AgentBridge.DEFAULT_SUBMISSION_DEADLINE_MS
   ) {}
 
   /**
@@ -177,16 +186,20 @@ export class AgentBridge {
     // Snapshot the session generation so a resetConversation() landing mid-flight
     // invalidates this submit's accept write-back (see {@link sessionEpoch}).
     const epoch = this.sessionEpoch;
+    const deadline = Date.now() + this.submissionDeadlineMs;
     const maxAttempts = this.retryBackoffMs.length + 1;
     let sawCommand = false;
     let lastDetail = '';
     let freshRetried = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (Date.now() >= deadline) {
+        break;
+      }
       if (canSubmit && !canSubmit()) {
         return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
       }
-      let outcome = await this.attemptVibesSubmit(request, requestId, epoch, canSubmit);
+      let outcome = await this.attemptVibesSubmit(request, requestId, epoch, deadline, canSubmit);
 
       // Self-heal an evicted server-side conversation: drop the remembered id
       // (so the payload rebuilds WITHOUT a conversationId) and retry ONCE, in
@@ -203,7 +216,7 @@ export class AgentBridge {
           this.logger.debug(
             `[AgentBridge] conversation evicted (${outcome.detail}); retrying once as a fresh submit`
           );
-          outcome = await this.attemptVibesSubmit(request, requestId, epoch, canSubmit);
+          outcome = await this.attemptVibesSubmit(request, requestId, epoch, deadline, canSubmit);
         }
       }
 
@@ -277,10 +290,15 @@ export class AgentBridge {
     request: EditRequest,
     requestId: string,
     epoch: number,
+    deadline: number,
     canSubmit?: () => boolean
   ): Promise<SubmitAttempt> {
     try {
-      const commands = await vscode.commands.getCommands(true);
+      const commands = await this.withTimeout(
+        vscode.commands.getCommands(true),
+        this.remainingTimeout(deadline),
+        'vscode.commands.getCommands'
+      );
       if (!commands.includes('agentforce.internal.submitPrompt')) {
         // Vibes may just be mid-activation, so treat an unregistered command as
         // retryable rather than terminal — but flag that we never saw it, so an
@@ -288,7 +306,10 @@ export class AgentBridge {
         return { kind: 'retry', registered: false, detail: 'submitPrompt not registered' };
       }
 
-      await this.openVibesSidebar(commands);
+      await this.openVibesSidebar(commands, deadline);
+      if (Date.now() >= deadline) {
+        return { kind: 'retry', registered: true, detail: 'submission deadline exceeded' };
+      }
 
       const context =
         request.attachments.length > 0 ? this.composeContextBlock(request.attachments) : undefined;
@@ -314,7 +335,7 @@ export class AgentBridge {
           'agentforce.internal.submitPrompt',
           payload
         ),
-        this.submitTimeoutMs,
+        this.remainingTimeout(deadline),
         'agentforce.internal.submitPrompt'
       );
 
@@ -387,7 +408,7 @@ export class AgentBridge {
         return {
           kind: 'reject',
           detail: this.describeSubmitResult(res),
-          userMessage: this.rejectMessage(res.code, res.detail),
+          userMessage: this.rejectMessage(res.code),
         };
       }
 
@@ -402,8 +423,10 @@ export class AgentBridge {
     } catch (err) {
       // A thrown command is a transient runtime error (webview not ready, etc.);
       // it can only throw after the command was found registered.
-      this.logger.warn('[AgentBridge] submitPrompt threw:', err);
-      return { kind: 'retry', registered: true, detail: String(err) };
+      this.logger.warn(
+        `[AgentBridge] submitPrompt ${err instanceof CommandTimeoutError ? 'timed out' : 'threw'}`
+      );
+      return { kind: 'retry', registered: true, detail: 'submitPrompt threw' };
     }
   }
 
@@ -417,7 +440,7 @@ export class AgentBridge {
       return `deferred: ${res.reason}`;
     }
     if (res.status === 'rejected') {
-      return `rejected: ${res.code}${res.detail ? ` (${res.detail})` : ''}`;
+      return `rejected: ${res.code}`;
     }
     // status === 'accepted' but the version guard failed, or a shape we don't
     // recognize at runtime — surface what we can.
@@ -431,7 +454,7 @@ export class AgentBridge {
    * NO_ORG, NOT_TRUSTED and NOT_INSTALLED are legacy provider codes: they are no
    * longer in the vendored contract but older Vibes builds still emit them.
    */
-  private rejectMessage(code: SubmitPromptErrorCode | (string & {}), detail?: string): string {
+  private rejectMessage(code: SubmitPromptErrorCode | (string & {})): string {
     switch (code) {
       case 'NOT_AUTHENTICATED':
       case 'NO_ORG':
@@ -443,7 +466,7 @@ export class AgentBridge {
       case 'EMPTY_PROMPT':
         return 'Enter a description of the change before sending it to the agent.';
       default:
-        return `Agentforce Vibes couldn’t run the edit (${code})${detail ? `: ${detail}` : ''}.`;
+        return `Agentforce Vibes couldn’t run the edit (${code}).`;
     }
   }
 
@@ -467,7 +490,7 @@ export class AgentBridge {
   private withTimeout<T>(work: Thenable<T>, ms: number, label: string): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error(`${label} timed out after ${ms}ms`));
+        reject(new CommandTimeoutError(`${label} timed out after ${ms}ms`));
       }, ms);
       Promise.resolve(work).then(
         (value) => {
@@ -483,21 +506,36 @@ export class AgentBridge {
   }
 
   /** Open + focus the Agentforce Vibes chat sidebar so its webview mounts. */
-  private async openVibesSidebar(availableCommands: string[]): Promise<void> {
+  private async openVibesSidebar(availableCommands: string[], deadline: number): Promise<void> {
     const candidates = [
       'agentic-chat.SidebarProvider.focus',
       'workbench.view.extension.agentic-chat',
     ];
     for (const cmd of candidates) {
       if (availableCommands.includes(cmd)) {
+        if (Date.now() >= deadline) {
+          return;
+        }
         try {
-          await this.withTimeout(vscode.commands.executeCommand(cmd), this.submitTimeoutMs, cmd);
+          await this.withTimeout(
+            vscode.commands.executeCommand(cmd),
+            this.remainingTimeout(deadline),
+            cmd
+          );
           return;
         } catch (err) {
-          this.logger.warn(`[AgentBridge] Failed to open Vibes sidebar via ${cmd}:`, err);
+          this.logger.warn(
+            `[AgentBridge] Failed to open Vibes sidebar via ${cmd} ` +
+              `(${err instanceof CommandTimeoutError ? 'timeout' : 'error'})`
+          );
         }
       }
     }
+  }
+
+  /** Per-operation cap, also bounded by the remaining end-to-end handoff budget. */
+  private remainingTimeout(deadline: number): number {
+    return Math.min(this.submitTimeoutMs, Math.max(1, deadline - Date.now()));
   }
 
   /** Max chars kept per interpolated string field (element type, api name, …). */

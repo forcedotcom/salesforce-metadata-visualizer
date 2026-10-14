@@ -28,7 +28,7 @@ Shared test data and labels: [../README.md](../README.md).
 ```bash
 npm run build:core-sdk && npm run build:framework && npm run build:web
 npx playwright install --with-deps chromium   # first time only
-npm run test:e2e:web                           # whole suite
+npm run test:e2e:web                           # whole web suite (project: web)
 npm run test:e2e:web -- --grep schema          # filter by title
 ```
 
@@ -39,7 +39,7 @@ There is no shared web server.
 
 Reports go to `playwright/playwright-report/` and `playwright/test-results/` (git-ignored).
 
-CI: `.github/workflows/engineE2E.yml` runs the suite on every PR. It is CI-only:
+CI: `.github/workflows/webE2E.yml` (job `web-e2e`) runs the suite on every PR. It is CI-only:
 not part of `npm run verify` or the git hooks.
 
 No skipped tests. ESLint bans `skip`, `fixme`, `fail`, `only` and an early
@@ -51,7 +51,7 @@ a `TODO(bug)` note saying what is wrong and what to assert after the fix.
 ```
 playwright/
 ├── README.md
-├── playwright.config.ts        # testDir specs/, chromium, no webServer
+├── playwright.config.ts        # project `web`: testDir specs/, chromium, no webServer
 ├── helpers/
 │   ├── engine-harness.ts       # createEngine() on ../test-data + node:http host
 │   ├── engine-test.ts          # test with engine (per worker) + serve (per test)
@@ -64,7 +64,7 @@ playwright/
     └── live-edit.e2e.ts        # edit, break, delete a file on disk, UI follows
 ```
 
-`helpers/`, `specs/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
+`helpers/`, `specs/`, `../fixtures/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
 
 ## How the round trip works
 
@@ -166,8 +166,9 @@ retry still fails the run (`failOnFlakyTests`).
 
 1. Add it to the spec that fits (`specs/*.e2e.ts`). Only add it if it needs the real
    engine; input checks belong in the web adapter's Jest tests.
-2. Use `../test-data` files. If you add one, read the test-data rules in [../README.md](../README.md).
-3. Add it to the list above.
+2. Per-plugin cases, shared selectors and the error gate live in `../fixtures/`, shared with the VS Code lane. Add a plugin there once.
+3. Use `../test-data` files. If you add one, read the test-data rules in [../README.md](../README.md).
+4. Add it to the list above.
 
 ## Not in scope
 
@@ -182,7 +183,7 @@ Also out of scope:
 
 - Bumping the plugins version. The suite runs against the installed
   `@salesforce/metadata-plugins`.
-- VS Code host checks. They go in `../vscode/` (planned).
+- VS Code host checks. They go in `../vscode/`.
 
 No web-adapter feature yet, so nothing to test here: `pluginSettings` (plugin
 on/off), payload sources (`kind: 'payload'`), `renderId`.

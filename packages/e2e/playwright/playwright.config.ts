@@ -27,5 +27,5 @@ export default defineConfig({
   use: {
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [{ name: 'web', use: { ...devices['Desktop Chrome'] } }],
 });

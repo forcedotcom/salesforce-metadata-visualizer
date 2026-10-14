@@ -2,12 +2,12 @@
   "name": "@salesforce/metadata-visualizer-e2e",
   "version": "0.0.0",
   "private": true,
-  "description": "Playwright seam + round-trip e2e for the web visualization engine. Not a dependency of any other package.",
+  "description": "Playwright e2e: web-engine seam + round-trip, and the VS Code extension lane. Not a dependency of any other package.",
   "type": "module",
   "scripts": {
     "build": "echo \"[e2e] no build step\"",
-    "test:e2e": "playwright test -c playwright/playwright.config.ts",
-    "typecheck:e2e": "tsc --noEmit -p tsconfig.json"
+    "typecheck:e2e": "tsc --noEmit -p tsconfig.json",
+    "test:e2e:web": "playwright test -c playwright/playwright.config.ts --project=web"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

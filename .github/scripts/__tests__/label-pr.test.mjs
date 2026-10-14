@@ -159,6 +159,10 @@ const CASES = {
     'packages/e2e/playwright/helpers/parent.html',
     'packages/e2e/playwright/helpers.ts',
   ],
+  'packages/e2e/fixtures/**': [
+    'packages/e2e/fixtures/plugin-cases.ts',
+    'packages/e2e/fixturesX/plugin-cases.ts',
+  ],
   'packages/e2e/test-data/**': [
     'packages/e2e/test-data/metadata/force-app/main/default/flows/A.flow-meta.xml',
     'packages/e2e/test-dataX/a.xml',
@@ -226,7 +230,7 @@ test('classify: manifests, configs, workflows and scripts carry no label', () =>
     'packages/e2e/package.json',
     'packages/e2e/tsconfig.json',
     'packages/e2e/playwright/playwright.config.ts',
-    '.github/workflows/engineE2E.yml',
+    '.github/workflows/webE2E.yml',
     '.github/workflows/prLabeler.yml',
     '.github/scripts/label-pr.mjs',
   ];

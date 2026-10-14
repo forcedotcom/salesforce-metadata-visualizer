@@ -8,8 +8,10 @@ It holds one folder per suite, plus the test data they share.
 | Web engine (Playwright) | `playwright/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active  |
 | VS Code extension       | `vscode/`     | The extension in a real VS Code                                      | Planned |
 
-Until `vscode/` exists, the VS Code e2e lives in
-`packages/visualizer-vscode-ext/src/test/e2e/` (`npm run automation-test`).
+Both lanes share `fixtures/`: the per-plugin cases (`plugin-cases.ts`), selectors
+(`selectors.ts`) and the no-silent-errors gate (`error-gate.ts`). Until `vscode/`
+exists, the VS Code e2e lives in `packages/visualizer-vscode-ext/src/test/e2e/`
+(`npm run automation-test`).
 
 Suite details: [playwright/README.md](playwright/README.md).
 
@@ -20,6 +22,7 @@ packages/e2e/
 ├── README.md          # this file (shared)
 ├── package.json       # private, build = noop, scripts per suite
 ├── tsconfig.json      # shared, covers every suite
+├── fixtures/          # shared by both lanes: plugin-cases, selectors, error-gate
 ├── test-data/         # shared test data (fixtures), see below
 │   └── metadata/      # one sfdx workspace
 ├── playwright/        # web-engine suite, see playwright/README.md

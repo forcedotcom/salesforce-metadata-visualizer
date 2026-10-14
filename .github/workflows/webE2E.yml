@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  engine-e2e:
+  web-e2e:
     name: Web Engine Seam Suite
     runs-on: ubuntu-latest
     timeout-minutes: 20

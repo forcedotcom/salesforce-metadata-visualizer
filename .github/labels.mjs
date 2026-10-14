@@ -1,4 +1,11 @@
 /**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/**
  * labels.mjs — Central definition of all repository PR labels.
  *
  * Single source of truth. Each entry defines a label's name, color, and
@@ -15,7 +22,7 @@ export const labels = [
     name: 'contract:consumer-shapes-changed',
     color: 'b60205',
     description:
-      'Touches a consumer-facing contract (core-sdk contracts / message types, web-adapter API, vscode commands)',
+      'Touches a consumer contract (core-sdk types + messages, web-adapter API, vscode-ext manifest)',
     paths: [
       'packages/core-sdk/src/sdk/contracts/**',
       'packages/core-sdk/src/sdk/webviewMessageTypes.ts',
@@ -28,11 +35,19 @@ export const labels = [
   {
     name: 'e2e:tests-changed',
     color: 'fbca04',
-    description: 'Touches e2e specs or harness',
+    description: 'Touches the e2e gate: specs, harness, test data, lint, CI or labeler',
     paths: [
       'packages/e2e/playwright/specs/**',
       'packages/e2e/playwright/helpers/**',
       'packages/e2e/playwright/playwright.config.ts',
+      'packages/e2e/test-data/**',
+      'packages/e2e/package.json',
+      'packages/e2e/tsconfig.json',
+      'eslint.config.js',
+      '.github/workflows/engineE2E.yml',
+      '.github/workflows/prLabeler.yml',
+      '.github/labels.mjs',
+      '.github/scripts/**',
     ],
   },
 ];

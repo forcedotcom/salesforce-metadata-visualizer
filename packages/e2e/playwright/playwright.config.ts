@@ -17,7 +17,10 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   outputDir: './test-results',
   forbidOnly: !!process.env.CI,
+  // One CI retry, for its trace. A test that passes only on retry still fails
+  // the run: a flaky trust guard is a broken one.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   // Serial: the suite takes ~3s, and one worker means one shared engine.
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],

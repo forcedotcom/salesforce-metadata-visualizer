@@ -79,10 +79,21 @@ Fill in every section of `.github/PULL_REQUEST_TEMPLATE.md`:
 
 ### Step 6: Output and Apply
 
+**Preserve the breaking-change region.** An existing PR body may hold a region owned by the `breaking-change-analysis` skill:
+
+```
+<!-- breaking-change:start -->
+…
+<!-- breaking-change:end -->
+```
+
+When updating an existing PR body, read it first (`gh pr view <number> --json body --jq .body`). If that region exists, keep it verbatim, markers included. Re-insert it unchanged in the new body. Only replace content outside it. Never edit, reword, or drop it. If it is absent, don't add one. Your own content goes inside `<!-- pr-agent:desc:start -->…<!-- pr-agent:desc:end -->` when those markers exist.
+
 1. Print the full rendered description to the user first so they can review it.
 2. Then offer to apply it. Two paths — ask which the user wants if it's not obvious:
-   - **Open a new PR:** if no PR exists for this branch yet, the user can create one with the generated body. If `gh` is available and the user confirms, you may run `gh pr create --title "<conventional title>" --body "<description>"` — confirm the title and base branch with the user before running it.
-   - **Update an existing PR:** if a PR already exists, the user can update its body. With confirmation, `gh pr edit <number> --body "<description>"`.
+   - **Open a new PR:** if no PR exists for this branch yet, the user can create one with the generated body. If `gh` is available and the user confirms, you may run `gh pr create --title "<conventional title>" --body-file "$BODY_FILE"` — confirm the title and base branch with the user before running it.
+   - **Update an existing PR:** if a PR already exists, the user can update its body. With confirmation, `gh pr edit <number> --body-file "$BODY_FILE"`. The body you pass must already include the preserved breaking-change region.
+   - **Always pass the body as a file, never `--body "<description>"`.** The body is full of backtick code spans; inside a double-quoted shell string each one runs as a command. Write it with the Write tool to `BODY_FILE="$(mktemp)"`, pass `--body-file "$BODY_FILE"`, then `rm -f "$BODY_FILE"`.
 3. **Never** create or edit a PR without explicit user confirmation. Default to just printing the description if the user hasn't asked you to push it.
 
 ### Step 7: Suggest a PR Title

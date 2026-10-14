@@ -38,6 +38,7 @@ test-data/metadata/
 └── force-app/main/default/
     ├── objects/SchemaTestA__c/        # + fields/RelatedB__c, fields/Status__c
     ├── objects/SchemaTestB__c/        # + fields/Description__c
+    ├── objects/SchemaTestC__c/        # not linked to A or B
     ├── aiAgents/Support_Bot.agent
     ├── flows/Route_Support_Case.flow-meta.xml
     ├── permissionsets/Sales_Manager.permissionset-meta.xml
@@ -46,14 +47,15 @@ test-data/metadata/
         └── Malformed.flexipage-meta.xml
 ```
 
-| File                                        | Plugin        | Used for                                                                                   |
-| ------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| `objects/SchemaTestA__c` + `SchemaTestB__c` | schema        | Schema boot. `RelatedB__c` links A → B. B is also the second file in the live-update test. |
-| `aiAgents/Support_Bot.agent`                | agent         | Agent Script render                                                                        |
-| `flows/Route_Support_Case.flow-meta.xml`    | flow          | Flow render                                                                                |
-| `permissionsets/Sales_Manager…`             | permissionset | Permission Set render                                                                      |
-| `flexipages/Account_Record_Page…`           | flexipage     | Flexipage render                                                                           |
-| `flexipages/Malformed.flexipage-meta.xml`   | flexipage     | **Broken on purpose** (unclosed tag). Drives the parse-error path. Don't fix it.           |
+| File                                        | Plugin        | Used for                                                                         |
+| ------------------------------------------- | ------------- | -------------------------------------------------------------------------------- |
+| `objects/SchemaTestA__c` + `SchemaTestB__c` | schema        | Schema boot. `RelatedB__c` links A → B, so A's view also draws B.                |
+| `objects/SchemaTestC__c`                    | schema        | Live-update target. Not linked to A, so an update to C visibly changes the data. |
+| `aiAgents/Support_Bot.agent`                | agent         | Agent Script render                                                              |
+| `flows/Route_Support_Case.flow-meta.xml`    | flow          | Flow render                                                                      |
+| `permissionsets/Sales_Manager…`             | permissionset | Permission Set render                                                            |
+| `flexipages/Account_Record_Page…`           | flexipage     | Flexipage render                                                                 |
+| `flexipages/Malformed.flexipage-meta.xml`   | flexipage     | **Broken on purpose** (unclosed tag). Drives the parse-error path. Don't fix it. |
 
 Rules:
 
@@ -74,7 +76,7 @@ requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.
 
-| Label                              | Paths                                               |
-| ---------------------------------- | --------------------------------------------------- |
-| `e2e:tests-changed`                | `playwright/` specs, helpers, config                |
-| `contract:consumer-shapes-changed` | core-sdk contracts / message types, web-adapter API |
+| Label                              | Paths                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `e2e:tests-changed`                | `playwright/` specs, helpers, config; `test-data/`                       |
+| `contract:consumer-shapes-changed` | core-sdk contracts / message types, web-adapter API, vscode-ext manifest |

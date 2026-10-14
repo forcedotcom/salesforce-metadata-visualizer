@@ -22,6 +22,7 @@ import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { PluginDataResponse } from '@salesforce/metadata-core-sdk';
 import {
   createWebVisualizationEngine,
   type WebVisualizationEngine,
@@ -33,14 +34,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Absolute path to the committed fixture sfdx workspace. */
 export const FIXTURE_ROOT = path.resolve(HERE, '../../test-data/metadata');
 
-/** The `PLUGIN_DATA_RESPONSE.payload` shape the bundle resolves with. */
-export interface ParsedResponse {
-  data: unknown;
-  context: { kind: 'file'; filePath: string; fileName: string };
-  fileId: string;
-  /** Forwarded as-is from the parse result; their presence turns vibe-edit on. */
-  selectableNodes?: unknown[];
-}
+/**
+ * The `PLUGIN_DATA_RESPONSE.payload` the bundle resolves with: core-sdk's own
+ * contract type, so a contract change breaks typecheck here, not silently.
+ */
+export type ParsedResponse = PluginDataResponse;
 
 /** Build an engine wired to the fixture workspace (real parse path). */
 export function createEngine(): Promise<WebVisualizationEngine> {
@@ -63,6 +61,7 @@ export async function parsedResponse(
     data: outcome.result.data,
     context: { kind: 'file', filePath, fileName: path.basename(filePath) },
     fileId: `${filePath}@1`,
+    // Forwarded as-is from the parse result; their presence turns vibe-edit on.
     selectableNodes: outcome.result.selectableNodes,
   };
 }

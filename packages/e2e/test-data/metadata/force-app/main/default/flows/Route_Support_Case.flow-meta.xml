@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>64.0</apiVersion>
-    <description>Routes a support case down one of three outcomes, all reconverging before the case is saved. Exercises 262 expand/collapse of a multi-outcome Decision (collapse folds the three branches to the merge point).</description>
+    <description>Routes a support case down one of three outcomes, all reconverging before the case is saved. Exercises expand/collapse of a multi-outcome Decision (collapse folds the three branches to the merge point).</description>
     <interviewLabel>Route Support Case {!$Flow.CurrentDateTime}</interviewLabel>
     <label>Route Support Case</label>
     <processType>AutoLaunchedFlow</processType>

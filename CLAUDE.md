@@ -154,7 +154,7 @@ The `WebVisualizationEngine` class exposes these methods:
    - Generates the plugin UI shell as fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
    - **No metadata parsing occurs** — this is UI-only
    - Zero additional HTTP requests needed
-   - Embed in an iframe by URL (`<iframe src>`, as Codey Studio does) or inline (`<iframe srcdoc>`, opaque origin)
+   - Embed in an iframe by URL (`<iframe src>`, as Codey Studio does) or inline (`<iframe srcdoc>`; opaque origin only when sandboxed without `allow-same-origin`)
    - The loaded iframe requests its data via postMessage
 
 3. **`getParsedMetadata(metadataFilePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
@@ -300,10 +300,13 @@ Layout: `packages/e2e/playwright/` (web-engine suite), `packages/e2e/test-data/`
 
 - Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
   then `npm run test:e2e:web`.
-- PRs touching `playwright/` `helpers/`/`specs/` get `e2e:tests-changed`. The labeler only labels and posts
+- PRs touching the e2e gate get `e2e:tests-changed`: `playwright/helpers/`, `playwright/specs/`, `playwright/playwright.config.ts`, `test-data/`, `packages/e2e/package.json` and `tsconfig.json`, `eslint.config.js`, `engineE2E.yml`, `prLabeler.yml`, `.github/labels.mjs` and `.github/scripts/`. The labeler only labels and posts
   one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
   and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
-  See `.github/labels.mjs`; unit tests via `npm run test:scripts`.
+  See `.github/labels.mjs`; unit tests via `npm run test:scripts` (needs Node >= 22.5, the root `engines` floor).
+  `pr-labeler-workflow.test.mjs` parses `prLabeler.yml` and fails if it ever checks out the PR head, widens the token or runs anything but the labeler.
+- No skipped tests: ESLint bans `skip`, `fixme`, `fail`, `only` and an early `return` in a `test()` body in `packages/e2e`.
+  For a known product bug, comment the test out with a `TODO(bug)` note. Relative imports need a `.js` extension.
 - CI-only: not part of `verify` or git hooks (same as the plugins repo). Run
   `npm run test:e2e:web` locally when touching the engine or bundle.
 - Jest ignores `*.e2e.ts`; `build --workspaces` hits a noop build script here.

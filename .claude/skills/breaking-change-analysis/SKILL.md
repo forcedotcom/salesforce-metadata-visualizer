@@ -13,7 +13,7 @@ The engine (`forcedotcom/salesforce-metadata-visualizer`) ships `@salesforce/met
 
 **Static only — never execute branch code.** The branch's `package.json` scripts, shell scripts, and hooks are controlled by whoever wrote the branch. Running them runs their code under your account. So this skill **never** runs `npm run`, `npm install`, `node`, `npx`, `tsc`, any script from the repo, or anything that triggers git hooks. The only npm calls allowed are the Step 3 baseline fetch (`npm view` + `npm pack --ignore-scripts` of a **published registry release** only — never local code, a path, or a git/GitHub source, even if merged to `main` — run in a temp dir outside the repo) — that downloads data and runs nothing from the branch. Everything else is read-only `git` (`diff`, `show`, `merge-base`, `rev-parse`), `rg`, and file reads. Report "no static break detected", never "build verified".
 
-**Analysis and nothing else — no subagents.** The analysis (Steps 2–8) is the whole job. This skill does **not** run `update-documentation`, does **not** create a PR, does **not** run `pr-description`. Those are separate skills; where they'd help, Step 9 names them as follow-ups the developer can run — it never invokes them. Dropping that orchestration is what keeps a run fast.
+**Analysis and nothing else — never runs other skills.** The analysis (Steps 2–8) is the whole job. This skill does **not** run `update-documentation`, does **not** create a PR, does **not** run `pr-description`. Those are separate skills; where they'd help, Step 9 names them as follow-ups the developer can run — it never invokes them. Dropping that orchestration is what keeps a run fast.
 
 **Two modes, auto-selected by whether a PR exists and is up to date** (decided in Step 1):
 
@@ -69,14 +69,22 @@ These are the load-bearing surfaces a consumer relies on most — a change to an
 - **web adapter:** the five `WebVisualizationEngine` methods (`getPlugin`, `visualizeMetadata`, `getParsedMetadata`, `getUpdatedParsedMetadata`, `dispose`) + `createWebVisualizationEngine`; `HttpAsset`, `PluginInfo`, `VisualizeOutcome`, `PluginDataUpdateMessage<T>`, `WebAdapterOptions`.
 - **vscode-ext (AFV untyped seam):** the command identities `sf.metadata.viz.getVisualizerInfo` and `sf.metadata.viz.showVisualizer`, their `contributes.commands` registration, and the single-string-arg calling convention.
 
-### E2E test fixtures (in scope once they land)
+### E2E harness, specs and fixtures
 
-E2E tests don't exist yet — they arrive in a later PR, not this one. When they do, treat a **shared e2e fixture that encodes the expected consumer payload/contract** (a golden `PluginDataResponse`, a canonical parsed-metadata output, a recorded postMessage round-trip) as part of the contract surface. A change to such a fixture is a signal, not noise:
+E2E lives in `packages/e2e` (private workspace `@salesforce/metadata-visualizer-e2e`, never published). Layout: `playwright/` (`helpers/`, `specs/`, `playwright.config.ts`), `test-data/` (shared sfdx fixtures), `vscode/` (planned, empty). See `packages/e2e/README.md` and `packages/e2e/playwright/README.md`.
 
-- A fixture edit that changes the **shape or values a consumer would receive** (a renamed/removed field, a narrowed type, a changed message envelope) is a candidate break — classify it on the same scale, anchored to the fixture file.
-- A fixture edit that only adds coverage, renames a test, or adjusts an internal-only helper is **not** a break.
+The suite drives the real `WebVisualizationEngine` bundle and the postMessage contract. So its baselines encode the expected consumer payload. Treat these paths as part of the contract surface (same paths the `e2e:tests-changed` label uses in `.github/labels.mjs`):
 
-Until the e2e suite exists, this is a no-op — there are no fixtures to diff. Once it does, include changed fixture paths in the Step 0 change set and analyze them here.
+- `packages/e2e/playwright/helpers/**`
+- `packages/e2e/playwright/specs/**`
+- `packages/e2e/playwright/playwright.config.ts`
+- `packages/e2e/test-data/**`
+
+An edit here can mask contract drift. Flag it:
+
+- A fixture, spec or helper edit that changes the **shape or values a consumer would receive** (a renamed/removed field, a narrowed type, a changed message envelope, a loosened assertion, a changed bootstrap/host postMessage handshake) is a candidate break. Classify it on the same scale, anchored to the e2e file. Cross-check it against the head surface of the package it exercises.
+- An edit that only adds coverage, renames a test, or adjusts an internal-only helper is **not** a break.
+- A fixture-only or harness-only PR with no `packages/*` source change is still analyzed. Do not stop early.
 
 ## Workflow
 
@@ -93,7 +101,7 @@ Until the e2e suite exists, this is a no-op — there are no fixtures to diff. O
   git status --porcelain=v1                     # only to detect uncommitted work — never analyzed
   ```
   **Committed changes only, in both modes.** Staged and unstaged edits are never analyzed. If `git status` shows any, say so at the top of the report: "Uncommitted changes not analyzed — commit them and re-run." Never report "no breaking changes" without that note when the tree is dirty.
-- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed, there is no consumer-facing surface to break — report **no breaking changes** and stop.
+- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". Also collect changes under the e2e paths: `packages/e2e/playwright/helpers`, `packages/e2e/playwright/specs`, `packages/e2e/playwright/playwright.config.ts`, `packages/e2e/test-data` (see "E2E harness, specs and fixtures"). If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed **and** no e2e path above changed, there is no consumer-facing surface to break — report **no breaking changes** and stop. If only e2e paths changed, analyze them as described in "E2E harness, specs and fixtures".
 - **Do NOT run `update-documentation`.** This skill treats the READMEs as the written contract (Step 2) but reads them **as-is** — it never edits docs and never dispatches a doc subagent (that's the slow path we cut). If a README looks out of sync with the branch's code, don't fix it here: an already-stale documented promise is itself worth flagging, and refreshing the docs is a follow-up you name in Step 9 (`update-documentation`).
 
 ### Step 1 — Detect the mode (no PR creation)
@@ -118,7 +126,7 @@ Never create a PR and never change an existing PR's review state.
 
 For each changed package, read its README (table above) + root `README.md`. Build the list of documented, exported symbols — the promises a consumer relies on. Use the [contract map](references/repo-contract-map.md) to jump straight to the surface-source file and each watch-list symbol's home — don't search for them.
 
-**On a large diff, offload this readback to a subagent** to keep the main analysis context clean. Dispatch one `Explore` (or `general-purpose`) subagent whose sole job is to read the changed packages' READMEs + the root README and return a compact list of documented exported symbols per package (name, kind, and the one-line promise) — nothing else. Analyze that returned list; don't pull the full README text into the main context. Skip the subagent for a small, single-package diff where reading inline is cheaper.
+**On a large diff, offload this readback to a subagent** to keep the main analysis context clean. Dispatch one read-only `Explore` subagent (never one with shell access: this skill is static-only) whose sole job is to read the changed packages' READMEs + the root README and return a compact list of documented exported symbols per package (name, kind, and the one-line promise) — nothing else. Analyze that returned list; don't pull the full README text into the main context. Skip the subagent for a small, single-package diff where reading inline is cheaper.
 
 ### Step 3 — Fetch the published npm baseline (immutable)
 

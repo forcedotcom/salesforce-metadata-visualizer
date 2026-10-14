@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
 
 /**
  * label-pr.mjs — Apply path-based PR labels.
@@ -14,10 +20,17 @@
  *
  * When any label matches, a single sticky PR comment lists the matched labels
  * and the files behind them (deleted again once nothing matches). Over 15 files
- * per label, the comment links to the run summary, which lists them all.
+ * per label, the comment links to the run summary, which lists them all. Both
+ * are rendered against GitHub's size limits, so long or many paths can't make
+ * the API reject them.
+ *
+ * The PR-files API lists at most 3000 files. When the list is cut short, labels
+ * are added but never removed (a label that looks unmatched may not be), and
+ * the sticky comment says so, even when nothing matched.
  *
  * Errors: the job never fails on a match. Transient API errors (network, 5xx,
- * 429, rate-limit 403) are retried with backoff. Anything else (401, a
+ * 429, rate-limit 403, a request over 30 s) are retried with backoff, except a
+ * POST that may have gone through (5xx, network error, timeout). Anything else (401, a
  * permission 403, 422, or retries used up) fails the job with an error
  * annotation. Labels and comment are separate steps, so one failing doesn't
  * skip the other.
@@ -36,62 +49,162 @@ import { labels } from '../labels.mjs';
 
 const MARKER = '<!-- e2e-contract-labeler -->';
 const MAX_COMMENT_FILES = 15; // per label; the run summary lists the rest
+const MAX_SHOWN_PATH = 300; // chars; longer names are cut in the middle in the comment
+const COMMENT_LIMIT = 65_536; // GitHub's max comment body
+const SUMMARY_LIMIT = 1024 * 1024; // GitHub's max step summary (1 MiB)
+const FILES_API_LIMIT = 3000; // the PR-files API lists no more than this
 const BOT_LOGIN = 'github-actions[bot]'; // author of the sticky comment
 
 /**
  * A changed file name as an inline code span. Names come from the PR (a fork
  * can pick them), so backticks and control chars are replaced: they could
  * close the span and inject markdown, links or @mentions into the bot comment.
+ * Every format char (bidi, zero-width, soft hyphen, tags: Unicode `Cf`) and
+ * line/paragraph separator is replaced too: they can make the shown name
+ * differ from the real one. So is a lone surrogate (`Cs`), e.g. half an emoji
+ * left by `shorten`.
  */
 export function codeSpan(file) {
-  return `\`${file.replace(/[`\u0000-\u001f\u007f]/g, '?')}\``;
+  return `\`${file.replace(/[`\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu, '?')}\``;
 }
 
-/** Does a repo-relative path match a glob? Node's built-in glob: `*` stays in one folder, `**` spans zero or more. */
+/** `name` cut to `max` chars, keeping both ends (the file name is at the end). */
+export function shorten(name, max) {
+  if (name.length <= max) return name;
+  const head = Math.floor((max - 1) / 3);
+  return `${name.slice(0, head)}…${name.slice(name.length - (max - 1 - head))}`;
+}
+
+/** A placeholder for a leading `.` in a path segment (Private Use Area, never in a real name). */
+const DOT = '\uE000';
+const hideDots = (p) => p.replace(/(^|\/)\./g, `$1${DOT}`);
+
+/**
+ * Does a repo-relative path match a glob? Node's built-in glob: `*` stays in
+ * one folder, `**` spans zero or more. Dotfiles match too (`test-data/**`
+ * covers `test-data/.forceignore`): matchesGlob skips them and has no `dot`
+ * option, so a leading dot is swapped for a placeholder in both the path and
+ * the glob. A literal `.github/**` still matches only `.github`.
+ */
 export function matchesPath(file, glob) {
-  return path.posix.matchesGlob(file, glob);
+  return path.posix.matchesGlob(hideDots(file), hideDots(glob));
 }
 
-// matchesGlob landed in Node 22.5; engines allows 22.0, so say so up front
-// instead of a TypeError mid-run.
+// matchesGlob landed in Node 22.5: fail up front, not with a TypeError mid-run.
 if (typeof path.posix.matchesGlob !== 'function') {
   throw new Error(`label-pr.mjs needs Node >= 22.5 (path.matchesGlob); this is ${process.version}`);
 }
 
-/** Map each path-driven label to the changed files it matches (empty = no match). */
+/**
+ * Paths a changed file touches: `[new]`, or `[new, old]` for a rename. Takes a
+ * PR-files API entry (`filename`, `previous_filename`).
+ */
+const pathsOf = (f) => [f.filename, f.previous_filename].filter(Boolean);
+
+/**
+ * What is wrong with the label definitions, against GitHub's limits (empty =
+ * fine). Over a limit, the create/update call gets a 422 and fails the job.
+ */
+export function labelProblems(defs = labels) {
+  return defs.flatMap((l) => [
+    ...(l.name.length > 50 ? [`${l.name}: name over 50 chars`] : []),
+    ...((l.description ?? '').length > 100 ? [`${l.name}: description over 100 chars`] : []),
+    ...(/^[0-9a-f]{6}$/i.test(l.color) ? [] : [`${l.name}: color must be 6-digit hex`]),
+  ]);
+}
+
+/**
+ * Map each path-driven label to the changed files it matches (empty = no match).
+ * A rename matches on either path, so moving a file out of a watched path still counts.
+ */
 export function classify(changed, defs = labels) {
   return defs
     .filter((label) => label.paths?.length) // manual labels are not path-driven
     .map((label) => ({
       label,
-      files: changed.filter((file) => label.paths.some((glob) => matchesPath(file, glob))),
+      files: changed.filter((file) =>
+        pathsOf(file).some((p) => label.paths.some((glob) => matchesPath(p, glob)))
+      ),
     }));
 }
 
 /**
- * Markdown for the matched labels and their files, or null when nothing matched.
- * With `max`, each label lists at most `max` files, then links to `fullListUrl`.
+ * One changed file as markdown: `` `old` → `new` `` for a rename, else `` `new` ``.
+ * Each path is cut to `maxPath` chars.
  */
-function renderLabels(matches, { header = [], max = Infinity, fullListUrl } = {}) {
+export function fileEntry(f, maxPath = Infinity) {
+  const [now, before] = pathsOf(f).map((p) => codeSpan(shorten(p, maxPath)));
+  return before ? `${before} → ${now}` : now;
+}
+
+/** UTF-8 size of one markdown line plus its newline. Bytes, so it's never under GitHub's count. */
+const lineSize = (line) => Buffer.byteLength(line) + 1;
+
+/**
+ * Markdown for the matched labels and their files, or null when nothing matched.
+ * Each label lists at most `max` files and `more(n)` for the rest. The body
+ * never exceeds `limit` bytes: every heading, and a worst-case `more` line for
+ * labels not yet drawn, is held back first. A label's own `more` line is held
+ * back only while it still has files left, so a label that fits shows them all.
+ * With `always`, the header is returned even when nothing matched.
+ */
+function renderLabels(matches, { header = [], max = Infinity, maxPath, limit, more, always }) {
   const hits = matches.filter((m) => m.files.length);
-  if (!hits.length) return null;
+  if (!hits.length) return always ? header.join('\n') : null;
+  const heading = (label) => `**\`${label.name}\`** — ${label.description}`;
   const md = [...header, '### Contract / e2e change labels', ''];
-  for (const { label, files } of hits) {
-    md.push(`**\`${label.name}\`** — ${label.description}`);
-    for (const f of files.slice(0, max)) md.push(`- ${codeSpan(f)}`);
-    const more = files.length - max;
-    if (more > 0) md.push(`- …and ${more} more — [full list](${fullListUrl})`);
+  // Bytes a label needs at minimum: its heading, a `more` line, the blank line after.
+  const fixed = ({ label, files }) =>
+    lineSize(heading(label)) + lineSize(more(files.length)) + lineSize('');
+  let room =
+    limit -
+    md.reduce((n, line) => n + lineSize(line), 0) -
+    hits.reduce((n, hit) => n + fixed(hit), 0);
+  for (const hit of hits) {
+    const { label, files } = hit;
+    md.push(heading(label));
+    // This label's reserve is ours now: spend it on files, keep a `more` line if any are left.
+    room += lineSize(more(files.length));
+    let shown = 0;
+    for (const f of files) {
+      const line = `- ${fileEntry(f, maxPath)}`;
+      const left = files.length - shown - 1;
+      const needs = lineSize(line) + (left ? lineSize(more(left)) : 0);
+      if (shown >= max || needs > room) break;
+      md.push(line);
+      room -= lineSize(line);
+      shown++;
+    }
+    if (shown < files.length) {
+      md.push(more(files.length - shown));
+      room -= lineSize(more(files.length - shown));
+    }
     md.push('');
   }
   return md.join('\n');
 }
 
 /**
- * Sticky comment body. Caps each label at MAX_COMMENT_FILES so the body stays
- * under GitHub's 65,536-char limit; the full list is in the run summary.
+ * Sticky comment body. Each label lists up to MAX_COMMENT_FILES files (paths
+ * cut to MAX_SHOWN_PATH), then links to the run summary for the rest. With
+ * `partial`, notes that GitHub listed only part of the PR's files, and the
+ * comment is posted even when nothing matched.
  */
-export function renderComment(matches, runUrl) {
-  return renderLabels(matches, { header: [MARKER], max: MAX_COMMENT_FILES, fullListUrl: runUrl });
+export function renderComment(matches, runUrl, { partial = false } = {}) {
+  const note = partial
+    ? [
+        `> GitHub lists only the first ${FILES_API_LIMIT} changed files. Files past that were not checked, so labels are only added, never removed.`,
+        '',
+      ]
+    : [];
+  return renderLabels(matches, {
+    header: [MARKER, ...note],
+    always: partial, // the note matters even when nothing matched
+    max: MAX_COMMENT_FILES,
+    maxPath: MAX_SHOWN_PATH,
+    limit: COMMENT_LIMIT,
+    more: (n) => `- …and ${n} more — [full list](${runUrl})`,
+  });
 }
 
 /**
@@ -111,19 +224,38 @@ export function findSticky(comments) {
   return comments.find((c) => c.user?.login === BOT_LOGIN && c.body?.includes(MARKER));
 }
 
-/** Run summary body: every matched file, uncapped. */
+/** Run summary body: every matched file, up to GitHub's summary size limit. */
 export function renderSummary(matches) {
-  return renderLabels(matches);
+  return renderLabels(matches, {
+    limit: SUMMARY_LIMIT,
+    more: (n) => `- …and ${n} more — over the summary size limit; the job log lists every file`,
+  });
 }
 
-async function main() {
-  const token = process.env.GITHUB_TOKEN;
-  const repository = process.env.GITHUB_REPOSITORY;
-  const eventPath = process.env.GITHUB_EVENT_PATH;
+/**
+ * The whole run. Inputs are injectable for tests; the defaults are what CI uses.
+ * Failures are reported with `fail` (error annotation + exit code 1), not thrown.
+ */
+export async function main({
+  env = process.env,
+  fetchFn = globalThis.fetch,
+  sleep = defaultSleep,
+  defs = labels,
+} = {}) {
+  const token = env.GITHUB_TOKEN;
+  const repository = env.GITHUB_REPOSITORY;
+  const eventPath = env.GITHUB_EVENT_PATH;
 
   if (!token || !repository || !eventPath) {
-    console.error('Missing GITHUB_TOKEN, GITHUB_REPOSITORY, or GITHUB_EVENT_PATH.');
-    process.exit(1);
+    fail('Missing GITHUB_TOKEN, GITHUB_REPOSITORY, or GITHUB_EVENT_PATH.');
+    return;
+  }
+
+  // Checked before any call, so a bad definition can't leave labels half-synced.
+  const problems = labelProblems(defs);
+  if (problems.length) {
+    fail(`labels.mjs: ${problems.join('; ')}`);
+    return;
   }
 
   const [owner, repo] = repository.split('/');
@@ -144,10 +276,12 @@ async function main() {
 
   /** Call the GitHub REST API, retrying transient errors. Throws on any other non-2xx. */
   async function gh(path, options = {}) {
-    const res = await fetchWithRetry(fetch, `${API}${path}`, {
-      ...options,
-      headers: { ...baseHeaders, ...(options.headers ?? {}) },
-    });
+    const res = await fetchWithRetry(
+      fetchFn,
+      `${API}${path}`,
+      { ...options, headers: { ...baseHeaders, ...(options.headers ?? {}) } },
+      { sleep }
+    );
     if (!res.ok) {
       const body = await res.text();
       const err = new Error(`${options.method ?? 'GET'} ${path} -> ${res.status}: ${body}`);
@@ -174,13 +308,18 @@ async function main() {
   const issuePath = `${repoPath}/issues/${prNumber}`;
   const enc = encodeURIComponent;
 
+  /** A DELETE of something already gone (removed meanwhile, or a lost reply) is fine. */
+  const gone = (err) => {
+    if (err.status !== 404) throw err;
+  };
+
   /** Bring the PR's labels in line with `matches`, calling only for what differs. */
-  async function syncLabels(matches) {
+  async function syncLabels(matches, { removeUnmatched }) {
     const [repoLabels, prLabels] = await Promise.all([
       list(`${repoPath}/labels`),
       list(`${issuePath}/labels`),
     ]);
-    const plan = planLabels(matches, repoLabels, prLabels);
+    const plan = planLabels(matches, repoLabels, prLabels, { removeUnmatched });
     const def = (label) =>
       JSON.stringify({
         name: label.name,
@@ -203,12 +342,17 @@ async function main() {
     await Promise.all([
       plan.add.length &&
         gh(`${issuePath}/labels`, { method: 'POST', body: JSON.stringify({ labels: plan.add }) }),
-      ...plan.remove.map((name) => gh(`${issuePath}/labels/${enc(name)}`, { method: 'DELETE' })),
+      ...plan.remove.map((name) =>
+        gh(`${issuePath}/labels/${enc(name)}`, { method: 'DELETE' }).catch(gone)
+      ),
     ]);
     console.log(`Labels: add [${plan.add}], remove [${plan.remove}]`);
   }
 
-  /** Create, update or delete the one sticky comment. */
+  /**
+   * Create, update or delete the one sticky comment. A cut-short file list
+   * always has a body (the note), so the comment is never deleted then.
+   */
   async function syncComment(body) {
     // Comments come oldest first and ours is usually early: stop paging once found.
     const existing = findSticky(
@@ -223,32 +367,49 @@ async function main() {
     } else if (body) {
       await gh(`${issuePath}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
     } else if (existing) {
-      await gh(`${repoPath}/issues/comments/${existing.id}`, { method: 'DELETE' });
+      await gh(`${repoPath}/issues/comments/${existing.id}`, { method: 'DELETE' }).catch(gone);
     }
   }
 
+  // previous_filename is set only for renames.
   const changed = (await list(`/repos/${owner}/${repo}/pulls/${prNumber}/files`)).map(
-    (f) => f.filename
+    ({ filename, previous_filename }) => ({ filename, previous_filename })
   );
   console.log(`Changed files (${changed.length}):`);
   // JSON-quoted: names come from the PR, and a raw newline + `::error::` (or
   // `::stop-commands::`) would run as a workflow command in this write-token job.
-  for (const f of changed) console.log(`  ${logSafe(f)}`);
+  for (const f of changed) {
+    const [now, before] = pathsOf(f);
+    console.log(`  ${before ? `${logSafe(before)} → ` : ''}${logSafe(now)}`);
+  }
 
-  const matches = classify(changed);
+  // Capped by the API: a label that looks unmatched may match a file past the
+  // cap, so nothing is removed then. The count is read fresh: on a re-run the
+  // event payload is the original one and may be out of date.
+  const total = (await (await gh(`/repos/${owner}/${repo}/pulls/${prNumber}`)).json())
+    .changed_files;
+  const partial =
+    changed.length >= FILES_API_LIMIT || (Number.isInteger(total) && changed.length < total);
+  if (partial) {
+    console.log(
+      `::warning title=PR labeler::Only ${changed.length} of ${total ?? `${FILES_API_LIMIT}+`} changed files listed by GitHub; labels are added but not removed.`
+    );
+  }
+
+  const matches = classify(changed, defs);
 
   // Full file list goes to the run summary; the comment links to it when capped.
   const summary = renderSummary(matches);
-  if (summary && process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+  if (summary && env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
   }
-  const runUrl = `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+  const runUrl = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repository}/actions/runs/${env.GITHUB_RUN_ID}`;
 
   // Independent steps: one failing must not skip the other. Fail the job after
   // both have run, so a real error (401/403/422, or retries used up) is seen.
   const steps = await Promise.allSettled([
-    syncLabels(matches),
-    syncComment(renderComment(matches, runUrl)),
+    syncLabels(matches, { removeUnmatched: !partial }),
+    syncComment(renderComment(matches, runUrl, { partial })),
   ]);
   for (const [i, step] of steps.entries()) {
     if (step.status === 'rejected') fail(`${['labels', 'comment'][i]}: ${step.reason?.message}`);
@@ -256,6 +417,7 @@ async function main() {
 }
 
 const MAX_ATTEMPTS = 4; // 1 try + 3 retries
+const REQUEST_TIMEOUT_MS = 30_000; // per attempt; a hung request counts as a network error
 const MAX_DELAY_MS = 60_000; // a longer wait (e.g. hourly rate-limit reset) is not worth holding the job
 
 /**
@@ -283,10 +445,13 @@ export function retryDelay(status, headers, attempt, { unsafe = false, now = Dat
 }
 
 /**
- * `fetch` with retries for transient failures (network errors and the
- * statuses `retryDelay` accepts). A POST is not retried after a network
- * error: it may have gone through. Returns the last response; the caller
- * decides what a non-2xx means.
+ * `fetch` with retries for transient failures (network errors, timeouts and
+ * the statuses `retryDelay` accepts). A POST is not retried after a network
+ * error or timeout: it may have gone through. Returns the last response; the
+ * caller decides what a non-2xx means.
+ *
+ * Each attempt gets REQUEST_TIMEOUT_MS, which also bounds reading the body
+ * (a stalled body is a hang too).
  */
 export async function fetchWithRetry(fetchFn, url, init, { sleep = defaultSleep } = {}) {
   const unsafe = init?.method === 'POST';
@@ -294,7 +459,7 @@ export async function fetchWithRetry(fetchFn, url, init, { sleep = defaultSleep 
     const last = attempt === MAX_ATTEMPTS - 1;
     let res;
     try {
-      res = await fetchFn(url, init);
+      res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     } catch (err) {
       if (last || unsafe) throw err; // network error: out of retries, or maybe already applied
       await sleep(1000 * 2 ** attempt);
@@ -313,24 +478,27 @@ const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Which label calls a run needs. `repoLabels` and `prLabels` are the API's
  * label objects. Returns definitions to create or update (color/description
  * drifted) and label names to add to or remove from the PR. Only touches
- * path-driven labels; anything else on the PR is left alone.
+ * path-driven labels; anything else on the PR is left alone. Names compare
+ * case-insensitively, as GitHub does. With `removeUnmatched: false`, nothing
+ * is removed.
  */
-export function planLabels(matches, repoLabels, prLabels) {
-  const inRepo = new Map(repoLabels.map((l) => [l.name, l]));
-  const onPr = new Set(prLabels.map((l) => l.name));
+export function planLabels(matches, repoLabels, prLabels, { removeUnmatched = true } = {}) {
+  const key = (name) => name.toLowerCase();
+  const inRepo = new Map(repoLabels.map((l) => [key(l.name), l]));
+  const onPr = new Map(prLabels.map((l) => [key(l.name), l.name]));
   const plan = { create: [], update: [], add: [], remove: [] };
   for (const { label, files } of matches) {
     if (files.length) {
-      const current = inRepo.get(label.name);
+      const current = inRepo.get(key(label.name));
       if (!current) plan.create.push(label);
       else if (
         current.color?.toLowerCase() !== label.color.toLowerCase() ||
         (current.description ?? '') !== (label.description ?? '')
       )
         plan.update.push(label);
-      if (!onPr.has(label.name)) plan.add.push(label.name);
-    } else if (onPr.has(label.name)) {
-      plan.remove.push(label.name);
+      if (!onPr.has(key(label.name))) plan.add.push(label.name);
+    } else if (removeUnmatched && onPr.has(key(label.name))) {
+      plan.remove.push(onPr.get(key(label.name))); // the PR's spelling, for the DELETE URL
     }
   }
   return plan;

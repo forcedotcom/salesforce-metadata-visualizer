@@ -72,7 +72,8 @@ jobs:
           # at ~107 bytes; the default nested repo path (181 bytes) makes newer
           # ExTester abort with "storage path is too long for VS Code's IPC socket".
           # Named after the extension package so the dir's owner is obvious.
-          TEST_RESOURCES: /home/runner/salesforcedx-metadata-visualizer-vscode
+          # runner.temp (/home/runner/work/_temp on Linux) keeps it short too.
+          TEST_RESOURCES: ${{ runner.temp }}/salesforcedx-metadata-visualizer-vscode
 
       # -----------------------------------------------------------------------
       # Upload test artifacts on failure
@@ -83,8 +84,8 @@ jobs:
         with:
           name: e2e-screenshots-${{ github.sha }}
           path: |
-            /home/runner/salesforcedx-metadata-visualizer-vscode/screenshots
-            /home/runner/salesforcedx-metadata-visualizer-vscode/settings
-            /home/runner/salesforcedx-metadata-visualizer-vscode/*.log
+            ${{ runner.temp }}/salesforcedx-metadata-visualizer-vscode/screenshots
+            ${{ runner.temp }}/salesforcedx-metadata-visualizer-vscode/settings
+            ${{ runner.temp }}/salesforcedx-metadata-visualizer-vscode/*.log
           retention-days: 7
           if-no-files-found: ignore

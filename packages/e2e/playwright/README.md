@@ -16,9 +16,10 @@ The suite is **plugin-agnostic**. It proves the seam (engine → bundle → ifra
 host relay), not any plugin's UI. The boot tests loop over all five file plugins
 only to prove the engine bundle boots each one. `schema` is the live-update representative.
 
-**Only tests that need the real engine live here.** Per-plugin DOM, the core-sdk
-trust guard and mock-host transport cases are the plugins repo's web e2e. Don't
-duplicate them.
+**Only tests that need the real engine live here.** The source guard is tested
+here on the engine's assembled bundle (test 3). Per-plugin DOM, the guard's
+core-sdk unit cases and mock-host transport cases are the plugins repo's web
+e2e. Don't duplicate those.
 
 Shared test data and labels: [../README.md](../README.md).
 
@@ -41,6 +42,10 @@ Reports go to `playwright/playwright-report/` and `playwright/test-results/` (gi
 CI: `.github/workflows/engineE2E.yml` runs the suite on every PR. It is CI-only:
 not part of `npm run verify` or the git hooks.
 
+No skipped tests. ESLint bans `skip`, `fixme`, `fail`, `only` and an early
+`return` in a `test()` body. For a known product bug, comment the test out with
+a `TODO(bug)` note saying what is wrong and what to assert after the fix.
+
 ## Layout
 
 ```
@@ -57,7 +62,7 @@ playwright/
     └── bundle-roundtrip.e2e.ts # the whole suite
 ```
 
-`helpers/` and `specs/` are baselines. Edits get the `e2e:tests-changed` label.
+`helpers/`, `specs/`, `playwright.config.ts` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
 
 ## How the round trip works
 
@@ -69,33 +74,49 @@ contract, the same way the browser-platform service does in production.
 2. The bundle's `__ExtensionHostPostMessage` posts `REQUEST_PLUGIN_DATA` to `window.parent`.
 3. The parent fetches `/data` from the harness and posts `PLUGIN_DATA_RESPONSE` back.
    It comes from the parent, so `event.source === window.parent`, and the bundle trusts it.
+   Like a real host, the parent answers only the bundle frame and posts to its origin
+   (`'*'` only for `srcdoc`, whose origin is opaque).
 
 Test hooks on the parent window:
 
 - `__mvPost(message)` posts a host message to the bundle as-is.
 - `__mvInbox` lists every message the bundle posted to the parent (e.g. `SUBMIT_EDIT`).
+  A `PLUGIN_ERROR` is also passed straight to the test fixture (an exposed binding),
+  so it counts even if the page closes or crashes later.
 
 Data is a real parse of `../test-data`. The live-update test posts the engine's
-`getUpdatedParsedMetadata()` message for `SchemaTestB__c` into a bundle showing
-`SchemaTestA__c`, so the render visibly changes.
+`getUpdatedParsedMetadata()` message for `SchemaTestC__c` into a bundle showing
+`SchemaTestA__c`. C isn't linked to A, so the drawn objects change: C shows, A goes.
 
 ## What's tested
 
 All in `specs/bundle-roundtrip.e2e.ts`.
 
-1. Each of the five file plugins boots: `getPlugin` → bundle → data → `#root`
-   renders, bridge is a function, no frame-guard error, no extra requests.
-2. The engine's update message, posted as-is, swaps the view from A to B.
-3. Embedded via `srcdoc` with an opaque origin (no `allow-same-origin`), the
-   bundle still boots and gets data.
-4. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
+Every browser test also fails on a page error, console error, crash or
+`PLUGIN_ERROR` from any page it opens (`context` fixture in `helpers/engine-test.ts`;
+a test can allow known errors with `test.use({ allowedErrors: [...] })`).
+In CI a failed test is retried once for its trace, and a test that passes only on
+retry still fails the run (`failOnFlakyTests`).
+
+1. Each of the five file plugins boots: `getPlugin` → bundle → data → a label
+   from its fixture is drawn (exact text), bridge is a function, no extra requests.
+2. The engine's update message, posted as-is, swaps the drawn object from A to C.
+3. The same update from a sibling frame or from the bundle itself reaches the
+   bundle (it logs the sender) but is dropped; from the parent it lands.
+4. Embedded via `srcdoc` with an opaque origin (no `allow-same-origin`), the
+   bundle still boots, gets data and fetches nothing.
+5. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
    the trimmed prompt and the field as the attachment. No prompt (or only
    spaces) keeps submit off and sends nothing. Plain Enter sends nothing.
    Sends by button click and by Cmd/Ctrl+Enter.
-5. Vibe-edit: 2 selected fields → 2 attachments.
-6. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
-7. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
-8. Malformed file → structured Parsing error, no throw (no browser).
+6. Vibe-edit: 2 selected fields → 2 attachments.
+7. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
+8. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
+9. Malformed file → structured Parsing error, no throw (no browser).
+10. The error check itself catches a PLUGIN_ERROR, a console error and an
+    uncaught page error (which the bundle also reports as a PLUGIN_ERROR). Each
+    self-test lists its error in `expectedErrors`, so it fails if that error is
+    missed or any other one shows up. An `allowedErrors` match passes.
 
 ### Known gaps
 
@@ -116,12 +137,15 @@ All in `specs/bundle-roundtrip.e2e.ts`.
 These are the plugins repo's web e2e. Don't add them here.
 
 - Per-plugin render correctness (selectors, node counts).
-- The core-sdk trust guard (self-post, sibling frame) and switch-file re-render.
+- The guard's core-sdk unit cases, and switch-file re-render. (The guard on the
+  assembled bundle is test 3 here.)
 - Mock-host transport edge cases (timeouts, replay, bursts, bad envelopes).
 
-No web-adapter feature yet, so nothing to test here: `pluginSettings` (plugin
-on/off), payload sources (`kind: 'payload'`), `renderId`.
-VS Code host checks go in `../vscode/` (planned).
+Also out of scope:
 
 - Bumping the plugins version. The suite runs against the installed
   `@salesforce/metadata-plugins`.
+- VS Code host checks. They go in `../vscode/` (planned).
+
+No web-adapter feature yet, so nothing to test here: `pluginSettings` (plugin
+on/off), payload sources (`kind: 'payload'`), `renderId`.

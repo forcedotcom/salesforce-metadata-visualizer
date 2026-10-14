@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "echo \"[e2e] no build step\"",
-    "test:e2e": "playwright test -c playwright/playwright.config.ts"
+    "test:e2e": "playwright test -c playwright/playwright.config.ts",
+    "typecheck:e2e": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

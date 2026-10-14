@@ -11,12 +11,15 @@
   bundle's REQUEST_PLUGIN_DATA with the payload served at /data (fetched fresh
   each time), and exposes two hooks the specs drive: __mvPost (post a host
   message, e.g. the engine's PLUGIN_DATA_UPDATE, to the bundle as-is) and
-  __mvInbox (every message the bundle posted here, e.g. SUBMIT_EDIT). Posts
+  __mvInbox (every message the bundle posted here, e.g. SUBMIT_EDIT). A
+  PLUGIN_ERROR is also passed to __mvOnPluginError, a binding the test fixture
+  exposes, the moment it arrives. Posts
   come from this window, so from the bundle's view event.source === window.parent.
   ?embed=srcdoc loads the bundle inline with an opaque origin instead of by URL.
 
-  TEST-ONLY: answers any sender and posts with targetOrigin '*'. Not a
-  production host pattern; real hosts check event.source/origin.
+  Like a real host, the relay answers only the bundle frame (event.source),
+  and posts to its origin: this origin by URL, '*' for srcdoc (an opaque
+  origin can't be named). TEST-ONLY otherwise: no auth, no real data.
 -->
 <html lang="en">
   <head>
@@ -45,7 +48,9 @@
       // Default: load by URL, same origin (as Codey Studio embeds it).
       // ?embed=srcdoc: inline the bundle, no allow-same-origin, so its origin is opaque.
       // Sandbox is set before navigation, so it applies to the bundle document.
-      if (new URLSearchParams(location.search).get('embed') === 'srcdoc') {
+      const srcdoc = new URLSearchParams(location.search).get('embed') === 'srcdoc';
+      const target = srcdoc ? '*' : location.origin;
+      if (srcdoc) {
         frame.setAttribute('sandbox', 'allow-scripts');
         fetch('/bundle')
           .then((r) => r.text())
@@ -61,14 +66,17 @@
       // Relay: the bundle asks its parent for data; answer from /data.
       window.addEventListener('message', async (event) => {
         const msg = event.data;
-        if (event.source === frame.contentWindow) window.__mvInbox.push(msg);
+        if (event.source !== frame.contentWindow) return;
+        window.__mvInbox.push(msg);
+        // Report errors to the test as they arrive, so a page closed later still counts.
+        if (msg?.type === 'PLUGIN_ERROR') window.__mvOnPluginError(msg);
         if (!msg || msg.type !== REQUEST) return;
         const payload = await fetch('/data').then((r) => r.json());
-        frame.contentWindow.postMessage({ type: RESPONSE, payload }, '*');
+        frame.contentWindow.postMessage({ type: RESPONSE, payload }, target);
       });
 
       // Test hook: post a host message (e.g. the engine's update) to the bundle.
-      window.__mvPost = (message) => frame.contentWindow.postMessage(message, '*');
+      window.__mvPost = (message) => frame.contentWindow.postMessage(message, target);
     </script>
   </body>
 </html>

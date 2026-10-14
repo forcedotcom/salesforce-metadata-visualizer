@@ -17,5 +17,7 @@ declare global {
     __mvPost: (message: unknown) => void;
     /** Every message the bundle posted to the parent, in order. */
     __mvInbox: { type?: string; payload?: unknown }[];
+    /** Test fixture binding: called with each PLUGIN_ERROR as it arrives. */
+    __mvOnPluginError: (message: unknown) => void;
   }
 }

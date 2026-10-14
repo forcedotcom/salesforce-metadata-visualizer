@@ -37,6 +37,11 @@ jobs:
       - name: Build web adapter (+ its deps)
         run: npm run build:core-sdk && npm run build:framework && npm run build:web
 
+      # Playwright only strips types, so check them here. Not named `typecheck`:
+      # it needs the web build, and root `npm run typecheck` runs before builds.
+      - name: Typecheck e2e
+        run: npm run typecheck:e2e --workspace=packages/e2e
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

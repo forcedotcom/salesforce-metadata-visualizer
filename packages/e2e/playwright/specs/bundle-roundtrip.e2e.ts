@@ -11,13 +11,18 @@
  * Loads the engine's real `visualizeMetadata()` HTML bundle in a real iframe
  * (via the node:http harness + parent relay). Only what needs the real engine:
  *   - getPlugin resolves each file plugin and its engine-built bundle
- *     boots in a frame: the injected bridge exists, data arrives, the root
- *     renders, no "Not running inside a frame";
- *   - the bundle is self-contained: the frame makes no request beyond its
- *     own document (the parent fetches /data);
+ *     boots in a frame: the injected bridge exists, data arrives, and a
+ *     label from the fixture is drawn;
+ *   - every browser test fails on a page error, console error or PLUGIN_ERROR
+ *     (the `context` fixture in helpers/engine-test; self-tested below);
+ *   - the bundle is self-contained: once the network settles, the frame has
+ *     made no request beyond its own document (only the parent fetches /data);
  *   - the engine's own getUpdatedParsedMetadata() message, posted as-is,
  *     re-renders the loaded bundle with the new source;
- *   - embedded via srcdoc with an opaque origin, the bundle still boots and gets data;
+ *   - an update from a sibling frame or the bundle itself is dropped; the same
+ *     message from the parent lands;
+ *   - embedded via srcdoc with an opaque origin, the bundle still boots, gets
+ *     data and fetches nothing;
  *   - with the engine's selectableNodes, vibe-edit mounts in the bundle and a
  *     selection + prompt reaches the parent as SUBMIT_EDIT through the bridge
  *     (click or Cmd/Ctrl+Enter), no prompt or plain Enter sends nothing,
@@ -28,10 +33,12 @@
  *
  * Input checks and result shapes are Jest unit tests in the web adapter.
  *
- * Per-plugin DOM, the core-sdk trust guard and the mock-host transport cases
- * live in the plugins repo's web e2e suite. Don't duplicate them here.
+ * The source guard is tested here on the engine's assembled bundle (forged
+ * sibling and self posts). Per-plugin DOM, the guard's core-sdk unit cases and
+ * the mock-host transport cases live in the plugins repo's web e2e suite.
+ * Don't duplicate those here.
  */
-import type { Page } from '@playwright/test';
+import type { FrameLocator, Page } from '@playwright/test';
 import path from 'node:path';
 import { ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type { WebVisualizationEngine } from '@salesforce/metadata-visualizer-web';
@@ -40,38 +47,56 @@ import { test, expect, type Serve } from '../helpers/engine-test.js';
 
 const D = 'force-app/main/default';
 
-/** One entry per file-based plugin: its id + fixture file. */
+/** One entry per file-based plugin: its id, fixture file, and a label the view draws from it. */
 const PLUGIN_CASES = [
   {
     id: 'schema',
     file: `${D}/objects/SchemaTestA__c/SchemaTestA__c.object-meta.xml`,
+    text: 'SchemaTestA__c',
   },
-  { id: 'flow', file: `${D}/flows/Route_Support_Case.flow-meta.xml` },
-  { id: 'agent', file: `${D}/aiAgents/Support_Bot.agent` },
+  { id: 'flow', file: `${D}/flows/Route_Support_Case.flow-meta.xml`, text: 'Route Support Case' },
+  { id: 'agent', file: `${D}/aiAgents/Support_Bot.agent`, text: 'Support Bot' },
   {
     id: 'permissionset',
     file: `${D}/permissionsets/Sales_Manager.permissionset-meta.xml`,
+    text: 'Grants for the sales manager role',
   },
   {
     id: 'flexipage',
     file: `${D}/flexipages/Account_Record_Page.flexipage-meta.xml`,
+    text: 'Account Record Page',
   },
 ] as const;
 
 const SCHEMA_A = path.join(FIXTURE_ROOT, PLUGIN_CASES[0].file);
-const SCHEMA_B = path.join(
+// Not linked to A, so A's view doesn't draw it: an update to C visibly changes the data.
+const SCHEMA_C = path.join(
   FIXTURE_ROOT,
-  `${D}/objects/SchemaTestB__c/SchemaTestB__c.object-meta.xml`
+  `${D}/objects/SchemaTestC__c/SchemaTestC__c.object-meta.xml`
 );
 
-const consoleErrors = (page: Page): string[] => {
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      errors.push(m.text());
-    }
-  });
-  return errors;
+/** An element under #root whose whole text is `text`: drawn by the view, not part of a longer message. */
+const drawn = (frame: FrameLocator, text: string) =>
+  frame.locator('#root').getByText(text, { exact: true }).first();
+
+/**
+ * Self-contained: the bundle frame fetched nothing but its own document, and
+ * only the parent fetched /data. Waits for the first 500 ms network-idle window,
+ * so a fetch fired soon after first paint is caught. A timer-driven fetch after
+ * the page has gone idle is not.
+ */
+const expectSelfContained = async (page: Page, seen: Fetch[]) => {
+  await page.waitForLoadState('networkidle');
+  expect(seen.map((r) => r.path)).toContain('/bundle'); // the tracker sees the bundle request
+  const bundleFetches = seen.filter((r) => !r.fromParent);
+  const parentFetches = seen.filter((r) => r.fromParent);
+  // srcdoc: the parent fetches /bundle, and the frame fetches nothing.
+  expect(bundleFetches.map((r) => r.path).filter((p) => p !== '/bundle')).toEqual([]);
+  expect(
+    parentFetches
+      .map((r) => r.path)
+      .filter((p) => !['/', '/bundle', '/data', '/favicon.ico'].includes(p))
+  ).toEqual([]);
 };
 
 /** The bundle's frame: `/bundle` by URL, `about:srcdoc` when inlined. */
@@ -83,13 +108,22 @@ const bundleFrame = (page: Page, url = '/bundle') => {
   return frame;
 };
 
-/** Every http(s) request the page makes, as `pathname` (or the full URL if off-origin). */
-const requests = (page: Page, origin: string): string[] => {
-  const seen: string[] = [];
+type Fetch = { path: string; fromParent: boolean };
+
+/**
+ * Every http(s) request the page makes: `pathname` (or the full URL if
+ * off-origin), and whether the parent page made it. A navigation request
+ * belongs to the frame it loads into, so `/bundle` by URL counts as the frame's.
+ */
+const requests = (page: Page, origin: string): Fetch[] => {
+  const seen: Fetch[] = [];
   page.on('request', (r) => {
     const url = new URL(r.url());
     if (url.protocol.startsWith('http')) {
-      seen.push(url.origin === origin ? url.pathname : r.url());
+      seen.push({
+        path: url.origin === origin ? url.pathname : r.url(),
+        fromParent: r.frame() === page.mainFrame(),
+      });
     }
   });
   return seen;
@@ -98,7 +132,6 @@ const requests = (page: Page, origin: string): string[] => {
 test.describe('engine bundle boots each plugin', () => {
   for (const c of PLUGIN_CASES) {
     test(`${c.id}: getPlugin → bundle → data → render`, async ({ page, engine, serve }) => {
-      const errors = consoleErrors(page);
       const file = path.join(FIXTURE_ROOT, c.file);
 
       // The engine owns file→plugin resolution.
@@ -114,9 +147,9 @@ test.describe('engine bundle boots each plugin', () => {
       const seen = requests(page, new URL(harness.url).origin);
       await page.goto(harness.url);
       const frame = page.frameLocator('#plugin');
-      // Data arrived and the plugin mounted. What it draws is the plugins repo's job.
-      await expect(frame.locator('#root > *').first()).toBeVisible({ timeout: 10000 });
-      await expect(frame.locator('.error-message')).toHaveCount(0);
+      // Data arrived and was drawn: a label from the fixture shows. Anything
+      // beyond that is the plugins repo's job.
+      await expect(drawn(frame, c.text)).toBeVisible({ timeout: 10000 });
       // The engine-injected bridge is live in the frame.
       expect(
         await bundleFrame(page).evaluate(
@@ -124,37 +157,84 @@ test.describe('engine bundle boots each plugin', () => {
             typeof (window as { __ExtensionHostPostMessage?: unknown }).__ExtensionHostPostMessage
         )
       ).toBe('function');
-      expect(errors.join('\n')).not.toContain('Not running inside a frame');
-      // Self-contained: no script, style or asset fetch beyond the documents + data.
-      expect(seen).toContain('/bundle'); // the tracker sees frame requests
-      expect(seen.filter((p) => !['/', '/bundle', '/data', '/favicon.ico'].includes(p))).toEqual(
-        []
-      );
+      await expectSelfContained(page, seen);
     });
   }
 });
 
-test('engine update message re-renders the loaded bundle', async ({ page, engine, serve }) => {
+/** Load the schema bundle with A's data, wait until A is drawn. */
+const openSchemaA = async (page: Page, engine: WebVisualizationEngine, serve: Serve) => {
   const { bundle } = await engine.visualizeMetadata('schema');
   const harness = await serve({
     bundleHtml: bundle!.body,
     data: await parsedResponse(engine, SCHEMA_A),
   });
   await page.goto(harness.url);
-  const root = page.frameLocator('#plugin').locator('#root');
-  // The view names the source file from payload.context: wait for A's.
-  await expect(root).toContainText('SchemaTestA__c.object-meta.xml', { timeout: 10000 });
+  const frame = page.frameLocator('#plugin');
+  await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
+  await expect(drawn(frame, 'SchemaTestC__c')).toHaveCount(0);
+  return frame;
+};
 
-  // Post the engine's message verbatim, for a different file.
-  const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(SCHEMA_B);
+test('engine update message re-renders the loaded bundle', async ({ page, engine, serve }) => {
+  const frame = await openSchemaA(page, engine, serve);
+
+  // Post the engine's message verbatim, for a different, unlinked file.
+  const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(SCHEMA_C);
   expect(error).toBeNull();
-  expect(pluginDataUpdateMessage?.payload.context).toMatchObject({ filePath: SCHEMA_B });
+  expect(pluginDataUpdateMessage?.payload.context).toMatchObject({ filePath: SCHEMA_C });
   await page.evaluate((m) => window.__mvPost(m), pluginDataUpdateMessage as unknown);
 
-  // The update landed: the view now shows B's source, not A's.
-  await expect(root).toContainText('SchemaTestB__c.object-meta.xml', { timeout: 5000 });
-  await expect(root).not.toContainText('SchemaTestA__c.object-meta.xml');
-  await expect(page.frameLocator('#plugin').locator('.error-message')).toHaveCount(0);
+  // The new data was drawn: C's object is on screen and A's is gone.
+  await expect(drawn(frame, 'SchemaTestC__c')).toBeVisible({ timeout: 5000 });
+  await expect(drawn(frame, 'SchemaTestA__c')).toHaveCount(0);
+});
+
+test('an update not from the parent window is dropped', async ({ page, engine, serve }) => {
+  const frame = await openSchemaA(page, engine, serve);
+  const { error, pluginDataUpdateMessage: update } =
+    await engine.getUpdatedParsedMetadata(SCHEMA_C);
+  expect(error).toBeNull();
+  const bundle = bundleFrame(page);
+  // Proof the forgeries arrive: the bundle logs each update it receives, and who sent it.
+  await bundle.evaluate(() => {
+    const got: string[] = [];
+    (window as { __got?: string[] }).__got = got;
+    window.addEventListener('message', (e) => {
+      if (e.data?.type === 'PLUGIN_DATA_UPDATE') {
+        got.push(e.source === window.parent ? 'parent' : e.source === window ? 'self' : 'other');
+      }
+    });
+  });
+  const received = () => bundle.evaluate(() => (window as { __got?: string[] }).__got);
+
+  // Forged 1: a sibling frame (same origin) posts the update to the bundle.
+  await page.evaluate(async (m) => {
+    const sibling = document.createElement('iframe');
+    sibling.srcdoc = `<script>onmessage = (e) =>
+      parent.document.getElementById('plugin').contentWindow.postMessage(e.data, '*');</script>`;
+    await new Promise((loaded) => {
+      sibling.onload = loaded;
+      document.body.append(sibling);
+    });
+    sibling.contentWindow!.postMessage(m, '*');
+  }, update as unknown);
+  // One at a time, so the log order is fixed.
+  await expect.poll(received).toEqual(['other']);
+  // Forged 2: the bundle posts the update to itself.
+  await bundle.evaluate((m) => window.postMessage(m, '*'), update as unknown);
+
+  // Both reached the bundle, from the forged sources...
+  await expect.poll(received).toEqual(['other', 'self']);
+  // ...and neither was drawn (a render would follow within a frame or two).
+  await page.waitForTimeout(500);
+  await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible();
+  await expect(drawn(frame, 'SchemaTestC__c')).toHaveCount(0);
+
+  // The same message from the parent does land, so it was the source that was rejected.
+  await page.evaluate((m) => window.__mvPost(m), update as unknown);
+  await expect.poll(received).toEqual(['other', 'self', 'parent']);
+  await expect(drawn(frame, 'SchemaTestC__c')).toBeVisible({ timeout: 5000 });
 });
 
 test('srcdoc embed with an opaque origin boots and gets data', async ({ page, engine, serve }) => {
@@ -163,11 +243,14 @@ test('srcdoc embed with an opaque origin boots and gets data', async ({ page, en
     bundleHtml: bundle!.body,
     data: await parsedResponse(engine, SCHEMA_A),
   });
+  const seen = requests(page, new URL(harness.url).origin);
   await page.goto(`${harness.url}?embed=srcdoc`);
-  const root = page.frameLocator('#plugin').locator('#root');
-  // Data arrived over postMessage: the view names the source file.
-  await expect(root).toContainText('SchemaTestA__c.object-meta.xml', { timeout: 10000 });
-  await expect(page.frameLocator('#plugin').locator('.error-message')).toHaveCount(0);
+  // Data arrived over postMessage and was drawn.
+  await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
+    timeout: 10000,
+  });
+  // Inlined, so the parent fetches the HTML; the bundle itself fetches nothing.
+  await expectSelfContained(page, seen);
   // The bundle really ran with an opaque origin, not the harness's.
   expect(await bundleFrame(page, 'about:srcdoc').evaluate(() => window.origin)).toBe('null');
 });
@@ -183,6 +266,7 @@ test.describe('vibe-edit posts SUBMIT_EDIT to the parent', () => {
     const harness = await serve({ bundleHtml: bundle!.body, data });
     await page.goto(harness.url);
     const frame = page.frameLocator('#plugin');
+    await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
     // By role + accessible name, not CSS class: the vibe-edit UI ships in the plugins bundle.
     const enterSelectMode = () =>
       frame.getByRole('button', { name: 'Select components to edit with AI' }).click();
@@ -196,7 +280,15 @@ test.describe('vibe-edit posts SUBMIT_EDIT to the parent', () => {
       const target = frame.locator(`[data-mv-id="${node.id}"]`);
       // A raw click off-screen hits nothing; fail here, not at the selection count.
       await expect(target).toBeInViewport();
-      const box = (await target.boundingBox())!;
+      // Wait until the node stops moving (layout / fit-view), then click where it is.
+      let box = (await target.boundingBox())!;
+      await expect
+        .poll(async () => {
+          const prev = box;
+          box = (await target.boundingBox())!;
+          return box.x === prev.x && box.y === prev.y;
+        })
+        .toBe(true);
       if (additive) {
         await page.keyboard.down('Shift');
       }
@@ -307,7 +399,7 @@ test.describe('inlined platform CSS resolves theme tokens', () => {
         data: await parsedResponse(engine, SCHEMA_A),
       });
       await page.goto(harness.url);
-      await expect(page.frameLocator('#plugin').locator('#root > *').first()).toBeVisible({
+      await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
         timeout: 10000,
       });
       const canvas = await bundleFrame(page).evaluate(() =>
@@ -316,6 +408,54 @@ test.describe('inlined platform CSS resolves theme tokens', () => {
       expect(canvas).toBe(t.canvas);
     });
   }
+});
+
+// Self-tests for the error check in helpers/engine-test. Each raises one error
+// and lists it in expectedErrors: the fixture fails the test if that error is
+// not caught, or if anything else is (e.g. a broken binding throwing in
+// parent.html). So these go red only for the reason they target.
+test.describe('the error check catches', () => {
+  const open = async (page: Page, engine: WebVisualizationEngine, serve: Serve) => {
+    await openSchemaA(page, engine, serve);
+    return bundleFrame(page);
+  };
+  const ERRORS = [
+    {
+      name: 'a PLUGIN_ERROR',
+      caught: [/^PLUGIN_ERROR: .*"message":"boom"/],
+      raise: () => parent.postMessage({ type: 'PLUGIN_ERROR', payload: { message: 'boom' } }, '*'),
+    },
+    { name: 'a console error', caught: [/^console: boom$/], raise: () => console.error('boom') },
+    {
+      name: 'an uncaught page error, and the bundle reports it',
+      // The bundle's global handler also posts it to the host as a PLUGIN_ERROR.
+      caught: [/^pageerror: boom$/, /^PLUGIN_ERROR: .*"message":"Uncaught Error: boom"/],
+      raise: () =>
+        setTimeout(() => {
+          throw new Error('boom');
+        }),
+    },
+  ];
+  for (const e of ERRORS) {
+    test.describe(() => {
+      // Tuple form: a bare [RegExp, RegExp] would read as [value, fixture options].
+      test.use({ expectedErrors: [e.caught, { scope: 'test' }] });
+      test(e.name, async ({ page, engine, serve }) => {
+        const bundle = await open(page, engine, serve);
+        await bundle.evaluate(e.raise);
+        await page.waitForTimeout(200); // let the event reach the fixture
+      });
+    });
+  }
+
+  test.describe('but lets allowedErrors through', () => {
+    test.use({ allowedErrors: [/^console: boom$/] });
+    test('(allowed console error passes)', async ({ page, engine, serve }) => {
+      const bundle = await open(page, engine, serve);
+      await bundle.evaluate(() => console.error('boom'));
+      await page.waitForTimeout(200);
+    });
+  });
 });
 
 test.describe('real parse through the host IFileSystem', () => {

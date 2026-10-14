@@ -30,14 +30,18 @@ jobs:
     name: Label contract / e2e changes
     # Title/body edits don't change files; only a base change needs a rerun.
     # Release PRs (release/<package>@<version>) only bump versions; skip them.
+    # Only our own: a fork picks its branch name, so a fork's release/x still runs.
     if: >-
       (github.event.action != 'edited' || github.event.changes.base) &&
-      !startsWith(github.event.pull_request.head.ref, 'release/')
+      !(startsWith(github.event.pull_request.head.ref, 'release/') &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     # Job-level, so a skipped title edit can't cancel a real run.
     concurrency:
       group: pr-labeler-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
+    # A hung API call must not hold the write token for hours.
+    timeout-minutes: 5
     steps:
       # Base branch only. Do not add `ref:` pointing at the PR head.
       - name: Checkout

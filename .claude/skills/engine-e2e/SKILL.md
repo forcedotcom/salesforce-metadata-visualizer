@@ -54,7 +54,7 @@ packages/e2e/
 ├── vscode/                   # planned VS Code suite
 └── playwright/
     ├── README.md             # numbered list of what's tested
-    ├── playwright.config.ts  # testDir specs/, chromium, no webServer (infra)
+    ├── playwright.config.ts  # FROZEN — testDir specs/, chromium, no webServer, CI retry/flaky policy
     ├── helpers/
     │   ├── node-file-system.ts # FROZEN — real Node IFileSystem (fs + glob)
     │   ├── engine-harness.ts   # FROZEN — createEngine + node:http harness
@@ -76,20 +76,24 @@ the browser-platform service uses in production. Do not fork it.
   the iframe's window, `event.source === window.parent` → the bundle trusts it.
 - Test hooks on the parent `window`: `__mvPost(message)` posts a host message to
   the bundle as-is (the specs post the engine's own `PLUGIN_DATA_UPDATE`).
-  `__mvInbox` lists every message the bundle posted to the parent.
+  `__mvInbox` lists every message the bundle posted to the parent. A
+  `PLUGIN_ERROR` also goes to the fixture's `__mvOnPluginError` binding as it arrives.
 - The data payload forwards the engine's `selectableNodes`, so vibe-edit mounts.
 
 ## What the specs assert
 
 `bundle-roundtrip.e2e.ts` (iframe) — only what needs the real engine. For each
-of the five file plugins: `getPlugin` → engine bundle → real-parse data → `#root`
-renders, no `.error-message`, `__ExtensionHostPostMessage` is a function in the
-frame, no "Not running inside a frame", and the frame fetches nothing beyond
-`/`, `/bundle`, `/data` (self-contained). Then the engine's
-`getUpdatedParsedMetadata()` message, posted as-is, changes the render and
-carries the new source. Loaded via `?embed=srcdoc` (`srcdoc`, sandbox
-`allow-scripts` only, so `window.origin` is `'null'`), the bundle still boots
-and gets data. With the engine's `selectableNodes`, a selection +
+of the five file plugins: `getPlugin` → engine bundle → real-parse data → a
+fixture label is drawn (exact text), `__ExtensionHostPostMessage` is a function in the
+frame, and the bundle frame fetches nothing but its own document; only the
+parent fetches `/data` (self-contained). Then the engine's
+`getUpdatedParsedMetadata()` message for the unlinked `SchemaTestC__c`, posted
+as-is, swaps the drawn object from A to C; the same message from a sibling frame
+or the bundle itself reaches the bundle but is dropped. Every browser test fails on a page error, console error,
+crash or `PLUGIN_ERROR` from any page (`allowedErrors` to opt out). In CI, a
+test that passes only on retry fails the run (`failOnFlakyTests`). Loaded via `?embed=srcdoc` (`srcdoc`, sandbox
+`allow-scripts` only, so `window.origin` is `'null'`), the bundle still boots,
+gets data and fetches nothing. With the engine's `selectableNodes`, a selection +
 prompt reaches the parent as `SUBMIT_EDIT`, by click and by Cmd/Ctrl+Enter; no
 prompt or plain Enter sends nothing; 2 shift-selected fields → 2 attachments. The inlined
 platform CSS resolves `--mv-canvas-bg` to
@@ -98,8 +102,9 @@ schema parse reaches a sibling object through the host `IFileSystem`, and a
 malformed file returns a Parsing error. Input checks and result shapes are the
 web adapter's Jest tests (`WebVisualizationEngine.test.ts`), not here.
 
-**Keep overlap with the plugins repo at zero.** Per-plugin DOM, the core-sdk
-trust guard, switch-file re-render and mock-host transport edge
+**Keep overlap with the plugins repo at zero.** The source guard is tested here
+on the engine's assembled bundle (sibling and self posts). Per-plugin DOM, the
+guard's core-sdk unit cases, switch-file re-render and mock-host transport edge
 cases live in the plugins repo's web e2e. Add a test here only if it needs the
 real engine (methods, assembled bundle, injected bootstrap, engine messages).
 
@@ -109,12 +114,15 @@ CI (`.github/workflows/prLabeler.yml`, rules in `.github/labels.mjs`) labels any
 PR that touches the e2e baselines or the consumer-facing contract:
 
 - `contract:consumer-shapes-changed` — core-sdk contracts / webview message types,
-  web-adapter public types.
-- `e2e:tests-changed` — `helpers/`, `specs/`, playwright config.
+  web-adapter public types, vscode-ext manifest (`package.json`).
+- `e2e:tests-changed` — `playwright/helpers/`, `playwright/specs/`,
+  `playwright/playwright.config.ts`, `test-data/`, `packages/e2e/package.json`
+  and `tsconfig.json`, `eslint.config.js`, `engineE2E.yml`, `prLabeler.yml`,
+  `.github/labels.mjs`, `.github/scripts/`.
 
 It only labels and posts one sticky comment listing the files (15 per label,
 then a link to the run summary). It never requests reviews or tags anyone. A
 match never fails the job; transient API errors are retried, and a real API
 error (e.g. 401/422) fails it. Runs on `pull_request_target` from the base
-branch, so rule changes apply after merge. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts`. A harness/fixture/spec edit can
+branch, so rule changes apply after merge. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts` (includes a parsed-YAML guard on `prLabeler.yml`). A harness/fixture/spec edit can
 mask real contract drift, so call it out in the PR description.

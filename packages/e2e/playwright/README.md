@@ -59,7 +59,9 @@ playwright/
 │   ├── parent.html             # iframe host + postMessage relay
 │   └── global.d.ts             # window types for the parent hooks
 └── specs/
-    └── bundle-roundtrip.e2e.ts # the whole suite
+    ├── bundle-roundtrip.e2e.ts # bundle in an iframe, host contract, vibe-edit, parse
+    ├── engine-errors.e2e.ts    # failure paths, dispose, the data envelope (no browser)
+    └── live-edit.e2e.ts        # edit, break, delete a file on disk, UI follows
 ```
 
 `helpers/`, `specs/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
@@ -91,7 +93,10 @@ Data is a real parse of `../test-data`. The live-update test posts the engine's
 
 ## What's tested
 
-All in `specs/bundle-roundtrip.e2e.ts`.
+Items 1 to 11 are in `specs/bundle-roundtrip.e2e.ts`, 12 to 16 and 20 in
+`specs/engine-errors.e2e.ts` and 17 to 19 in `specs/live-edit.e2e.ts`.
+The last two files run on a temp copy of `../test-data` (`workspace` fixture in
+`helpers/engine-test.ts`), so a test can edit files.
 
 Every browser test also fails on a page error, console error, crash or
 `PLUGIN_ERROR` from any page it opens (`context` fixture in `helpers/engine-test.ts`;
@@ -122,17 +127,44 @@ retry still fails the run (`failOnFlakyTests`).
     uncaught page error (which the bundle also reports as a PLUGIN_ERROR). Each
     self-test lists its error in `expectedErrors`, so it fails if that error is
     missed or any other one shows up. An `allowedErrors` match passes.
+12. Unknown plugin id: `visualizeMetadata` returns a `Configuration` error and no
+    bundle; the engine still builds a valid plugin afterwards.
+13. `getParsedMetadata` on a missing file (flow, agent, permission set, flexipage),
+    an unparseable file and a file no plugin handles: a structured error, no
+    throw. A good file parses afterwards.
+14. `getUpdatedParsedMetadata` on the same bad files: the error and no message.
+    A good file updates afterwards, and a failure does not use up a `fileId`.
+15. After `dispose()` all three async methods reject with a `disposed` error (none
+    hangs); a second `dispose()` is safe. The one exception to the error-first
+    contract, documented in `CLAUDE.md` and the web adapter README.
+16. The update message from a real parse of each of the five plugins has `data`,
+    `context` (`kind`, `filePath`, `fileName`), `fileId` and non-empty
+    `selectableNodes`. The `fileId` counts up per file.
+17. An edit on disk that adds a node (a lookup from A to C) draws C after the
+    update is posted; removing it takes C away again. The initial envelope is the
+    engine's own, so the fileIds run @1, @2, @3 with no repeat.
+18. An edit that breaks the flexipage: the engine reports a `Parsing` error and has
+    no message; the fix re-renders.
+19. A delete (`Dependency` error, no message), then a re-create re-renders.
+20. The temp workspace refuses to write or delete outside its copy.
 
 ### Known gaps
 
+- What the UI does after a failed update isn't tested: the host has no message to
+  post, and the contract doesn't say what it should send instead.
+- The engine has no file watcher: the host calls `getUpdatedParsedMetadata` itself,
+  so "one update per save" is the host's to test.
+- A missing or broken schema file is not an error: the schema plugin scans the
+  objects folder. Break/delete cases use the flexipage.
+
 - Boot tests don't check per-plugin DOM. That's the plugins repo.
 - Empty file parse isn't tested.
-- Live update uses a second file. No file is edited on disk.
-- The data envelope is built by the harness, so its shape isn't an engine check.
+- Outside `live-edit`, the first `PLUGIN_DATA_RESPONSE` envelope is built by the harness.
+  The engine's own envelope is checked on the update message (16).
 
 ## Adding a test
 
-1. Add it to `specs/bundle-roundtrip.e2e.ts`. Only add it if it needs the real
+1. Add it to the spec that fits (`specs/*.e2e.ts`). Only add it if it needs the real
    engine; input checks belong in the web adapter's Jest tests.
 2. Use `../test-data` files. If you add one, read the test-data rules in [../README.md](../README.md).
 3. Add it to the list above.

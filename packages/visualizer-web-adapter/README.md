@@ -51,7 +51,7 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 | `visualizeMetadata(pluginId, options?)`      | `{ bundle: HttpAsset<string> \| null, error: PluginError \| null }` | Generate a fully self-contained HTML shell for the plugin's UI (no parsing — UI only); `options.theme` selects a design-system theme |
 | `getParsedMetadata(metadataFilePath)`        | `VisualizeOutcome` — `{ result, error }`                            | Parse metadata and return structured data without generating HTML                                                                    |
 | `getUpdatedParsedMetadata(metadataFilePath)` | `{ error, pluginDataUpdateMessage }`                                | Generate update message for posting to existing plugin iframe (live updates)                                                         |
-| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown)                                                                                             |
+| `dispose()`                                  | `void`                                                              | Release all resources (call on shutdown). Idempotent. After it, the three async methods reject with a `disposed` error               |
 
 ### Method Details
 

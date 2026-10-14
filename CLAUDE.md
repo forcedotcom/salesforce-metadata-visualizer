@@ -240,7 +240,7 @@ app.use(compression());
 
 ### Error Handling
 
-All methods use error-first return pattern (no exceptions thrown):
+All methods use error-first return pattern (no exceptions thrown), with one exception: after `dispose()`, `visualizeMetadata`, `getParsedMetadata` and `getUpdatedParsedMetadata` reject with a `WebVisualizationEngine has been disposed` error (a lifecycle bug in the host, not a failed request). `dispose()` itself is idempotent.
 
 ```typescript
 const { bundle, error } = await engine.visualizeMetadata(pluginId);

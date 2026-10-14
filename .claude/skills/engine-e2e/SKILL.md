@@ -62,7 +62,9 @@ packages/e2e/
     │   ├── parent.html         # FROZEN — iframe host + postMessage relay
     │   └── global.d.ts         # FROZEN — Window types for the parent hooks
     └── specs/
-        └── bundle-roundtrip.e2e.ts # FROZEN — the whole suite
+        ├── bundle-roundtrip.e2e.ts # FROZEN — bundle in an iframe, host contract, vibe-edit, parse
+        ├── engine-errors.e2e.ts    # FROZEN — failure paths, dispose, data envelope (no browser)
+        └── live-edit.e2e.ts        # FROZEN — edit/break/delete a file on disk, UI follows
 ```
 
 ## The contract (playwright/helpers/parent.html)
@@ -104,6 +106,11 @@ the right value for the default and light themes. Two no-browser tests: the
 schema parse reaches a sibling object through the host `IFileSystem`, and a
 malformed file returns a Parsing error. Input checks and result shapes are the
 web adapter's Jest tests (`WebVisualizationEngine.test.ts`), not here.
+
+`engine-errors.e2e.ts` (no browser) and `live-edit.e2e.ts` run on a temp copy of the
+fixtures (`workspace` fixture): unknown plugin, bad files for both parse methods,
+use after dispose, the update envelope of a real parse, and edit/break/delete of a
+file on disk with the UI following the posted update (a failed update has no message, so no UI claim). The engine has no file watcher.
 
 **Keep overlap with the plugins repo at zero.** The source guard is tested here
 on the engine's assembled bundle (sibling and self posts). Per-plugin DOM, the

@@ -34,6 +34,7 @@
  *     malformed file comes back as a structured Parsing error (no browser).
  *
  * Input checks and result shapes are Jest unit tests in the web adapter.
+ * Failure paths and edits on disk: engine-errors.e2e.ts and live-edit.e2e.ts.
  *
  * The source guard is tested here on the engine's assembled bundle (forged
  * sibling and self posts). Per-plugin DOM, the guard's core-sdk unit cases and

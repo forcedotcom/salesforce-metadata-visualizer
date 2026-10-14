@@ -2,7 +2,7 @@
 # Release Package - Main Release Pipeline
 # =============================================================================
 # Full release pipeline triggered by merged release/hotfix PRs or manually.
-# Phases: validate -> build+test -> e2e -> tag+release ->
+# Phases: validate -> build+test -> e2e (vscode-ext, web) -> tag+release ->
 #         marketplace publish -> npm publish -> notify downstream
 # =============================================================================
 
@@ -144,13 +144,28 @@ jobs:
     secrets: inherit
 
   # ---------------------------------------------------------------------------
-  # Phase 3: E2E Tests (vscode-ext only)
+  # Phase 3: E2E Tests
   # ---------------------------------------------------------------------------
-  e2e-tests:
-    name: E2E Tests
+  # Each package that has an E2E suite must pass it before it is tagged or published.
+  #   vscode-ext              -> the VS Code suite, against the VSIX the build just made
+  #   metadata-visualizer-web -> the web engine suite
+  #   core-sdk, viz-core      -> none (their unit tests are the gate)
+  # A job is skipped only when it does not apply to the package. The gates below
+  # check the package first, so a skipped job that does apply still blocks the release.
+  vscode-e2e:
+    name: VS Code E2E
     needs: [detect, build]
     if: needs.detect.outputs.package == 'vscode-ext'
-    uses: ./.github/workflows/e2eTests.yml
+    uses: ./.github/workflows/vscodeE2E.yml
+    secrets: inherit
+    with:
+      vsix-artifact: vsix-${{ github.sha }}
+
+  web-e2e:
+    name: Web E2E
+    needs: [detect, validate]
+    if: needs.detect.outputs.package == 'metadata-visualizer-web'
+    uses: ./.github/workflows/webE2E.yml
     secrets: inherit
 
   # ---------------------------------------------------------------------------
@@ -158,13 +173,14 @@ jobs:
   # ---------------------------------------------------------------------------
   tag-and-release:
     name: Tag and Release
-    needs: [detect, validate, build, unit-tests, e2e-tests]
+    needs: [detect, validate, build, unit-tests, vscode-e2e, web-e2e]
     if: >
       always() &&
       inputs.dry-run != true &&
       needs.build.result == 'success' &&
       needs.unit-tests.result == 'success' &&
-      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped')
+      (needs.detect.outputs.package != 'vscode-ext' || needs.vscode-e2e.result == 'success') &&
+      (needs.detect.outputs.package != 'metadata-visualizer-web' || needs.web-e2e.result == 'success')
     uses: ./.github/workflows/tagAndRelease.yml
     secrets: inherit
     with:
@@ -177,13 +193,13 @@ jobs:
   # ---------------------------------------------------------------------------
   publish-vscode-marketplace:
     name: Publish to VS Code Marketplace
-    needs: [detect, validate, build, unit-tests, e2e-tests, tag-and-release]
+    needs: [detect, validate, build, unit-tests, vscode-e2e, tag-and-release]
     if: >
       always() &&
       inputs.dry-run != true &&
       needs.build.result == 'success' &&
       needs.unit-tests.result == 'success' &&
-      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
+      needs.vscode-e2e.result == 'success' &&
       needs.tag-and-release.result == 'success' &&
       needs.detect.outputs.package == 'vscode-ext'
     uses: ./.github/workflows/publishVSCodeWithoutCTC.yml
@@ -194,13 +210,13 @@ jobs:
 
   publish-openvsx:
     name: Publish to OpenVSX
-    needs: [detect, validate, build, unit-tests, e2e-tests, tag-and-release]
+    needs: [detect, validate, build, unit-tests, vscode-e2e, tag-and-release]
     if: >
       always() &&
       inputs.dry-run != true &&
       needs.build.result == 'success' &&
       needs.unit-tests.result == 'success' &&
-      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped') &&
+      needs.vscode-e2e.result == 'success' &&
       needs.tag-and-release.result == 'success' &&
       needs.detect.outputs.package == 'vscode-ext'
     uses: ./.github/workflows/publishOpenVSXWithoutCTC.yml
@@ -214,10 +230,11 @@ jobs:
   # ---------------------------------------------------------------------------
   npm-publish:
     name: Publish to npm
-    needs: [detect, validate, tag-and-release]
+    needs: [detect, validate, web-e2e, tag-and-release]
     if: >
       always() &&
       needs.tag-and-release.result == 'success' &&
+      (needs.detect.outputs.package != 'metadata-visualizer-web' || needs.web-e2e.result == 'success') &&
       vars.NPM_PUBLISHING_ENABLED == 'true' &&
       needs.detect.outputs.package != 'vscode-ext'
     runs-on: ubuntu-latest

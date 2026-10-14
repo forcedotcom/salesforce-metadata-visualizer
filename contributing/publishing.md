@@ -138,8 +138,20 @@ Merge the PR to `main`. This automatically triggers `releasePackage.yml`.
 Watch the `releasePackage.yml` run in the Actions tab. The pipeline stages are:
 
 ```
-Detect Package -> Validate Version -> Build + Test -> [E2E if vscode-ext] -> Tag + Release -> [Marketplace Publish if vscode-ext] -> [npm Publish] -> [Notify Downstream]
+Detect Package -> Validate Version -> Build + Test -> [E2E if vscode-ext or metadata-visualizer-web] -> Tag + Release -> [Marketplace Publish if vscode-ext] -> [npm Publish] -> [Notify Downstream]
 ```
+
+**E2E gates.** A package with an E2E suite must pass it before it is tagged or published.
+
+| Package                   | E2E in the release              | What it runs against                          |
+| ------------------------- | ------------------------------- | --------------------------------------------- |
+| `vscode-ext`              | VS Code suite (`vscodeE2E.yml`) | The packaged VSIX the build job made          |
+| `metadata-visualizer-web` | Web engine suite (`webE2E.yml`) | The web adapter built from the release commit |
+| `core-sdk`, `viz-core`    | None                            | Unit tests are the gate                       |
+
+The VS Code suite runs under a virtual display on the runner, so no window shows. If the matching
+E2E job fails or does not run, the tag, the release and every publish job are skipped. A dry run
+still runs the E2E jobs, then stops before tagging.
 
 ### Step 5: Verify Release
 

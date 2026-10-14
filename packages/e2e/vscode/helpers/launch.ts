@@ -55,6 +55,21 @@ const BASELINE_SETTINGS = {
   },
 };
 
+/**
+ * macOS draws context menus natively (an NSMenu), so they are not in the DOM
+ * and Playwright cannot click them. On macOS, hold the menu instead of showing
+ * it: `chooseContextMenuItem` (workbench.ts) then picks the item by label from
+ * the real menu VS Code built. Linux and Windows draw `.monaco-menu` in the DOM.
+ */
+const holdNativeContextMenus = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ Menu }) => {
+    const held = globalThis as unknown as { __e2eMenu?: { menu: unknown; callback?: () => void } };
+    Menu.prototype.popup = function (options?: { callback?: () => void }) {
+      held.__e2eMenu = { menu: this, callback: options?.callback };
+      return this;
+    };
+  });
+
 export interface Session {
   app: ElectronApplication;
   page: Page;
@@ -156,6 +171,9 @@ export const launchVSCode = async (provision: Provision): Promise<Session> => {
   };
 
   try {
+    if (process.platform === 'darwin') {
+      await holdNativeContextMenus(app);
+    }
     const page = await app.firstWindow();
     await page.waitForSelector('.monaco-workbench', { timeout: 90_000 });
     const probe = new Probe(probeDir);

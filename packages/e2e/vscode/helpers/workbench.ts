@@ -13,7 +13,7 @@
  * real menus. Specs that only need a file open use `openFile`, which goes
  * through `vscode.open`.
  */
-import type { FrameLocator, Locator, Page } from '@playwright/test';
+import type { ElectronApplication, FrameLocator, Locator, Page } from '@playwright/test';
 import { VSCODE_WEBVIEW_INNER, VSCODE_WEBVIEW_OUTER } from '../../fixtures/selectors.js';
 import { uri, type Probe } from './probe.js';
 
@@ -57,30 +57,75 @@ export const visualizeFromPalette = async (page: Page): Promise<void> => {
   await row.first().click({ timeout: 15_000 });
 };
 
-/** Right-click inside the editor and pick "Visualize". */
-export const visualizeFromEditorContextMenu = async (page: Page): Promise<void> => {
-  await page.locator('.monaco-editor .view-lines').first().click({ button: 'right' });
+/**
+ * Pick an item of the context menu that is open. macOS menus are native (see
+ * launch.ts), so the item is picked from the menu VS Code built; elsewhere the
+ * menu is DOM and gets clicked.
+ */
+const chooseContextMenuItem = async (
+  page: Page,
+  app: ElectronApplication,
+  label: string
+): Promise<void> => {
+  if (process.platform === 'darwin') {
+    await page.waitForTimeout(250);
+    const found = await app.evaluate((_electron, wanted) => {
+      type Item = { label?: string; submenu?: { items: Item[] }; click: () => void };
+      const held = (
+        globalThis as unknown as {
+          __e2eMenu?: { menu: { items: Item[] }; callback?: () => void };
+        }
+      ).__e2eMenu;
+      const walk = (items: Item[]): Item | undefined => {
+        for (const item of items) {
+          if (item.label === wanted) {
+            return item;
+          }
+          const inner = item.submenu ? walk(item.submenu.items) : undefined;
+          if (inner) {
+            return inner;
+          }
+        }
+        return undefined;
+      };
+      const item = held ? walk(held.menu.items) : undefined;
+      item?.click();
+      held?.callback?.();
+      return item !== undefined;
+    }, label);
+    if (!found) {
+      throw new Error(`Context menu has no "${label}" item`);
+    }
+    return;
+  }
   await page
-    .locator('.monaco-menu .action-label', { hasText: /^Visualize$/ })
+    .locator('.monaco-menu .action-label', { hasText: new RegExp(`^${label}$`) })
     .first()
     .click();
+};
+
+/** Right-click inside the editor and pick "Visualize". */
+export const visualizeFromEditorContextMenu = async (
+  page: Page,
+  app: ElectronApplication
+): Promise<void> => {
+  await page.locator('.monaco-editor .view-lines').first().click({ button: 'right' });
+  await chooseContextMenuItem(page, app, 'Visualize');
 };
 
 /** Reveal the active file in the Explorer, right-click it and pick "Visualize". */
 export const visualizeFromExplorerContextMenu = async (
   page: Page,
+  app: ElectronApplication,
   probe: Probe,
   fileName: string
 ): Promise<void> => {
   await probe.execute('workbench.files.action.showActiveFileInExplorer');
   const row = page.locator('.explorer-viewlet .monaco-list-row', {
-    has: page.locator(`.label-name`, { hasText: fileName }),
+    has: page.locator('.label-name', { hasText: fileName }),
   });
   await row.first().click({ button: 'right', timeout: 15_000 });
-  await page
-    .locator('.monaco-menu .action-label', { hasText: /^Visualize$/ })
-    .first()
-    .click();
+  await chooseContextMenuItem(page, app, 'Visualize');
 };
 
 /** Wait for the visualizer tab and the page inside it. */

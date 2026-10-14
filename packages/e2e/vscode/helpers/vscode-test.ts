@@ -10,7 +10,7 @@
  *
  * Playwright's `test`, extended with:
  *   session   — one VS Code per worker (launched once, closed when the worker ends).
- *   page      — the VS Code window. Replaces Playwright's browser page.
+ *   app, page — the Electron app and its window. Replaces Playwright's browser page.
  *   probe     — talks to the extension host (see probe.ts).
  *   workspace — the fixture workspace copy. Files a test writes are restored after it.
  *   gate      — auto: every test is reset after it (editors, notifications, settings), and
@@ -21,7 +21,7 @@
 /* eslint-disable no-empty-pattern */
 import fs from 'node:fs';
 import path from 'node:path';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { createErrorGate, type ErrorGate, type RawError } from '../../fixtures/error-gate.js';
 import { launchVSCode, type Session } from './launch.js';
 import type { Probe } from './probe.js';
@@ -43,6 +43,7 @@ export const isWebviewError = ({ kind, url }: RawError): boolean =>
 
 export const test = base.extend<
   {
+    app: ElectronApplication;
     page: Page;
     probe: Probe;
     workspace: Workspace;
@@ -62,6 +63,9 @@ export const test = base.extend<
     },
     { scope: 'worker', timeout: 240_000 },
   ],
+  app: async ({ session }, use) => {
+    await use(session.app);
+  },
   page: async ({ session }, use) => {
     await use(session.page);
   },

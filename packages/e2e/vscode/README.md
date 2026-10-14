@@ -58,6 +58,7 @@ vscode/
 - **The extension host is out of reach of the DOM.** The probe extension answers
   `snapshot`, `execute` (any command, also hidden ones, `uri()` args become `vscode.Uri`),
   `config` and `reset`.
+- **Context menus.** macOS draws them natively (not in the DOM). There the lane holds the menu VS Code builds and picks the item by label. Linux and Windows click the DOM menu (`.monaco-menu`).
 - **No silent errors.** Same gate as the web lane, but only webview errors count.
   The workbench logs plenty of its own noise.
 - Specs loop over `PLUGIN_CASES` from `../fixtures/plugin-cases.ts`. A plugin added there is covered in both lanes.

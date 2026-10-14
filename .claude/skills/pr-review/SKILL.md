@@ -63,19 +63,19 @@ Evaluate the change against each dimension. Skip a dimension only if nothing in 
 - Does new behavior have tests? Bug fixes should include a regression test.
 - Are existing tests updated to match changed behavior (not just deleted/skipped to pass)?
 - Flag snapshot updates that mask a real behavior change.
-- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`/`test:web`; `npm run test:e2e:web` (web-engine seam; build core-sdk, framework, then web first); `npm run automation-test` (VS Code extension e2e).
+- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`/`test:web`; `npm run test:e2e:web` (web-engine seam; build core-sdk, framework, then web first); `npm run test:e2e:vscode` (VS Code extension e2e; opens a window locally, build the extension first).
 
 **E2E applicability** — decide per changed path whether an e2e test is expected, and check it exists:
 
-| Changed paths                                                                                                                                                   | E2E expected?                          | Where                                                                |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
-| Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts`          |
-| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                    | `packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts`             |
-| core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                    | `bundle-roundtrip.e2e.ts` plus unit tests                            |
-| core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes          | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests          |
-| VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                    | extest specs in `packages/visualizer-vscode-ext/src/test/e2e/specs/` |
-| VS Code engine / webview host: `VSCodeVisualizationEngine.ts`, `src/visualization/webview/**`                                                                   | At least Jest; extest if user-visible  | Jest message/payload tests (`__tests__/`)                            |
-| Framework internals with no behavior change, refactors, docs, CI-only                                                                                           | Not required                           | Say so explicitly in the report                                      |
+| Changed paths                                                                                                                                                   | E2E expected?                               | Where                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------- |
+| Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it      | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts` |
+| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                         | `packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts`    |
+| core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                         | `bundle-roundtrip.e2e.ts` plus unit tests                   |
+| core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes               | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests |
+| VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                         | VS Code specs in `packages/e2e/vscode/specs/`               |
+| VS Code engine / webview host: `VSCodeVisualizationEngine.ts`, `src/visualization/webview/**`                                                                   | At least Jest; VS Code spec if user-visible | Jest message/payload tests (`__tests__/`)                   |
+| Framework internals with no behavior change, refactors, docs, CI-only                                                                                           | Not required                                | Say so explicitly in the report                             |
 
 E2E severity:
 

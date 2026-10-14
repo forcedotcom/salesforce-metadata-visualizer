@@ -11,7 +11,7 @@ src/**
 **/__tests__/**
 **/__mocks__/**
 
-# Scripts (automation tests)
+# Build scripts
 scripts/**
 
 # Coverage reports

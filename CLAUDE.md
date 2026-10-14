@@ -264,7 +264,7 @@ npm run build          # Build all packages (respects dependency order)
 npm test               # Run all tests (Jest, multi-project)
 npm run lint           # ESLint across all packages
 npm run typecheck      # TypeScript type checking across all packages
-npm run verify         # Full CI check: lint + typecheck + build + test + automation-test
+npm run verify         # Full CI check: lint + typecheck + build + test
 npm run dev            # Watch mode for all packages
 
 # Per-package builds
@@ -278,7 +278,6 @@ npm run test:framework
 npm run test:visualizer
 
 # E2E tests
-npm run automation-test    # VS Code extension automation (packages/visualizer-vscode-ext)
 npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/web-adapter, CI job `web-e2e`)
 npm run test:e2e:vscode    # extension in real VS Code, Playwright + Electron (packages/e2e/vscode)
 

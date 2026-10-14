@@ -18,7 +18,9 @@
  *   snapshot { extensions? }      -> tabs, active editor, theme kind, extension state
  *   execute { command, args? }    -> the command's result (args: { $uri: path } becomes a Uri)
  *   config { section, key, value } -> set a user setting; `reset` puts it back
- *   reset                         -> close all editors, clear notifications, undo `config` changes
+ *   edit { path, text, save? }    -> replace a file's whole text in the editor model (a user edit); optionally save
+ *   reset                         -> close all editors, clear notifications, undo `config` changes,
+ *                                    and make the visualizer forget its last auto-loaded file
  *
  * Plain CommonJS on purpose: no build step, and the lane loads it by path.
  */
@@ -91,15 +93,56 @@ const setConfig = async ({ section, key, value }) => {
   return { ok: true };
 };
 
+/** Disk content of files a test saved through `edit`, so `reset` can put them back. */
+const savedOriginals = new Map();
+
+const edit = async ({ path: file, text, save }) => {
+  const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+  if (save && !savedOriginals.has(file)) {
+    savedOriginals.set(file, fs.readFileSync(file, 'utf8'));
+  }
+  const range = new vscode.Range(
+    document.positionAt(0),
+    document.positionAt(document.getText().length)
+  );
+  const change = new vscode.WorkspaceEdit();
+  change.replace(document.uri, range, text);
+  const applied = await vscode.workspace.applyEdit(change);
+  if (applied && save) {
+    await document.save();
+  }
+  return { applied };
+};
+
 const reset = async () => {
+  // Unsaved edits are dropped first: closing a dirty editor would open a save prompt.
+  for (const document of vscode.workspace.textDocuments.filter((d) => d.isDirty)) {
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+  }
   await vscode.commands.executeCommand('workbench.action.closeAllGroups');
+  for (const [file, content] of savedOriginals) {
+    fs.writeFileSync(file, content);
+  }
+  savedOriginals.clear();
   await vscode.commands.executeCommand('notifications.clearAll');
+
   for (const { section, key, original } of changed.values()) {
     await vscode.workspace
       .getConfiguration(section)
       .update(key, original, vscode.ConfigurationTarget.Global);
   }
   changed.clear();
+
+  // The extension remembers the last file it auto-loaded and ignores that file when it is opened
+  // again, even after its tab is gone. Opening a file it cannot draw, with auto-load back off,
+  // makes it forget. Without this, an auto-load test leaks into the next one.
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (folder) {
+    const neutral = vscode.Uri.joinPath(folder.uri, 'sfdx-project.json');
+    await vscode.window.showTextDocument(neutral, { preview: true });
+    await vscode.commands.executeCommand('workbench.action.closeAllGroups');
+  }
   return { ok: true };
 };
 
@@ -117,6 +160,8 @@ const handle = async (request) => {
       };
     case 'config':
       return setConfig(request);
+    case 'edit':
+      return edit(request);
     case 'reset':
       return reset();
     default:

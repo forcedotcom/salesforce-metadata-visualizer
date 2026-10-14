@@ -57,7 +57,12 @@ vscode/
 - **The webview is two frames deep.** `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
 - **The extension host is out of reach of the DOM.** The probe extension answers
   `snapshot`, `execute` (any command, also hidden ones, `uri()` args become `vscode.Uri`),
-  `config` and `reset`.
+  `config`, `edit` (a user edit in the editor, optionally saved) and `reset`.
+  `reset` also makes the extension forget its last auto-loaded file, so auto-load tests do not leak.
+- **Edits.** The view reads the file on disk. An unsaved edit shows a "save your file" notice.
+  Saving redraws the view only with `autoLoadVisualization` on. A test that saves gets its file rolled back.
+- **The payload API** (`sf.metadata.viz.showVisualizerData` / `updateVisualizerData`) is driven through
+  `probe.execute`. The payload-only plugin `flowintent` is switched on in the baseline settings.
 - **Context menus.** macOS draws them natively (not in the DOM). There the lane holds the menu VS Code builds and picks the item by label. Linux and Windows click the DOM menu (`.monaco-menu`).
 - **No silent errors.** Same gate as the web lane, but only webview errors count.
   The workbench logs plenty of its own noise.

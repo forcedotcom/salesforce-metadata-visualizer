@@ -46,6 +46,8 @@ const BASELINE_SETTINGS = {
   'chat.disableAIFeatures': true,
   'git.enabled': false,
   'editor.minimap.enabled': false,
+  // Payload-only plugins (flowintent) are gated by this hidden allowlist, read at activation.
+  'salesforce.metadataVisualizer.advanced': { payloadPlugins: ['flowintent'] },
   'salesforce.metadataVisualizer.enabledPlugins': {
     'Agent Script': true,
     'Data Model': true,

@@ -88,12 +88,21 @@ export class Probe {
     return reply.result;
   }
 
+  /**
+   * Replace a file's whole text in the editor, as a user edit would. Unsaved
+   * edits are dropped by `reset()`; with `save` the file on disk changes and
+   * `reset()` restores it.
+   */
+  async edit(absolutePath: string, text: string, save = false): Promise<void> {
+    await this.call({ op: 'edit', path: absolutePath, text, save });
+  }
+
   /** Set a user setting. `reset()` puts it back. */
   async setConfig(section: string, key: string, value: unknown): Promise<void> {
     await this.call({ op: 'config', section, key, value });
   }
 
-  /** Close all editors and groups, clear notifications, undo `setConfig`. */
+  /** Drop unsaved edits, close all editors and groups, clear notifications, undo `setConfig`, restore saved files. */
   async reset(): Promise<void> {
     await this.call({ op: 'reset' }, 30_000);
   }

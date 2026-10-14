@@ -71,13 +71,15 @@ These are the load-bearing surfaces a consumer relies on most — a change to an
 
 ### E2E harness, specs and fixtures
 
-E2E lives in `packages/e2e` (private workspace `@salesforce/metadata-visualizer-e2e`, never published). Layout: `playwright/` (`helpers/`, `specs/`, `playwright.config.ts`), `test-data/` (shared sfdx fixtures), `vscode/` (planned, empty). See `packages/e2e/README.md` and `packages/e2e/playwright/README.md`.
+E2E lives in `packages/e2e` (private workspace `@salesforce/metadata-visualizer-e2e`, never published). Layout: `playwright/` (`helpers/`, `specs/`, `playwright.config.ts`), `test-data/` (shared sfdx fixtures), `vscode/` (`helpers/`, `specs/`, `probe-ext/`, `playwright.config.ts`: the extension in a real VS Code), `fixtures/` (cases, selectors and the error gate shared by both lanes). See `packages/e2e/README.md`, `packages/e2e/playwright/README.md` and `packages/e2e/vscode/README.md`.
 
 The suite drives the real `WebVisualizationEngine` bundle and the postMessage contract. So its baselines encode the expected consumer payload. Treat these paths as part of the contract surface (same paths the `e2e:tests-changed` label uses in `.github/labels.mjs`):
 
 - `packages/e2e/playwright/helpers/**`
 - `packages/e2e/playwright/specs/**`
 - `packages/e2e/playwright/playwright.config.ts`
+- `packages/e2e/vscode/**`
+- `packages/e2e/fixtures/**`
 - `packages/e2e/test-data/**`
 
 An edit here can mask contract drift. Flag it:

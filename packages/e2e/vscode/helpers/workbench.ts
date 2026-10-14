@@ -57,51 +57,76 @@ export const visualizeFromPalette = async (page: Page): Promise<void> => {
   await row.first().click({ timeout: 15_000 });
 };
 
+type HeldMenu = { menu: { items: unknown[] }; callback?: () => void };
+
+/** Forget the menu held by the last right-click (see `holdNativeContextMenus` in launch.ts). */
+const forgetHeldMenu = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(() => {
+    delete (globalThis as unknown as { __e2eMenu?: HeldMenu }).__e2eMenu;
+  });
+
 /**
- * Pick an item of the context menu that is open. macOS menus are native (see
- * launch.ts), so the item is picked from the menu VS Code built; elsewhere the
- * menu is DOM and gets clicked.
+ * Open a context menu with `open` (a right-click) and pick one item.
+ *
+ * macOS menus are native (see launch.ts). The held menu is cleared first, then
+ * polled until this right-click sets a new one, so a menu from an earlier click
+ * is never used. Elsewhere the menu is DOM and gets clicked.
  */
-const chooseContextMenuItem = async (
+const pickContextMenuItem = async (
   page: Page,
   app: ElectronApplication,
+  open: () => Promise<void>,
   label: string
 ): Promise<void> => {
-  if (process.platform === 'darwin') {
-    await page.waitForTimeout(250);
-    const found = await app.evaluate((_electron, wanted) => {
-      type Item = { label?: string; submenu?: { items: Item[] }; click: () => void };
-      const held = (
-        globalThis as unknown as {
-          __e2eMenu?: { menu: { items: Item[] }; callback?: () => void };
-        }
-      ).__e2eMenu;
-      const walk = (items: Item[]): Item | undefined => {
-        for (const item of items) {
-          if (item.label === wanted) {
-            return item;
-          }
-          const inner = item.submenu ? walk(item.submenu.items) : undefined;
-          if (inner) {
-            return inner;
-          }
-        }
-        return undefined;
-      };
-      const item = held ? walk(held.menu.items) : undefined;
-      item?.click();
-      held?.callback?.();
-      return item !== undefined;
-    }, label);
-    if (!found) {
-      throw new Error(`Context menu has no "${label}" item`);
-    }
+  if (process.platform !== 'darwin') {
+    await open();
+    await page
+      .locator('.monaco-menu .action-label', { hasText: new RegExp(`^${label}$`) })
+      .first()
+      .click();
     return;
   }
-  await page
-    .locator('.monaco-menu .action-label', { hasText: new RegExp(`^${label}$`) })
-    .first()
-    .click();
+  await forgetHeldMenu(app);
+  await open();
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const shown = await app.evaluate(
+      () => (globalThis as unknown as { __e2eMenu?: HeldMenu }).__e2eMenu !== undefined
+    );
+    if (shown) {
+      break;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('The context menu did not open');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  const found = await app.evaluate((_electron, wanted) => {
+    type Item = { label?: string; submenu?: { items: Item[] }; click: () => void };
+    const held = (
+      globalThis as unknown as { __e2eMenu?: { menu: { items: Item[] }; callback?: () => void } }
+    ).__e2eMenu;
+    const walk = (items: Item[]): Item | undefined => {
+      for (const item of items) {
+        if (item.label === wanted) {
+          return item;
+        }
+        const inner = item.submenu ? walk(item.submenu.items) : undefined;
+        if (inner) {
+          return inner;
+        }
+      }
+      return undefined;
+    };
+    const item = held ? walk(held.menu.items) : undefined;
+    item?.click();
+    held?.callback?.();
+    return item !== undefined;
+  }, label);
+  await forgetHeldMenu(app);
+  if (!found) {
+    throw new Error(`Context menu has no "${label}" item`);
+  }
 };
 
 /** Right-click inside the editor and pick "Visualize". */
@@ -109,8 +134,12 @@ export const visualizeFromEditorContextMenu = async (
   page: Page,
   app: ElectronApplication
 ): Promise<void> => {
-  await page.locator('.monaco-editor .view-lines').first().click({ button: 'right' });
-  await chooseContextMenuItem(page, app, 'Visualize');
+  await pickContextMenuItem(
+    page,
+    app,
+    () => page.locator('.monaco-editor .view-lines').first().click({ button: 'right' }),
+    'Visualize'
+  );
 };
 
 /** Reveal the active file in the Explorer, right-click it and pick "Visualize". */
@@ -124,8 +153,12 @@ export const visualizeFromExplorerContextMenu = async (
   const row = page.locator('.explorer-viewlet .monaco-list-row', {
     has: page.locator('.label-name', { hasText: fileName }),
   });
-  await row.first().click({ button: 'right', timeout: 15_000 });
-  await chooseContextMenuItem(page, app, 'Visualize');
+  await pickContextMenuItem(
+    page,
+    app,
+    () => row.first().click({ button: 'right', timeout: 15_000 }),
+    'Visualize'
+  );
 };
 
 /** Wait for the visualizer tab and the page inside it. */

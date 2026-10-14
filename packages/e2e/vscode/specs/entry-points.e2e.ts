@@ -12,7 +12,7 @@
  * expects the Visualization tab and a view drawn from the file. Ported from the
  * old ExTester suite (command palette, editor title button), plus both context menus.
  */
-import { FILES, fixturePath } from '../../fixtures/plugin-cases.js';
+import { FILES } from '../../fixtures/plugin-cases.js';
 import { drawn } from '../../fixtures/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import {
@@ -23,6 +23,7 @@ import {
   visualizeFromEditorContextMenu,
   visualizeFromExplorerContextMenu,
   visualizeFromPalette,
+  visualizerFrame,
   waitForVisualizer,
 } from '../helpers/workbench.js';
 
@@ -64,7 +65,9 @@ test('a second visualize reuses the one Visualization tab', async ({ page, probe
   await openFile(page, probe, workspace.file(FILE));
   await clickTitleButton(page);
   await waitForVisualizer(page);
-  await openFile(page, probe, fixturePath(FILES.schemaC));
+  await openFile(page, probe, workspace.file(FILES.schemaC));
   await clickTitleButton(page);
+  // Wait for the second file to draw, so the count is checked after the view had its chance to open a tab.
+  await expect(drawn(visualizerFrame(page), 'SchemaTestC__c')).toBeVisible();
   await expect(tab(page, VISUALIZATION_TAB)).toHaveCount(1);
 });

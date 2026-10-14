@@ -58,7 +58,7 @@ const BASELINE_SETTINGS = {
 /**
  * macOS draws context menus natively (an NSMenu), so they are not in the DOM
  * and Playwright cannot click them. On macOS, hold the menu instead of showing
- * it: `chooseContextMenuItem` (workbench.ts) then picks the item by label from
+ * it: `pickContextMenuItem` (workbench.ts, which clears the held menu before each right-click) then picks the item by label from
  * the real menu VS Code built. Linux and Windows draw `.monaco-menu` in the DOM.
  */
 const holdNativeContextMenus = (app: ElectronApplication): Promise<void> =>

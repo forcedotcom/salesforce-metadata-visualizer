@@ -76,6 +76,7 @@ the browser-platform service uses in production. Do not fork it.
   the iframe's window, `event.source === window.parent` → the bundle trusts it.
 - Test hooks on the parent `window`: `__mvPost(message)` posts a host message to
   the bundle as-is (the specs post the engine's own `PLUGIN_DATA_UPDATE`).
+  `__mvSent` lists every message the parent posted to the bundle, with its `targetOrigin`.
   `__mvInbox` lists every message the bundle posted to the parent. A
   `PLUGIN_ERROR` also goes to the fixture's `__mvOnPluginError` binding as it arrives.
 - The data payload forwards the engine's `selectableNodes`, so vibe-edit mounts.
@@ -93,7 +94,9 @@ or the bundle itself reaches the bundle but is dropped. Every browser test fails
 crash or `PLUGIN_ERROR` from any page (`allowedErrors` to opt out). In CI, a
 test that passes only on retry fails the run (`failOnFlakyTests`). Loaded via `?embed=srcdoc` (`srcdoc`, sandbox
 `allow-scripts` only, so `window.origin` is `'null'`), the bundle still boots,
-gets data and fetches nothing. With the engine's `selectableNodes`, a selection +
+gets data and fetches nothing, and still takes the engine's update. The test host
+answers only the bundle frame (not a sibling) and replies to the page's origin
+(`'*'` only for `srcdoc`). With the engine's `selectableNodes`, a selection +
 prompt reaches the parent as `SUBMIT_EDIT`, by click and by Cmd/Ctrl+Enter; no
 prompt or plain Enter sends nothing; 2 shift-selected fields → 2 attachments. The inlined
 platform CSS resolves `--mv-canvas-bg` to
@@ -113,12 +116,12 @@ real engine (methods, assembled bundle, injected bootstrap, engine messages).
 CI (`.github/workflows/prLabeler.yml`, rules in `.github/labels.mjs`) labels any
 PR that touches the e2e baselines or the consumer-facing contract:
 
-- `contract:consumer-shapes-changed` — core-sdk contracts / webview message types,
-  web-adapter public types, vscode-ext manifest (`package.json`).
-- `e2e:tests-changed` — `playwright/helpers/`, `playwright/specs/`,
-  `playwright/playwright.config.ts`, `test-data/`, `packages/e2e/package.json`
-  and `tsconfig.json`, `eslint.config.js`, `engineE2E.yml`, `prLabeler.yml`,
-  `.github/labels.mjs`, `.github/scripts/`.
+- `contract:consumer-shapes-changed` — customer-facing contracts and exports: the
+  `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts /
+  webview message types, web-adapter public types and engine, and the VS
+  Code `extension.ts` / `registerCommands.ts` (command ids).
+- `e2e:tests-changed` — `playwright/specs/`, `playwright/helpers/`, `test-data/`,
+  `.github/labels.mjs`, `.github/scripts/__tests__/`. Manifests, configs, workflows and scripts carry no label.
 
 It only labels and posts one sticky comment listing the files (15 per label,
 then a link to the run summary). It never requests reviews or tags anyone. A

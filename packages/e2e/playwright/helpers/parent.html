@@ -62,6 +62,12 @@
 
       // Test hook: every message the bundle posts to this window.
       window.__mvInbox = [];
+      // Test hook: every message this window posts to the bundle, with its targetOrigin.
+      window.__mvSent = [];
+      const send = (message) => {
+        window.__mvSent.push({ type: message?.type, targetOrigin: target });
+        frame.contentWindow.postMessage(message, target);
+      };
 
       // Relay: the bundle asks its parent for data; answer from /data.
       window.addEventListener('message', async (event) => {
@@ -72,11 +78,11 @@
         if (msg?.type === 'PLUGIN_ERROR') window.__mvOnPluginError(msg);
         if (!msg || msg.type !== REQUEST) return;
         const payload = await fetch('/data').then((r) => r.json());
-        frame.contentWindow.postMessage({ type: RESPONSE, payload }, target);
+        send({ type: RESPONSE, payload });
       });
 
       // Test hook: post a host message (e.g. the engine's update) to the bundle.
-      window.__mvPost = (message) => frame.contentWindow.postMessage(message, target);
+      window.__mvPost = send;
     </script>
   </body>
 </html>

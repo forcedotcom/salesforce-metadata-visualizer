@@ -22,7 +22,9 @@
  *   - an update from a sibling frame or the bundle itself is dropped; the same
  *     message from the parent lands;
  *   - embedded via srcdoc with an opaque origin, the bundle still boots, gets
- *     data and fetches nothing;
+ *     data and fetches nothing, and still takes the engine's update;
+ *   - the test host itself answers only the bundle frame (not a sibling) and
+ *     replies to the right targetOrigin per embed mode;
  *   - with the engine's selectableNodes, vibe-edit mounts in the bundle and a
  *     selection + prompt reaches the parent as SUBMIT_EDIT through the bridge
  *     (click or Cmd/Ctrl+Enter), no prompt or plain Enter sends nothing,
@@ -253,6 +255,87 @@ test('srcdoc embed with an opaque origin boots and gets data', async ({ page, en
   await expectSelfContained(page, seen);
   // The bundle really ran with an opaque origin, not the harness's.
   expect(await bundleFrame(page, 'about:srcdoc').evaluate(() => window.origin)).toBe('null');
+});
+
+test('engine update message re-renders a srcdoc-embedded bundle', async ({
+  page,
+  engine,
+  serve,
+}) => {
+  const { bundle } = await engine.visualizeMetadata('schema');
+  const harness = await serve({
+    bundleHtml: bundle!.body,
+    data: await parsedResponse(engine, SCHEMA_A),
+  });
+  await page.goto(`${harness.url}?embed=srcdoc`);
+  const frame = page.frameLocator('#plugin');
+  await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
+
+  // The opaque-origin bundle still accepts the parent's update, posted with '*'.
+  const { error, pluginDataUpdateMessage } = await engine.getUpdatedParsedMetadata(SCHEMA_C);
+  expect(error).toBeNull();
+  await page.evaluate((m) => window.__mvPost(m), pluginDataUpdateMessage as unknown);
+  await expect(drawn(frame, 'SchemaTestC__c')).toBeVisible({ timeout: 5000 });
+  await expect(drawn(frame, 'SchemaTestA__c')).toHaveCount(0);
+});
+
+// Checks the test host (helpers/parent.html) itself: it must behave like a real
+// host, or the tests above prove less than they claim.
+test.describe('the test host behaves like a real host', () => {
+  const replies = (page: Page) =>
+    page.evaluate(() => window.__mvSent.filter((m) => m.type === 'PLUGIN_DATA_RESPONSE').length);
+  const requestsSeen = (page: Page) =>
+    page.evaluate(() => window.__mvInbox.filter((m) => m.type === 'REQUEST_PLUGIN_DATA').length);
+
+  test('it answers only the bundle frame, not a sibling', async ({ page, engine, serve }) => {
+    await openSchemaA(page, engine, serve);
+    // The bundle's own boot request was answered once.
+    expect(await replies(page)).toBe(1);
+    expect(await requestsSeen(page)).toBe(1);
+
+    // A sibling frame (same origin) asks the parent for data.
+    await page.evaluate(async () => {
+      const sibling = document.createElement('iframe');
+      sibling.srcdoc = `<script>parent.postMessage({ type: 'REQUEST_PLUGIN_DATA' }, '*');</script>`;
+      await new Promise((loaded) => {
+        sibling.onload = loaded;
+        document.body.append(sibling);
+      });
+    });
+    // The bundle asks again afterwards. The parent handles messages in order, so
+    // once this reply is out the sibling's request has been handled too.
+    await bundleFrame(page).evaluate(() =>
+      window.parent.postMessage({ type: 'REQUEST_PLUGIN_DATA' }, '*')
+    );
+    await expect.poll(() => replies(page)).toBe(2);
+    await page.waitForTimeout(300); // a late reply to the sibling would show here
+    expect(await replies(page)).toBe(2);
+    // The sibling's request was not even recorded as coming from the bundle.
+    expect(await requestsSeen(page)).toBe(2);
+  });
+
+  const EMBEDS = [
+    { name: 'URL embed', query: '', targetOrigin: (origin: string) => origin },
+    { name: 'srcdoc embed', query: '?embed=srcdoc', targetOrigin: () => '*' },
+  ];
+  for (const e of EMBEDS) {
+    test(`${e.name}: replies use the expected targetOrigin`, async ({ page, engine, serve }) => {
+      const { bundle } = await engine.visualizeMetadata('schema');
+      const harness = await serve({
+        bundleHtml: bundle!.body,
+        data: await parsedResponse(engine, SCHEMA_A),
+      });
+      await page.goto(`${harness.url}${e.query}`);
+      await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
+        timeout: 10000,
+      });
+      // The URL embed names the page's own origin; only an opaque srcdoc origin needs '*'.
+      const sent = await page.evaluate(() => window.__mvSent);
+      expect(sent).toEqual([
+        { type: 'PLUGIN_DATA_RESPONSE', targetOrigin: e.targetOrigin(new URL(harness.url).origin) },
+      ]);
+    });
+  }
 });
 
 test.describe('vibe-edit posts SUBMIT_EDIT to the parent', () => {

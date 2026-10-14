@@ -76,7 +76,7 @@ requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.
 
-| Label                              | Paths                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| `e2e:tests-changed`                | `playwright/` specs, helpers, config; `test-data/`                       |
-| `contract:consumer-shapes-changed` | core-sdk contracts / message types, web-adapter API, vscode-ext manifest |
+| Label                              | Paths                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `e2e:tests-changed`                | `playwright/` specs and helpers; `test-data/`; `labels.mjs` + its tests |
+| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands       |

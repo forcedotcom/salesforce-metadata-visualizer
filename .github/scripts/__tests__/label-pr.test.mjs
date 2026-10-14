@@ -111,6 +111,10 @@ test('regex specials in a glob are literal', () => {
 // One file that should hit and one near-miss that should not, for every configured pattern.
 // A new pattern in labels.mjs without a row here fails the "covers every pattern" test.
 const CASES = {
+  'packages/core-sdk/src/index.ts': [
+    'packages/core-sdk/src/index.ts',
+    'packages/core-sdk/src/sdk/index.ts',
+  ],
   'packages/core-sdk/src/sdk/contracts/**': [
     'packages/core-sdk/src/sdk/contracts/core/IVisualizationPlugin.ts',
     'packages/core-sdk/src/sdk/contractsX/a.ts',
@@ -123,6 +127,22 @@ const CASES = {
     'packages/core-sdk/src/sdk/utils/HostCommunicationUtils.ts',
     'packages/core-sdk/src/sdk/utils/HostCommunicationUtils.test.ts',
   ],
+  'packages/visualizer-vscode-ext/src/extension.ts': [
+    'packages/visualizer-vscode-ext/src/extension.ts',
+    'packages/visualizer-vscode-ext/src/activation/extension.ts',
+  ],
+  'packages/visualizer-vscode-ext/src/activation/registerCommands.ts': [
+    'packages/visualizer-vscode-ext/src/activation/registerCommands.ts',
+    'packages/visualizer-vscode-ext/src/activation/registerListeners.ts',
+  ],
+  'packages/framework/src/index.ts': [
+    'packages/framework/src/index.ts',
+    'packages/framework/src/core/index.ts',
+  ],
+  'packages/visualizer-web-adapter/src/index.ts': [
+    'packages/visualizer-web-adapter/src/index.ts',
+    'packages/visualizer-web-adapter/src/types/index.ts',
+  ],
   'packages/visualizer-web-adapter/src/types/**': [
     'packages/visualizer-web-adapter/src/types/HttpAsset.ts',
     'packages/visualizer-web-adapter/types/HttpAsset.ts',
@@ -130,10 +150,6 @@ const CASES = {
   'packages/visualizer-web-adapter/src/WebVisualizationEngine.ts': [
     'packages/visualizer-web-adapter/src/WebVisualizationEngine.ts',
     'packages/visualizer-web-adapter/src/__tests__/WebVisualizationEngine.ts',
-  ],
-  'packages/visualizer-vscode-ext/package.json': [
-    'packages/visualizer-vscode-ext/package.json',
-    'packages/visualizer-web-adapter/package.json',
   ],
   'packages/e2e/playwright/specs/**': [
     'packages/e2e/playwright/specs/bundle-roundtrip.e2e.ts',
@@ -143,32 +159,14 @@ const CASES = {
     'packages/e2e/playwright/helpers/parent.html',
     'packages/e2e/playwright/helpers.ts',
   ],
-  'packages/e2e/playwright/playwright.config.ts': [
-    'packages/e2e/playwright/playwright.config.ts',
-    'playwright.config.ts',
-  ],
   'packages/e2e/test-data/**': [
     'packages/e2e/test-data/metadata/force-app/main/default/flows/A.flow-meta.xml',
     'packages/e2e/test-dataX/a.xml',
   ],
-  'packages/e2e/package.json': [
-    'packages/e2e/package.json',
-    'packages/e2e/playwright/package.json',
-  ],
-  'packages/e2e/tsconfig.json': ['packages/e2e/tsconfig.json', 'packages/e2e/tsconfig.base.json'],
-  'eslint.config.js': ['eslint.config.js', 'packages/core-sdk/eslint.config.js'],
-  '.github/workflows/engineE2E.yml': [
-    '.github/workflows/engineE2E.yml',
-    '.github/workflows/commit.yml',
-  ],
-  '.github/workflows/prLabeler.yml': [
-    '.github/workflows/prLabeler.yml',
-    '.github/workflows/prLabeler.yml.bak',
-  ],
   '.github/labels.mjs': ['.github/labels.mjs', '.github/labels.json'],
-  '.github/scripts/**': [
+  '.github/scripts/__tests__/**': [
     '.github/scripts/__tests__/label-pr.test.mjs',
-    '.github/script/label-pr.mjs',
+    '.github/scripts/label-pr.mjs',
   ],
 };
 
@@ -218,6 +216,21 @@ test('classify: no match, one label, both labels', () => {
     [CONTRACT]: [ENGINE],
     [E2E]: [SPEC],
   });
+});
+
+test('classify: manifests, configs, workflows and scripts carry no label', () => {
+  const quiet = [
+    'package.json',
+    'eslint.config.js',
+    'packages/visualizer-vscode-ext/package.json',
+    'packages/e2e/package.json',
+    'packages/e2e/tsconfig.json',
+    'packages/e2e/playwright/playwright.config.ts',
+    '.github/workflows/engineE2E.yml',
+    '.github/workflows/prLabeler.yml',
+    '.github/scripts/label-pr.mjs',
+  ];
+  assert.deepEqual(byName(classify(quiet.map(file))), { [CONTRACT]: [], [E2E]: [] });
 });
 
 test('classify skips labels without paths', () => {

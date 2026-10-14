@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { labels } from '../../labels.mjs';
 import { main } from '../label-pr.mjs';
 
 const MARKER = '<!-- e2e-contract-labeler -->';
@@ -173,8 +174,7 @@ test('main: a match creates the label, adds it, posts the comment and writes the
   assert.deepEqual(writes.find((c) => c.path === '/repos/o/r/labels').body, {
     name: 'contract:consumer-shapes-changed',
     color: 'b60205',
-    description:
-      'Touches a consumer contract (core-sdk types + messages, web-adapter API, vscode-ext manifest)',
+    description: labels.find((l) => l.name === 'contract:consumer-shapes-changed').description,
   });
   // Only the matched label is defined and added; the unmatched one is left out.
   assert.equal(writes.filter((c) => c.path === '/repos/o/r/labels').length, 1);
@@ -209,7 +209,7 @@ test('main: a stale label definition is updated in place', async (t) => {
   assert.ok(!has(gh.calls, 'POST', '/repos/o/r/labels'));
   const label = gh.state.repoLabels.find((l) => l.name === 'contract:consumer-shapes-changed');
   assert.equal(label.color, 'b60205');
-  assert.match(label.description, /^Touches a consumer contract/);
+  assert.match(label.description, /^Touches a consumer-facing contract/);
 });
 
 test('main: a second run with nothing new makes no writes', async (t) => {

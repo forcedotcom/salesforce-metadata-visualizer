@@ -300,7 +300,7 @@ Layout: `packages/e2e/playwright/` (web-engine suite), `packages/e2e/test-data/`
 
 - Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
   then `npm run test:e2e:web`.
-- PRs touching the e2e gate get `e2e:tests-changed`: `playwright/helpers/`, `playwright/specs/`, `playwright/playwright.config.ts`, `test-data/`, `packages/e2e/package.json` and `tsconfig.json`, `eslint.config.js`, `engineE2E.yml`, `prLabeler.yml`, `.github/labels.mjs` and `.github/scripts/`. The labeler only labels and posts
+- Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `playwright/specs/`, `playwright/helpers/` (harness and host page), `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
   one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
   and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
   See `.github/labels.mjs`; unit tests via `npm run test:scripts` (needs Node >= 22.5, the root `engines` floor).

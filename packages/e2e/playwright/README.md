@@ -62,7 +62,7 @@ playwright/
     └── bundle-roundtrip.e2e.ts # the whole suite
 ```
 
-`helpers/`, `specs/`, `playwright.config.ts` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
+`helpers/`, `specs/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
 
 ## How the round trip works
 
@@ -80,6 +80,7 @@ contract, the same way the browser-platform service does in production.
 Test hooks on the parent window:
 
 - `__mvPost(message)` posts a host message to the bundle as-is.
+- `__mvSent` lists every message the parent posted to the bundle, with the `targetOrigin` used.
 - `__mvInbox` lists every message the bundle posted to the parent (e.g. `SUBMIT_EDIT`).
   A `PLUGIN_ERROR` is also passed straight to the test fixture (an exposed binding),
   so it counts even if the page closes or crashes later.
@@ -104,16 +105,20 @@ retry still fails the run (`failOnFlakyTests`).
 3. The same update from a sibling frame or from the bundle itself reaches the
    bundle (it logs the sender) but is dropped; from the parent it lands.
 4. Embedded via `srcdoc` with an opaque origin (no `allow-same-origin`), the
-   bundle still boots, gets data and fetches nothing.
-5. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
+   bundle still boots, gets data and fetches nothing. The engine's update
+   message, posted with `'*'`, re-renders it too.
+5. The test host (`parent.html`) acts like a real host: it answers a data
+   request from the bundle frame but not from a sibling frame, and replies to
+   the page's own origin for the URL embed and `'*'` for `srcdoc`.
+6. Vibe-edit: select a field + prompt → one `SUBMIT_EDIT` to the parent, with
    the trimmed prompt and the field as the attachment. No prompt (or only
    spaces) keeps submit off and sends nothing. Plain Enter sends nothing.
    Sends by button click and by Cmd/Ctrl+Enter.
-6. Vibe-edit: 2 selected fields → 2 attachments.
-7. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
-8. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
-9. Malformed file → structured Parsing error, no throw (no browser).
-10. The error check itself catches a PLUGIN_ERROR, a console error and an
+7. Vibe-edit: 2 selected fields → 2 attachments.
+8. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
+9. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
+10. Malformed file → structured Parsing error, no throw (no browser).
+11. The error check itself catches a PLUGIN_ERROR, a console error and an
     uncaught page error (which the bundle also reports as a PLUGIN_ERROR). Each
     self-test lists its error in `expectedErrors`, so it fails if that error is
     missed or any other one shows up. An `allowedErrors` match passes.

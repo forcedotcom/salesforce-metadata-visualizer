@@ -43,6 +43,7 @@ export const labels = [
     paths: [
       'packages/e2e/playwright/specs/**',
       'packages/e2e/playwright/helpers/**',
+      'packages/e2e/vscode/**',
       'packages/e2e/fixtures/**',
       'packages/e2e/test-data/**',
       '.github/labels.mjs',

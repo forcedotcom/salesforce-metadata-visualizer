@@ -3,17 +3,16 @@
 Private workspace for end-to-end tests. No other package depends on it.
 It holds one folder per suite, plus the test data they share.
 
-| Suite                   | Folder        | Tests                                                                | Status  |
-| ----------------------- | ------------- | -------------------------------------------------------------------- | ------- |
-| Web engine (Playwright) | `playwright/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active  |
-| VS Code extension       | `vscode/`     | The extension in a real VS Code                                      | Planned |
+| Suite                   | Folder        | Tests                                                                | Status |
+| ----------------------- | ------------- | -------------------------------------------------------------------- | ------ |
+| Web engine (Playwright) | `playwright/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active |
+| VS Code extension       | `vscode/`     | The extension in a real VS Code, driven by Playwright over Electron  | Active |
 
 Both lanes share `fixtures/`: the per-plugin cases (`plugin-cases.ts`), selectors
-(`selectors.ts`) and the no-silent-errors gate (`error-gate.ts`). Until `vscode/`
-exists, the VS Code e2e lives in `packages/visualizer-vscode-ext/src/test/e2e/`
-(`npm run automation-test`).
+(`selectors.ts`) and the no-silent-errors gate (`error-gate.ts`).
 
-Suite details: [playwright/README.md](playwright/README.md).
+Suite details: [playwright/README.md](playwright/README.md) (web) and
+[vscode/README.md](vscode/README.md) (VS Code).
 
 ## Layout
 
@@ -26,7 +25,7 @@ packages/e2e/
 ├── test-data/         # shared test data (fixtures), see below
 │   └── metadata/      # one sfdx workspace
 ├── playwright/        # web-engine suite, see playwright/README.md
-└── vscode/            # VS Code suite (planned)
+└── vscode/            # VS Code suite, see vscode/README.md
 ```
 
 ## Test data (fixtures)
@@ -79,7 +78,7 @@ requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.
 
-| Label                              | Paths                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `e2e:tests-changed`                | `playwright/` specs and helpers; `test-data/`; `labels.mjs` + its tests |
-| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands       |
+| Label                              | Paths                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `e2e:tests-changed`                | `playwright/` and `vscode/` specs and helpers; `fixtures/`; `test-data/`; `labels.mjs` + its tests |
+| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands                                  |

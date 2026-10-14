@@ -16,13 +16,21 @@
  *
  * Entries are strings: "pageerror: …", "console: …", "crash", "PLUGIN_ERROR: {json}".
  * The lanes differ only in where errors come from: the web lane also gets
- * PLUGIN_ERROR through a context binding; VS Code filters host noise with `ignore`.
+ * PLUGIN_ERROR through a context binding; VS Code filters workbench noise with `accept`.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type ConsoleMessage, type Page } from '@playwright/test';
+
+/** One raw error as a page reported it, before it becomes an entry. */
+export interface RawError {
+  kind: 'pageerror' | 'console' | 'crash';
+  text: string;
+  /** Source url, when the page gave one (console messages do; page errors don't). */
+  url: string;
+}
 
 export interface ErrorGateOptions {
-  /** Drop an error before it counts (e.g. VS Code workbench noise that isn't the webview). */
-  ignore?: (entry: string) => boolean;
+  /** Return false to drop a raw error (e.g. VS Code workbench noise that isn't the webview). */
+  accept?: (error: RawError) => boolean;
 }
 
 export interface ErrorGate {
@@ -30,8 +38,8 @@ export interface ErrorGate {
   readonly errors: string[];
   /** Record one entry (e.g. a PLUGIN_ERROR from a binding). */
   record(entry: string): void;
-  /** Watch a page for page errors, console errors and crashes. */
-  watch(page: Page): void;
+  /** Watch a page for page errors, console errors and crashes. Returns a function that stops watching. */
+  watch(page: Page): () => void;
   /** Fail on an uncaught error, or an expected one that never came. Call it only after a pass. */
   verify(rules: { allowed?: RegExp[]; expected?: RegExp[] }): void;
 }
@@ -39,21 +47,38 @@ export interface ErrorGate {
 export const createErrorGate = (options: ErrorGateOptions = {}): ErrorGate => {
   const errors: string[] = [];
   const record = (entry: string): void => {
-    if (!options.ignore?.(entry)) {
-      errors.push(entry);
+    errors.push(entry);
+  };
+  const report = (error: RawError): void => {
+    if (options.accept?.(error) ?? true) {
+      record(error.kind === 'crash' ? 'crash' : `${error.kind}: ${error.text}`);
     }
   };
   return {
     errors,
     record,
     watch: (page) => {
-      page.on('pageerror', (e) => record(`pageerror: ${e.message}`));
-      page.on('crash', () => record('crash'));
-      page.on('console', (m) => {
+      // A page error carries no url of its own; the first one in its stack says where it came from.
+      const onPageError = (e: Error): void =>
+        report({
+          kind: 'pageerror',
+          text: e.message,
+          url: /[a-z-]+:\/\/[^\s)]+/.exec(e.stack ?? '')?.[0] ?? '',
+        });
+      const onCrash = (): void => report({ kind: 'crash', text: '', url: '' });
+      const onConsole = (m: ConsoleMessage): void => {
         if (m.type() === 'error') {
-          record(`console: ${m.text()}`);
+          report({ kind: 'console', text: m.text(), url: m.location().url });
         }
-      });
+      };
+      page.on('pageerror', onPageError);
+      page.on('crash', onCrash);
+      page.on('console', onConsole);
+      return () => {
+        page.off('pageerror', onPageError);
+        page.off('crash', onCrash);
+        page.off('console', onConsole);
+      };
     },
     verify: ({ allowed = [], expected = [] }) => {
       const missing = expected.filter((re) => !errors.some((e) => re.test(e)));

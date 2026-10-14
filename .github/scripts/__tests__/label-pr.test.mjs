@@ -159,6 +159,10 @@ const CASES = {
     'packages/e2e/playwright/helpers/parent.html',
     'packages/e2e/playwright/helpers.ts',
   ],
+  'packages/e2e/vscode/**': [
+    'packages/e2e/vscode/specs/render.e2e.ts',
+    'packages/e2e/vscodeX/specs/a.ts',
+  ],
   'packages/e2e/fixtures/**': [
     'packages/e2e/fixtures/plugin-cases.ts',
     'packages/e2e/fixturesX/plugin-cases.ts',

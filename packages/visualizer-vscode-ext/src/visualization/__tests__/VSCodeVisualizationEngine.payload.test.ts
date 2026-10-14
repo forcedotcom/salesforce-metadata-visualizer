@@ -77,6 +77,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   let telemetry: any;
   let manager: any;
   let currentPanel: ReturnType<typeof createMockHost> | undefined;
+  let selectToEditEnabled: boolean;
   const extensionUri = vscode.Uri.file('/ext');
   const options = { pluginId: 'flowintent', claimedCallerId: 'salesforce.flowjam' };
   const plugin: any = {
@@ -119,6 +120,12 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    selectToEditEnabled = false;
+    (vscode.workspace.getConfiguration as jest.Mock).mockImplementation(() => ({
+      get: jest.fn((key: string, defaultValue?: unknown) =>
+        key === 'enableSelectToEdit' ? selectToEditEnabled : defaultValue
+      ),
+    }));
     delete plugin.metadata.trustedSources;
     delete plugin.metadata.payloadTrustedSources;
     delete filePlugin.metadata.trustedSources;
@@ -260,6 +267,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   });
 
   it('includes selectable nodes in the initial plugin data response', async () => {
+    selectToEditEnabled = true;
     const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: { ...visualization, selectableNodes },
@@ -276,6 +284,147 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
     expect(response?.payload.selectableNodes).toEqual(selectableNodes);
+  });
+
+  it('omits selectable nodes while Select to Edit is disabled', async () => {
+    const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: { ...visualization, selectableNodes },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
+
+    const response = host.postMessage.mock.calls.find(
+      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
+    )?.[0];
+    expect(response?.payload.selectableNodes).toBeUndefined();
+  });
+
+  it('omits selectable nodes from payload updates while Select to Edit is disabled', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+    const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+    if (!initial.ok) {
+      throw new Error('expected successful payload render');
+    }
+    host.postMessage.mockClear();
+    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValue({
+      result: {
+        plugin,
+        data: { parsed: 'updated' },
+        source: { kind: 'payload', pluginId: 'flowintent' },
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+
+    await expect(
+      engine.updateVisualizerData(
+        { version: 1 },
+        { renderId: initial.renderId, updateToken: initial.updateToken }
+      )
+    ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
+    expect(host.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'PLUGIN_DATA_UPDATE',
+        payload: expect.objectContaining({ selectableNodes: undefined }),
+      })
+    );
+
+    host.postMessage.mockClear();
+    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
+    expect(host.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'PLUGIN_DATA_RESPONSE',
+        payload: expect.objectContaining({ selectableNodes: undefined }),
+      })
+    );
+  });
+
+  it('rejects edit submissions after Select to Edit is disabled', async () => {
+    selectToEditEnabled = true;
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: {
+        ...visualization,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    selectToEditEnabled = false;
+    host.postMessage.mockClear();
+
+    await host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-1',
+      payload: { prompt: 'Rename Start', attachments: [] },
+    });
+
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-1',
+        result: {
+          delivered: false,
+          channel: 'none',
+          detail: 'Select to Edit is disabled in Metadata Visualizer settings',
+        },
+      },
+    });
+  });
+
+  it('cancels a pending edit handoff when Select to Edit is disabled', async () => {
+    selectToEditEnabled = true;
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: {
+        ...visualization,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    jest
+      .spyOn((engine as any).vibeEdit, 'handleSubmitEdit')
+      .mockImplementation(async (...args: unknown[]) => {
+        const canSubmit = args[2] as () => boolean;
+        selectToEditEnabled = false;
+        return canSubmit()
+          ? { delivered: true, channel: 'vibes.submit' }
+          : { delivered: false, channel: 'none', detail: 'edit submission superseded' };
+      });
+    host.postMessage.mockClear();
+
+    await host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-1',
+      payload: { prompt: 'Rename Start', attachments: [] },
+    });
+
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-1',
+        result: {
+          delivered: false,
+          channel: 'none',
+          detail: 'edit submission superseded',
+        },
+      },
+    });
   });
 
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
@@ -648,6 +797,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   });
 
   it('updates mounted payload data without repainting and advances committed revisions', async () => {
+    selectToEditEnabled = true;
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     if (!initial.ok) {

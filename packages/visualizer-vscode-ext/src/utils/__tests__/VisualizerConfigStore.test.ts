@@ -78,6 +78,25 @@ describe('VisualizerConfigStore', () => {
       const result = store.get('missingKey');
       expect(result).toBeUndefined();
     });
+
+    it('should resolve resource-scoped settings against the supplied resource', () => {
+      const mockGet = jest.fn().mockReturnValue(true);
+      (vscode.workspace.getConfiguration as jest.Mock).mockReturnValue({
+        get: mockGet,
+      });
+      const resource = vscode.Uri.file(
+        '/workspace/force-app/main/default/flows/Example.flow-meta.xml'
+      );
+
+      const result = new VisualizerConfigStore().get('enableSelectToEdit', false, resource);
+
+      expect(vscode.workspace.getConfiguration).toHaveBeenCalledWith(
+        'salesforce.metadataVisualizer',
+        resource
+      );
+      expect(mockGet).toHaveBeenCalledWith('enableSelectToEdit', false);
+      expect(result).toBe(true);
+    });
   });
 
   describe('getSettingsFilterQuery', () => {

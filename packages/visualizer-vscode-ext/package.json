@@ -186,6 +186,13 @@
           "description": "Automatically load visualization when switching to visualizable files. When disabled, visualization only opens on explicit button click.",
           "order": 1
         },
+        "salesforce.metadataVisualizer.enableSelectToEdit": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable Select to Edit for visualizations with selectable metadata elements. Reload the visualization after changing this setting.",
+          "order": 2
+        },
         "salesforce.metadataVisualizer.enabledPlugins": {
           "type": "object",
           "additionalProperties": false,
@@ -215,7 +222,7 @@
           },
           "description": "To show or hide visualizations for a plugin, select or clear the corresponding checkbox and then reload the window.",
           "scope": "resource",
-          "order": 2
+          "order": 3
         }
       }
     }

@@ -24,6 +24,7 @@ import {
   ErrorCategory,
   WebviewMessageType,
   PluginDataResponse,
+  SelectableNode,
   type TrustedSources,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
@@ -216,6 +217,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   getFileSystem(): VisualizerFileSystem {
     return this.fileSystem;
+  }
+
+  private isSelectToEditEnabled(target: RenderTarget): boolean {
+    const resource = target.kind === 'file' ? vscode.Uri.file(target.filePath) : undefined;
+    return this.configStore.get<boolean>('enableSelectToEdit', false, resource) === true;
+  }
+
+  private getSelectableNodesForTarget(
+    target: RenderTarget,
+    selectableNodes?: SelectableNode[]
+  ): SelectableNode[] | undefined {
+    return this.isSelectToEditEnabled(target) ? selectableNodes : undefined;
   }
 
   private beginRender(target: RenderRequest, cause: RenderCause = 'manual'): RenderTicket {
@@ -807,7 +820,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: `${options.renderId}@${revision}`,
       revision,
       renderId: options.renderId,
-      selectableNodes: outcome.result.selectableNodes,
+      selectableNodes: this.getSelectableNodesForTarget(
+        renderTicket.target,
+        outcome.result.selectableNodes
+      ),
     };
 
     // Committing before postMessage makes subsequent REQUEST_PLUGIN_DATA calls
@@ -998,7 +1014,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Vibe-edit (SelectionGraph): reuse the nodes the framework already computed
       // on the VisualizationResult (VisualizationEngine.computeSelectableNodes).
       // Recomputing here would run the parser's getSelectableNodes hook twice.
-      selectableNodes,
+      selectableNodes: this.getSelectableNodesForTarget(target, selectableNodes),
     };
     const activeVizPaths: string[] = [];
     if (target.kind === 'file') {
@@ -1492,6 +1508,21 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           ) {
             break;
           }
+          if (!this.isSelectToEditEnabled(target)) {
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: {
+                requestId: message.requestId,
+                result: {
+                  delivered: false,
+                  channel: 'none',
+                  detail: 'Select to Edit is disabled in Metadata Visualizer settings',
+                },
+              },
+              renderId: target.renderId,
+            });
+            break;
+          }
           const selectableNodes = this.currentPluginDataContext?.selectableNodes;
           if (!selectableNodes) {
             this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
@@ -1540,7 +1571,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
                 this.currentTarget?.renderId === target.renderId &&
                 this.currentHost === host &&
                 this.renderState.kind === 'pluginContent' &&
-                this.renderState.renderId === target.renderId
+                this.renderState.renderId === target.renderId &&
+                this.isSelectToEditEnabled(target)
             );
           } finally {
             this.submitEditInFlight.delete(target.renderId);

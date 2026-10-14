@@ -54,8 +54,10 @@ export class VisualizerConfigStore {
   /**
    * Get configuration value
    */
-  get<T = unknown>(key: string, defaultValue?: T): T | undefined {
-    const config = vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
+  get<T = unknown>(key: string, defaultValue?: T, resource?: vscode.Uri): T | undefined {
+    const config = resource
+      ? vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION, resource)
+      : vscode.workspace.getConfiguration(VisualizerConfigStore.CONFIG_SECTION);
     return config.get<T>(key, defaultValue as T);
   }
 

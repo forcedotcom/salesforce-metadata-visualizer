@@ -327,6 +327,23 @@ describe('AgentBridge', () => {
       expect(submitCalls()).toHaveLength(0);
     });
 
+    it('does not submit when authorization is revoked during command discovery', async () => {
+      let enabled = true;
+      (vscode.commands.getCommands as jest.Mock).mockImplementation(async () => {
+        enabled = false;
+        return [SUBMIT];
+      });
+
+      const result = await bridge.submitEdit(request, () => enabled);
+
+      expect(result).toEqual({
+        delivered: false,
+        channel: 'none',
+        detail: 'edit submission superseded',
+      });
+      expect(submitCalls()).toHaveLength(0);
+    });
+
     it('sends NO conversationId on the first submit of a session (fresh conversation)', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({

@@ -35,11 +35,13 @@ import {
  *   (`CONVERSATION_NOT_FOUND` / `CONVERSATION_EXPIRED`). The caller drops the
  *   remembered conversationId and retries ONCE as a fresh submit, so an evicted
  *   conversation self-heals rather than surfacing an error.
+ * - `cancelled` — the host revoked permission before the agent command ran.
  */
 type SubmitAttempt =
   | { kind: 'delivered'; conversationId?: string }
   | { kind: 'retry'; registered: boolean; detail: string }
   | { kind: 'retry-fresh'; detail: string }
+  | { kind: 'cancelled'; detail: string }
   | { kind: 'reject'; detail: string; userMessage: string };
 
 /**
@@ -184,7 +186,7 @@ export class AgentBridge {
       if (canSubmit && !canSubmit()) {
         return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
       }
-      let outcome = await this.attemptVibesSubmit(request, requestId, epoch);
+      let outcome = await this.attemptVibesSubmit(request, requestId, epoch, canSubmit);
 
       // Self-heal an evicted server-side conversation: drop the remembered id
       // (so the payload rebuilds WITHOUT a conversationId) and retry ONCE, in
@@ -201,7 +203,7 @@ export class AgentBridge {
           this.logger.debug(
             `[AgentBridge] conversation evicted (${outcome.detail}); retrying once as a fresh submit`
           );
-          outcome = await this.attemptVibesSubmit(request, requestId, epoch);
+          outcome = await this.attemptVibesSubmit(request, requestId, epoch, canSubmit);
         }
       }
 
@@ -211,6 +213,9 @@ export class AgentBridge {
           channel: 'vibes.submit',
           ...(outcome.conversationId ? { conversationId: outcome.conversationId } : {}),
         };
+      }
+      if (outcome.kind === 'cancelled') {
+        return { delivered: false, channel: 'none', detail: outcome.detail };
       }
       if (outcome.kind === 'reject') {
         this.showSubmitError(outcome.userMessage);
@@ -271,7 +276,8 @@ export class AgentBridge {
   private async attemptVibesSubmit(
     request: EditRequest,
     requestId: string,
-    epoch: number
+    epoch: number,
+    canSubmit?: () => boolean
   ): Promise<SubmitAttempt> {
     try {
       const commands = await vscode.commands.getCommands(true);
@@ -296,6 +302,9 @@ export class AgentBridge {
         callerId: 'salesforce.salesforcedx-metadata-visualizer-vscode',
         requestId,
       };
+      if (canSubmit && !canSubmit()) {
+        return { kind: 'cancelled', detail: 'edit submission superseded' };
+      }
       // The command returns a typed, versioned result (target-arch §2.4). Older
       // Vibes builds registered it as a void command → `undefined`. Capped by a
       // timeout so a command that never resolves rejects into the catch below

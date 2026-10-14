@@ -235,6 +235,7 @@ test('classify: manifests, configs, workflows and scripts carry no label', () =>
     'packages/e2e/tsconfig.json',
     'packages/e2e/web-adapter/playwright.config.ts',
     '.github/workflows/webE2E.yml',
+    '.github/workflows/vscodeE2E.yml',
     '.github/workflows/prLabeler.yml',
     '.github/scripts/label-pr.mjs',
   ];

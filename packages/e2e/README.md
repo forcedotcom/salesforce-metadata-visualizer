@@ -28,6 +28,18 @@ packages/e2e/
 └── vscode/            # VS Code suite, see vscode/README.md
 ```
 
+## CI
+
+| Job          | Workflow                          | Display                         | Runs on  |
+| ------------ | --------------------------------- | ------------------------------- | -------- |
+| `web-e2e`    | `.github/workflows/webE2E.yml`    | None (headless Chromium)        | Every PR |
+| `vscode-e2e` | `.github/workflows/vscodeE2E.yml` | Virtual (`xvfb-run`), no window | Every PR |
+
+Only the VS Code lane needs a display, and CI gives it a virtual one. No other job needs one.
+`vscodeE2E.yml` takes an optional `vsix-artifact` input: it then installs and tests that packaged
+VSIX instead of the source build. The release pipeline uses it so what ships is what was tested.
+Locally, `npm run test:e2e:vscode` opens a visible window and runs only when started by name.
+
 ## Test data (fixtures)
 
 `test-data/metadata/` is a small, real sfdx workspace. Suites parse these files

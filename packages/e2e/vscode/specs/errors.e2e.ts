@@ -12,8 +12,8 @@
  * uncaught error), Retry re-reads the file, and the gear opens the settings.
  * The last test proves the gate itself: an error raised inside the webview is caught.
  */
-import { FILES, PLUGIN_CASES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { FILES, PLUGIN_CASES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import {
   clickTitleButton,

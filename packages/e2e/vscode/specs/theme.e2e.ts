@@ -11,8 +11,8 @@
  * A theme change reloads the webview. The view comes back in the new theme,
  * in the same single tab, with the real `--vscode-*` values of that theme.
  */
-import { FILES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { FILES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import {
   clickTitleButton,

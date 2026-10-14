@@ -20,7 +20,8 @@ Suite details: [web-adapter/README.md](web-adapter/README.md) (web) and
 packages/e2e/
 ├── README.md          # this file (shared)
 ├── package.json       # private, build = noop, scripts per suite
-├── tsconfig.json      # shared, covers every suite
+├── tsconfig.json      # shared, covers every suite (needs the web build)
+├── tsconfig.vscode.json # vscode lane + shared only (no build needed)
 ├── shared/            # shared by both lanes: plugin-cases, selectors, error-gate
 ├── test-data/         # shared test data (fixtures), see below
 │   └── metadata/      # one sfdx workspace

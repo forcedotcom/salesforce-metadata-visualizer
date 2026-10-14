@@ -157,7 +157,6 @@ jobs:
     needs: [detect, build]
     if: needs.detect.outputs.package == 'vscode-ext'
     uses: ./.github/workflows/vscodeE2E.yml
-    secrets: inherit
     with:
       vsix-artifact: vsix-${{ github.sha }}
 
@@ -166,7 +165,6 @@ jobs:
     needs: [detect, validate]
     if: needs.detect.outputs.package == 'metadata-visualizer-web'
     uses: ./.github/workflows/webE2E.yml
-    secrets: inherit
 
   # ---------------------------------------------------------------------------
   # Phase 4: Tag and Release

@@ -12,8 +12,8 @@
  * With `autoLoadVisualization` on, saving redraws the view and switching files switches it, no click.
  * Edits go through the probe as editor edits, the same event a keystroke raises.
  */
-import { FILES, PLUGIN_CASES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { FILES, PLUGIN_CASES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import type { FrameLocator } from '@playwright/test';
 import { expect, test } from '../helpers/vscode-test.js';
 import {

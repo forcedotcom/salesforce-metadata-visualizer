@@ -14,7 +14,7 @@
  * (`flowintent`, payload-only) is allowed by the `advanced.payloadPlugins` setting.
  * The probe runs the commands in the extension host, as a caller extension would.
  */
-import { drawn } from '../../fixtures/selectors.js';
+import { drawn } from '../../shared/selectors.js';
 import { CORE_EXTENSION_ID } from '../helpers/provision.js';
 import type { Probe } from '../helpers/probe.js';
 import { expect, test } from '../helpers/vscode-test.js';
@@ -102,8 +102,7 @@ test('update is refused for a render that is not current', async ({ probe }) => 
     updateToken: first.updateToken,
     data: intentFlow('Late'),
   });
-  expect(result.ok).toBe(false);
-  expect(['stale_render', 'unauthorized']).toContain((result as { code: string }).code);
+  expect(result).toEqual({ ok: false, code: 'stale_render' });
 });
 
 test.describe('show is refused', () => {

@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { createJWT } from '@salesforce/agentic-common';
 import { type Context, Effect } from 'effect';
 import * as Layer from 'effect/Layer';
 import { extensions } from 'vscode';
@@ -16,8 +15,13 @@ const JWT_MINT_FEATURE_ID = 'AgentforceVibes';
 const RESOLUTION_TIMEOUT_MS = 5_000;
 
 type Connection = {
-  accessToken?: unknown;
   instanceUrl?: unknown;
+  request?: (request: {
+    method: string;
+    url: string;
+    body: string;
+    headers: Record<string, string>;
+  }) => Promise<unknown>;
 };
 
 type ServicesApi = {
@@ -31,6 +35,10 @@ type ServicesApi = {
 
 type JwtPayload = {
   IdeGPTOrgPerm?: unknown;
+};
+
+type JwtResponse = {
+  jwt?: unknown;
 };
 
 /**
@@ -74,21 +82,37 @@ export class ConnectedOrgEinsteinCapabilityService {
       }).pipe(Effect.provide(Layer.succeedContext(services.prebuiltServicesDependencies)))
     );
     if (
-      typeof connection?.accessToken !== 'string' ||
-      connection.accessToken.length === 0 ||
-      typeof connection.instanceUrl !== 'string' ||
-      connection.instanceUrl.length === 0
+      typeof connection?.instanceUrl !== 'string' ||
+      connection.instanceUrl.length === 0 ||
+      !connection.request
     ) {
       return false;
     }
 
-    const jwt = await createJWT({
-      accessToken: connection.accessToken,
-      instanceUrl: connection.instanceUrl,
-      featureId: JWT_MINT_FEATURE_ID,
-    });
-    const payload = (await jwt.getPayload()) as JwtPayload;
-    return payload.IdeGPTOrgPerm === true || payload.IdeGPTOrgPerm === 'true';
+    const response = (await connection.request({
+      method: 'POST',
+      url: new URL('/ide/auth', connection.instanceUrl).toString(),
+      body: '{}',
+      headers: { 'X-Feature-Id': JWT_MINT_FEATURE_ID },
+    })) as JwtResponse;
+    if (typeof response.jwt !== 'string') {
+      return false;
+    }
+
+    const payload = this.decodeJwtPayload(response.jwt);
+    return payload?.IdeGPTOrgPerm === true || payload?.IdeGPTOrgPerm === 'true';
+  }
+
+  private decodeJwtPayload(jwt: string): JwtPayload | undefined {
+    const [, encodedPayload, signature] = jwt.split('.');
+    if (!encodedPayload || !signature) {
+      return undefined;
+    }
+    try {
+      return JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as JwtPayload;
+    } catch {
+      return undefined;
+    }
   }
 
   private async withTimeout<T>(operation: Promise<T>): Promise<T> {

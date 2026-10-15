@@ -5,17 +5,13 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { createJWT } from '@salesforce/agentic-common';
 import { Context, Effect } from 'effect';
 import { extensions } from 'vscode';
 import { ConnectedOrgEinsteinCapabilityService } from '../ConnectedOrgEinsteinCapabilityService';
 
-jest.mock('@salesforce/agentic-common', () => ({ createJWT: jest.fn() }));
-
 describe('ConnectedOrgEinsteinCapabilityService', () => {
   const logger = { debug: jest.fn() } as any;
   const getExtension = extensions.getExtension as jest.Mock;
-  const createJwt = createJWT as jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -33,21 +29,28 @@ describe('ConnectedOrgEinsteinCapabilityService', () => {
     });
   }
 
+  function jwt(payload: object): string {
+    return [
+      Buffer.from(JSON.stringify({ tnk: 'tenant' })).toString('base64url'),
+      Buffer.from(JSON.stringify({ exp: 1_800_000_000, ...payload })).toString('base64url'),
+      'signature',
+    ].join('.');
+  }
+
   it('accepts a connected org with an Einstein entitlement', async () => {
-    setConnection({ accessToken: 'token', instanceUrl: 'https://example.my.salesforce.com' });
-    createJwt.mockResolvedValue({
-      getPayload: jest.fn().mockResolvedValue({ IdeGPTOrgPerm: 'true' }),
-    });
+    const request = jest.fn().mockResolvedValue({ jwt: jwt({ IdeGPTOrgPerm: 'true' }) });
+    setConnection({ instanceUrl: 'https://example.my.salesforce.com', request });
 
     await expect(new ConnectedOrgEinsteinCapabilityService(logger).isEnabled()).resolves.toBe(true);
-    expect(createJwt).toHaveBeenCalledWith({
-      accessToken: 'token',
-      instanceUrl: 'https://example.my.salesforce.com',
-      featureId: 'AgentforceVibes',
+    expect(request).toHaveBeenCalledWith({
+      method: 'POST',
+      url: 'https://example.my.salesforce.com/ide/auth',
+      body: '{}',
+      headers: { 'X-Feature-Id': 'AgentforceVibes' },
     });
   });
 
-  it('fails closed when Services, the connection, JWT mint, or entitlement is unavailable', async () => {
+  it('fails closed when Services, the connection, token mint, or entitlement is unavailable', async () => {
     const service = new ConnectedOrgEinsteinCapabilityService(logger);
 
     getExtension.mockReturnValue(undefined);
@@ -56,16 +59,17 @@ describe('ConnectedOrgEinsteinCapabilityService', () => {
     setConnection({});
     await expect(service.isEnabled()).resolves.toBe(false);
 
-    setConnection({ accessToken: 'token', instanceUrl: 'https://example.my.salesforce.com' });
-    createJwt.mockRejectedValue(new Error('mint failed'));
+    const request = jest.fn().mockRejectedValue(new Error('mint failed'));
+    setConnection({ instanceUrl: 'https://example.my.salesforce.com', request });
     await expect(service.isEnabled()).resolves.toBe(false);
 
-    createJwt.mockResolvedValue({ getPayload: jest.fn().mockResolvedValue({}) });
+    request.mockResolvedValue({ jwt: jwt({}) });
     await expect(service.isEnabled()).resolves.toBe(false);
 
-    createJwt.mockResolvedValue({
-      getPayload: jest.fn().mockResolvedValue({ IdeGPTOrgPerm: false }),
-    });
+    request.mockResolvedValue({ jwt: jwt({ IdeGPTOrgPerm: false }) });
+    await expect(service.isEnabled()).resolves.toBe(false);
+
+    request.mockResolvedValue({ jwt: 'not-a-jwt' });
     await expect(service.isEnabled()).resolves.toBe(false);
   });
 });

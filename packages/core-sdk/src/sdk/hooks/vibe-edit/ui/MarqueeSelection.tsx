@@ -48,6 +48,34 @@ export function nextHover(
   return { changed: true, key, item: hit };
 }
 
+function scrollableAncestor(target: Element, deltaX: number, deltaY: number): HTMLElement | null {
+  let element: Element | null = target;
+  while (element) {
+    if (element instanceof HTMLElement) {
+      const style = window.getComputedStyle(element);
+      const canScrollY =
+        deltaY !== 0 &&
+        /(auto|scroll)/.test(style.overflowY) &&
+        element.scrollHeight > element.clientHeight &&
+        (deltaY < 0
+          ? element.scrollTop > 0
+          : element.scrollTop < element.scrollHeight - element.clientHeight);
+      const canScrollX =
+        deltaX !== 0 &&
+        /(auto|scroll)/.test(style.overflowX) &&
+        element.scrollWidth > element.clientWidth &&
+        (deltaX < 0
+          ? element.scrollLeft > 0
+          : element.scrollLeft < element.scrollWidth - element.clientWidth);
+      if (canScrollX || canScrollY) {
+        return element;
+      }
+    }
+    element = element.parentElement;
+  }
+  return null;
+}
+
 interface MarqueeSelectionProps {
   /** When false, the overlay is inert and pointer events pass through. */
   active: boolean;
@@ -117,6 +145,9 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number; additive: boolean } | null>(null);
   const [box, setBox] = useState<Rect | null>(null);
+  const [spacePanning, setSpacePanning] = useState(false);
+  const spacePanningRef = useRef(false);
+  const dragPointerIdRef = useRef<number | null>(null);
 
   // Hover funnel state. rafRef throttles hit-testing to one probe per frame;
   // lastPointRef holds the most recent pointer coords the scheduled probe reads;
@@ -131,9 +162,63 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     return overlayRef.current?.parentElement ?? null;
   }, []);
 
+  const cancelDrag = useCallback((): void => {
+    const pointerId = dragPointerIdRef.current;
+    if (pointerId !== null && overlayRef.current?.hasPointerCapture(pointerId)) {
+      overlayRef.current.releasePointerCapture(pointerId);
+    }
+    dragPointerIdRef.current = null;
+    startRef.current = null;
+    setBox(null);
+    onMarqueePreview?.([]);
+  }, [onMarqueePreview]);
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    const isEditable = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) {
+        return false;
+      }
+      return Boolean(
+        target.closest(
+          'input, textarea, select, button, [contenteditable], [role="button"], [role="checkbox"], [role="textbox"]'
+        )
+      );
+    };
+    const setPanning = (next: boolean): void => {
+      spacePanningRef.current = next;
+      setSpacePanning(next);
+      if (next) {
+        cancelDrag();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.code === 'Space' && !event.isComposing && !isEditable(event.target)) {
+        setPanning(true);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (event.code === 'Space') {
+        setPanning(false);
+      }
+    };
+    const onBlur = (): void => setPanning(false);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      setPanning(false);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [active, cancelDrag]);
+
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!active || e.button !== 0) {
+      if (!active || spacePanningRef.current || e.button !== 0) {
         return;
       }
       startRef.current = {
@@ -143,6 +228,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       };
       setBox(rectFromPoints(e.clientX, e.clientY, e.clientX, e.clientY));
       overlayRef.current?.setPointerCapture(e.pointerId);
+      dragPointerIdRef.current = e.pointerId;
       // A drag is starting: drop any hover so the outline doesn't linger under
       // the marquee, and cancel a pending hover probe.
       if (rafRef.current !== null) {
@@ -220,6 +306,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     (e: React.PointerEvent<HTMLDivElement>) => {
       const s = startRef.current;
       startRef.current = null;
+      dragPointerIdRef.current = null;
       setBox(null);
       // Drag is over: cancel a pending preview probe and clear the preview marks
       // (the covered elements become the actual selection via onReplace/onAdd).
@@ -302,6 +389,57 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     }
   }, [onHover]);
 
+  const handlePointerCancel = useCallback(() => {
+    cancelDrag();
+  }, [cancelDrag]);
+
+  const handleWheel = useCallback((event: WheelEvent) => {
+    const overlay = overlayRef.current;
+    if (!overlay) {
+      return;
+    }
+    const previousPointerEvents = overlay.style.pointerEvents;
+    overlay.style.pointerEvents = 'none';
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    overlay.style.pointerEvents = previousPointerEvents;
+    if (!target || target === overlay) {
+      return;
+    }
+    const handled = !target.dispatchEvent(
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaZ: event.deltaZ,
+        deltaMode: event.deltaMode,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+      })
+    );
+    if (!handled) {
+      const scrollTarget = scrollableAncestor(target, event.deltaX, event.deltaY);
+      if (scrollTarget) {
+        const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        scrollTarget.scrollBy({ left: event.deltaX * multiplier, top: event.deltaY * multiplier });
+      }
+    }
+    event.preventDefault();
+  }, []);
+
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) {
+      return undefined;
+    }
+    overlay.addEventListener('wheel', handleWheel, { passive: false });
+    return () => overlay.removeEventListener('wheel', handleWheel);
+  }, [active, handleWheel]);
+
   // On unmount, cancel any in-flight hover probe so its callback can't run
   // against a torn-down tree, and drop a still-active hover so the parent's
   // hovered state isn't left stale (e.g. select-mode toggled off with the
@@ -346,10 +484,12 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   return (
     <div
       ref={overlayRef}
-      className="mv-marquee-overlay"
+      className={`mv-marquee-overlay${spacePanning ? ' mv-marquee-overlay--panning' : ''}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handlePointerCancel}
       onPointerLeave={handlePointerLeave}
       onDoubleClick={handleDoubleClick}
     >

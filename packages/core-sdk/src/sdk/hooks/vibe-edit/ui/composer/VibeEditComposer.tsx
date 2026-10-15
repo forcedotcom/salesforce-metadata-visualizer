@@ -21,9 +21,15 @@
  * path renders VibeEditPanel and never fetches this chunk.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChatTarget } from '../../../../webviewMessageTypes.js';
 import { AGENTFORCE_ICON_PATHS, SELECT_ICON_PATHS } from './iconPaths.js';
+import {
+  clampComposerPosition,
+  positionComposerByAnchor,
+  type ComposerPosition,
+  type ComposerRect,
+} from './composerPlacement.js';
 import './VibeEditComposer.css';
 
 /** One selected element, as the engine hands it to the composer. */
@@ -141,6 +147,25 @@ const CloseGlyph = (
   </>
 );
 
+const MoveGlyph = (
+  <>
+    <circle cx="8" cy="6" r="1" fill="currentColor" stroke="none" />
+    <circle cx="16" cy="6" r="1" fill="currentColor" stroke="none" />
+    <circle cx="8" cy="12" r="1" fill="currentColor" stroke="none" />
+    <circle cx="16" cy="12" r="1" fill="currentColor" stroke="none" />
+    <circle cx="8" cy="18" r="1" fill="currentColor" stroke="none" />
+    <circle cx="16" cy="18" r="1" fill="currentColor" stroke="none" />
+  </>
+);
+
+function rectOf(rect: DOMRect | DOMRectReadOnly): ComposerRect {
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+}
+
+function viewportRect(): ComposerRect {
+  return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+}
+
 /**
  * Applying pulse: a themed, pulsing outline around each just-sent element. It
  * measures the nodes every frame (they may scroll/zoom with the canvas) and
@@ -216,6 +241,20 @@ export default function VibeEditComposer({
   // Polite screen-reader confirmation; lives outside the card, which unmounts on success.
   const [status, setStatus] = useState('');
   const textRef = useRef<HTMLSpanElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<ComposerPosition | null>(null);
+  const positionRef = useRef<ComposerPosition | null>(null);
+  const [showMoveControls, setShowMoveControls] = useState(false);
+  const manuallyPositionedRef = useRef(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    position: ComposerPosition;
+    wasManuallyPositioned: boolean;
+    moved: boolean;
+  } | null>(null);
+  const suppressMoveHandleClickRef = useRef(false);
   // Follow-up edits in the same session continue the first edit's chat.
   const chatRef = useRef<{ id: string; label: string } | null>(null);
   const sendingRef = useRef(false);
@@ -231,6 +270,187 @@ export default function VibeEditComposer({
   const hasSelection = count > 0;
   const applying = phase === 'applying';
   const canSend = hasSelection && draft.trim().length > 0 && !applying;
+
+  const setBoundedPosition = useCallback((next: ComposerPosition): void => {
+    const card = cardRef.current;
+    if (!card) {
+      return;
+    }
+    const bounded = clampComposerPosition(
+      next,
+      rectOf(card.getBoundingClientRect()),
+      viewportRect()
+    );
+    positionRef.current = bounded;
+    setPosition((current) =>
+      current && current.left === bounded.left && current.top === bounded.top ? current : bounded
+    );
+  }, []);
+
+  // The composer and graph can be siblings, so use fixed viewport coordinates
+  // rather than assuming they share an offset parent.
+  useLayoutEffect(() => {
+    if (!hasSelection) {
+      manuallyPositionedRef.current = false;
+      positionRef.current = null;
+      setPosition(null);
+      setShowMoveControls(false);
+      return undefined;
+    }
+    const card = cardRef.current;
+    if (!card) {
+      return undefined;
+    }
+    const update = (): void => {
+      if (manuallyPositionedRef.current) {
+        if (positionRef.current) {
+          setBoundedPosition(positionRef.current);
+        }
+        return;
+      }
+      const anchor = nodeFor(elements[0].id);
+      if (!anchor) {
+        return;
+      }
+      const next = positionComposerByAnchor(
+        rectOf(anchor.getBoundingClientRect()),
+        rectOf(card.getBoundingClientRect()),
+        viewportRect()
+      );
+      positionRef.current = next;
+      setPosition((current) =>
+        current && current.left === next.left && current.top === next.top ? current : next
+      );
+    };
+    update();
+    let frame = 0;
+    const followAnchor = (): void => {
+      update();
+      frame = requestAnimationFrame(followAnchor);
+    };
+    frame = requestAnimationFrame(followAnchor);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(card);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+      observer?.disconnect();
+    };
+  }, [elements, hasSelection, nodeFor, setBoundedPosition]);
+
+  const nudgeComposer = useCallback(
+    (x: number, y: number): void => {
+      manuallyPositionedRef.current = true;
+      const current = positionRef.current ?? { left: 12, top: 12 };
+      setBoundedPosition({ left: current.left + x, top: current.top + y });
+    },
+    [position, setBoundedPosition]
+  );
+
+  const handleMovePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>): void => {
+      if (e.button !== 0) {
+        return;
+      }
+      const card = cardRef.current;
+      if (!card) {
+        return;
+      }
+      const rect = rectOf(card.getBoundingClientRect());
+      const wasManuallyPositioned = manuallyPositionedRef.current;
+      const current = positionRef.current ?? { left: rect.left, top: rect.top };
+      setBoundedPosition(current);
+      dragRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        position: current,
+        wasManuallyPositioned,
+        moved: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.focus();
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    [position, setBoundedPosition]
+  );
+
+  const handleMovePointer = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>): void => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) {
+        return;
+      }
+      if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) {
+        manuallyPositionedRef.current = true;
+        drag.moved = true;
+      }
+      setBoundedPosition({
+        left: drag.position.left + e.clientX - drag.startX,
+        top: drag.position.top + e.clientY - drag.startY,
+      });
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    [setBoundedPosition]
+  );
+
+  const finishMove = useCallback((e: React.PointerEvent<HTMLButtonElement>): void => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) {
+      return;
+    }
+    dragRef.current = null;
+    suppressMoveHandleClickRef.current = drag.moved;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  }, []);
+
+  const cancelMove = useCallback((e: React.PointerEvent<HTMLButtonElement>): void => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) {
+      return;
+    }
+    dragRef.current = null;
+    manuallyPositionedRef.current = drag.wasManuallyPositioned;
+    positionRef.current = drag.position;
+    setPosition(drag.position);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  }, []);
+
+  const handleMoveKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>): void => {
+      const step = e.shiftKey ? 32 : 16;
+      const offsets: Record<string, ComposerPosition> = {
+        ArrowLeft: { left: -step, top: 0 },
+        ArrowRight: { left: step, top: 0 },
+        ArrowUp: { left: 0, top: -step },
+        ArrowDown: { left: 0, top: step },
+      };
+      const offset = offsets[e.key];
+      if (offset) {
+        e.preventDefault();
+        nudgeComposer(offset.left, offset.top);
+      } else if (e.key === 'Escape') {
+        const drag = dragRef.current;
+        if (drag) {
+          manuallyPositionedRef.current = drag.wasManuallyPositioned;
+          positionRef.current = drag.position;
+          setPosition(drag.position);
+          dragRef.current = null;
+        }
+        setShowMoveControls(false);
+      }
+    },
+    [nudgeComposer]
+  );
 
   // Focus the instruction field whenever a selection brings the composer up.
   useEffect(() => {
@@ -363,13 +583,14 @@ export default function VibeEditComposer({
       {pulseIds.length > 0 && <ApplyingPulse ids={pulseIds} nodeFor={nodeFor} />}
       {hasSelection && (
         <div
-          className="vibe-edit-composer"
+          className={`vibe-edit-composer${position ? ' vibe-edit-composer--positioned' : ''}`}
           role="dialog"
           aria-label="Edit selected metadata with the agent"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
+          style={position ? { left: position.left, top: position.top } : undefined}
         >
-          <div className="vibe-edit-composer__card">
+          <div ref={cardRef} className="vibe-edit-composer__card">
             <div className="vibe-edit-composer__header">
               <span className="vibe-edit-composer__title">
                 <span className="vibe-edit-composer__title-icon">
@@ -377,17 +598,78 @@ export default function VibeEditComposer({
                 </span>
                 <span className="vibe-edit-composer__title-text">{count} selected</span>
               </span>
-              <button
-                type="button"
-                className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm"
-                aria-label="Exit select to edit"
-                title="Exit"
-                onClick={dismiss}
-                disabled={applying}
-              >
-                <StrokeIcon size={16}>{CloseGlyph}</StrokeIcon>
-              </button>
+              <span className="vibe-edit-composer__header-actions">
+                <button
+                  type="button"
+                  className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm vibe-edit-composer__move-handle"
+                  aria-label="Move composer"
+                  aria-expanded={showMoveControls}
+                  title="Drag to move composer. Arrow keys move it when focused."
+                  onClick={() => {
+                    if (suppressMoveHandleClickRef.current) {
+                      suppressMoveHandleClickRef.current = false;
+                      return;
+                    }
+                    setShowMoveControls((visible) => !visible);
+                  }}
+                  onPointerDown={handleMovePointerDown}
+                  onPointerMove={handleMovePointer}
+                  onPointerUp={finishMove}
+                  onPointerCancel={cancelMove}
+                  onLostPointerCapture={cancelMove}
+                  onKeyDown={handleMoveKeyDown}
+                  disabled={applying}
+                >
+                  <StrokeIcon size={16}>{MoveGlyph}</StrokeIcon>
+                </button>
+                <button
+                  type="button"
+                  className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm"
+                  aria-label="Exit select to edit"
+                  title="Exit"
+                  onClick={dismiss}
+                  disabled={applying}
+                >
+                  <StrokeIcon size={16}>{CloseGlyph}</StrokeIcon>
+                </button>
+              </span>
             </div>
+
+            {showMoveControls && (
+              <div
+                className="vibe-edit-composer__move-controls"
+                aria-label="Move composer controls"
+              >
+                <button
+                  type="button"
+                  onClick={() => nudgeComposer(0, -16)}
+                  aria-label="Move composer up"
+                >
+                  Up
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeComposer(-16, 0)}
+                  aria-label="Move composer left"
+                >
+                  Left
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeComposer(16, 0)}
+                  aria-label="Move composer right"
+                >
+                  Right
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeComposer(0, 16)}
+                  aria-label="Move composer down"
+                >
+                  Down
+                </button>
+              </div>
+            )}
 
             {phase === 'error' && (
               <div className="vibe-edit-composer__error" role="alert">

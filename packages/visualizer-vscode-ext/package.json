@@ -35,7 +35,8 @@
     "workspaceContains:sfdx-project.json"
   ],
   "extensionDependencies": [
-    "salesforce.salesforcedx-vscode-core"
+    "salesforce.salesforcedx-vscode-core",
+    "salesforce.salesforcedx-vscode-services"
   ],
   "aiKey": "ec3632a4-df47-47a4-98dc-8134cacbaf7e",
   "o11yUploadEndpoint": "https://794testsite.my.site.com/byolwr/webruntime/log/metrics",
@@ -98,8 +99,10 @@
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
+    "@salesforce/agentic-common": "^0.13.0",
     "@salesforce/metadata-core-sdk": "^1.7.0",
-    "@salesforce/metadata-visualizer-core": "^1.11.0"
+    "@salesforce/metadata-visualizer-core": "^1.11.0",
+    "effect": "^3.21.0"
   },
   "contributes": {
     "commands": [
@@ -188,7 +191,7 @@
         },
         "salesforce.metadataVisualizer.enableSelectToEdit": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "resource",
           "description": "Enable Select to Edit for visualizations with selectable metadata elements. Reload the visualization after changing this setting.",
           "order": 2
@@ -222,7 +225,7 @@
           },
           "description": "To show or hide visualizations for a plugin, select or clear the corresponding checkbox and then reload the window.",
           "scope": "resource",
-          "order": 3
+          "order": 2
         }
       }
     }

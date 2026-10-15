@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review the current branch's changes (or a specified PR) for correctness, architecture conformance, and repo conventions. Produces grounded, actionable findings ranked by severity. Enforces this repo's dependency direction, ESM rules, platform-agnostic constraints, and test expectations.
+description: Review the current branch's changes (or a specified PR) for correctness, architecture conformance, and repo conventions. Produces grounded, actionable findings ranked by severity. Enforces this repo's dependency direction, ESM rules, platform-agnostic constraints, and test expectations, including e2e coverage.
 ---
 
 # PR Review
@@ -63,7 +63,28 @@ Evaluate the change against each dimension. Skip a dimension only if nothing in 
 - Does new behavior have tests? Bug fixes should include a regression test.
 - Are existing tests updated to match changed behavior (not just deleted/skipped to pass)?
 - Flag snapshot updates that mask a real behavior change.
-- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`, and `npm run automation-test` for E2E.
+- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`/`test:web`; `npm run test:e2e:web` (web-engine seam; build core-sdk, framework, then web first); `npm run automation-test` (VS Code extension e2e).
+
+**E2E applicability** — decide per changed path whether an e2e test is expected, and check it exists:
+
+| Changed paths                                                                                                                                                   | E2E expected?                          | Where                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
+| Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts`          |
+| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                    | `packages/e2e/playwright/specs/bundle-roundtrip.e2e.ts`              |
+| core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                    | `bundle-roundtrip.e2e.ts` plus unit tests                            |
+| core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes          | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests          |
+| VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                    | extest specs in `packages/visualizer-vscode-ext/src/test/e2e/specs/` |
+| VS Code engine / webview host: `VSCodeVisualizationEngine.ts`, `src/visualization/webview/**`                                                                   | At least Jest; extest if user-visible  | Jest message/payload tests (`__tests__/`)                            |
+| Framework internals with no behavior change, refactors, docs, CI-only                                                                                           | Not required                           | Say so explicitly in the report                                      |
+
+E2E severity:
+
+- Behavior change at one of these seams with no e2e test → 🟡.
+- Public shape or message type changed (`contract:consumer-shapes-changed`) and no test updated → 🔴.
+- New or changed web-engine e2e tests must be added to the numbered list in `packages/e2e/playwright/README.md`.
+- A removed or weakened e2e test → 🔴 unless the PR justifies it.
+- Edits under `packages/e2e/test-data/` → ask why. A fixture edit can hide contract drift.
+- Assertions that only check data the harness built itself don't count as coverage (e.g., the envelope from `parsedResponse()` in `packages/e2e/playwright/helpers/engine-harness.ts`). `test.skip` / `test.fixme` don't count either.
 
 **5. Security & Robustness**
 
@@ -88,6 +109,8 @@ Group findings by severity. For each: **file:line**, what's wrong, why it matter
 ## PR Review: <branch or PR>
 
 **Summary:** <1-2 sentences: what the change does and overall assessment>
+
+**E2E:** <needed? yes/no + why> · <present? spec + test names> · <test:e2e:web result, if run>
 
 ### 🔴 Blocking (must fix before merge)
 

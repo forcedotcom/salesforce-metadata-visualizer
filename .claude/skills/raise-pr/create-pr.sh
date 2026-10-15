@@ -11,7 +11,7 @@
 # It seeds two marker-delimited regions in the body so the description and the
 # breaking-change analysis have stable, idempotent anchors to update in place:
 #   <!-- pr-agent:desc:start --> … <!-- pr-agent:desc:end -->    (pr-description owns)
-#   <!-- breaking-change:start --> … <!-- breaking-change:end --> (this skill owns)
+#   <!-- breaking-change:start --> … <!-- breaking-change:end --> (breaking-change-analysis owns)
 #
 # Usage:  .claude/skills/raise-pr/create-pr.sh [base-branch]     (base default: main)
 # Output: the PR number on stdout (nothing else on stdout).
@@ -37,7 +37,7 @@ gh auth status >/dev/null 2>&1 || { err "gh not authenticated (run: gh auth logi
 if [ "$BRANCH" = "HEAD" ]; then
   err "detached HEAD — checkout a feature branch first"; exit 1
 fi
-if printf '%s' "$BRANCH" | grep -Eq '^(main|master|develop|release/|hotfix/)'; then
+if printf '%s' "$BRANCH" | grep -Eq '^(main|master|develop|release/.*|hotfix/.*)$'; then
   err "refusing to open a PR from protected branch '$BRANCH'"; exit 1
 fi
 
@@ -51,7 +51,10 @@ fi
 
 # --- Make sure the branch is on the remote ------------------------------------
 LOCAL_SHA="$(git rev-parse HEAD)"
-REMOTE_SHA="$(git ls-remote "$REMOTE" "refs/heads/$BRANCH" 2>/dev/null | cut -f1)"
+if ! LS_OUT="$(git ls-remote "$REMOTE" "refs/heads/$BRANCH" 2>&1)"; then
+  err "git ls-remote failed for $REMOTE: $LS_OUT"; exit 1
+fi
+REMOTE_SHA="$(printf '%s' "$LS_OUT" | cut -f1)"
 if [ "$REMOTE_SHA" != "$LOCAL_SHA" ]; then
   err "pushing '$BRANCH' to $REMOTE"
   git push -u "$REMOTE" "$BRANCH" >&2
@@ -62,7 +65,7 @@ fi
 TITLE="$(git log -1 --pretty=%s)"
 DRAFT_FLAG=()
 [ "${CREATE_PR_DRAFT:-}" = "1" ] && DRAFT_FLAG=(--draft)
-err "creating PR for '$BRANCH' (base: $BASE)${CREATE_PR_DRAFT:+ [draft]}: $TITLE"
+err "creating PR for '$BRANCH' (base: $BASE)$([ "${CREATE_PR_DRAFT:-}" = "1" ] && printf " [draft]"): $TITLE"
 gh pr create \
   ${DRAFT_FLAG[@]+"${DRAFT_FLAG[@]}"} \
   --base "$BASE" \
@@ -77,6 +80,9 @@ gh pr create \
     '_Breaking-change analysis pending…_' \
     '<!-- breaking-change:end -->')" >&2
 
-PR_NUMBER="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')"
+PR_NUMBER="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+if [ -z "$PR_NUMBER" ]; then
+  err "PR created but its number could not be found"; exit 1
+fi
 err "created PR #$PR_NUMBER"
 printf '%s\n' "$PR_NUMBER"

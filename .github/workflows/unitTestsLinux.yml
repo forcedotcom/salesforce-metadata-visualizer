@@ -63,3 +63,7 @@ jobs:
       - name: Run unit tests
         working-directory: salesforce-metadata-visualizer
         run: npm run test
+
+      - name: Run CI script tests
+        working-directory: salesforce-metadata-visualizer
+        run: npm run test:scripts

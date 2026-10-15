@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  All rights reserved.
+  Licensed under the BSD 3-Clause license.
+  For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+
+  E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — the iframe host + host relay.
+
+  Encodes the parent side of the browser postMessage contract: it answers the
+  bundle's REQUEST_PLUGIN_DATA with the payload served at /data (fetched fresh
+  each time), and exposes two hooks the specs drive: __mvPost (post a host
+  message, e.g. the engine's PLUGIN_DATA_UPDATE, to the bundle as-is) and
+  __mvInbox (every message the bundle posted here, e.g. SUBMIT_EDIT). A
+  PLUGIN_ERROR is also passed to __mvOnPluginError, a binding the test fixture
+  exposes, the moment it arrives. Posts
+  come from this window, so from the bundle's view event.source === window.parent.
+  ?embed=srcdoc loads the bundle inline with an opaque origin instead of by URL.
+
+  Like a real host, the relay answers only the bundle frame (event.source),
+  and posts to its origin: this origin by URL, '*' for srcdoc (an opaque
+  origin can't be named). TEST-ONLY otherwise: no auth, no real data.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MV e2e host</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      iframe {
+        border: 0;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="plugin" title="plugin"></iframe>
+    <script>
+      const REQUEST = 'REQUEST_PLUGIN_DATA';
+      const RESPONSE = 'PLUGIN_DATA_RESPONSE';
+      const frame = document.getElementById('plugin');
+
+      // Default: load by URL, same origin (as Codey Studio embeds it).
+      // ?embed=srcdoc: inline the bundle, no allow-same-origin, so its origin is opaque.
+      // Sandbox is set before navigation, so it applies to the bundle document.
+      const srcdoc = new URLSearchParams(location.search).get('embed') === 'srcdoc';
+      const target = srcdoc ? '*' : location.origin;
+      if (srcdoc) {
+        frame.setAttribute('sandbox', 'allow-scripts');
+        fetch('/bundle')
+          .then((r) => r.text())
+          .then((html) => (frame.srcdoc = html));
+      } else {
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        frame.src = '/bundle';
+      }
+
+      // Test hook: every message the bundle posts to this window.
+      window.__mvInbox = [];
+      // Test hook: every message this window posts to the bundle, with its targetOrigin.
+      window.__mvSent = [];
+      const send = (message) => {
+        window.__mvSent.push({ type: message?.type, targetOrigin: target });
+        frame.contentWindow.postMessage(message, target);
+      };
+
+      // Relay: the bundle asks its parent for data; answer from /data.
+      window.addEventListener('message', async (event) => {
+        const msg = event.data;
+        if (event.source !== frame.contentWindow) return;
+        window.__mvInbox.push(msg);
+        // Report errors to the test as they arrive, so a page closed later still counts.
+        if (msg?.type === 'PLUGIN_ERROR') window.__mvOnPluginError(msg);
+        if (!msg || msg.type !== REQUEST) return;
+        const payload = await fetch('/data').then((r) => r.json());
+        send({ type: RESPONSE, payload });
+      });
+
+      // Test hook: post a host message (e.g. the engine's update) to the bundle.
+      window.__mvPost = send;
+    </script>
+  </body>
+</html>

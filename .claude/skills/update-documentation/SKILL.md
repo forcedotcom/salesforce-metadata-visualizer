@@ -12,6 +12,7 @@ Keep this repo's **docs of record** honest with the code on the current branch. 
 - `packages/core-sdk/README.md`, `packages/framework/README.md`, `packages/visualizer-web-adapter/README.md`, `packages/visualizer-vscode-ext/README.md` — per-package consumer docs.
 - root `README.md` — cross-package overview.
 - `CLAUDE.md` — architecture / conventions of record.
+- `packages/e2e/README.md`, `packages/e2e/playwright/README.md` — e2e layout, test data, labels, numbered list of tests.
 
 **It never edits source code, tests, or config. It never commits or stages.** All edits land in the working tree **unstaged**; the developer reviews and commits them. Run it on demand — after finishing a change, before opening a PR, or any time you want to confirm the docs still match the code.
 
@@ -46,7 +47,7 @@ git --no-pager diff                              # full unstaged diff
 
 The change set is the **union** of all three full diffs (committed + staged + unstaged). Analyze every one — never rely on `--stat` alone for drift detection.
 
-If nothing in that union under `packages/*/src`, `packages/*/README.md`, root `README.md`, or `CLAUDE.md` changed, there is no documented surface to drift — report "docs in sync" and stop.
+If nothing in that union under `packages/*/src`, `packages/*/README.md`, `packages/e2e/**`, root `README.md`, root `package.json` scripts, `.github/**`, or `CLAUDE.md` changed, there is no documented surface to drift — report "docs in sync" and stop.
 
 ### Step 2 — Map each changed source file to its doc(s) of record
 

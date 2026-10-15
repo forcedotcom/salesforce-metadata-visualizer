@@ -68,7 +68,7 @@ If `git status` shows uncommitted changes:
   git rev-parse --abbrev-ref HEAD | grep -oE 'W-[0-9]{8}'
   ```
   If the branch has no `W-` segment, look in recent commit messages; if still none, ask the developer rather than inventing one.
-- End the message with the repo's co-author trailer per the harness attribution rule (a trailer, not a body — the subject stays single-line).
+- Subject line only (unless the developer explicitly asks for a body). No trailer, no `Co-Authored-By`.
 
 If the tree is already clean and there are commits ahead of base, skip to Step 4.
 
@@ -100,7 +100,7 @@ Never flip an existing PR's draft/ready state here.
 
 ### Step 6 — Fill / refresh the description
 
-Invoke the **`pr-description`** skill (Skill tool) for this branch/PR. It writes the body from the real diff and fills `.github/PULL_REQUEST_TEMPLATE.md`. It owns the `<!-- pr-agent:desc:start -->…<!-- pr-agent:desc:end -->` region and preserves the `<!-- breaking-change:start -->…<!-- breaking-change:end -->` region for the breaking-change skill. For an existing PR this refreshes the body in place — no duplicate description.
+Invoke the **`pr-description`** skill (Skill tool) for this branch/PR. It writes the body from the real diff and fills `.github/PULL_REQUEST_TEMPLATE.md`. It owns the `<!-- pr-agent:desc:start -->…<!-- pr-agent:desc:end -->` region and, on an existing PR, re-inserts the `<!-- breaking-change:start -->…<!-- breaking-change:end -->` region verbatim (it never edits or drops it; that region belongs to the breaking-change skill). For an existing PR this refreshes the body in place — no duplicate description.
 
 ### Step 7 — Report and hand off
 

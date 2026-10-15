@@ -7,6 +7,7 @@
 #   - Unit Tests
 #   - Build Extension
 #   - E2E Tests
+#   - Engine E2E (web-engine Playwright seam)
 #
 # Each workflow appears as a separate check, making it easy to identify
 # which part of the pipeline failed.
@@ -59,3 +60,10 @@ jobs:
     name: E2E Tests
     uses: ./.github/workflows/e2eTests.yml
     secrets: inherit
+
+  # ===========================================================================
+  # Job: Engine E2E (web-engine Playwright seam)
+  # ===========================================================================
+  engine-e2e:
+    name: Engine E2E
+    uses: ./.github/workflows/engineE2E.yml

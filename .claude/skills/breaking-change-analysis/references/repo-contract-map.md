@@ -21,7 +21,7 @@ Four packages, one direction: `core-sdk ← framework ← { visualizer-vscode-ex
 
 The watch-list in SKILL.md names the load-bearing symbols. This is where each lives — jump directly:
 
-- **postMessage envelope** — `PluginDataResponse`, `PluginDataContext`: `packages/core-sdk/src/sdk/webviewMessageTypes.ts`. `WebviewMessageType`, `VALID_MESSAGE_TYPES`: same file + `packages/core-sdk/src/sdk/constants.ts`.
+- **postMessage envelope** — `PluginDataResponse`, `PluginDataContext`: `packages/core-sdk/src/sdk/webviewMessageTypes.ts`. `WebviewMessageType`, `VALID_MESSAGE_TYPES`: same file.
 - **Host-comms utils** — `getPluginData`, `sendToHost`, `onDataUpdate`: `packages/core-sdk/src/sdk/utils/HostCommunicationUtils.ts`.
 - **Plugin contracts** — `IVisualizationPlugin`: `packages/core-sdk/src/sdk/contracts/core/IVisualizationPlugin.ts`; `IMetadataParser`: `.../contracts/core/IMetadataParser.ts`; `MetadataPluginInfo` + other payload types: `packages/core-sdk/src/sdk/contracts/types/`.
 - **Platform abstractions** — `IPlatformContext`: `packages/core-sdk/src/sdk/abstractions/core/IPlatformContext.ts`; `IFileSystem`/`ILogger`/`ITelemetry`: `packages/core-sdk/src/sdk/abstractions/services/`.

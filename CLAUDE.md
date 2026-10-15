@@ -279,7 +279,7 @@ npm run test:visualizer
 
 # E2E tests
 npm run automation-test    # VS Code extension automation (packages/visualizer-vscode-ext)
-npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/playwright, CI job `web-e2e`)
+npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/web-adapter, CI job `web-e2e`)
 npm run test:e2e:vscode    # extension in real VS Code, Playwright + Electron (packages/e2e/vscode)
 
 # CI script tests
@@ -295,13 +295,13 @@ the browser postMessage contract via a `node:http` harness (no VS Code, no mock
 host). It is **plugin-agnostic**: `schema` is the representative; per-plugin
 render correctness lives in the plugins repo's `web-e2e` suite, not here.
 
-Layout: `packages/e2e/playwright/` (web-engine suite), `packages/e2e/test-data/`
-(shared sfdx fixtures), `packages/e2e/fixtures/` (cases, selectors and error gate shared by both lanes), `packages/e2e/vscode/` (VS Code lane). READMEs: `packages/e2e/README.md`
-(shared, test data) and `packages/e2e/playwright/README.md` (numbered list of tests).
+Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/`
+(shared sfdx fixtures), `packages/e2e/shared/` (cases, selectors and error gate shared by both lanes), `packages/e2e/vscode/` (VS Code lane). READMEs: `packages/e2e/README.md`
+(shared, test data) and `packages/e2e/web-adapter/README.md` (numbered list of tests).
 
 - Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
   then `npm run test:e2e:web`.
-- Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `playwright/specs/`, `playwright/helpers/` (harness and host page), `vscode/`, `fixtures/`, `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
+- Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `web-adapter/specs/`, `web-adapter/helpers/` (harness and host page), `vscode/`, `shared/`, `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
   one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
   and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
   See `.github/labels.mjs`; unit tests via `npm run test:scripts` (needs Node >= 22.5, the root `engines` floor).

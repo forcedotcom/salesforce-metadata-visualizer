@@ -53,5 +53,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: web-playwright-report
-          path: packages/e2e/playwright/playwright-report
+          path: packages/e2e/web-adapter/playwright-report
           retention-days: 7

@@ -15,8 +15,8 @@
  *   - CSS served from the webview resource origin
  *   - the real `--vscode-*` theme variables, the same ones the workbench uses
  */
-import { FILES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { FILES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import { clickTitleButton, openFile, waitForVisualizer } from '../helpers/workbench.js';
 

@@ -3,15 +3,15 @@
 Private workspace for end-to-end tests. No other package depends on it.
 It holds one folder per suite, plus the test data they share.
 
-| Suite                   | Folder        | Tests                                                                | Status |
-| ----------------------- | ------------- | -------------------------------------------------------------------- | ------ |
-| Web engine (Playwright) | `playwright/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active |
-| VS Code extension       | `vscode/`     | The extension in a real VS Code, driven by Playwright over Electron  | Active |
+| Suite                   | Folder         | Tests                                                                | Status |
+| ----------------------- | -------------- | -------------------------------------------------------------------- | ------ |
+| Web engine (Playwright) | `web-adapter/` | `WebVisualizationEngine` + the iframe bundle, through a real browser | Active |
+| VS Code extension       | `vscode/`      | The extension in a real VS Code, driven by Playwright over Electron  | Active |
 
-Both lanes share `fixtures/`: the per-plugin cases (`plugin-cases.ts`), selectors
+Both lanes share `shared/`: the per-plugin cases (`plugin-cases.ts`), selectors
 (`selectors.ts`) and the no-silent-errors gate (`error-gate.ts`).
 
-Suite details: [playwright/README.md](playwright/README.md) (web) and
+Suite details: [web-adapter/README.md](web-adapter/README.md) (web) and
 [vscode/README.md](vscode/README.md) (VS Code).
 
 ## Layout
@@ -21,10 +21,10 @@ packages/e2e/
 ├── README.md          # this file (shared)
 ├── package.json       # private, build = noop, scripts per suite
 ├── tsconfig.json      # shared, covers every suite
-├── fixtures/          # shared by both lanes: plugin-cases, selectors, error-gate
+├── shared/            # shared by both lanes: plugin-cases, selectors, error-gate
 ├── test-data/         # shared test data (fixtures), see below
 │   └── metadata/      # one sfdx workspace
-├── playwright/        # web-engine suite, see playwright/README.md
+├── web-adapter/       # web-engine suite, see web-adapter/README.md
 └── vscode/            # VS Code suite, see vscode/README.md
 ```
 
@@ -78,7 +78,7 @@ requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.
 
-| Label                              | Paths                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `e2e:tests-changed`                | `playwright/` and `vscode/` specs and helpers; `fixtures/`; `test-data/`; `labels.mjs` + its tests |
-| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands                                  |
+| Label                              | Paths                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `e2e:tests-changed`                | `web-adapter/` and `vscode/` specs and helpers; `shared/`; `test-data/`; `labels.mjs` + its tests |
+| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands                                 |

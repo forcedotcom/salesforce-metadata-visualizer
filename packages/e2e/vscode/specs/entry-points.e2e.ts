@@ -12,8 +12,8 @@
  * expects the Visualization tab and a view drawn from the file. Ported from the
  * old ExTester suite (command palette, editor title button), plus both context menus.
  */
-import { FILES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { FILES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import {
   clickTitleButton,

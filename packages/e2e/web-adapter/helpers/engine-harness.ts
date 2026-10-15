@@ -27,7 +27,7 @@ import {
   createWebVisualizationEngine,
   type WebVisualizationEngine,
 } from '@salesforce/metadata-visualizer-web';
-import { FIXTURE_ROOT } from '../../fixtures/plugin-cases.js';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
 import { NodeFileSystem } from './node-file-system.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

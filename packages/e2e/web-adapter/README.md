@@ -37,7 +37,7 @@ The builds must run first. The harness imports the built
 test starts its own harness on a free `127.0.0.1` port, closed after the test.
 There is no shared web server.
 
-Reports go to `playwright/playwright-report/` and `playwright/test-results/` (git-ignored).
+Reports go to `web-adapter/playwright-report/` and `web-adapter/test-results/` (git-ignored).
 
 CI: `.github/workflows/webE2E.yml` (job `web-e2e`) runs the suite on every PR. It is CI-only:
 not part of `npm run verify` or the git hooks.
@@ -49,7 +49,7 @@ a `TODO(bug)` note saying what is wrong and what to assert after the fix.
 ## Layout
 
 ```
-playwright/
+web-adapter/
 ├── README.md
 ├── playwright.config.ts        # project `web`: testDir specs/, chromium, no webServer
 ├── helpers/
@@ -64,7 +64,7 @@ playwright/
     └── live-edit.e2e.ts        # edit, break, delete a file on disk, UI follows
 ```
 
-`helpers/`, `specs/`, `../fixtures/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
+`helpers/`, `specs/`, `../shared/` and `../test-data/` are baselines. Edits get the `e2e:tests-changed` label.
 
 ## How the round trip works
 
@@ -166,7 +166,7 @@ retry still fails the run (`failOnFlakyTests`).
 
 1. Add it to the spec that fits (`specs/*.e2e.ts`). Only add it if it needs the real
    engine; input checks belong in the web adapter's Jest tests.
-2. Per-plugin cases, shared selectors and the error gate live in `../fixtures/`, shared with the VS Code lane. Add a plugin there once.
+2. Per-plugin cases, shared selectors and the error gate live in `../shared/`, shared with the VS Code lane. Add a plugin there once.
 3. Use `../test-data` files. If you add one, read the test-data rules in [../README.md](../README.md).
 4. Add it to the list above.
 

@@ -44,8 +44,8 @@
 import type { Page } from '@playwright/test';
 import { ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type { WebVisualizationEngine } from '@salesforce/metadata-visualizer-web';
-import { FILES, PLUGIN_CASES, fixturePath } from '../../fixtures/plugin-cases.js';
-import { drawn, webPluginFrame } from '../../fixtures/selectors.js';
+import { FILES, PLUGIN_CASES, fixturePath } from '../../shared/plugin-cases.js';
+import { drawn, webPluginFrame } from '../../shared/selectors.js';
 import { parsedResponse } from '../helpers/engine-harness.js';
 import { test, expect, type Serve } from '../helpers/engine-test.js';
 

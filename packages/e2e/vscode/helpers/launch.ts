@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { FIXTURE_ROOT } from '../../fixtures/plugin-cases.js';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
 import { EXTENSION_PATH, PROBE_EXTENSION_PATH } from './paths.js';
 import { Probe } from './probe.js';
 import { CORE_EXTENSION_ID, type Provision } from './provision.js';

@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { createErrorGate, type ErrorGate, type RawError } from '../../fixtures/error-gate.js';
+import { createErrorGate, type ErrorGate, type RawError } from '../../shared/error-gate.js';
 import { launchVSCode, type Session } from './launch.js';
 import type { Probe } from './probe.js';
 import { readProvision } from './provision.js';

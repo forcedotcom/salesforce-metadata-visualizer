@@ -14,7 +14,7 @@
  * through `vscode.open`.
  */
 import type { ElectronApplication, FrameLocator, Locator, Page } from '@playwright/test';
-import { VSCODE_WEBVIEW_INNER, VSCODE_WEBVIEW_OUTER } from '../../fixtures/selectors.js';
+import { VSCODE_WEBVIEW_INNER, VSCODE_WEBVIEW_OUTER } from '../../shared/selectors.js';
 import { uri, type Probe } from './probe.js';
 
 export const VISUALIZATION_TAB = 'Visualization';

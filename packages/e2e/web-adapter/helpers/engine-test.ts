@@ -32,8 +32,8 @@ import {
   createWebVisualizationEngine,
   type WebVisualizationEngine,
 } from '@salesforce/metadata-visualizer-web';
-import { createErrorGate } from '../../fixtures/error-gate.js';
-import { FIXTURE_ROOT } from '../../fixtures/plugin-cases.js';
+import { createErrorGate } from '../../shared/error-gate.js';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
 import { createEngine, startHarness, type Harness } from './engine-harness.js';
 import { NodeFileSystem } from './node-file-system.js';
 

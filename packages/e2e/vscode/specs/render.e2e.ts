@@ -13,8 +13,8 @@
  * for the label the view draws from the fixture, not just that a tab opened.
  * The gate fails the test on any webview error.
  */
-import { PLUGIN_CASES } from '../../fixtures/plugin-cases.js';
-import { drawn } from '../../fixtures/selectors.js';
+import { PLUGIN_CASES } from '../../shared/plugin-cases.js';
+import { drawn } from '../../shared/selectors.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import { clickTitleButton, openFile, waitForVisualizer } from '../helpers/workbench.js';
 

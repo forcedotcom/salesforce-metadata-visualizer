@@ -12,7 +12,7 @@
  * only for files a plugin handles, and the registry knows every plugin the
  * shared cases name.
  */
-import { PLUGIN_CASES } from '../../fixtures/plugin-cases.js';
+import { PLUGIN_CASES } from '../../shared/plugin-cases.js';
 import { VISUALIZER_EXTENSION_ID } from '../helpers/launch.js';
 import { CORE_EXTENSION_ID } from '../helpers/provision.js';
 import { expect, test } from '../helpers/vscode-test.js';

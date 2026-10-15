@@ -7,7 +7,7 @@
   "scripts": {
     "build": "echo \"[e2e] no build step\"",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.json",
-    "test:e2e:web": "playwright test -c playwright/playwright.config.ts --project=web",
+    "test:e2e:web": "playwright test -c web-adapter/playwright.config.ts --project=web",
     "test:e2e:vscode": "playwright test -c vscode/playwright.config.ts"
   },
   "devDependencies": {

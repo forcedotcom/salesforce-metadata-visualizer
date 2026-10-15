@@ -98,21 +98,23 @@ export const test = base.extend<
   ],
   workspace: async ({}, use) => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'mv-e2e-'));
-    await cp(FIXTURE_ROOT, root, { recursive: true });
-    const engine = await createWebVisualizationEngine({ fileSystem: new NodeFileSystem(root) });
-    const file = (relative: string) => path.join(root, 'force-app/main/default', relative);
-    // Reads may probe outside the workspace (e.g. a '../' path no plugin handles);
-    // writes and deletes never leave the temp copy.
-    const inside = (relative: string) => {
-      const resolved = file(relative);
-      if (!resolved.startsWith(root + path.sep)) {
-        throw new Error(`refusing to touch ${resolved}: outside ${root}`);
-      }
-      return resolved;
-    };
+    let engine: WebVisualizationEngine | undefined;
     try {
+      await cp(FIXTURE_ROOT, root, { recursive: true });
+      const created = await createWebVisualizationEngine({ fileSystem: new NodeFileSystem(root) });
+      engine = created;
+      const file = (relative: string) => path.join(root, 'force-app/main/default', relative);
+      // Reads may probe outside the workspace (e.g. a '../' path no plugin handles);
+      // writes and deletes never leave the temp copy.
+      const inside = (relative: string) => {
+        const resolved = file(relative);
+        if (!resolved.startsWith(root + path.sep)) {
+          throw new Error(`refusing to touch ${resolved}: outside ${root}`);
+        }
+        return resolved;
+      };
       await use({
-        engine,
+        engine: created,
         file,
         write: async (relative, content) => {
           const target = inside(relative);
@@ -122,7 +124,7 @@ export const test = base.extend<
         remove: async (relative) => rm(inside(relative), { force: true }),
       });
     } finally {
-      engine.dispose();
+      engine?.dispose();
       await rm(root, { recursive: true, force: true });
     }
   },

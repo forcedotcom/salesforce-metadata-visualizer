@@ -1556,21 +1556,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             });
             break;
           }
-          if (!(await this.isSelectToEditAvailable(target))) {
-            void host.postMessage({
-              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
-              payload: {
-                requestId: message.requestId,
-                result: {
-                  delivered: false,
-                  channel: 'none',
-                  detail: 'Connect to an Einstein-enabled org to use Select to Edit',
-                },
-              },
-              renderId: target.renderId,
-            });
-            break;
-          }
           const selectableNodes = this.currentPluginDataContext?.selectableNodes;
           if (!selectableNodes) {
             this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
@@ -1609,20 +1594,30 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             });
             break;
           }
+          // Claim the render before resolving the org capability. This prevents
+          // duplicate webview messages from causing redundant JWT minting.
           this.submitEditInFlight.add(target.renderId);
           let result: Awaited<ReturnType<VibeEditHost['handleSubmitEdit']>>;
           try {
-            result = await this.vibeEdit.handleSubmitEdit(
-              message.payload,
-              selectableNodes,
-              () =>
-                this.currentTarget?.renderId === target.renderId &&
-                this.currentHost === host &&
-                this.renderState.kind === 'pluginContent' &&
-                this.renderState.renderId === target.renderId &&
-                this.isSelectToEditConfigured(target) &&
-                this.isVibesInstalled()
-            );
+            if (!(await this.isSelectToEditAvailable(target))) {
+              result = {
+                delivered: false,
+                channel: 'none',
+                detail: 'Connect to an Einstein-enabled org to use Select to Edit',
+              };
+            } else {
+              result = await this.vibeEdit.handleSubmitEdit(
+                message.payload,
+                selectableNodes,
+                () =>
+                  this.currentTarget?.renderId === target.renderId &&
+                  this.currentHost === host &&
+                  this.renderState.kind === 'pluginContent' &&
+                  this.renderState.renderId === target.renderId &&
+                  this.isSelectToEditConfigured(target) &&
+                  this.isVibesInstalled()
+              );
+            }
           } finally {
             this.submitEditInFlight.delete(target.renderId);
           }

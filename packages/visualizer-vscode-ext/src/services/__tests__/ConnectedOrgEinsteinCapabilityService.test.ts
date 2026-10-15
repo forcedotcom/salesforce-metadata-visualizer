@@ -51,6 +51,26 @@ describe('ConnectedOrgEinsteinCapabilityService', () => {
     expect(getExtension).toHaveBeenCalledWith('salesforce.salesforcedx-vscode-core');
   });
 
+  it('shares concurrent checks and reuses the current connection capability briefly', async () => {
+    let resolveRequest!: (value: { jwt: string }) => void;
+    const request = jest.fn(
+      () => new Promise<{ jwt: string }>((resolve) => (resolveRequest = resolve))
+    );
+    setConnection({ instanceUrl: 'https://example.my.salesforce.com', request });
+    const service = new ConnectedOrgEinsteinCapabilityService(logger);
+
+    const first = service.isEnabled();
+    const second = service.isEnabled();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(request).toHaveBeenCalledTimes(1);
+
+    resolveRequest({ jwt: jwt({ IdeGPTOrgPerm: true }) });
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    await expect(service.isEnabled()).resolves.toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('activates Core before accessing its Promise-based connection API', async () => {
     const request = jest.fn().mockResolvedValue({ jwt: jwt({ IdeGPTOrgPerm: true }) });
     setConnection({ instanceUrl: 'https://example.my.salesforce.com', request });

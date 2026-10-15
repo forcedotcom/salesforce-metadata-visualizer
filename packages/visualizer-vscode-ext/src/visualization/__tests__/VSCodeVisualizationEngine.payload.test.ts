@@ -484,6 +484,66 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     });
   });
 
+  it('serializes duplicate edit submissions before resolving org capability', async () => {
+    selectToEditEnabled = true;
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: {
+        ...visualization,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveCapability!: (value: boolean) => void;
+    const capability = mockIsEinsteinEnabled.mockImplementation(
+      () => new Promise<boolean>((resolve) => (resolveCapability = resolve))
+    );
+    capability.mockClear();
+    host.postMessage.mockClear();
+
+    const first = host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-1',
+      payload: { prompt: 'Rename Start', attachments: [] },
+    });
+    const second = host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-2',
+      payload: { prompt: 'Rename Start again', attachments: [] },
+    });
+
+    expect(capability).toHaveBeenCalledTimes(1);
+    await second;
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-2',
+        result: { delivered: false, channel: 'none', detail: 'Another edit is still being sent' },
+      },
+    });
+
+    resolveCapability(false);
+    await first;
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-1',
+        result: {
+          delivered: false,
+          channel: 'none',
+          detail: 'Connect to an Einstein-enabled org to use Select to Edit',
+        },
+      },
+    });
+  });
+
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
     plugin.metadata.trustedSources = { scripts: ['https://file-only.example.com'] };
     plugin.metadata.payloadTrustedSources = { scripts: ['https://payload.example.com'] };

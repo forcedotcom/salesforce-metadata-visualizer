@@ -21,7 +21,7 @@
  * path renders VibeEditPanel and never fetches this chunk.
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChatTarget } from '../../../../webviewMessageTypes.js';
 import { AGENTFORCE_ICON_PATHS, SELECT_ICON_PATHS } from './iconPaths.js';
 import {
@@ -245,7 +245,9 @@ export default function VibeEditComposer({
   const [position, setPosition] = useState<ComposerPosition | null>(null);
   const positionRef = useRef<ComposerPosition | null>(null);
   const [showMoveControls, setShowMoveControls] = useState(false);
+  const moveControlsId = useId();
   const manuallyPositionedRef = useRef(false);
+  const anchoredElementIdRef = useRef<string | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -301,6 +303,11 @@ export default function VibeEditComposer({
     if (!card) {
       return undefined;
     }
+    const anchoredElementId = elements[0].id;
+    if (anchoredElementIdRef.current !== anchoredElementId) {
+      anchoredElementIdRef.current = anchoredElementId;
+      manuallyPositionedRef.current = false;
+    }
     const update = (): void => {
       if (manuallyPositionedRef.current) {
         if (positionRef.current) {
@@ -323,20 +330,31 @@ export default function VibeEditComposer({
       );
     };
     update();
+    // Panning and zooming update the anchor's viewport rect without resizing it.
+    // Coalesce real interaction events into one layout read instead of polling
+    // every animation frame while the composer is idle.
     let frame = 0;
-    const followAnchor = (): void => {
-      update();
-      frame = requestAnimationFrame(followAnchor);
+    const scheduleUpdate = (): void => {
+      if (frame === 0) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          update();
+        });
+      }
     };
-    frame = requestAnimationFrame(followAnchor);
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', scheduleUpdate);
+    window.addEventListener('scroll', scheduleUpdate, true);
+    window.addEventListener('pointermove', scheduleUpdate, true);
+    window.addEventListener('wheel', scheduleUpdate, true);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     observer?.observe(card);
+    observer?.observe(nodeFor(elements[0].id) ?? card);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('scroll', scheduleUpdate, true);
+      window.removeEventListener('pointermove', scheduleUpdate, true);
+      window.removeEventListener('wheel', scheduleUpdate, true);
       observer?.disconnect();
     };
   }, [elements, hasSelection, nodeFor, setBoundedPosition]);
@@ -347,7 +365,7 @@ export default function VibeEditComposer({
       const current = positionRef.current ?? { left: 12, top: 12 };
       setBoundedPosition({ left: current.left + x, top: current.top + y });
     },
-    [position, setBoundedPosition]
+    [setBoundedPosition]
   );
 
   const handleMovePointerDown = useCallback(
@@ -376,7 +394,7 @@ export default function VibeEditComposer({
       e.preventDefault();
       e.stopPropagation();
     },
-    [position, setBoundedPosition]
+    [setBoundedPosition]
   );
 
   const handleMovePointer = useCallback(
@@ -439,6 +457,8 @@ export default function VibeEditComposer({
         e.preventDefault();
         nudgeComposer(offset.left, offset.top);
       } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         const drag = dragRef.current;
         if (drag) {
           manuallyPositionedRef.current = drag.wasManuallyPositioned;
@@ -604,6 +624,7 @@ export default function VibeEditComposer({
                   className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm vibe-edit-composer__move-handle"
                   aria-label="Move composer"
                   aria-expanded={showMoveControls}
+                  aria-controls={showMoveControls ? moveControlsId : undefined}
                   title="Drag to move composer. Arrow keys move it when focused."
                   onClick={() => {
                     if (suppressMoveHandleClickRef.current) {
@@ -637,7 +658,9 @@ export default function VibeEditComposer({
 
             {showMoveControls && (
               <div
+                id={moveControlsId}
                 className="vibe-edit-composer__move-controls"
+                role="group"
                 aria-label="Move composer controls"
               >
                 <button

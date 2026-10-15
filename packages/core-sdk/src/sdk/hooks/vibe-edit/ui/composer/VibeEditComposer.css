@@ -313,7 +313,8 @@
 }
 
 .vibe-edit-composer__text:focus-visible {
-  outline: none;
+  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: 2px;
 }
 
 .vibe-edit-composer__text:first-child {

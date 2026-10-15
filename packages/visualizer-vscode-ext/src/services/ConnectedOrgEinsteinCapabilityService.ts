@@ -5,12 +5,10 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { type Context, Effect } from 'effect';
-import * as Layer from 'effect/Layer';
 import { extensions } from 'vscode';
 import { ILogger } from '@salesforce/metadata-core-sdk';
 
-const SERVICES_EXTENSION_ID = 'salesforce.salesforcedx-vscode-services';
+const CORE_EXTENSION_ID = 'salesforce.salesforcedx-vscode-core';
 const JWT_MINT_FEATURE_ID = 'AgentforceVibes';
 const RESOLUTION_TIMEOUT_MS = 5_000;
 
@@ -24,12 +22,13 @@ type Connection = {
   }) => Promise<unknown>;
 };
 
-type ServicesApi = {
+type CoreApi = {
   services?: {
-    ConnectionService?: {
-      getConnection: () => Effect.Effect<unknown, unknown, unknown>;
+    WorkspaceContext?: {
+      getInstance: () => {
+        getConnection: () => Promise<Connection | undefined>;
+      };
     };
-    prebuiltServicesDependencies?: Context.Context<unknown>;
   };
 };
 
@@ -42,7 +41,7 @@ type JwtResponse = {
 };
 
 /**
- * Resolves the currently connected org through Salesforce Services, then reads the
+ * Resolves the currently connected org through Salesforce Core, then reads the
  * Einstein org claim from the same `/ide/auth` JWT Vibes mints. Every failure is
  * unavailable so a partial Salesforce installation cannot expose an edit action.
  */
@@ -63,24 +62,18 @@ export class ConnectedOrgEinsteinCapabilityService {
   }
 
   private async resolve(): Promise<boolean> {
-    const servicesExtension = extensions.getExtension<ServicesApi>(SERVICES_EXTENSION_ID);
-    if (!servicesExtension) {
+    const coreExtension = extensions.getExtension<CoreApi>(CORE_EXTENSION_ID);
+    if (!coreExtension) {
       return false;
     }
 
-    const api = servicesExtension.isActive
-      ? servicesExtension.exports
-      : await servicesExtension.activate();
-    const services = api?.services;
-    if (!services?.ConnectionService || !services.prebuiltServicesDependencies) {
+    const api = coreExtension.isActive ? coreExtension.exports : await coreExtension.activate();
+    const workspaceContext = api?.services?.WorkspaceContext;
+    if (!workspaceContext) {
       return false;
     }
 
-    const connection = await Effect.runPromise(
-      Effect.gen(function* () {
-        return (yield* services.ConnectionService!.getConnection()) as Connection | undefined;
-      }).pipe(Effect.provide(Layer.succeedContext(services.prebuiltServicesDependencies)))
-    );
+    const connection = await workspaceContext.getInstance().getConnection();
     if (
       typeof connection?.instanceUrl !== 'string' ||
       connection.instanceUrl.length === 0 ||

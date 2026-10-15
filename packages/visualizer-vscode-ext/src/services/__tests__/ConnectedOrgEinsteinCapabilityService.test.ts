@@ -5,7 +5,6 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { Context, Effect } from 'effect';
 import { extensions } from 'vscode';
 import { ConnectedOrgEinsteinCapabilityService } from '../ConnectedOrgEinsteinCapabilityService';
 
@@ -22,8 +21,9 @@ describe('ConnectedOrgEinsteinCapabilityService', () => {
       isActive: true,
       exports: {
         services: {
-          ConnectionService: { getConnection: () => Effect.succeed(connection) },
-          prebuiltServicesDependencies: Context.empty(),
+          WorkspaceContext: {
+            getInstance: () => ({ getConnection: async () => connection }),
+          },
         },
       },
     });
@@ -48,9 +48,21 @@ describe('ConnectedOrgEinsteinCapabilityService', () => {
       body: '{}',
       headers: { 'X-Feature-Id': 'AgentforceVibes' },
     });
+    expect(getExtension).toHaveBeenCalledWith('salesforce.salesforcedx-vscode-core');
   });
 
-  it('fails closed when Services, the connection, token mint, or entitlement is unavailable', async () => {
+  it('activates Core before accessing its Promise-based connection API', async () => {
+    const request = jest.fn().mockResolvedValue({ jwt: jwt({ IdeGPTOrgPerm: true }) });
+    setConnection({ instanceUrl: 'https://example.my.salesforce.com', request });
+    const api = getExtension().exports;
+    const activate = jest.fn().mockResolvedValue(api);
+    getExtension.mockReturnValue({ isActive: false, activate });
+
+    await expect(new ConnectedOrgEinsteinCapabilityService(logger).isEnabled()).resolves.toBe(true);
+    expect(activate).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed when Core, the connection, token mint, or entitlement is unavailable', async () => {
     const service = new ConnectedOrgEinsteinCapabilityService(logger);
 
     getExtension.mockReturnValue(undefined);

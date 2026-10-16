@@ -1,0 +1,201 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/**
+ * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — gets a real VS Code ready to launch.
+ *
+ * `@vscode/test-electron` only downloads VS Code and installs extensions here;
+ * Playwright drives it (see launch.ts). Steps:
+ *   1. Download VS Code (cached under `.vscode-test/`). `E2E_VSCODE_VERSION` pins it, default `stable`.
+ *   2. Install the real `salesforce.salesforcedx-vscode-core` from the marketplace.
+ *      The visualizer needs it for the Salesforce workspace context. `E2E_CORE_VERSION` pins it, default latest.
+ *   3. If `E2E_VSIX` is set, install that packaged VSIX too (the release lane tests what ships).
+ *      Otherwise the extension loads from source through `--extensionDevelopmentPath`.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  downloadAndUnzipVSCode,
+  resolveCliArgsFromVSCodeExecutablePath,
+} from '@vscode/test-electron';
+import { CACHE_DIR, EXTENSION_PATH, PROVISION_FILE } from './paths.js';
+
+export const CORE_EXTENSION_ID = 'salesforce.salesforcedx-vscode-core';
+
+/** Env vars VS Code needs to start and reach the marketplace. Matched case-insensitively (Windows). */
+const ENV_ALLOW = new Set([
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'DISPLAY',
+  // xvfb-run writes an xauth file and points XAUTHORITY at it. Without it the display refuses Electron.
+  'XAUTHORITY',
+  'WAYLAND_DISPLAY',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'CI',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+  'NODE_EXTRA_CA_CERTS',
+  'SYSTEMROOT',
+  'WINDIR',
+  'COMSPEC',
+  'PATHEXT',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+]);
+const ENV_ALLOW_PREFIXES = ['XDG_', 'LC_', 'E2E_'];
+
+/**
+ * Env for VS Code and its CLI: an allowlist, not `process.env`. CI env holds
+ * tokens, and the marketplace extension and plugin code run in this process.
+ */
+export const vscodeEnv = (extra: Record<string, string> = {}): Record<string, string> => {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    const upper = key.toUpperCase();
+    if (
+      value !== undefined &&
+      (ENV_ALLOW.has(upper) || ENV_ALLOW_PREFIXES.some((p) => upper.startsWith(p)))
+    ) {
+      env[key] = value;
+    }
+  }
+  return { ...env, ...extra };
+};
+
+export interface Provision {
+  /** The Electron binary Playwright launches. */
+  executablePath: string;
+  /** The `code` CLI used to install extensions. */
+  cliPath: string;
+  cliArgs: string[];
+  version: string;
+  /** Cached extensions dir with the core extension (and the VSIX, if any). Sessions copy it, never use it directly. */
+  extensionsDir: string;
+  /** Absolute path of the VSIX under test, or undefined to load from source. */
+  vsix?: string;
+}
+
+/**
+ * The real binary inside a VS Code download. `@vscode/test-electron` still
+ * returns `MacOS/Electron` on macOS, but current builds ship `MacOS/Code`.
+ */
+export const resolveElectronBinary = (reported: string): string => {
+  const dir = path.dirname(reported);
+  const candidates = [reported, path.join(dir, 'Code'), path.join(dir, 'Electron')];
+  const found = candidates.find((c) => fs.existsSync(c));
+  if (!found) {
+    throw new Error(`No VS Code binary found. Tried: ${candidates.join(', ')}`);
+  }
+  return found;
+};
+
+const run = (cliPath: string, args: string[]): void => {
+  // No ELECTRON_RUN_AS_NODE: `code` on Linux/macOS is a shell launcher, and running it as node would break it.
+  const result = spawnSync(cliPath, args, { encoding: 'utf8', env: vscodeEnv(), timeout: 300_000 });
+  if (result.status !== 0) {
+    throw new Error(
+      `code ${args.join(' ')} failed (${result.status}): ${result.stderr || result.stdout}`
+    );
+  }
+};
+
+/** Retry with a growing wait: the marketplace is a network call. */
+const runWithRetry = async (cliPath: string, args: string[], attempts = 3): Promise<void> => {
+  for (let i = 1; ; i++) {
+    try {
+      run(cliPath, args);
+      return;
+    } catch (error) {
+      if (i >= attempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_000 * i));
+    }
+  }
+};
+
+export const provisionVSCode = async (): Promise<Provision> => {
+  const requested = process.env.E2E_VSCODE_VERSION || 'stable';
+  const vsix = process.env.E2E_VSIX ? path.resolve(process.env.E2E_VSIX) : undefined;
+  if (vsix && !fs.existsSync(vsix)) {
+    throw new Error(`E2E_VSIX does not exist: ${vsix}`);
+  }
+  if (!vsix && !fs.existsSync(path.join(EXTENSION_PATH, 'dist/extension.cjs'))) {
+    throw new Error(
+      'The extension is not built. Run "npm run compile -w salesforcedx-metadata-visualizer-vscode" first, or set E2E_VSIX.'
+    );
+  }
+
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  const reported = await downloadAndUnzipVSCode({ cachePath: CACHE_DIR, version: requested });
+  const executablePath = resolveElectronBinary(reported);
+  const [cliPath, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(reported);
+
+  const coreVersion = process.env.E2E_CORE_VERSION;
+  // Source and VSIX runs, and each core pin, get their own extensions dir, so none leaks into another.
+  const extensionsDir = path.join(
+    CACHE_DIR,
+    `${vsix ? 'extensions-vsix' : 'extensions-source'}${coreVersion ? `-core-${coreVersion}` : ''}`
+  );
+  // Throwaway: the CLI writes state here that the cache has no use for.
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-e2e-install-'));
+  const base = [
+    ...cliArgs,
+    '--extensions-dir',
+    extensionsDir,
+    '--user-data-dir',
+    userDataDir,
+    '--force',
+  ];
+  const hasCore =
+    fs.existsSync(extensionsDir) &&
+    fs.readdirSync(extensionsDir).some((d) => d.startsWith(`${CORE_EXTENSION_ID}-`));
+  try {
+    if (!hasCore) {
+      await runWithRetry(cliPath, [
+        ...base,
+        '--install-extension',
+        coreVersion ? `${CORE_EXTENSION_ID}@${coreVersion}` : CORE_EXTENSION_ID,
+      ]);
+    }
+    if (vsix) {
+      run(cliPath, [...base, '--install-extension', vsix]);
+    }
+  } finally {
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+
+  const version = /vscode-[^/\\]*?-(\d+\.\d+\.\d+)/.exec(reported)?.[1] ?? requested;
+  const provision: Provision = {
+    executablePath,
+    cliPath,
+    cliArgs,
+    version,
+    extensionsDir,
+    vsix,
+  };
+  fs.writeFileSync(PROVISION_FILE, JSON.stringify(provision, null, 2));
+  return provision;
+};
+
+export const readProvision = (): Provision => {
+  if (!fs.existsSync(PROVISION_FILE)) {
+    throw new Error('VS Code is not provisioned. The "vscode-setup" project must run first.');
+  }
+  return JSON.parse(fs.readFileSync(PROVISION_FILE, 'utf8')) as Provision;
+};

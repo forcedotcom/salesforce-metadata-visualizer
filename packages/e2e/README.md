@@ -31,8 +31,8 @@ packages/e2e/
 ## Test data (fixtures)
 
 `test-data/metadata/` is a small, real sfdx workspace. Suites parse these files
-with the real plugins. Nothing is mocked. It sits outside the suite folders so
-the VS Code suite can reuse the same files later.
+with the real plugins. Nothing is mocked. It sits outside the suite folders
+because both suites use the same files.
 
 ```
 test-data/metadata/
@@ -78,7 +78,7 @@ requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.
 
-| Label                              | Paths                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `e2e:tests-changed`                | `web-adapter/` and `vscode/` specs and helpers; `shared/`; `test-data/`; `labels.mjs` + its tests |
-| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands                                 |
+| Label                              | Paths                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e:tests-changed`                | `web-adapter/` and `vscode/` specs and helpers; `vscode/` setup and probe `.cjs`; `shared/`; `test-data/`; `labels.mjs` + its tests |
+| `contract:consumer-shapes-changed` | `src/index.ts` of each package; contracts, types; vscode commands                                                                   |

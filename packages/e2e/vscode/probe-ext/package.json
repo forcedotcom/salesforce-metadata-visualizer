@@ -1,0 +1,16 @@
+{
+  "name": "e2e-probe",
+  "displayName": "E2E Probe (test only)",
+  "description": "Test-only helper for the Playwright VS Code lane. Never published, never installed from a VSIX.",
+  "version": "0.0.0",
+  "publisher": "e2e",
+  "private": true,
+  "license": "BSD-3-Clause",
+  "engines": {
+    "vscode": "^1.86.0"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

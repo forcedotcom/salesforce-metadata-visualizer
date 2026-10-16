@@ -159,9 +159,21 @@ const CASES = {
     'packages/e2e/web-adapter/helpers/parent.html',
     'packages/e2e/web-adapter/helpers.ts',
   ],
-  'packages/e2e/vscode/**': [
+  'packages/e2e/vscode/specs/**': [
     'packages/e2e/vscode/specs/render.e2e.ts',
-    'packages/e2e/vscodeX/specs/a.ts',
+    'packages/e2e/vscode/playwright.config.ts',
+  ],
+  'packages/e2e/vscode/helpers/**': [
+    'packages/e2e/vscode/helpers/launch.ts',
+    'packages/e2e/vscode/README.md',
+  ],
+  'packages/e2e/vscode/setup/**': [
+    'packages/e2e/vscode/setup/provision.setup.ts',
+    'packages/e2e/vscodeX/setup/a.ts',
+  ],
+  'packages/e2e/vscode/probe-ext/*.cjs': [
+    'packages/e2e/vscode/probe-ext/extension.cjs',
+    'packages/e2e/vscode/probe-ext/package.json',
   ],
   'packages/e2e/shared/**': [
     'packages/e2e/shared/plugin-cases.ts',

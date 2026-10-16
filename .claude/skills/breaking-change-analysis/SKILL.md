@@ -78,7 +78,10 @@ The suite drives the real `WebVisualizationEngine` bundle and the postMessage co
 - `packages/e2e/web-adapter/helpers/**`
 - `packages/e2e/web-adapter/specs/**`
 - `packages/e2e/web-adapter/playwright.config.ts`
-- `packages/e2e/vscode/**`
+- `packages/e2e/vscode/specs/**`
+- `packages/e2e/vscode/helpers/**`
+- `packages/e2e/vscode/setup/**`
+- `packages/e2e/vscode/probe-ext/*.cjs`
 - `packages/e2e/shared/**`
 - `packages/e2e/test-data/**`
 
@@ -103,7 +106,7 @@ An edit here can mask contract drift. Flag it:
   git status --porcelain=v1                     # only to detect uncommitted work — never analyzed
   ```
   **Committed changes only, in both modes.** Staged and unstaged edits are never analyzed. If `git status` shows any, say so at the top of the report: "Uncommitted changes not analyzed — commit them and re-run." Never report "no breaking changes" without that note when the tree is dirty.
-- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". Also collect changes under the e2e paths: `packages/e2e/web-adapter/helpers`, `packages/e2e/web-adapter/specs`, `packages/e2e/web-adapter/playwright.config.ts`, `packages/e2e/test-data` (see "E2E harness, specs and shared code"). If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed **and** no e2e path above changed, there is no consumer-facing surface to break — report **no breaking changes** and stop. If only e2e paths changed, analyze them as described in "E2E harness, specs and shared code".
+- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". Also collect changes under the e2e paths listed in "E2E harness, specs and shared code" (the `web-adapter/`, `vscode/`, `shared/` and `test-data/` entries). If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed **and** no e2e path above changed, there is no consumer-facing surface to break — report **no breaking changes** and stop. If only e2e paths changed, analyze them as described in "E2E harness, specs and shared code".
 - **Do NOT run `update-documentation`.** This skill treats the READMEs as the written contract (Step 2) but reads them **as-is** — it never edits docs and never dispatches a doc subagent (that's the slow path we cut). If a README looks out of sync with the branch's code, don't fix it here: an already-stale documented promise is itself worth flagging, and refreshing the docs is a follow-up you name in Step 9 (`update-documentation`).
 
 ### Step 1 — Detect the mode (no PR creation)

@@ -301,7 +301,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 
 - Run: `npm run build:core-sdk && npm run build:framework && npm run build:web` first,
   then `npm run test:e2e:web`.
-- Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `web-adapter/specs/`, `web-adapter/helpers/` (harness and host page), `vscode/`, `shared/`, `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
+- Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `web-adapter/specs/`, `web-adapter/helpers/` (harness and host page), `vscode/` specs, helpers, setup and the probe `.cjs`, `shared/`, `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
   one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
   and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
   See `.github/labels.mjs`; unit tests via `npm run test:scripts` (needs Node >= 22.5, the root `engines` floor).
@@ -320,11 +320,11 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 
 - Run: `npm run compile -w salesforcedx-metadata-visualizer-vscode`, then `npm run test:e2e:vscode`.
   Local runs open a real window; CI uses `xvfb-run` so none shows. Own config (`vscode/playwright.config.ts`), so it never runs from `npm test`, the web lane, hooks or a bare `playwright test`. Temp profile/extensions dirs, closed on teardown even after a failure. First run downloads VS Code into `packages/e2e/.vscode-test/`.
-- Env: `E2E_VSIX=path/to.vsix` tests a packaged VSIX instead of the source. `E2E_VSCODE_VERSION` pins VS Code (default `stable`). `E2E_KEEP_SESSION=1` keeps the temp profile.
+- Env: `E2E_VSIX=path/to.vsix` tests a packaged VSIX instead of the source. `E2E_VSCODE_VERSION` pins VS Code (default `stable`). `E2E_CORE_VERSION` pins `salesforcedx-vscode-core` (default latest). `E2E_KEEP_SESSION=1` keeps the temp profile.
 - One VS Code per worker (`workers: 1`). After each test the `gate` auto fixture closes editors, clears notifications and undoes settings; workspace files a test wrote are restored.
 - The extension host is out of Playwright's reach, so `vscode/probe-ext/` (test-only, plain CJS) answers JSON requests over files: snapshot, run any command (also hidden ones), set a setting. Use `probe` in specs.
 - The webview is two frames deep: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
-- Only webview errors fail a test. Workbench console noise is ignored (`isWebviewError`).
+- Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and an uncaught error with no url. Workbench console noise is ignored.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 
 ## Conventions

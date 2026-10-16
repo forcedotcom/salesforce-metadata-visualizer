@@ -14,7 +14,7 @@
  *   probe     — talks to the extension host (see probe.ts).
  *   workspace — the fixture workspace copy. Files a test writes are restored (or removed, if new) after it.
  *   gate      — auto: every test is reset after it (editors, notifications, settings), and
- *               a passing test fails on a webview page error or console error, unless
+ *               a passing test fails on a webview page error or console error, or on a fixture file it left changed, unless
  *               `allowedErrors` matches it. `expectedErrors` must each be caught.
  *               The workbench has its own noise; only errors from the webview count.
  */
@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
 import { createErrorGate, type ErrorGate, type RawError } from '../../shared/error-gate.js';
 import { launchVSCode, type Session } from './launch.js';
 import type { Probe } from './probe.js';
@@ -36,6 +37,20 @@ export interface Workspace {
   write(relative: string, content: string): void;
   read(relative: string): string;
 }
+
+/** Fixture files whose content in the open workspace no longer matches the committed copy. */
+const changedFixtureFiles = (workspaceDir: string): string[] =>
+  (fs.readdirSync(FIXTURE_ROOT, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(FIXTURE_ROOT, path.join(entry.parentPath, entry.name)))
+    .filter((relative) => {
+      const current = path.join(workspaceDir, relative);
+      return (
+        !fs.existsSync(current) ||
+        fs.readFileSync(current, 'utf8') !==
+          fs.readFileSync(path.join(FIXTURE_ROOT, relative), 'utf8')
+      );
+    });
 
 /**
  * Errors that fail a test: a crash, anything from the webview's origins
@@ -142,6 +157,8 @@ export const test = base.extend<
       }
       await session.probe.reset();
       if (!failed) {
+        // A test that leaves a fixture changed would poison the next one.
+        expect(changedFixtureFiles(session.workspaceDir), 'fixture files left changed').toEqual([]);
         gate.verify({ allowed: allowedErrors, expected: expectedErrors });
       }
     },

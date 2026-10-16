@@ -12,7 +12,7 @@
  * only for files a plugin handles, and the registry knows every plugin the
  * shared cases name.
  */
-import { PLUGIN_CASES } from '../../shared/plugin-cases.js';
+import { PLUGIN_CASES, SCHEMA } from '../../shared/plugin-cases.js';
 import { VISUALIZER_EXTENSION_ID } from '../helpers/launch.js';
 import { CORE_EXTENSION_ID } from '../helpers/provision.js';
 import { expect, test } from '../helpers/vscode-test.js';
@@ -56,7 +56,7 @@ test('the Visualize button shows for a visualizable file and not for others', as
   probe,
   workspace,
 }) => {
-  await openFile(page, probe, workspace.file(PLUGIN_CASES[0].file));
+  await openFile(page, probe, workspace.file(SCHEMA.file));
   await expect(titleButton(page)).toBeVisible();
   await openFile(page, probe, workspace.file('sfdx-project.json'));
   await expect(titleButton(page)).toHaveCount(0);

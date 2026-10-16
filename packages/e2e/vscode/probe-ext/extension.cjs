@@ -19,7 +19,7 @@
  *   execute { command, args? }    -> the command's result (args: { $uri: path } becomes a Uri)
  *   config { section, key, value } -> set a user setting; `reset` puts it back
  *   edit { path, text, save? }    -> replace a file's whole text in the editor model (a user edit); optionally save
- *   reset                         -> close all editors, clear notifications, undo `config` changes,
+ *   reset                         -> close all editors and the modal editor, clear notifications, undo `config` changes,
  *                                    and make the visualizer forget its last auto-loaded file
  *
  * Every request may carry `timeoutMs`; a bad file or a hung command gets `{ ok: false }`.
@@ -31,7 +31,7 @@ const path = require('node:path');
 const vscode = require('vscode');
 
 const POLL_MS = 25;
-const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Replace `{ $uri: "/abs/path" }` with a `vscode.Uri`, deeply. */
 const revive = (value) => {
@@ -70,6 +70,8 @@ const describeTab = (group, tab) => {
 
 const snapshot = (request) => ({
   tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => describeTab(g, t))),
+  groups: vscode.window.tabGroups.all.length,
+  dirty: vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.fsPath),
   activeEditor: vscode.window.activeTextEditor?.document.uri.fsPath ?? null,
   themeKind: vscode.window.activeColorTheme.kind,
   extensions: Object.fromEntries(
@@ -123,6 +125,12 @@ const reset = async () => {
     await vscode.window.showTextDocument(document);
     await vscode.commands.executeCommand('workbench.action.files.revert');
   }
+  await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+  // The Settings editor opens as a modal, outside the editor groups. Older VS Code has no such command.
+  await vscode.commands.executeCommand('workbench.action.closeModalEditor').then(
+    () => undefined,
+    () => undefined
+  );
   await vscode.commands.executeCommand('workbench.action.closeAllGroups');
   for (const [file, content] of savedOriginals) {
     fs.writeFileSync(file, content);

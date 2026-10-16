@@ -25,6 +25,9 @@ import { CORE_EXTENSION_ID, vscodeEnv, type Provision } from './provision.js';
 
 export const VISUALIZER_EXTENSION_ID = 'salesforce.salesforcedx-metadata-visualizer-vscode';
 
+/** `vscode.ColorThemeKind` of the baseline theme below (2 is dark). Every test starts in it. */
+export const BASELINE_THEME_KIND = 2;
+
 /**
  * User settings every session starts with. They keep the workbench quiet
  * (no welcome page, trust prompt, telemetry or update checks) and turn every
@@ -46,6 +49,10 @@ const BASELINE_SETTINGS = {
   'chat.disableAIFeatures': true,
   'git.enabled': false,
   'editor.minimap.enabled': false,
+  // No hovers: one left under the pointer covers the button the next click needs.
+  'workbench.hover.delay': 3_600_000,
+  'workbench.hover.reducedDelay': 3_600_000,
+  'editor.hover.enabled': false,
   // Payload-only plugins (flowintent) are gated by this hidden allowlist, read at activation.
   'salesforce.metadataVisualizer.advanced': { payloadPlugins: ['flowintent'] },
   'salesforce.metadataVisualizer.enabledPlugins': {

@@ -325,7 +325,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 - The extension host is out of Playwright's reach, so `vscode/probe-ext/` (test-only, plain CJS) answers JSON requests over files: snapshot, run any command (also hidden ones), set a setting, edit a file like a user. Use `probe` in specs.
 - The webview is two frames deep: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
 - CI: `.github/workflows/vscodeE2E.yml` (job `vscode-e2e`) runs on every PR under `xvfb-run`, so no window shows and nothing else in CI needs a display. Optional input `vsix-artifact` tests a packaged VSIX. VS Code and the core extension are cached (key rotates weekly).
-- Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and any error with no url (code run in the page). Workbench console noise is ignored.
+- Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and any error with no url (code run in the page). Workbench console noise and VS Code's own webview-shell race (`Found unexpected null`) are ignored.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 
 ## Conventions

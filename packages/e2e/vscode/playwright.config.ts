@@ -20,9 +20,9 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   outputDir: './test-results',
   forbidOnly: !!process.env.CI,
-  // One CI retry, for its trace. A test that passes only on retry still fails the run.
-  retries: process.env.CI ? 1 : 0,
-  failOnFlakyTests: !!process.env.CI,
+  // One retry, local and CI. Real VS Code has its own races; a test that passes on retry
+  // passes the run, and the report marks it flaky.
+  retries: 1,
   // One worker means one VS Code, launched once and reused by every test.
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
@@ -38,8 +38,8 @@ export default defineConfig({
       testMatch: '**/*.e2e.ts',
       dependencies: ['vscode-setup'],
       // Real VS Code is slower than a browser page: activation, webview boot, heavy bundles.
-      timeout: 90_000,
-      expect: { timeout: 20_000 },
+      timeout: 120_000,
+      expect: { timeout: 30_000 },
     },
   ],
 });

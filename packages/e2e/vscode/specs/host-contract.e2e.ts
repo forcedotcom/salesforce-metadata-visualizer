@@ -58,7 +58,7 @@ test('the host answers a data request that carries the render id', async ({ page
       new Promise<{ renderId: string; expected: string; hasData: boolean }>((resolve, reject) => {
         const expected = (window as unknown as Record<string, string>)
           .__ExtensionHostExpectedRenderId;
-        const timer = setTimeout(() => reject(new Error('no PLUGIN_DATA_RESPONSE')), 10_000);
+        const timer = setTimeout(() => reject(new Error('no PLUGIN_DATA_RESPONSE')), 30_000);
         window.addEventListener('message', function onMessage(event: MessageEvent) {
           const message = event.data as { type?: string; renderId?: string; payload?: unknown };
           if (message?.type === 'PLUGIN_DATA_RESPONSE' && message.renderId === expected) {

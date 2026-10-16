@@ -50,11 +50,17 @@ test('switching the color theme reloads the view in the new theme', async ({
 
   await probe.setConfig('workbench', 'colorTheme', 'Default Light Modern');
 
-  await expect(visualizerFrame(page).locator('body')).toHaveClass(/vscode-light/);
-  const light = await readTheme(page);
-  expect(light.background).toMatch(/^#[0-9a-f]{6}/i);
-  expect(light.background).not.toBe(dark.background);
-  expect((await probe.snapshot()).themeKind).toBe(LIGHT);
+  await expect.poll(async () => (await probe.snapshot()).themeKind).toBe(LIGHT);
+  // The view reloads after the theme changes, so read it once the reload is done
+  // (polled: a read while the frame swaps throws or sees the old page).
+  await expect(drawn(visualizerFrame(page), SCHEMA.text)).toBeVisible();
+  await expect
+    .poll(() => readTheme(page))
+    .toEqual({
+      bodyClass: expect.stringContaining('vscode-light'),
+      background: expect.stringMatching(/^#[0-9a-f]{6}/i),
+    });
+  expect((await readTheme(page)).background).not.toBe(dark.background);
   await expect(drawn(visualizerFrame(page), SCHEMA.text)).toBeVisible();
   await expect(tab(page, VISUALIZATION_TAB)).toHaveCount(1);
 });
@@ -65,5 +71,5 @@ test('the view starts in the theme that is already active', async ({ page, probe
   await openFile(page, probe, workspace.file(FILES.schemaA));
   await clickTitleButton(page);
   await waitForVisualizer(page);
-  expect((await readTheme(page)).bodyClass).toContain('vscode-light');
+  await expect(visualizerFrame(page).locator('body')).toHaveClass(/vscode-light/);
 });

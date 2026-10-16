@@ -81,5 +81,6 @@ vscode/
 - **Context menus.** macOS draws them natively (not in the DOM). There the lane holds the menu VS Code builds and picks the item by label. Linux and Windows click the DOM menu (`.monaco-menu`).
 - **No silent errors.** Same gate as the web lane. What counts: a crash, any error from the webview's
   origins, and any error with no url (code run in the page). The workbench's own console
-  noise is ignored (`isWebviewError`).
+  noise is ignored (`isWebviewError`), and so is one VS Code webview-shell race
+  (`Found unexpected null`, `VSCODE_SHELL_NOISE`).
 - Specs loop over `PLUGIN_CASES` from `../shared/plugin-cases.ts`. A plugin added there is covered in both lanes.

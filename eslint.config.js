@@ -118,7 +118,6 @@ export default tseslint.config(
       'packages/visualizer-vscode-ext/**/__tests__/**/*.ts',
       'packages/visualizer-vscode-ext/**/*.test.ts',
     ],
-    ignores: ['packages/visualizer-vscode-ext/src/test/**'],
     plugins: { jest },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
@@ -133,22 +132,6 @@ export default tseslint.config(
       'jest/padding-around-before-each-blocks': 'error',
       'jest/padding-around-describe-blocks': 'error',
       'jest/padding-around-test-blocks': 'error',
-    },
-  },
-
-  // Relaxed rules for visualizer-vscode-ext E2E test files
-  {
-    files: ['packages/visualizer-vscode-ext/src/test/**/*.ts'],
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
-      '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
-      '@typescript-eslint/no-unsafe-call': 'off',
-      '@typescript-eslint/no-unsafe-return': 'off',
-      '@typescript-eslint/no-unsafe-argument': 'off',
-      'prettier/prettier': 'off',
-      'no-console': 'off',
     },
   },
 

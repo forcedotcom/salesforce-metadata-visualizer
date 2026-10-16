@@ -45,6 +45,8 @@ const BASELINE_SETTINGS = {
   'extensions.autoCheckUpdates': false,
   'extensions.ignoreRecommendations': true,
   'window.titleBarStyle': 'custom',
+  // Modal dialogs are native on macOS, which Playwright cannot see. Draw them in the page everywhere.
+  'window.dialogStyle': 'custom',
   'window.restoreWindows': 'none',
   'chat.disableAIFeatures': true,
   'git.enabled': false,

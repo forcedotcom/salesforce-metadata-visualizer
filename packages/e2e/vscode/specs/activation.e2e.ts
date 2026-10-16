@@ -61,3 +61,20 @@ test('the Visualize button shows for a visualizable file and not for others', as
   await openFile(page, probe, workspace.file('sfdx-project.json'));
   await expect(titleButton(page)).toHaveCount(0);
 });
+
+test('List Plugins shows every plugin that loaded, in a dialog', async ({ page, probe }) => {
+  await probe.execute('sf.metadata.viz.listPlugins');
+
+  const dialog = page.locator('.monaco-dialog-box');
+  try {
+    await expect(dialog).toBeVisible();
+    const text = await dialog.innerText();
+    const count = Number(/Loaded Plugins \((\d+)\)/.exec(text)?.[1]);
+    expect(count).toBeGreaterThanOrEqual(PLUGIN_CASES.length);
+    expect(text.match(/Author:/g)).toHaveLength(count);
+  } finally {
+    // The gate's reset does not close dialogs. A modal left open would break the next tests.
+    await page.keyboard.press('Escape');
+  }
+  await expect(dialog).toHaveCount(0);
+});

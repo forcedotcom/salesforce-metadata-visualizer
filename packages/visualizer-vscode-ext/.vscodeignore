@@ -11,14 +11,14 @@ src/**
 **/__tests__/**
 **/__mocks__/**
 
-# Scripts (automation tests)
+# Build scripts
 scripts/**
 
 # Coverage reports
 coverage/**
 .nyc_output/**
 
-# Build artifacts (out/ = tsc output for tests; dist/ = webpack only)
+# Build artifacts (out/ = stray tsc output; dist/ = webpack only)
 out/**
 tsconfig.tsbuildinfo
 *.tsbuildinfo

@@ -3,7 +3,7 @@ const sharedJestConfig = {
   preset: 'ts-jest/presets/default',
   testEnvironment: 'node',
   testMatch: ['**/__tests__/**/*.test.ts', '**/?(*.)+(spec|test).ts'],
-  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/src/test/', '/out/'],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/out/'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
@@ -40,7 +40,6 @@ export default {
         '!src/**/*.d.ts',
         '!src/**/__tests__/**',
         '!src/**/__mocks__/**',
-        '!src/test/**',
         '!src/extension.ts',
         '!src/index.ts',
         '!src/**/I*.ts',
@@ -64,7 +63,6 @@ export default {
         'src/**/*.ts',
         '!src/**/*.d.ts',
         '!src/**/__tests__/**',
-        '!src/test/**',
         '!src/**/*.test.ts',
       ],
       moduleNameMapper: {

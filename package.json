@@ -44,8 +44,7 @@
     "publish:framework": "npm run publish --workspace=packages/framework",
     "publish:visualizer": "cd packages/visualizer-vscode-ext && vsce publish --no-dependencies",
     "dev": "npm run watch",
-    "verify": "npm run lint && npm run typecheck && npm run build && npm run test && npm run automation-test",
-    "automation-test": "bash packages/visualizer-vscode-ext/scripts/run-e2e-tests.sh",
+    "verify": "npm run lint && npm run typecheck && npm run build && npm run test",
     "prepare": "husky"
   },
   "devDependencies": {

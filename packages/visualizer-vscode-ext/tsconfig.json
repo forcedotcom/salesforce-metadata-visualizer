@@ -5,7 +5,7 @@
     "moduleResolution": "node",
     "outDir": "./out",
     "rootDir": "./src",
-    "types": ["node", "vscode", "jest", "mocha"],
+    "types": ["node", "vscode", "jest"],
     "composite": false,
     "declaration": false,
     "declarationMap": false

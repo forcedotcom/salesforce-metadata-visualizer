@@ -33,7 +33,6 @@ jobs:
   code-quality:
     name: Code Quality
     uses: ./.github/workflows/codeQuality.yml
-    secrets: inherit
 
   # ===========================================================================
   # Job: Unit Tests
@@ -41,7 +40,6 @@ jobs:
   unit-tests:
     name: Unit Tests
     uses: ./.github/workflows/unitTests.yml
-    secrets: inherit
 
   # ===========================================================================
   # Job: Build Extension
@@ -49,7 +47,6 @@ jobs:
   build-extension:
     name: Build Extension
     uses: ./.github/workflows/build.yml
-    secrets: inherit
     with:
       label: vsix-${{ github.sha }}
 
@@ -59,7 +56,6 @@ jobs:
   e2e-tests:
     name: E2E Tests
     uses: ./.github/workflows/e2eTests.yml
-    secrets: inherit
 
   # ===========================================================================
   # Job: Web E2E (web-engine Playwright seam)

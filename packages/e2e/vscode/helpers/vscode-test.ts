@@ -39,15 +39,15 @@ export interface Workspace {
 
 /**
  * Errors that fail a test: a crash, anything from the webview's origins
- * (`vscode-webview://`, the webview resource origin), and an uncaught error with
- * no url (code run in the page). The workbench runs from `vscode-file://`, and
- * its console noise, with or without a url, is ignored.
+ * (`vscode-webview://`, the webview resource origin), and any error with no url
+ * (code run in the page, console or uncaught). The workbench always runs from
+ * `vscode-file://`, so its console noise is ignored.
  */
 export const isWebviewError = ({ kind, url }: RawError): boolean =>
   kind === 'crash' ||
+  url === '' ||
   url.startsWith('vscode-webview://') ||
-  url.includes('vscode-resource') ||
-  (kind === 'pageerror' && url === '');
+  url.includes('vscode-resource');
 
 export const test = base.extend<
   {

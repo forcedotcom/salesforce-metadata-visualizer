@@ -324,7 +324,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 - One VS Code per worker (`workers: 1`). After each test the `gate` auto fixture closes editors, clears notifications and undoes settings; workspace files a test wrote are restored.
 - The extension host is out of Playwright's reach, so `vscode/probe-ext/` (test-only, plain CJS) answers JSON requests over files: snapshot, run any command (also hidden ones), set a setting. Use `probe` in specs.
 - The webview is two frames deep: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
-- Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and an uncaught error with no url. Workbench console noise is ignored.
+- Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and any error with no url (code run in the page). Workbench console noise is ignored.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 
 ## Conventions

@@ -70,7 +70,7 @@ Evaluate the change against each dimension. Skip a dimension only if nothing in 
 | Changed paths                                                                                                                                                   | E2E expected?                          | Where                                                                |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
 | Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts`          |
-| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                    | `packages/e2e/playwright/specs/bundle-roundtrip.e2e.ts`              |
+| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                    | `packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts`             |
 | core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                    | `bundle-roundtrip.e2e.ts` plus unit tests                            |
 | core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes          | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests          |
 | VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                    | extest specs in `packages/visualizer-vscode-ext/src/test/e2e/specs/` |
@@ -81,10 +81,10 @@ E2E severity:
 
 - Behavior change at one of these seams with no e2e test → 🟡.
 - Public shape or message type changed (`contract:consumer-shapes-changed`) and no test updated → 🔴.
-- New or changed web-engine e2e tests must be added to the numbered list in `packages/e2e/playwright/README.md`.
+- New or changed web-engine e2e tests must be added to the numbered list in `packages/e2e/web-adapter/README.md`.
 - A removed or weakened e2e test → 🔴 unless the PR justifies it.
 - Edits under `packages/e2e/test-data/` → ask why. A fixture edit can hide contract drift.
-- Assertions that only check data the harness built itself don't count as coverage (e.g., the envelope from `parsedResponse()` in `packages/e2e/playwright/helpers/engine-harness.ts`). `test.skip` / `test.fixme` don't count either.
+- Assertions that only check data the harness built itself don't count as coverage (e.g., the envelope from `parsedResponse()` in `packages/e2e/web-adapter/helpers/engine-harness.ts`). `test.skip` / `test.fixme` don't count either.
 
 **5. Security & Robustness**
 

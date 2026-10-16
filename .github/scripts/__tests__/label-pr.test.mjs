@@ -79,10 +79,10 @@ test('* stays inside one folder', () => {
 });
 
 test('** crosses any depth', () => {
-  const glob = 'packages/e2e/playwright/specs/**';
-  assert.ok(matches(glob, 'packages/e2e/playwright/specs/a.e2e.ts'));
-  assert.ok(matches(glob, 'packages/e2e/playwright/specs/deep/nested/b.e2e.ts'));
-  assert.ok(!matches(glob, 'packages/e2e/playwright/specs'));
+  const glob = 'packages/e2e/web-adapter/specs/**';
+  assert.ok(matches(glob, 'packages/e2e/web-adapter/specs/a.e2e.ts'));
+  assert.ok(matches(glob, 'packages/e2e/web-adapter/specs/deep/nested/b.e2e.ts'));
+  assert.ok(!matches(glob, 'packages/e2e/web-adapter/specs'));
 });
 
 test('a/**/b matches zero folders in between', () => {
@@ -151,13 +151,21 @@ const CASES = {
     'packages/visualizer-web-adapter/src/WebVisualizationEngine.ts',
     'packages/visualizer-web-adapter/src/__tests__/WebVisualizationEngine.ts',
   ],
-  'packages/e2e/playwright/specs/**': [
-    'packages/e2e/playwright/specs/bundle-roundtrip.e2e.ts',
-    'packages/e2e/playwright/README.md',
+  'packages/e2e/web-adapter/specs/**': [
+    'packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts',
+    'packages/e2e/web-adapter/README.md',
   ],
-  'packages/e2e/playwright/helpers/**': [
-    'packages/e2e/playwright/helpers/parent.html',
-    'packages/e2e/playwright/helpers.ts',
+  'packages/e2e/web-adapter/helpers/**': [
+    'packages/e2e/web-adapter/helpers/parent.html',
+    'packages/e2e/web-adapter/helpers.ts',
+  ],
+  'packages/e2e/vscode/**': [
+    'packages/e2e/vscode/specs/render.e2e.ts',
+    'packages/e2e/vscodeX/specs/a.ts',
+  ],
+  'packages/e2e/shared/**': [
+    'packages/e2e/shared/plugin-cases.ts',
+    'packages/e2e/sharedX/plugin-cases.ts',
   ],
   'packages/e2e/test-data/**': [
     'packages/e2e/test-data/metadata/force-app/main/default/flows/A.flow-meta.xml',
@@ -198,7 +206,7 @@ for (const [glob, [hit, miss]] of Object.entries(CASES)) {
 const CONTRACT = 'contract:consumer-shapes-changed';
 const E2E = 'e2e:tests-changed';
 const ENGINE = 'packages/visualizer-web-adapter/src/WebVisualizationEngine.ts';
-const SPEC = 'packages/e2e/playwright/specs/bundle-roundtrip.e2e.ts';
+const SPEC = 'packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts';
 
 // PR-files API shape: an added/modified file, and a rename.
 const file = (filename) => ({ filename });
@@ -225,8 +233,8 @@ test('classify: manifests, configs, workflows and scripts carry no label', () =>
     'packages/visualizer-vscode-ext/package.json',
     'packages/e2e/package.json',
     'packages/e2e/tsconfig.json',
-    'packages/e2e/playwright/playwright.config.ts',
-    '.github/workflows/engineE2E.yml',
+    'packages/e2e/web-adapter/playwright.config.ts',
+    '.github/workflows/webE2E.yml',
     '.github/workflows/prLabeler.yml',
     '.github/scripts/label-pr.mjs',
   ];
@@ -305,7 +313,7 @@ const bytes = (s) => Buffer.byteLength(s);
 test('renderComment fits GitHub limit with max-length paths and renames', () => {
   const changed = Array.from({ length: 40 }, (_, i) => ({
     filename: longPath(i),
-    previous_filename: longPath(i, 'packages/e2e/playwright/specs'),
+    previous_filename: longPath(i, 'packages/e2e/web-adapter/specs'),
   }));
   const m = classify(changed);
   assert.ok(

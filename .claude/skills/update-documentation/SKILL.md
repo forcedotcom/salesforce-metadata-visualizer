@@ -12,7 +12,7 @@ Keep this repo's **docs of record** honest with the code on the current branch. 
 - `packages/core-sdk/README.md`, `packages/framework/README.md`, `packages/visualizer-web-adapter/README.md`, `packages/visualizer-vscode-ext/README.md` — per-package consumer docs.
 - root `README.md` — cross-package overview.
 - `CLAUDE.md` — architecture / conventions of record.
-- `packages/e2e/README.md`, `packages/e2e/playwright/README.md` — e2e layout, test data, labels, numbered list of tests.
+- `packages/e2e/README.md`, `packages/e2e/web-adapter/README.md` — e2e layout, test data, labels, numbered list of tests.
 
 **It never edits source code, tests, or config. It never commits or stages.** All edits land in the working tree **unstaged**; the developer reviews and commits them. Run it on demand — after finishing a change, before opening a PR, or any time you want to confirm the docs still match the code.
 

@@ -69,15 +69,17 @@ These are the load-bearing surfaces a consumer relies on most — a change to an
 - **web adapter:** the five `WebVisualizationEngine` methods (`getPlugin`, `visualizeMetadata`, `getParsedMetadata`, `getUpdatedParsedMetadata`, `dispose`) + `createWebVisualizationEngine`; `HttpAsset`, `PluginInfo`, `VisualizeOutcome`, `PluginDataUpdateMessage<T>`, `WebAdapterOptions`.
 - **vscode-ext (AFV untyped seam):** the command identities `sf.metadata.viz.getVisualizerInfo` and `sf.metadata.viz.showVisualizer`, their `contributes.commands` registration, and the single-string-arg calling convention.
 
-### E2E harness, specs and fixtures
+### E2E harness, specs and shared code
 
-E2E lives in `packages/e2e` (private workspace `@salesforce/metadata-visualizer-e2e`, never published). Layout: `playwright/` (`helpers/`, `specs/`, `playwright.config.ts`), `test-data/` (shared sfdx fixtures), `vscode/` (planned, empty). See `packages/e2e/README.md` and `packages/e2e/playwright/README.md`.
+E2E lives in `packages/e2e` (private workspace `@salesforce/metadata-visualizer-e2e`, never published). Layout: `web-adapter/` (`helpers/`, `specs/`, `playwright.config.ts`), `test-data/` (shared sfdx fixtures), `vscode/` (`helpers/`, `specs/`, `probe-ext/`, `playwright.config.ts`: the extension in a real VS Code), `shared/` (cases, selectors and the error gate shared by both lanes). See `packages/e2e/README.md`, `packages/e2e/web-adapter/README.md` and `packages/e2e/vscode/README.md`.
 
 The suite drives the real `WebVisualizationEngine` bundle and the postMessage contract. So its baselines encode the expected consumer payload. Treat these paths as part of the contract surface (same paths the `e2e:tests-changed` label uses in `.github/labels.mjs`):
 
-- `packages/e2e/playwright/helpers/**`
-- `packages/e2e/playwright/specs/**`
-- `packages/e2e/playwright/playwright.config.ts`
+- `packages/e2e/web-adapter/helpers/**`
+- `packages/e2e/web-adapter/specs/**`
+- `packages/e2e/web-adapter/playwright.config.ts`
+- `packages/e2e/vscode/**`
+- `packages/e2e/shared/**`
 - `packages/e2e/test-data/**`
 
 An edit here can mask contract drift. Flag it:
@@ -101,7 +103,7 @@ An edit here can mask contract drift. Flag it:
   git status --porcelain=v1                     # only to detect uncommitted work — never analyzed
   ```
   **Committed changes only, in both modes.** Staged and unstaged edits are never analyzed. If `git status` shows any, say so at the top of the report: "Uncommitted changes not analyzed — commit them and re-run." Never report "no breaking changes" without that note when the tree is dirty.
-- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". Also collect changes under the e2e paths: `packages/e2e/playwright/helpers`, `packages/e2e/playwright/specs`, `packages/e2e/playwright/playwright.config.ts`, `packages/e2e/test-data` (see "E2E harness, specs and fixtures"). If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed **and** no e2e path above changed, there is no consumer-facing surface to break — report **no breaking changes** and stop. If only e2e paths changed, analyze them as described in "E2E harness, specs and fixtures".
+- Map each changed path to a package using the routing table in "Published packages and their documented surfaces". Also collect changes under the e2e paths: `packages/e2e/web-adapter/helpers`, `packages/e2e/web-adapter/specs`, `packages/e2e/web-adapter/playwright.config.ts`, `packages/e2e/test-data` (see "E2E harness, specs and shared code"). If **no** file under `packages/core-sdk`, `packages/framework`, `packages/visualizer-web-adapter`, or `packages/visualizer-vscode-ext` changed **and** no e2e path above changed, there is no consumer-facing surface to break — report **no breaking changes** and stop. If only e2e paths changed, analyze them as described in "E2E harness, specs and shared code".
 - **Do NOT run `update-documentation`.** This skill treats the READMEs as the written contract (Step 2) but reads them **as-is** — it never edits docs and never dispatches a doc subagent (that's the slow path we cut). If a README looks out of sync with the branch's code, don't fix it here: an already-stale documented promise is itself worth flagging, and refreshing the docs is a follow-up you name in Step 9 (`update-documentation`).
 
 ### Step 1 — Detect the mode (no PR creation)

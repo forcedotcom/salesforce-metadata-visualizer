@@ -123,9 +123,6 @@ export const launchVSCode = async (provision: Provision): Promise<Session> => {
         '--disable-telemetry',
         '--disable-updates',
         '--new-window',
-        // CI runs as a container user with no suid sandbox; harmless locally.
-        '--no-sandbox',
-        '--disable-gpu-sandbox',
         ...(process.platform === 'linux' ? ['--disable-gpu', '--disable-dev-shm-usage'] : []),
       ],
       env: vscodeEnv({ E2E_PROBE_DIR: probeDir }),

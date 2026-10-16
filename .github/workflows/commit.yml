@@ -8,6 +8,7 @@
 #   - Build Extension
 #   - E2E Tests
 #   - Web E2E (web-engine Playwright seam)
+#   - VS Code E2E (the extension in a real VS Code, under a virtual display)
 #
 # Each workflow appears as a separate check, making it easy to identify
 # which part of the pipeline failed.
@@ -63,3 +64,10 @@ jobs:
   web-e2e:
     name: Web E2E
     uses: ./.github/workflows/webE2E.yml
+
+  # ===========================================================================
+  # Job: VS Code E2E (the extension in a real VS Code, headless via xvfb-run)
+  # ===========================================================================
+  vscode-e2e:
+    name: VS Code E2E
+    uses: ./.github/workflows/vscodeE2E.yml

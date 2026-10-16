@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["vscode/**/*.ts", "shared/**/*.ts"],
+  "exclude": ["node_modules", "web-adapter"]
+}

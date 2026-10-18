@@ -276,10 +276,17 @@
   transition: border-color 150ms;
 }
 
-/* Keep the input neutral when the composer automatically focuses its text run. */
+/* The composer programmatically returns focus after a failed send. */
 .vibe-edit-composer__input-container:focus-within {
   border-top-color: var(--vec-border);
   box-shadow: none;
+}
+
+/* Keep a visible keyboard focus state on the input region, not the one-character
+   contenteditable span where Chrome would otherwise draw a distracting rectangle. */
+.vibe-edit-composer__input-container:has(.vibe-edit-composer__text:focus-visible) {
+  border-top-color: var(--vscode-focusBorder, var(--vec-interactive));
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder, var(--vec-interactive));
 }
 
 .vibe-edit-composer__editable {
@@ -310,11 +317,6 @@
   vertical-align: top;
   outline: none;
   caret-color: var(--vec-text);
-}
-
-.vibe-edit-composer__text:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #007fd4);
-  outline-offset: 2px;
 }
 
 .vibe-edit-composer__text:first-child {

@@ -237,6 +237,7 @@ export default function VibeEditComposer({
 }: VibeEditComposerProps): React.ReactElement | null {
   const [draft, setDraft] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
+  const [sendError, setSendError] = useState('');
   const [pulseIds, setPulseIds] = useState<string[]>([]);
   // Polite screen-reader confirmation; lives outside the card, which unmounts on success.
   const [status, setStatus] = useState('');
@@ -508,14 +509,19 @@ export default function VibeEditComposer({
       if (mountedRef.current) {
         clearDraft();
         setPhase('idle');
+        setSendError('');
         setStatus('Sent to Agentforce Vibes');
         onSent?.();
       }
-    } catch {
-      // Keep the draft and selection so the user can retry. The host's reason
-      // (e.g. "exhausted 3 attempts") is diagnostic, so it is not shown.
+    } catch (error) {
+      // Keep the draft and selection so the user can correct the issue or retry.
       if (mountedRef.current) {
         setPulseIds([]);
+        setSendError(
+          error instanceof Error && error.message.length > 0
+            ? error.message
+            : 'That edit couldn’t be sent. Try again.'
+        );
         setPhase('error');
       }
     } finally {
@@ -570,6 +576,7 @@ export default function VibeEditComposer({
   const onInput = (e: React.FormEvent<HTMLSpanElement>): void => {
     setDraft(e.currentTarget.textContent ?? '');
     if (phase === 'error') {
+      setSendError('');
       setPhase('idle');
     }
   };
@@ -696,7 +703,7 @@ export default function VibeEditComposer({
 
             {phase === 'error' && (
               <div className="vibe-edit-composer__error" role="alert">
-                That edit couldn’t be sent. Try again.
+                {sendError}
               </div>
             )}
 

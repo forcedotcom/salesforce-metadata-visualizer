@@ -39,7 +39,6 @@ import { ErrorTemplate } from './webview/templates/ErrorTemplate';
 import { ShowVisualizerDataResult } from '../types/ShowVisualizerData';
 import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
 import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
-import { ConnectedOrgEinsteinCapabilityService } from '../services/ConnectedOrgEinsteinCapabilityService';
 
 type RenderTarget =
   | { kind: 'file'; filePath: string; renderId: string }
@@ -111,7 +110,6 @@ const SAFE_ERROR_NAMES = new Set([
 ]);
 const UPDATE_TOKEN_BYTES = 32;
 const UPDATE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const VIBES_EXTENSION_ID = 'salesforce.salesforcedx-einstein-gpt';
 
 function getSafeErrorName(error: unknown): string {
   try {
@@ -169,7 +167,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * kept isolated so the feature is a minimal, removable seam here.
    */
   private readonly vibeEdit: VibeEditHost;
-  private readonly connectedOrgEinsteinCapability: ConnectedOrgEinsteinCapabilityService;
   /** Render ids with a SUBMIT_EDIT handoff still in flight (one at a time per render). */
   private readonly submitEditInFlight = new Set<string>();
   /**
@@ -186,9 +183,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.fileSystem = new VisualizerFileSystem();
     this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
     this.vibeEdit = new VibeEditHost(this.vsCodeLogger, this.telemetry);
-    this.connectedOrgEinsteinCapability = new ConnectedOrgEinsteinCapabilityService(
-      this.vsCodeLogger
-    );
     this.vizWatcher = new DebouncedPathWatcher(this.vsCodeLogger);
 
     // Subscribe to error events from the framework
@@ -223,30 +217,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    */
   getFileSystem(): VisualizerFileSystem {
     return this.fileSystem;
-  }
-
-  private isSelectToEditConfigured(target: RenderTarget): boolean {
-    const resource = target.kind === 'file' ? vscode.Uri.file(target.filePath) : undefined;
-    return this.configStore.get<boolean>('enableSelectToEdit', true, resource) === true;
-  }
-
-  private isVibesInstalled(): boolean {
-    return vscode.extensions.getExtension(VIBES_EXTENSION_ID) !== undefined;
-  }
-
-  private async isSelectToEditAvailable(target: RenderTarget): Promise<boolean> {
-    return (
-      this.isSelectToEditConfigured(target) &&
-      this.isVibesInstalled() &&
-      (await this.connectedOrgEinsteinCapability.isEnabled())
-    );
-  }
-
-  private async getSelectableNodesForTarget(
-    target: RenderTarget,
-    selectableNodes?: SelectableNode[]
-  ): Promise<SelectableNode[] | undefined> {
-    return (await this.isSelectToEditAvailable(target)) ? selectableNodes : undefined;
   }
 
   private beginRender(target: RenderRequest, cause: RenderCause = 'manual'): RenderTicket {
@@ -838,10 +808,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: `${options.renderId}@${revision}`,
       revision,
       renderId: options.renderId,
-      selectableNodes: await this.getSelectableNodesForTarget(
-        renderTicket.target,
-        outcome.result.selectableNodes
-      ),
+      selectableNodes: outcome.result.selectableNodes,
     };
 
     // Committing before postMessage makes subsequent REQUEST_PLUGIN_DATA calls
@@ -1032,7 +999,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // Vibe-edit (SelectionGraph): reuse the nodes the framework already computed
       // on the VisualizationResult (VisualizationEngine.computeSelectableNodes).
       // Recomputing here would run the parser's getSelectableNodes hook twice.
-      selectableNodes: await this.getSelectableNodesForTarget(target, selectableNodes),
+      selectableNodes,
     };
     const activeVizPaths: string[] = [];
     if (target.kind === 'file') {
@@ -1526,36 +1493,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           ) {
             break;
           }
-          if (!this.isSelectToEditConfigured(target)) {
-            void host.postMessage({
-              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
-              payload: {
-                requestId: message.requestId,
-                result: {
-                  delivered: false,
-                  channel: 'none',
-                  detail: 'Select to Edit is disabled in Metadata Visualizer settings',
-                },
-              },
-              renderId: target.renderId,
-            });
-            break;
-          }
-          if (!this.isVibesInstalled()) {
-            void host.postMessage({
-              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
-              payload: {
-                requestId: message.requestId,
-                result: {
-                  delivered: false,
-                  channel: 'none',
-                  detail: 'Agentforce Vibes must be installed and enabled to use Select to Edit',
-                },
-              },
-              renderId: target.renderId,
-            });
-            break;
-          }
           const selectableNodes = this.currentPluginDataContext?.selectableNodes;
           if (!selectableNodes) {
             this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
@@ -1594,30 +1531,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
             });
             break;
           }
-          // Claim the render before resolving the org capability. This prevents
-          // duplicate webview messages from causing redundant JWT minting.
+          // Claim the render before asking Vibes to admit the turn. This prevents
+          // duplicate webview messages from causing redundant command submissions.
           this.submitEditInFlight.add(target.renderId);
           let result: Awaited<ReturnType<VibeEditHost['handleSubmitEdit']>>;
           try {
-            if (!(await this.isSelectToEditAvailable(target))) {
-              result = {
-                delivered: false,
-                channel: 'none',
-                detail: 'Connect to an Einstein-enabled org to use Select to Edit',
-              };
-            } else {
-              result = await this.vibeEdit.handleSubmitEdit(
-                message.payload,
-                selectableNodes,
-                () =>
-                  this.currentTarget?.renderId === target.renderId &&
-                  this.currentHost === host &&
-                  this.renderState.kind === 'pluginContent' &&
-                  this.renderState.renderId === target.renderId &&
-                  this.isSelectToEditConfigured(target) &&
-                  this.isVibesInstalled()
-              );
-            }
+            result = await this.vibeEdit.handleSubmitEdit(
+              message.payload,
+              selectableNodes,
+              () =>
+                this.currentTarget?.renderId === target.renderId &&
+                this.currentHost === host &&
+                this.renderState.kind === 'pluginContent' &&
+                this.renderState.renderId === target.renderId
+            );
           } finally {
             this.submitEditInFlight.delete(target.renderId);
           }

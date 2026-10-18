@@ -41,7 +41,12 @@ class CommandTimeoutError extends Error {}
  */
 type SubmitAttempt =
   | { kind: 'delivered'; conversationId?: string }
-  | { kind: 'retry'; registered: boolean; detail: string }
+  | {
+      kind: 'retry';
+      registered: boolean;
+      detail: string;
+      exhaustedMessage?: string;
+    }
   | { kind: 'retry-fresh'; detail: string }
   | { kind: 'cancelled'; detail: string }
   | { kind: 'reject'; detail: string; userMessage: string };
@@ -190,6 +195,7 @@ export class AgentBridge {
     const maxAttempts = this.retryBackoffMs.length + 1;
     let sawCommand = false;
     let lastDetail = '';
+    let lastExhaustedMessage: string | undefined;
     let freshRetried = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -232,18 +238,20 @@ export class AgentBridge {
       }
       if (outcome.kind === 'reject') {
         this.showSubmitError(outcome.userMessage);
-        return { delivered: false, channel: 'none', detail: outcome.detail };
+        return { delivered: false, channel: 'none', detail: outcome.userMessage };
       }
       if (outcome.kind === 'retry-fresh') {
         // The fresh retry ALSO reported the conversation gone (shouldn't happen
         // once we've cleared conversationId) — treat as a terminal refusal.
-        this.showSubmitError(this.rejectMessage('CONVERSATION_NOT_FOUND'));
-        return { delivered: false, channel: 'none', detail: outcome.detail };
+        const userMessage = this.rejectMessage('CONVERSATION_NOT_FOUND');
+        this.showSubmitError(userMessage);
+        return { delivered: false, channel: 'none', detail: userMessage };
       }
 
       // Transient miss — retry unless we've run out of attempts.
       sawCommand = sawCommand || outcome.registered;
       lastDetail = outcome.detail;
+      lastExhaustedMessage = outcome.exhaustedMessage;
       if (attempt < maxAttempts) {
         this.logger.debug(
           `[AgentBridge] submit attempt ${attempt}/${maxAttempts} missed (${outcome.detail}); retrying`
@@ -254,9 +262,11 @@ export class AgentBridge {
 
     // Every attempt missed. If we never even saw the command, Vibes isn't there;
     // otherwise it was reachable but never accepted (busy / not-ready / erroring).
-    const userMessage = sawCommand
-      ? 'Agentforce Vibes didn’t accept the edit — it may be busy or still starting up. Please try again in a moment.'
-      : 'Agentforce Vibes isn’t available. Make sure it’s installed and enabled, then try again.';
+    const userMessage =
+      lastExhaustedMessage ??
+      (!sawCommand
+        ? 'Agentforce Vibes isn’t available. Make sure it’s installed and enabled, then try again.'
+        : 'Agentforce Vibes couldn’t be reached. Make sure it has finished starting, then try again.');
     this.showSubmitError(userMessage);
     this.logger.warn(
       `[AgentBridge] submitPrompt exhausted ${maxAttempts} attempt(s); last miss: ${lastDetail}`
@@ -264,7 +274,7 @@ export class AgentBridge {
     return {
       delivered: false,
       channel: 'none',
-      detail: `exhausted ${maxAttempts} attempts: ${lastDetail}`,
+      detail: userMessage,
     };
   }
 
@@ -371,7 +381,15 @@ export class AgentBridge {
 
       // `deferred` (busy / not-ready) is explicitly the contract's retry signal.
       if (res.version >= 1 && res.status === 'deferred') {
-        return { kind: 'retry', registered: true, detail: this.describeSubmitResult(res) };
+        return {
+          kind: 'retry',
+          registered: true,
+          detail: this.describeSubmitResult(res),
+          exhaustedMessage:
+            res.reason === 'BUSY'
+              ? 'Agentforce Vibes is processing another edit in this conversation. Wait for it to finish, then try again.'
+              : 'Agentforce Vibes isn’t ready. Connect to a Salesforce org, then confirm Einstein is enabled and that you have the required Agentforce Vibes permissions.',
+        };
       }
 
       if (res.version >= 1 && res.status === 'rejected') {
@@ -426,7 +444,13 @@ export class AgentBridge {
       this.logger.warn(
         `[AgentBridge] submitPrompt ${err instanceof CommandTimeoutError ? 'timed out' : 'threw'}`
       );
-      return { kind: 'retry', registered: true, detail: 'submitPrompt threw' };
+      return {
+        kind: 'retry',
+        registered: true,
+        detail: 'submitPrompt threw',
+        exhaustedMessage:
+          'Agentforce Vibes couldn’t be reached. Make sure it has finished starting, then try again.',
+      };
     }
   }
 

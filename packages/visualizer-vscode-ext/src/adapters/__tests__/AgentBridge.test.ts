@@ -74,7 +74,7 @@ describe('AgentBridge', () => {
       expect(result).toEqual({
         delivered: false,
         channel: 'none',
-        detail: expect.stringContaining('unacknowledged'),
+        detail: 'Agentforce Vibes did not confirm the edit. Update the extensions and try again.',
       });
       expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
         SUBMIT,
@@ -164,7 +164,7 @@ describe('AgentBridge', () => {
       expect(calls[0][1].requestId).toEqual(calls[1][1].requestId);
     });
 
-    it('gives up with a "busy" error after exhausting retries on a persistent deferred', async () => {
+    it('identifies an occupied conversation after exhausting BUSY retries', async () => {
       (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
       (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
         version: 1,
@@ -174,12 +174,35 @@ describe('AgentBridge', () => {
 
       const result = await bridge.submitEdit(request);
 
-      expect(result.delivered).toBe(false);
-      expect(result.channel).toBe('none');
+      expect(result).toEqual({
+        delivered: false,
+        channel: 'none',
+        detail:
+          'Agentforce Vibes is processing another edit in this conversation. Wait for it to finish, then try again.',
+      });
       expect(submitCalls()).toHaveLength(3); // 1 + 2 retries
-      expect(errorMessages()).toHaveLength(1);
-      expect(errorMessages()[0]).toMatch(/busy|starting up/i);
+      expect(errorMessages()).toEqual([result.detail]);
       expect(vscode.env.clipboard.writeText).not.toHaveBeenCalled();
+    });
+
+    it('explains that an org connection is required after persistent NOT_READY responses', async () => {
+      (vscode.commands.getCommands as jest.Mock).mockResolvedValue([SUBMIT]);
+      (vscode.commands.executeCommand as jest.Mock).mockResolvedValue({
+        version: 1,
+        status: 'deferred',
+        reason: 'NOT_READY',
+      });
+
+      const result = await bridge.submitEdit(request);
+
+      expect(result).toEqual({
+        delivered: false,
+        channel: 'none',
+        detail:
+          'Agentforce Vibes isn’t ready. Connect to a Salesforce org, then confirm Einstein is enabled and that you have the required Agentforce Vibes permissions.',
+      });
+      expect(submitCalls()).toHaveLength(3); // 1 + 2 retries
+      expect(errorMessages()).toEqual([result.detail]);
     });
 
     it('retries when the command is unregistered, then errors as "not available"', async () => {
@@ -207,6 +230,9 @@ describe('AgentBridge', () => {
       expect(result.channel).toBe('none');
       expect(submitCalls()).toHaveLength(3);
       expect(errorMessages()).toHaveLength(1);
+      expect(errorMessages()).toEqual([
+        'Agentforce Vibes couldn’t be reached. Make sure it has finished starting, then try again.',
+      ]);
       expect(logger.warn).toHaveBeenCalledWith('[AgentBridge] submitPrompt threw');
       expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining(secret));
     });

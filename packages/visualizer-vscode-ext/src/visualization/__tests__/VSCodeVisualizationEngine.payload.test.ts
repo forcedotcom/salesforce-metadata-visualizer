@@ -15,19 +15,10 @@ import { ErrorCategory } from '@salesforce/metadata-core-sdk';
 import { VSCodeVisualizationEngine } from '../VSCodeVisualizationEngine';
 import { WebviewHost } from '../webview/WebviewHost';
 
-const mockIsEinsteinEnabled = jest.fn();
-
 jest.mock('@salesforce/metadata-plugins', () => ({ getAllVisualizers: jest.fn(() => []) }));
 jest.mock('../webview/WebviewHost');
-jest.mock('../../services/ConnectedOrgEinsteinCapabilityService', () => ({
-  ConnectedOrgEinsteinCapabilityService: jest.fn().mockImplementation(() => ({
-    isEnabled: mockIsEinsteinEnabled,
-  })),
-}));
 (vscode.window as any).tabGroups = { all: [] };
 (vscode.workspace as any).textDocuments = [];
-
-const VIBES_EXTENSION_ID = 'salesforce.salesforcedx-einstein-gpt';
 
 function createMockHost() {
   const receiveHandlers: Array<{
@@ -86,7 +77,6 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   let telemetry: any;
   let manager: any;
   let currentPanel: ReturnType<typeof createMockHost> | undefined;
-  let selectToEditEnabled: boolean | undefined;
   const extensionUri = vscode.Uri.file('/ext');
   const options = { pluginId: 'flowintent', claimedCallerId: 'salesforce.flowjam' };
   const plugin: any = {
@@ -129,13 +119,8 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    selectToEditEnabled = false;
-    mockIsEinsteinEnabled.mockResolvedValue(true);
-    (vscode.extensions.getExtension as jest.Mock).mockReturnValue({ isActive: true });
     (vscode.workspace.getConfiguration as jest.Mock).mockImplementation(() => ({
-      get: jest.fn((key: string, defaultValue?: unknown) =>
-        key === 'enableSelectToEdit' ? (selectToEditEnabled ?? defaultValue) : defaultValue
-      ),
+      get: jest.fn((_: string, defaultValue?: unknown) => defaultValue),
     }));
     delete plugin.metadata.trustedSources;
     delete plugin.metadata.payloadTrustedSources;
@@ -277,33 +262,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(firstTicket.updateToken).toBeUndefined();
   });
 
-  for (const setting of [true, undefined]) {
-    it(`includes selectable nodes when Select to Edit is ${setting}`, async () => {
-      selectToEditEnabled = setting;
-      const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
-      jest.spyOn(engine, 'visualizeData').mockResolvedValue({
-        result: { ...visualization, selectableNodes },
-        error: null,
-      });
-      const result = await engine.visualizeDataAndRender({}, extensionUri, options);
-      if (!result.ok) {
-        throw new Error('expected successful payload render');
-      }
-
-      await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
-
-      const response = host.postMessage.mock.calls.find(
-        ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
-      )?.[0];
-      expect(response?.payload.selectableNodes).toEqual(selectableNodes);
-    });
-  }
-
-  it('omits selectable nodes when Agentforce Vibes is not installed', async () => {
-    selectToEditEnabled = true;
-    (vscode.extensions.getExtension as jest.Mock).mockImplementation((id: string) =>
-      id === VIBES_EXTENSION_ID ? undefined : { isActive: true }
-    );
+  it('includes selectable nodes without preflighting Vibes availability', async () => {
     const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: { ...visualization, selectableNodes },
@@ -319,91 +278,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     const response = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
-    expect(response?.payload.selectableNodes).toBeUndefined();
+    expect(response?.payload.selectableNodes).toEqual(selectableNodes);
   });
 
-  it('omits selectable nodes when the connected org is not Einstein-enabled', async () => {
-    selectToEditEnabled = true;
-    mockIsEinsteinEnabled.mockResolvedValue(false);
-    const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
-      result: { ...visualization, selectableNodes },
-      error: null,
-    });
-    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
-    if (!result.ok) {
-      throw new Error('expected successful payload render');
-    }
-
-    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
-
-    const response = host.postMessage.mock.calls.find(
-      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
-    )?.[0];
-    expect(response?.payload.selectableNodes).toBeUndefined();
-  });
-
-  it('omits selectable nodes while Select to Edit is disabled', async () => {
-    const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
-      result: { ...visualization, selectableNodes },
-      error: null,
-    });
-    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
-    if (!result.ok) {
-      throw new Error('expected successful payload render');
-    }
-
-    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: result.renderId });
-
-    const response = host.postMessage.mock.calls.find(
-      ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
-    )?.[0];
-    expect(response?.payload.selectableNodes).toBeUndefined();
-  });
-
-  it('omits selectable nodes from payload updates while Select to Edit is disabled', async () => {
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
-    const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
-    if (!initial.ok) {
-      throw new Error('expected successful payload render');
-    }
-    host.postMessage.mockClear();
-    jest.spyOn(engine, 'parseAndValidateData').mockResolvedValue({
-      result: {
-        plugin,
-        data: { parsed: 'updated' },
-        source: { kind: 'payload', pluginId: 'flowintent' },
-        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
-      },
-      error: null,
-    });
-
-    await expect(
-      engine.updateVisualizerData(
-        { version: 1 },
-        { renderId: initial.renderId, updateToken: initial.updateToken }
-      )
-    ).resolves.toEqual({ ok: true, renderId: initial.renderId, revision: 1 });
-    expect(host.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'PLUGIN_DATA_UPDATE',
-        payload: expect.objectContaining({ selectableNodes: undefined }),
-      })
-    );
-
-    host.postMessage.mockClear();
-    await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
-    expect(host.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'PLUGIN_DATA_RESPONSE',
-        payload: expect.objectContaining({ selectableNodes: undefined }),
-      })
-    );
-  });
-
-  it('rejects edit submissions after Select to Edit is disabled', async () => {
-    selectToEditEnabled = true;
+  it('serializes duplicate edit submissions before Vibes admission completes', async () => {
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: {
         ...visualization,
@@ -415,93 +293,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     if (!result.ok) {
       throw new Error('expected successful payload render');
     }
-    selectToEditEnabled = false;
-    host.postMessage.mockClear();
-
-    await host.emitMessage({
-      type: 'SUBMIT_EDIT',
-      renderId: result.renderId,
-      requestId: 'request-1',
-      payload: { prompt: 'Rename Start', attachments: [] },
-    });
-
-    expect(host.postMessage).toHaveBeenCalledWith({
-      type: 'SUBMIT_EDIT_RESULT',
-      renderId: result.renderId,
-      payload: {
-        requestId: 'request-1',
-        result: {
-          delivered: false,
-          channel: 'none',
-          detail: 'Select to Edit is disabled in Metadata Visualizer settings',
-        },
-      },
-    });
-  });
-
-  it('cancels a pending edit handoff when Select to Edit is disabled', async () => {
-    selectToEditEnabled = true;
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
-      result: {
-        ...visualization,
-        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
-      },
-      error: null,
-    });
-    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
-    if (!result.ok) {
-      throw new Error('expected successful payload render');
-    }
+    let resolveSubmission!: (result: { delivered: boolean; channel: string }) => void;
     jest
       .spyOn((engine as any).vibeEdit, 'handleSubmitEdit')
-      .mockImplementation(async (...args: unknown[]) => {
-        const canSubmit = args[2] as () => boolean;
-        selectToEditEnabled = false;
-        return canSubmit()
-          ? { delivered: true, channel: 'vibes.submit' }
-          : { delivered: false, channel: 'none', detail: 'edit submission superseded' };
-      });
-    host.postMessage.mockClear();
-
-    await host.emitMessage({
-      type: 'SUBMIT_EDIT',
-      renderId: result.renderId,
-      requestId: 'request-1',
-      payload: { prompt: 'Rename Start', attachments: [] },
-    });
-
-    expect(host.postMessage).toHaveBeenCalledWith({
-      type: 'SUBMIT_EDIT_RESULT',
-      renderId: result.renderId,
-      payload: {
-        requestId: 'request-1',
-        result: {
-          delivered: false,
-          channel: 'none',
-          detail: 'edit submission superseded',
-        },
-      },
-    });
-  });
-
-  it('serializes duplicate edit submissions before resolving org capability', async () => {
-    selectToEditEnabled = true;
-    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
-      result: {
-        ...visualization,
-        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
-      },
-      error: null,
-    });
-    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
-    if (!result.ok) {
-      throw new Error('expected successful payload render');
-    }
-    let resolveCapability!: (value: boolean) => void;
-    const capability = mockIsEinsteinEnabled.mockImplementation(
-      () => new Promise<boolean>((resolve) => (resolveCapability = resolve))
-    );
-    capability.mockClear();
+      .mockImplementation(() => new Promise((resolve) => (resolveSubmission = resolve)));
     host.postMessage.mockClear();
 
     const first = host.emitMessage({
@@ -517,7 +312,6 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       payload: { prompt: 'Rename Start again', attachments: [] },
     });
 
-    expect(capability).toHaveBeenCalledTimes(1);
     await second;
     expect(host.postMessage).toHaveBeenCalledWith({
       type: 'SUBMIT_EDIT_RESULT',
@@ -528,18 +322,14 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       },
     });
 
-    resolveCapability(false);
+    resolveSubmission({ delivered: true, channel: 'vibes.submit' });
     await first;
     expect(host.postMessage).toHaveBeenCalledWith({
       type: 'SUBMIT_EDIT_RESULT',
       renderId: result.renderId,
       payload: {
         requestId: 'request-1',
-        result: {
-          delivered: false,
-          channel: 'none',
-          detail: 'Connect to an Einstein-enabled org to use Select to Edit',
-        },
+        result: { delivered: true, channel: 'vibes.submit' },
       },
     });
   });
@@ -914,7 +704,6 @@ describe('VSCodeVisualizationEngine payload generations', () => {
   });
 
   it('updates mounted payload data without repainting and advances committed revisions', async () => {
-    selectToEditEnabled = true;
     jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
     const initial = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     if (!initial.ok) {

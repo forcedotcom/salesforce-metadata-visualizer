@@ -282,13 +282,6 @@
   box-shadow: none;
 }
 
-/* Keep a visible keyboard focus state on the input region, not the one-character
-   contenteditable span where Chrome would otherwise draw a distracting rectangle. */
-.vibe-edit-composer__input-container:has(.vibe-edit-composer__text:focus-visible) {
-  border-top-color: var(--vscode-focusBorder, var(--vec-interactive));
-  box-shadow: 0 0 0 1px var(--vscode-focusBorder, var(--vec-interactive));
-}
-
 .vibe-edit-composer__editable {
   width: 100%;
   min-height: 64px;

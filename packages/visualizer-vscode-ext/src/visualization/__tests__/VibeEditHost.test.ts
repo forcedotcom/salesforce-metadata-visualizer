@@ -32,6 +32,22 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
 
     host = new VibeEditHost(logger, telemetry);
 
+    (vscode.extensions.getExtension as jest.Mock).mockReturnValue({
+      isActive: true,
+      exports: {
+        services: {
+          WorkspaceContext: {
+            getInstance: () => ({
+              getConnection: async () => ({
+                instanceUrl: 'https://example.my.salesforce.com',
+                request: jest.fn().mockResolvedValue([]),
+              }),
+            }),
+          },
+        },
+      },
+    });
+
     // Deliver via the submitPrompt channel so the sanitized context is observable
     // as the command's `context` argument.
     (vscode.commands.getCommands as jest.Mock).mockResolvedValue([
@@ -149,6 +165,47 @@ describe('VibeEditHost.handleSubmitEdit — SUBMIT_EDIT sanitization', () => {
       detail: 'edit submission superseded',
     });
     expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edit out of Vibes when the default org session is expired', async () => {
+    const request = jest.fn().mockRejectedValue(new Error('refresh token expired'));
+    (vscode.extensions.getExtension as jest.Mock).mockReturnValue({
+      isActive: true,
+      exports: {
+        services: {
+          WorkspaceContext: {
+            getInstance: () => ({
+              getConnection: async () => ({
+                instanceUrl: 'https://example.my.salesforce.com',
+                request,
+              }),
+            }),
+          },
+        },
+      },
+    });
+
+    const result = await host.handleSubmitEdit({
+      prompt: 'Rename this field',
+      attachments: [{ elementType: 'field', apiName: 'Industry__c' }],
+    });
+
+    expect(result).toEqual({
+      delivered: false,
+      channel: 'none',
+      detail:
+        'Your Salesforce org is not connected or its session has expired. Reconnect the org, then try again.',
+    });
+    expect(request).toHaveBeenCalledWith({
+      method: 'GET',
+      url: 'https://example.my.salesforce.com/services/data',
+      body: '',
+      headers: {},
+    });
+    expect(vscode.commands.executeCommand).not.toHaveBeenCalledWith(
+      'agentforce.internal.submitPrompt',
+      expect.anything()
+    );
   });
 
   it('keeps a valid non-negative integer sourceLocation', async () => {

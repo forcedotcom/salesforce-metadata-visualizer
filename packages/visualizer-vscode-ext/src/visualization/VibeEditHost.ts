@@ -16,6 +16,7 @@ import {
   ChatTarget,
 } from '@salesforce/metadata-core-sdk';
 import { AgentBridge } from '../adapters/AgentBridge';
+import { ConnectedOrgSessionService } from '../services/ConnectedOrgSessionService';
 
 /** Caps for the untrusted SUBMIT_EDIT payload from the iframe. */
 const MAX_PROMPT_LEN = 8192;
@@ -39,11 +40,14 @@ const MAX_SELECTION_ID_LEN = 512;
 export class VibeEditHost {
   /** Delivers vibe-edit requests to the embedded coding agent (lazily created). */
   private agentBridge?: AgentBridge;
+  private readonly connectedOrgSession: ConnectedOrgSessionService;
 
   constructor(
     private readonly logger: ILogger,
     private readonly telemetry: ITelemetry
-  ) {}
+  ) {
+    this.connectedOrgSession = new ConnectedOrgSessionService(logger);
+  }
 
   /**
    * Handle a SUBMIT_EDIT message payload from the plugin iframe: validate it,
@@ -73,6 +77,13 @@ export class VibeEditHost {
 
     if (isCurrent && !isCurrent()) {
       return { delivered: false, channel: 'none', detail: 'edit submission superseded' };
+    }
+
+    if (!(await this.connectedOrgSession.isUsable())) {
+      const detail =
+        'Your Salesforce org is not connected or its session has expired. Reconnect the org, then try again.';
+      void vscode.window.showErrorMessage(detail);
+      return { delivered: false, channel: 'none', detail };
     }
 
     if (!this.agentBridge) {

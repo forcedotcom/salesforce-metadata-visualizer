@@ -63,7 +63,7 @@ Evaluate the change against each dimension. Skip a dimension only if nothing in 
 - Does new behavior have tests? Bug fixes should include a regression test.
 - Are existing tests updated to match changed behavior (not just deleted/skipped to pass)?
 - Flag snapshot updates that mask a real behavior change.
-- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`/`test:web`; `npm run test:e2e:web` (web-engine seam; build core-sdk, framework, then web first); `npm run automation-test` (VS Code extension e2e).
+- Reference the suites: `npm test`, per-package `test:core-sdk`/`test:framework`/`test:visualizer`/`test:web`; `npm run test:e2e:web` (web-engine seam; build core-sdk, framework, then web first); `npm run test:e2e:vscode` (VS Code extension e2e; opens a window locally, build the extension first).
 
 **E2E applicability** — decide per changed path whether an e2e test is expected, and check it exists:
 

@@ -17,7 +17,7 @@ file-based plugins only to prove the bundle boots each one.
 
 Lives in `packages/e2e/web-adapter/` (in the private `@salesforce/metadata-visualizer-e2e`
 workspace, not a dependency of any other package). Distinct from the VS Code
-extension automation in `packages/visualizer-vscode-ext` (`e2eTests.yml`).
+extension tests in `packages/e2e/vscode` (`vscodeE2E.yml`).
 CI job: `web-e2e` (`.github/workflows/webE2E.yml`).
 
 ## What it does NOT do

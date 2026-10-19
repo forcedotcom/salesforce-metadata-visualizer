@@ -10,9 +10,9 @@
 # (`npm run test:e2e:vscode`).
 #
 # What it tests:
-#   - no `vsix-artifact` input: the extension built from this checkout (PRs).
-#   - `vsix-artifact` set: the packaged VSIX from that build artifact (releases),
-#     so what ships is what was tested.
+#   - `vsix-artifact` set: the packaged VSIX from that build artifact (PRs and
+#     releases), so what ships is what was tested.
+#   - no `vsix-artifact` input: the extension built from this checkout.
 #
 # Needs network: VS Code and the core extension are downloaded (and cached).
 # =============================================================================

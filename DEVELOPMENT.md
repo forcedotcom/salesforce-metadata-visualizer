@@ -228,8 +228,7 @@ npm run package        # Create production build
 
 # Testing
 npm run test:unit      # Run Jest unit tests with coverage
-npm run test           # Run integration tests (VSCode environment)
-npm run test-compile   # Compile test files
+npm run test           # Prints how to run tests (unit tests run from the repo root)
 
 # Code Quality
 npm run lint           # Run ESLint on source files
@@ -329,55 +328,40 @@ npm run test:unit -- --watch   # Watch mode
 - HTML: `coverage/index.html`
 - LCOV: `coverage/lcov.info`
 
-### Integration Tests (Mocha + VSCode Test Electron)
+### E2E Tests (Playwright)
 
-Integration tests run in a real VSCode environment.
-
-**Run tests:**
-
-```bash
-npm run test
-```
-
-**Test location:**
-
-- `src/test/suite/**/*.test.ts` - Integration test files
-- `src/test/fixtures/` - Test fixture files
-- `src/test/runTest.ts` - Test runner
-
-**Note:** Integration tests download and launch VSCode, so they take longer to run.
-
-### E2E Automation Tests
-
-End-to-End automation tests run against the packaged VSIX file using Selenium-based automation.
-
-**Location:** `packages/visualizer-vscode-ext/src/test/e2e/`
-
-**Framework:**
-
-- [vscode-extension-tester](https://github.com/redhat-developer/vscode-extension-tester) - Selenium-based driver for VS Code
-- [@salesforce/salesforcedx-vscode-test-tools](https://www.npmjs.com/package/@salesforce/salesforcedx-vscode-test-tools) - Higher-level utilities for Salesforce extensions
+End-to-end tests live in `packages/e2e/`. The VS Code lane runs the extension in a real VS Code
+with the real `salesforcedx-vscode-core`. Playwright's `_electron` drives it.
+`@vscode/test-electron` only downloads VS Code and installs extensions.
 
 **Run tests:**
 
 ```bash
-npm run automation-test
+npm run build:core-sdk && npm run build:framework && npm run build:visualizer   # build the extension
+npm run test:e2e:vscode                                                         # opens a real VS Code window
 ```
 
-This script automatically:
+**Visible locally, invisible in CI.** On your machine a real VS Code window opens, and only
+when you run `npm run test:e2e:vscode` by name. It never runs from `npm test`, `npm run verify`,
+git hooks or a bare `playwright test`. CI runs it under `xvfb-run` (a virtual display), so no
+window shows there. Each run uses temp profile and extensions dirs, and closes VS Code even
+after a failure. On macOS the window may take focus while a spec runs.
 
-1. Builds all packages
-2. Packages the extension as VSIX
-3. Downloads VS Code and ChromeDriver
-4. Installs the VSIX in a test VS Code instance
-5. Runs the E2E tests
+To test a packaged VSIX instead of the source build:
 
-**Adding New E2E Tests:**
+```bash
+npm run package:visualizer
+E2E_VSIX=$PWD/packages/visualizer-vscode-ext/salesforcedx-metadata-visualizer-vscode-<version>.vsix npm run test:e2e:vscode
+```
 
-1. Create a new file in `packages/visualizer-vscode-ext/src/test/e2e/specs/`
-2. Use `getWorkbench()` from `@salesforce/salesforcedx-vscode-test-tools` for UI interactions
-3. Use `executeQuickPick()` for command palette interactions
-4. Ensure cleanup in an `after` block (close editors, reset state)
+The web lane is `npm run test:e2e:web`. See `packages/e2e/README.md` and `packages/e2e/vscode/README.md`.
+
+**Adding new VS Code E2E tests:**
+
+1. Add `packages/e2e/vscode/specs/<name>.e2e.ts`.
+2. Import `test` and `expect` from `../helpers/vscode-test.js`. Use `page`, `probe` and `workspace`.
+3. Use `probe.execute(command, args)` for commands, `probe.setConfig` for settings. Both are undone after the test.
+4. Loop over `PLUGIN_CASES` when a test should cover every plugin.
 
 ---
 

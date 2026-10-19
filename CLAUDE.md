@@ -264,7 +264,7 @@ npm run build          # Build all packages (respects dependency order)
 npm test               # Run all tests (Jest, multi-project)
 npm run lint           # ESLint across all packages
 npm run typecheck      # TypeScript type checking across all packages
-npm run verify         # Full CI check: lint + typecheck + build + test + automation-test
+npm run verify         # Full CI check: lint + typecheck + build + test
 npm run dev            # Watch mode for all packages
 
 # Per-package builds
@@ -278,7 +278,6 @@ npm run test:framework
 npm run test:visualizer
 
 # E2E tests
-npm run automation-test    # VS Code extension automation (packages/visualizer-vscode-ext)
 npm run test:e2e:web       # web-engine Playwright seam (packages/e2e/web-adapter, CI job `web-e2e`)
 npm run test:e2e:vscode    # extension in real VS Code, Playwright + Electron (packages/e2e/vscode)
 
@@ -324,7 +323,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 - One VS Code per worker (`workers: 1`). After each test the `gate` auto fixture closes editors, clears notifications and undoes settings; workspace files a test wrote are restored.
 - The extension host is out of Playwright's reach, so `vscode/probe-ext/` (test-only, plain CJS) answers JSON requests over files: snapshot, run any command (also hidden ones), set a setting, edit a file like a user. Use `probe` in specs.
 - The webview is two frames deep: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
-- CI: `.github/workflows/vscodeE2E.yml` (job `vscode-e2e`) runs on every PR under `xvfb-run`, so no window shows and nothing else in CI needs a display. Optional input `vsix-artifact` tests a packaged VSIX. VS Code and the core extension are cached (key rotates weekly).
+- CI: `.github/workflows/vscodeE2E.yml` (job `vscode-e2e`) runs on every PR under `xvfb-run`, so no window shows and nothing else in CI needs a display. Optional input `vsix-artifact` tests a packaged VSIX; PRs (`commit.yml`) and releases both pass the Build Extension VSIX. VS Code and the core extension are cached (key rotates weekly).
 - Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and any error with no url (code run in the page). Workbench console noise and VS Code's own webview-shell race (`Found unexpected null`) are ignored.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 

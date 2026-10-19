@@ -61,3 +61,56 @@ test('the Visualize button shows for a visualizable file and not for others', as
   await openFile(page, probe, workspace.file('sfdx-project.json'));
   await expect(titleButton(page)).toHaveCount(0);
 });
+
+test('List Plugins shows every plugin that loaded, in a dialog', async ({
+  page,
+  probe,
+  workspace,
+}) => {
+  // Names come from the registry, so the spec does not pin the plugins repo's display names.
+  const expected = [];
+  for (const { file } of PLUGIN_CASES) {
+    const info = await probe.execute<{ pluginName: string } | null>(
+      'sf.metadata.viz.getVisualizerInfo',
+      [workspace.file(file)]
+    );
+    expect(info, file).not.toBeNull();
+    expected.push({ file, name: info!.pluginName });
+  }
+
+  await probe.execute('sf.metadata.viz.listPlugins');
+
+  const dialog = page.locator('.monaco-dialog-box');
+  try {
+    await expect(dialog).toBeVisible();
+    const text = await dialog.innerText();
+    const count = Number(/Loaded Plugins \((\d+)\)/.exec(text)?.[1]);
+    const entries = [
+      ...text.matchAll(/•[ \t]*(.+)\n[ \t]*Author:[ \t]*(.*)\n[ \t]*Supports:[ \t]*(.*)/g),
+    ].map(([, name, author, supports]) => ({
+      name: name.trim(),
+      author: author.trim(),
+      patterns: supports
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean),
+    }));
+
+    expect(count, 'Loaded Plugins (N) header').toBeGreaterThan(0);
+    expect(entries).toHaveLength(count);
+    expect(new Set(entries.map((e) => e.name)).size).toBe(entries.length);
+    for (const { file, name } of expected) {
+      const matches = entries.filter((e) => e.name === name);
+      expect(matches, name).toHaveLength(1);
+      expect(matches[0].author, name).not.toBe('');
+      expect(
+        matches[0].patterns.some((p) => file.endsWith(p)),
+        name
+      ).toBe(true);
+    }
+  } finally {
+    // The gate's reset does not close message dialogs. One left open would break the next tests.
+    await page.keyboard.press('Escape');
+  }
+  await expect(dialog).toHaveCount(0);
+});

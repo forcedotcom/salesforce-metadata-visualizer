@@ -6,9 +6,8 @@
 #   - Code Quality (lint, typecheck)
 #   - Unit Tests
 #   - Build Extension
-#   - E2E Tests
 #   - Web E2E (web-engine Playwright seam)
-#   - VS Code E2E (the extension in a real VS Code, under a virtual display)
+#   - VS Code E2E (the packaged VSIX in a real VS Code, under a virtual display)
 #
 # Each workflow appears as a separate check, making it easy to identify
 # which part of the pipeline failed.
@@ -52,13 +51,6 @@ jobs:
       label: vsix-${{ github.sha }}
 
   # ===========================================================================
-  # Job: E2E Tests
-  # ===========================================================================
-  e2e-tests:
-    name: E2E Tests
-    uses: ./.github/workflows/e2eTests.yml
-
-  # ===========================================================================
   # Job: Web E2E (web-engine Playwright seam)
   # ===========================================================================
   web-e2e:
@@ -68,6 +60,10 @@ jobs:
   # ===========================================================================
   # Job: VS Code E2E (the extension in a real VS Code, headless via xvfb-run)
   # ===========================================================================
+  # Tests the VSIX Build Extension packaged, so packaging regressions fail the PR.
   vscode-e2e:
     name: VS Code E2E
+    needs: build-extension
     uses: ./.github/workflows/vscodeE2E.yml
+    with:
+      vsix-artifact: vsix-${{ github.sha }}

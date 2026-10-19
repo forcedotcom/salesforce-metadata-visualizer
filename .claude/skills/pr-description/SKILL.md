@@ -67,7 +67,7 @@ Fill in every section of `.github/PULL_REQUEST_TEMPLATE.md`:
 - **What issues does this PR fix or reference?** — The `@W-XXXXXXXX@` work item from Step 4.
 - **Packages Affected** — Check only the boxes for packages whose source actually changed (Step 3).
 - **Functionality Before / After** — Describe observable behavior change. If the change is internal-only (refactor, types, tests) with no user-visible effect, say so explicitly rather than leaving it blank or fabricating a UI change. Leave the `<gif>` placeholders for the user to fill if a visual is warranted.
-- **Testing** — Describe how the change was or should be verified. Reference the repo's commands where relevant (`npm run verify`, `npm test`, `npm run automation-test`). If new tests were added, point to them.
+- **Testing** — Describe how the change was or should be verified. Reference the repo's commands where relevant (`npm run verify`, `npm test`, `npm run test:e2e:vscode`). If new tests were added, point to them.
 - **Checklist** — Check "Tests pass locally" only if you have actually run and confirmed them this session; otherwise leave unchecked and note it. Check "No breaking changes" only if the diff confirms it.
 
 **Writing rules:**

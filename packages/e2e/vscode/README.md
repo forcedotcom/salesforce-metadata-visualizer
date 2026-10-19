@@ -7,9 +7,7 @@ VS Code and installs extensions.
 ## Run
 
 ```
-npm run build:core-sdk
-npm run build:framework
-npm run build:visualizer
+npm run build:core-sdk && npm run build:framework && npm run build:visualizer
 npm run test:e2e:vscode
 ```
 

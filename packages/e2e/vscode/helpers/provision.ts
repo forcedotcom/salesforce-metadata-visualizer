@@ -13,8 +13,8 @@
  *   1. Download VS Code (cached under `.vscode-test/`). `E2E_VSCODE_VERSION` pins it, default `stable`.
  *   2. Install the real `salesforce.salesforcedx-vscode-core` from the marketplace.
  *      The visualizer needs it for the Salesforce workspace context. `E2E_CORE_VERSION` pins it, default latest.
- *      The cache is keyed on the VS Code build (version, commit, platform, arch), so a new host gets a fresh core.
- *   3. If `E2E_VSIX` is set, install that packaged VSIX too (the release lane tests what ships).
+ *   3. If `E2E_VSIX` is set, install that packaged VSIX too
+ *      (PRs and releases pass the Build Extension VSIX, so what ships is what was tested).
  *      Otherwise the extension loads from source through `--extensionDevelopmentPath`.
  */
 import fs from 'node:fs';

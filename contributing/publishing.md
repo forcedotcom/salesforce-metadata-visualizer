@@ -138,8 +138,33 @@ Merge the PR to `main`. This automatically triggers `releasePackage.yml`.
 Watch the `releasePackage.yml` run in the Actions tab. The pipeline stages are:
 
 ```
-Detect Package -> Validate Version -> Build + Test -> [E2E if vscode-ext] -> Tag + Release -> [Marketplace Publish if vscode-ext] -> [npm Publish] -> [Notify Downstream]
+Detect Package -> Validate Version -> Build + Test -> E2E (VS Code + web) -> Tag + Release -> [Marketplace Publish if vscode-ext] -> [npm Publish] -> [Notify Downstream]
 ```
+
+**E2E gates.** Every release, for any package, must pass both suites before it is tagged or
+published. `core-sdk` and `viz-core` reach users through the extension and the web SDK, and both
+suites build them from the release commit, so they test what ships.
+
+| Suite                           | What it runs against                          |
+| ------------------------------- | --------------------------------------------- |
+| VS Code suite (`vscodeE2E.yml`) | The packaged VSIX the build job made          |
+| Web engine suite (`webE2E.yml`) | The web adapter built from the release commit |
+
+The VS Code suite runs under a virtual display on the runner, so no window shows. If either E2E
+job fails or does not run, the tag, the release and every publish job are skipped. A dry run
+still runs the E2E jobs, then stops before tagging.
+
+**The VS Code suite is not pinned.** It runs against the latest VS Code `stable` and the latest
+`salesforcedx-vscode-core` from the marketplace. So a new VS Code or core extension release can
+fail it, and block a release of any package, even one that did not change. Re-running does not help.
+To unblock:
+
+1. Check the failure is the new VS Code, not the change. Run the suite locally with
+   `E2E_VSCODE_VERSION=<last good version, e.g. 1.142.0> npm run test:e2e:vscode`. For the core
+   extension, use `E2E_CORE_VERSION=<version>`.
+2. Pin it for the release. In `releasePackage.yml`, add `vscode-version: '<last good version>'`
+   under `vscode-e2e.with`.
+3. Fix the suite for the new version (usually a workbench selector). Then remove the pin.
 
 ### Step 5: Verify Release
 

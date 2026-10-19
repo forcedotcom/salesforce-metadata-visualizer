@@ -67,21 +67,22 @@ Evaluate the change against each dimension. Skip a dimension only if nothing in 
 
 **E2E applicability** — decide per changed path whether an e2e test is expected, and check it exists:
 
-| Changed paths                                                                                                                                                   | E2E expected?                          | Where                                                                |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
-| Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts`          |
-| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                    | `packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts`             |
-| core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                    | `bundle-roundtrip.e2e.ts` plus unit tests                            |
-| core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes          | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests          |
-| VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                    | extest specs in `packages/visualizer-vscode-ext/src/test/e2e/specs/` |
-| VS Code engine / webview host: `VSCodeVisualizationEngine.ts`, `src/visualization/webview/**`                                                                   | At least Jest; extest if user-visible  | Jest message/payload tests (`__tests__/`)                            |
-| Framework internals with no behavior change, refactors, docs, CI-only                                                                                           | Not required                           | Say so explicitly in the report                                      |
+| Changed paths                                                                                                                                                   | E2E expected?                               | Where                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Web-adapter public API / result shapes: `visualizer-web-adapter/src/WebVisualizationEngine.ts`, `src/types/**`                                                  | Jest; e2e if the bundle/iframe sees it      | `WebVisualizationEngine.test.ts`; `bundle-roundtrip.e2e.ts`                                  |
+| Web-adapter bundle assembly / iframe bootstrap / asset inlining: `src/internal/assetInliner.ts`, `htmlPipeline.ts`, `constants.ts` (`BROWSER_IFRAME_BOOTSTRAP`) | Yes                                         | `packages/e2e/web-adapter/specs/bundle-roundtrip.e2e.ts`                                     |
+| core-sdk `src/sdk/webviewMessageTypes.ts`, `src/sdk/utils/HostCommunicationUtils.ts` (message types, trust guard)                                               | Yes                                         | `bundle-roundtrip.e2e.ts` plus unit tests                                                    |
+| core-sdk vibe-edit UI: `packages/core-sdk/src/sdk/hooks/vibe-edit/**`                                                                                           | Yes, if `SUBMIT_EDIT` changes               | `bundle-roundtrip.e2e.ts` (vibe-edit tests) plus unit tests                                  |
+| VS Code commands, menus, settings, activation, `contributes`: `visualizer-vscode-ext/package.json`, `src/activation/**`, `registerCommands.ts`                  | Yes                                         | `packages/e2e/vscode/specs/` (`entry-points.e2e.ts`, `activation.e2e.ts`)                    |
+| VS Code engine / webview host: `VSCodeVisualizationEngine.ts`, `src/visualization/webview/**`                                                                   | At least Jest; VS Code lane if user-visible | Jest (`__tests__/`); `packages/e2e/vscode/specs/host-contract.e2e.ts` / `payload-api.e2e.ts` |
+| Framework internals with no behavior change, refactors, docs, CI-only                                                                                           | Not required                                | Say so explicitly in the report                                                              |
 
 E2E severity:
 
 - Behavior change at one of these seams with no e2e test → 🟡.
 - Public shape or message type changed (`contract:consumer-shapes-changed`) and no test updated → 🔴.
 - New or changed web-engine e2e tests must be added to the numbered list in `packages/e2e/web-adapter/README.md`.
+- New or changed VS Code lane specs: update `packages/e2e/vscode/README.md`.
 - A removed or weakened e2e test → 🔴 unless the PR justifies it.
 - Edits under `packages/e2e/test-data/` → ask why. A fixture edit can hide contract drift.
 - Assertions that only check data the harness built itself don't count as coverage (e.g., the envelope from `parsedResponse()` in `packages/e2e/web-adapter/helpers/engine-harness.ts`). `test.skip` / `test.fixme` don't count either.

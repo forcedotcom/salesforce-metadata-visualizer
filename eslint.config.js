@@ -37,6 +37,8 @@ export default tseslint.config(
       '**/*.config.js',
       '**/*.config.mjs',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       '**/__mocks__/**',
       '**/scripts/**',
       '!.github/scripts/**',

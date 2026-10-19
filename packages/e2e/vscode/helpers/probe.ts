@@ -27,6 +27,10 @@ export interface TabInfo {
 
 export interface Snapshot {
   tabs: TabInfo[];
+  /** Editor groups, empty ones included. */
+  groups: number;
+  /** Paths of documents with unsaved edits, open in a tab or not. */
+  dirty: string[];
   activeEditor: string | null;
   /** 1 light, 2 dark, 3 high contrast dark, 4 high contrast light. */
   themeKind: number;
@@ -41,7 +45,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export class Probe {
   constructor(private readonly dir: string) {}
 
-  private async call<T>(request: Record<string, unknown>, timeoutMs = 20_000): Promise<T> {
+  private async call<T>(request: Record<string, unknown>, timeoutMs = 30_000): Promise<T> {
     const id = `${Date.now()}-${randomUUID()}`;
     const reqFile = path.join(this.dir, 'req', `${id}.json`);
     const res = path.join(this.dir, 'res', `${id}.json`);
@@ -100,13 +104,22 @@ export class Probe {
     return reply.result;
   }
 
+  /**
+   * Replace a file's whole text in the editor, as a user edit would. Unsaved
+   * edits are dropped by `reset()`; with `save` the file on disk changes and
+   * `reset()` restores it.
+   */
+  async edit(absolutePath: string, text: string, save = false): Promise<void> {
+    await this.call({ op: 'edit', path: absolutePath, text, save });
+  }
+
   /** Set a user setting. `reset()` puts it back. */
   async setConfig(section: string, key: string, value: unknown): Promise<void> {
     await this.call({ op: 'config', section, key, value });
   }
 
-  /** Close all editors and groups, clear notifications, undo `setConfig`. */
+  /** Drop unsaved edits, close all editors, groups and the modal editor, clear notifications, undo `setConfig`, restore saved files. */
   async reset(): Promise<void> {
-    await this.call({ op: 'reset' }, 30_000);
+    await this.call({ op: 'reset' }, 60_000);
   }
 }

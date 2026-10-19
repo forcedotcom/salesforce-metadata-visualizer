@@ -20,13 +20,26 @@ Suite details: [web-adapter/README.md](web-adapter/README.md) (web) and
 packages/e2e/
 ├── README.md          # this file (shared)
 ├── package.json       # private, build = noop, scripts per suite
-├── tsconfig.json      # shared, covers every suite
+├── tsconfig.json      # shared, covers every suite (needs the web build)
+├── tsconfig.vscode.json # vscode lane + shared only (no build needed)
 ├── shared/            # shared by both lanes: plugin-cases, selectors, error-gate
 ├── test-data/         # shared test data (fixtures), see below
 │   └── metadata/      # one sfdx workspace
 ├── web-adapter/       # web-engine suite, see web-adapter/README.md
 └── vscode/            # VS Code suite, see vscode/README.md
 ```
+
+## CI
+
+| Job          | Workflow                          | Display                         | Runs on  |
+| ------------ | --------------------------------- | ------------------------------- | -------- |
+| `web-e2e`    | `.github/workflows/webE2E.yml`    | None (headless Chromium)        | Every PR |
+| `vscode-e2e` | `.github/workflows/vscodeE2E.yml` | Virtual (`xvfb-run`), no window | Every PR |
+
+Only the VS Code lane needs a display, and CI gives it a virtual one. No other job needs one.
+`vscodeE2E.yml` takes an optional `vsix-artifact` input: it then installs and tests that packaged
+VSIX instead of the source build. The release pipeline uses it so what ships is what was tested.
+Locally, `npm run test:e2e:vscode` opens a visible window and runs only when started by name.
 
 ## Test data (fixtures)
 

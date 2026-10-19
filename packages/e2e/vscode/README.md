@@ -7,7 +7,9 @@ VS Code and installs extensions.
 ## Run
 
 ```
-npm run compile -w salesforcedx-metadata-visualizer-vscode
+npm run build:core-sdk
+npm run build:framework
+npm run build:visualizer
 npm run test:e2e:vscode
 ```
 
@@ -59,8 +61,10 @@ vscode/
 │   ├── launch.ts              # _electron.launch, throwaway profile, baseline settings
 │   ├── probe.ts               # test side of the probe extension
 │   ├── workbench.ts           # user actions: title button, palette, context menus, frames
-│   └── vscode-test.ts         # the specs' `test`: session, page, probe, workspace, gate
-├── unit/                      # *.unit.ts for the helpers above: `npm run test:unit:vscode`
+│   ├── webview-errors.ts      # which raw errors the gate keeps (webview only, minus shell noise)
+│   ├── diagnostics.ts         # trace + pre-reset window shot, attached on any failure
+│   ├── vscode-test.ts         # the specs' `test`: session, page, probe, workspace, gate
+│   └── __tests__/             # project "vscode-helpers": harness tests in plain Node, no VS Code
 ├── probe-ext/                 # test-only extension (plain CJS), answers JSON requests over files
 └── specs/                     # *.e2e.ts
 ```
@@ -69,12 +73,21 @@ vscode/
   all editors, clears notifications, and undoes settings set through `probe.setConfig`.
   Files written with `workspace.write` are restored, and files it created are removed. Writes outside the workspace copy throw. A failed test makes Playwright start a
   fresh worker, so a broken state never leaks.
+- **Failure evidence.** Tracing runs from the test body to the gate's last check. A failure in either
+  attaches `trace` and `window` (a shot taken before the reset). See `helpers/diagnostics.ts`.
 - **The webview is two frames deep.** `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
 - **The extension host is out of reach of the DOM.** The probe extension answers
   `snapshot`, `execute` (any command, also hidden ones, `uri()` args become `vscode.Uri`),
-  `config` and `reset`.
+  `config`, `edit` (a user edit in the editor, optionally saved) and `reset`.
+  `reset` also makes the extension forget its last auto-loaded file, so auto-load tests do not leak.
+- **Edits.** The view reads the file on disk. An unsaved edit shows a "save your file" notice.
+  Saving redraws the view only with `autoLoadVisualization` on. A test that saves gets its file rolled back.
+- **The payload API** (`sf.metadata.viz.showVisualizerData` / `updateVisualizerData`) is driven through
+  `probe.execute`. The payload-only plugin `flowintent` is switched on in the baseline settings.
 - **Context menus.** macOS draws them natively (not in the DOM). There the lane holds the menu VS Code builds and picks the item by label. Linux and Windows click the DOM menu (`.monaco-menu`).
 - **No silent errors.** Same gate as the web lane. What counts: a crash, any error from the webview's
   origins, and any error with no url (code run in the page). The workbench's own console
-  noise is ignored (`isWebviewError`).
+  noise is ignored (`isWebviewError`), and so is one VS Code webview-shell race
+  (`Found unexpected null`, only from the shell's `index.html`: `isVSCodeShellNoise`).
+  Both live in `helpers/webview-errors.ts`; `helpers/__tests__/` covers them without a VS Code window.
 - Specs loop over `PLUGIN_CASES` from `../shared/plugin-cases.ts`. A plugin added there is covered in both lanes.

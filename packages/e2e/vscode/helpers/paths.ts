@@ -19,7 +19,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** `packages/e2e`. */
 export const E2E_ROOT = path.resolve(HERE, '../..');
 
-/** The extension under test, built by `npm run compile -w ...visualizer-vscode-ext`. */
+/** The extension under test, built by `npm run build:core-sdk && npm run build:framework && npm run build:visualizer`. */
 export const EXTENSION_PATH = path.resolve(E2E_ROOT, '../visualizer-vscode-ext');
 
 /** The probe extension (a test-only helper, see `probe-ext/`). */

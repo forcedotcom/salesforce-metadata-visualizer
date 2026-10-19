@@ -20,6 +20,9 @@ import { uri, type Probe } from './probe.js';
 
 export const VISUALIZATION_TAB = 'Visualization';
 
+/** For any one workbench action. CI runners are slow; a real hang still fails well inside the test timeout. */
+const UI_TIMEOUT = 30_000;
+
 /** A tab of the editor area, by its label. */
 export const tab = (page: Page, label: string): Locator =>
   page.locator(`.tabs-container .tab[aria-label*="${label}"]`);
@@ -28,11 +31,17 @@ export const tab = (page: Page, label: string): Locator =>
 export const visualizerFrame = (page: Page): FrameLocator =>
   page.frameLocator(VSCODE_WEBVIEW_OUTER).frameLocator(VSCODE_WEBVIEW_INNER);
 
-/** Open a file in the editor and wait for its tab. */
+/**
+ * Open a file in the editor and wait until its tab is the active one, so the
+ * next action (a title button, a right-click) acts on this file, not the last.
+ */
 export const openFile = async (page: Page, probe: Probe, absolutePath: string): Promise<void> => {
   await probe.execute('vscode.open', [uri(absolutePath)]);
   const name = path.basename(absolutePath);
-  await tab(page, name).first().waitFor({ timeout: 30_000 });
+  await page
+    .locator(`.tabs-container .tab.active[aria-label*="${name}"]`)
+    .first()
+    .waitFor({ timeout: UI_TIMEOUT });
 };
 
 /** The editor title "Visualize" button. It shows once the extension knows the file is visualizable. */
@@ -40,7 +49,7 @@ export const titleButton = (page: Page): Locator =>
   page.locator('.editor-actions a.action-label[aria-label="Visualize"]').first();
 
 export const clickTitleButton = async (page: Page): Promise<void> => {
-  await titleButton(page).click({ timeout: 30_000 });
+  await titleButton(page).click({ timeout: UI_TIMEOUT });
 };
 
 const paletteShortcut = process.platform === 'darwin' ? 'Meta+Shift+P' : 'Control+Shift+P';
@@ -49,13 +58,13 @@ const paletteShortcut = process.platform === 'darwin' ? 'Meta+Shift+P' : 'Contro
 export const visualizeFromPalette = async (page: Page): Promise<void> => {
   await page.keyboard.press(paletteShortcut);
   const input = page.locator('.quick-input-widget input.input');
-  await input.waitFor();
+  await input.waitFor({ timeout: UI_TIMEOUT });
   await input.fill('>Visualization: Visualize');
   // Fuzzy search also ranks "List Visualizer Plugins" for short queries, so click the exact row.
   const row = page
     .locator('.quick-input-list .monaco-list-row')
     .filter({ has: page.locator('.label-name', { hasText: /^Visualization: Visualize$/ }) });
-  await row.first().click({ timeout: 15_000 });
+  await row.first().click({ timeout: UI_TIMEOUT });
 };
 
 type HeldMenu = { menu: { items: unknown[] }; callback?: () => void };
@@ -84,12 +93,12 @@ const pickContextMenuItem = async (
     await page
       .locator('.monaco-menu .action-label', { hasText: new RegExp(`^${label}$`) })
       .first()
-      .click();
+      .click({ timeout: UI_TIMEOUT });
     return;
   }
   await forgetHeldMenu(app);
   await open();
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + UI_TIMEOUT;
   for (;;) {
     const shown = await app.evaluate(
       () => (globalThis as unknown as { __e2eMenu?: HeldMenu }).__e2eMenu !== undefined
@@ -157,14 +166,14 @@ export const visualizeFromExplorerContextMenu = async (
   await pickContextMenuItem(
     page,
     app,
-    () => row.first().click({ button: 'right', timeout: 15_000 }),
+    () => row.first().click({ button: 'right', timeout: UI_TIMEOUT }),
     'Visualize'
   );
 };
 
 /** Wait for the visualizer tab and the page inside it. */
 export const waitForVisualizer = async (page: Page): Promise<FrameLocator> => {
-  await tab(page, VISUALIZATION_TAB).first().waitFor({ timeout: 30_000 });
+  await tab(page, VISUALIZATION_TAB).first().waitFor({ timeout: UI_TIMEOUT });
   const frame = visualizerFrame(page);
   await frame.locator('#root').waitFor({ timeout: 45_000 });
   return frame;

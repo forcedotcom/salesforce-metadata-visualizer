@@ -56,10 +56,22 @@ export const PLUGIN_CASES: readonly PluginCase[] = [
   },
 ];
 
+/** The case for a plugin id. Throws on an unknown id, so a renamed plugin fails loudly. */
+export const pluginCase = (id: string): PluginCase => {
+  const found = PLUGIN_CASES.find((c) => c.id === id);
+  if (!found) {
+    throw new Error(`No plugin case "${id}"`);
+  }
+  return found;
+};
+
+/** The schema representative the vscode specs drive. */
+export const SCHEMA = pluginCase('schema');
+
 /** Fixture files the specs name directly, relative to the workspace root. */
 export const FILES = {
   /** The schema representative: links to B, so A's view also draws B. */
-  schemaA: PLUGIN_CASES[0].file,
+  schemaA: SCHEMA.file,
   /** Not linked to A: an update to C visibly changes what A's view draws. */
   schemaC: `${DEFAULT_DIR}/objects/SchemaTestC__c/SchemaTestC__c.object-meta.xml`,
   /** Broken on purpose (unclosed tag): drives the parse-error path. */

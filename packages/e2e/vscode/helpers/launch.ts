@@ -25,6 +25,9 @@ import { CORE_EXTENSION_ID, vscodeEnv, type Provision } from './provision.js';
 
 export const VISUALIZER_EXTENSION_ID = 'salesforce.salesforcedx-metadata-visualizer-vscode';
 
+/** `vscode.ColorThemeKind` of the baseline theme below (2 is dark). Every test starts in it. */
+export const BASELINE_THEME_KIND = 2;
+
 /**
  * User settings every session starts with. They keep the workbench quiet
  * (no welcome page, trust prompt, telemetry or update checks) and turn every
@@ -46,6 +49,12 @@ const BASELINE_SETTINGS = {
   'chat.disableAIFeatures': true,
   'git.enabled': false,
   'editor.minimap.enabled': false,
+  // No hovers: one left under the pointer covers the button the next click needs.
+  'workbench.hover.delay': 3_600_000,
+  'workbench.hover.reducedDelay': 3_600_000,
+  'editor.hover.enabled': false,
+  // Payload-only plugins (flowintent) are gated by this hidden allowlist, read at activation.
+  'salesforce.metadataVisualizer.advanced': { payloadPlugins: ['flowintent'] },
   'salesforce.metadataVisualizer.enabledPlugins': {
     'Agent Script': true,
     'Data Model': true,
@@ -61,7 +70,7 @@ const BASELINE_SETTINGS = {
  * it: `pickContextMenuItem` (workbench.ts, which clears the held menu before each right-click) then picks the item by label from
  * the real menu VS Code built. Linux and Windows draw `.monaco-menu` in the DOM.
  */
-const holdNativeContextMenus = (app: ElectronApplication): Promise<void> =>
+const patchMenuPopup = (app: ElectronApplication): Promise<void> =>
   app.evaluate(({ Menu }) => {
     const held = globalThis as unknown as { __e2eMenu?: { menu: unknown; callback?: () => void } };
     Menu.prototype.popup = function (options?: { callback?: () => void }) {
@@ -69,6 +78,19 @@ const holdNativeContextMenus = (app: ElectronApplication): Promise<void> =>
       return this;
     };
   });
+
+// On a slow start (first launch of a fresh download) the main process can drop
+// the evaluate ("Resulting promise was garbage collected"). Retry that once.
+const holdNativeContextMenus = async (app: ElectronApplication): Promise<void> => {
+  try {
+    await patchMenuPopup(app);
+  } catch (error) {
+    if (!String(error).includes('garbage collected')) {
+      throw error;
+    }
+    await patchMenuPopup(app);
+  }
+};
 
 export interface Session {
   app: ElectronApplication;

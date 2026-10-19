@@ -18,7 +18,10 @@
  *   snapshot { extensions? }      -> tabs, active editor, theme kind, extension state
  *   execute { command, args? }    -> the command's result (args: { $uri: path } becomes a Uri)
  *   config { section, key, value } -> set a user setting; `reset` puts it back
- *   reset                         -> close all editors, clear notifications, undo `config` changes
+ *   edit { path, text, save? }    -> replace a file's whole text in the editor model (a user edit); optionally save.
+ *                                    A rejected edit or save is `{ ok: false }` (see edit.cjs)
+ *   reset                         -> close all editors and the modal editor, clear notifications, undo `config` changes,
+ *                                    and make the visualizer forget its last auto-loaded file
  *
  * Every request may carry `timeoutMs`; a bad file or a hung command gets `{ ok: false }`.
  *
@@ -27,9 +30,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
+const { createEdit } = require('./edit.cjs');
 
 const POLL_MS = 25;
-const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Replace `{ $uri: "/abs/path" }` with a `vscode.Uri`, deeply. */
 const revive = (value) => {
@@ -68,6 +72,8 @@ const describeTab = (group, tab) => {
 
 const snapshot = (request) => ({
   tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => describeTab(g, t))),
+  groups: vscode.window.tabGroups.all.length,
+  dirty: vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.fsPath),
   activeEditor: vscode.window.activeTextEditor?.document.uri.fsPath ?? null,
   themeKind: vscode.window.activeColorTheme.kind,
   extensions: Object.fromEntries(
@@ -94,15 +100,50 @@ const setConfig = async ({ section, key, value }) => {
   return { ok: true };
 };
 
+/** Disk content of files a test saved through `edit`, so `reset` can put them back. */
+const savedOriginals = new Map();
+
+const edit = createEdit({
+  vscode,
+  readFile: (file) => fs.readFileSync(file, 'utf8'),
+  savedOriginals,
+});
+
 const reset = async () => {
+  // Unsaved edits are dropped first: closing a dirty editor would open a save prompt.
+  for (const document of vscode.workspace.textDocuments.filter((d) => d.isDirty)) {
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+  }
+  await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+  // The Settings editor opens as a modal, outside the editor groups. Older VS Code has no such command.
+  await vscode.commands.executeCommand('workbench.action.closeModalEditor').then(
+    () => undefined,
+    () => undefined
+  );
   await vscode.commands.executeCommand('workbench.action.closeAllGroups');
+  for (const [file, content] of savedOriginals) {
+    fs.writeFileSync(file, content);
+  }
+  savedOriginals.clear();
   await vscode.commands.executeCommand('notifications.clearAll');
+
   for (const { section, key, original } of changed.values()) {
     await vscode.workspace
       .getConfiguration(section)
       .update(key, original, vscode.ConfigurationTarget.Global);
   }
   changed.clear();
+
+  // The extension remembers the last file it auto-loaded and ignores that file when it is opened
+  // again, even after its tab is gone. Opening a file it cannot draw, with auto-load back off,
+  // makes it forget. Without this, an auto-load test leaks into the next one.
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (folder) {
+    const neutral = vscode.Uri.joinPath(folder.uri, 'sfdx-project.json');
+    await vscode.window.showTextDocument(neutral, { preview: true });
+    await vscode.commands.executeCommand('workbench.action.closeAllGroups');
+  }
   return { ok: true };
 };
 
@@ -120,6 +161,8 @@ const handle = async (request) => {
       };
     case 'config':
       return setConfig(request);
+    case 'edit':
+      return edit(request);
     case 'reset':
       return reset();
     default:

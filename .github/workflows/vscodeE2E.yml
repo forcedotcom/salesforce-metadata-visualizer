@@ -1,0 +1,126 @@
+# =============================================================================
+# VS Code E2E - Reusable Workflow
+# =============================================================================
+# Runs the real extension in a real VS Code (packages/e2e/vscode): Playwright
+# drives the Electron app, with the real salesforcedx-vscode-core installed.
+#
+# The window is invisible here. The suite runs under xvfb-run (a virtual
+# display), so nothing shows and no real display is needed. On a dev machine the
+# same suite opens a visible window, and only when started by name
+# (`npm run test:e2e:vscode`).
+#
+# What it tests:
+#   - no `vsix-artifact` input: the extension built from this checkout (PRs).
+#   - `vsix-artifact` set: the packaged VSIX from that build artifact (releases),
+#     so what ships is what was tested.
+#
+# Needs network: VS Code and the core extension are downloaded (and cached).
+# =============================================================================
+
+name: VS Code E2E
+
+on:
+  workflow_call:
+    inputs:
+      vsix-artifact:
+        description: Name of a build artifact that holds the VSIX to test. Empty tests the source build.
+        required: false
+        default: ''
+        type: string
+      vscode-version:
+        description: VS Code version to test against (stable, insiders or a number such as 1.141.1)
+        required: false
+        default: stable
+        type: string
+
+# Checkout and tests only. Artifact upload and download use the Actions runtime token.
+permissions:
+  contents: read
+
+jobs:
+  vscode-e2e:
+    name: VS Code Extension Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      E2E_VSCODE_VERSION: ${{ inputs.vscode-version }}
+
+    steps:
+      - name: Checkout visualizer repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Virtual display and the libraries Electron needs. Nothing here needs a real display.
+      - name: Install xvfb and Electron libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgbm1 libgtk-3-0 libnss3 libxkbfile1 libsecret-1-0
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
+
+      # VS Code runs with Chromium's sandbox on, here as everywhere. Ubuntu 24.04's
+      # AppArmor blocks the unprivileged user namespaces that sandbox needs, so allow
+      # them on this throwaway runner. The `|| true` covers images without the knob.
+      - name: Allow Chromium's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Source mode: the lane loads the extension from the webpack output.
+      - name: Build visualizer extension
+        if: ${{ inputs.vsix-artifact == '' }}
+        run: npm run build:core-sdk && npm run build:framework && npm run build:visualizer
+
+      # VSIX mode: the lane installs the packaged extension, so no build here.
+      - name: Download VSIX
+        if: ${{ inputs.vsix-artifact != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.vsix-artifact }}
+          path: ${{ runner.temp }}/vsix
+
+      - name: Locate VSIX
+        if: ${{ inputs.vsix-artifact != '' }}
+        env:
+          VSIX_ARTIFACT: ${{ inputs.vsix-artifact }}
+        run: |
+          vsix="$(find "$RUNNER_TEMP/vsix" -name '*.vsix' | head -n 1)"
+          if [ -z "$vsix" ]; then
+            echo "No .vsix found in artifact '$VSIX_ARTIFACT'" >&2
+            exit 1
+          fi
+          echo "E2E_VSIX=$vsix" >> "$GITHUB_ENV"
+
+      # Playwright only strips types, so check them here. Only the vscode and shared
+      # files: the web suite's helpers need the web build, which this lane does not make.
+      # Not part of root `typecheck`: that runs before builds.
+      - name: Typecheck vscode e2e
+        run: npm run typecheck:e2e:vscode --workspace=packages/e2e
+
+      # The VS Code download and the core extension. Rotates weekly so `stable` does not go stale.
+      - name: Compute cache key
+        id: cache-key
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache VS Code and core extension
+        uses: actions/cache@v4
+        with:
+          path: packages/e2e/.vscode-test
+          key: vscode-e2e-${{ runner.os }}-${{ inputs.vscode-version }}-${{ steps.cache-key.outputs.week }}
+
+      - name: Run VS Code suite (virtual display)
+        run: xvfb-run -a npm run test:e2e:vscode
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vscode-playwright-report${{ inputs.vsix-artifact != '' && '-vsix' || '' }}
+          path: packages/e2e/vscode/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

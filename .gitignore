@@ -46,6 +46,7 @@ coverage
 *.lcov
 .jest
 test-results
+test-results-unit
 .cache
 
 # Temporary files

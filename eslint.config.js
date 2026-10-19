@@ -227,6 +227,26 @@ export default tseslint.config(
     },
   },
 
+  // The VS Code lane's probe extension: plain CommonJS that VS Code loads by path (no build step).
+  {
+    files: ['packages/e2e/vscode/probe-ext/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        exports: 'writable',
+        process: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+
   // Allow console.* in files where it is intentional
   {
     files: [

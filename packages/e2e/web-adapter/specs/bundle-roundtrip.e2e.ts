@@ -41,46 +41,16 @@
  * the mock-host transport cases live in the plugins repo's web e2e suite.
  * Don't duplicate those here.
  */
-import type { FrameLocator, Page } from '@playwright/test';
-import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { ErrorCategory } from '@salesforce/metadata-core-sdk';
 import type { WebVisualizationEngine } from '@salesforce/metadata-visualizer-web';
-import { parsedResponse, FIXTURE_ROOT } from '../helpers/engine-harness.js';
+import { FILES, PLUGIN_CASES, fixturePath } from '../../shared/plugin-cases.js';
+import { drawn, webPluginFrame } from '../../shared/selectors.js';
+import { parsedResponse } from '../helpers/engine-harness.js';
 import { test, expect, type Serve } from '../helpers/engine-test.js';
 
-const D = 'force-app/main/default';
-
-/** One entry per file-based plugin: its id, fixture file, and a label the view draws from it. */
-const PLUGIN_CASES = [
-  {
-    id: 'schema',
-    file: `${D}/objects/SchemaTestA__c/SchemaTestA__c.object-meta.xml`,
-    text: 'SchemaTestA__c',
-  },
-  { id: 'flow', file: `${D}/flows/Route_Support_Case.flow-meta.xml`, text: 'Route Support Case' },
-  { id: 'agent', file: `${D}/aiAgents/Support_Bot.agent`, text: 'Support Bot' },
-  {
-    id: 'permissionset',
-    file: `${D}/permissionsets/Sales_Manager.permissionset-meta.xml`,
-    text: 'Grants for the sales manager role',
-  },
-  {
-    id: 'flexipage',
-    file: `${D}/flexipages/Account_Record_Page.flexipage-meta.xml`,
-    text: 'Account Record Page',
-  },
-] as const;
-
-const SCHEMA_A = path.join(FIXTURE_ROOT, PLUGIN_CASES[0].file);
-// Not linked to A, so A's view doesn't draw it: an update to C visibly changes the data.
-const SCHEMA_C = path.join(
-  FIXTURE_ROOT,
-  `${D}/objects/SchemaTestC__c/SchemaTestC__c.object-meta.xml`
-);
-
-/** An element under #root whose whole text is `text`: drawn by the view, not part of a longer message. */
-const drawn = (frame: FrameLocator, text: string) =>
-  frame.locator('#root').getByText(text, { exact: true }).first();
+const SCHEMA_A = fixturePath(FILES.schemaA);
+const SCHEMA_C = fixturePath(FILES.schemaC);
 
 /**
  * Self-contained: the bundle frame fetched nothing but its own document, and
@@ -135,7 +105,7 @@ const requests = (page: Page, origin: string): Fetch[] => {
 test.describe('engine bundle boots each plugin', () => {
   for (const c of PLUGIN_CASES) {
     test(`${c.id}: getPlugin → bundle → data → render`, async ({ page, engine, serve }) => {
-      const file = path.join(FIXTURE_ROOT, c.file);
+      const file = fixturePath(c.file);
 
       // The engine owns file→plugin resolution.
       expect(engine.getPlugin(file)?.id).toBe(c.id);
@@ -149,7 +119,7 @@ test.describe('engine bundle boots each plugin', () => {
       });
       const seen = requests(page, new URL(harness.url).origin);
       await page.goto(harness.url);
-      const frame = page.frameLocator('#plugin');
+      const frame = webPluginFrame(page);
       // Data arrived and was drawn: a label from the fixture shows. Anything
       // beyond that is the plugins repo's job.
       await expect(drawn(frame, c.text)).toBeVisible({ timeout: 10000 });
@@ -173,7 +143,7 @@ const openSchemaA = async (page: Page, engine: WebVisualizationEngine, serve: Se
     data: await parsedResponse(engine, SCHEMA_A),
   });
   await page.goto(harness.url);
-  const frame = page.frameLocator('#plugin');
+  const frame = webPluginFrame(page);
   await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
   await expect(drawn(frame, 'SchemaTestC__c')).toHaveCount(0);
   return frame;
@@ -249,7 +219,7 @@ test('srcdoc embed with an opaque origin boots and gets data', async ({ page, en
   const seen = requests(page, new URL(harness.url).origin);
   await page.goto(`${harness.url}?embed=srcdoc`);
   // Data arrived over postMessage and was drawn.
-  await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
+  await expect(drawn(webPluginFrame(page), 'SchemaTestA__c')).toBeVisible({
     timeout: 10000,
   });
   // Inlined, so the parent fetches the HTML; the bundle itself fetches nothing.
@@ -269,7 +239,7 @@ test('engine update message re-renders a srcdoc-embedded bundle', async ({
     data: await parsedResponse(engine, SCHEMA_A),
   });
   await page.goto(`${harness.url}?embed=srcdoc`);
-  const frame = page.frameLocator('#plugin');
+  const frame = webPluginFrame(page);
   await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
 
   // The opaque-origin bundle still accepts the parent's update, posted with '*'.
@@ -327,7 +297,7 @@ test.describe('the test host behaves like a real host', () => {
         data: await parsedResponse(engine, SCHEMA_A),
       });
       await page.goto(`${harness.url}${e.query}`);
-      await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
+      await expect(drawn(webPluginFrame(page), 'SchemaTestA__c')).toBeVisible({
         timeout: 10000,
       });
       // The URL embed names the page's own origin; only an opaque srcdoc origin needs '*'.
@@ -349,7 +319,7 @@ test.describe('vibe-edit posts SUBMIT_EDIT to the parent', () => {
     const nodes = data.selectableNodes as Node[];
     const harness = await serve({ bundleHtml: bundle!.body, data });
     await page.goto(harness.url);
-    const frame = page.frameLocator('#plugin');
+    const frame = webPluginFrame(page);
     await expect(drawn(frame, 'SchemaTestA__c')).toBeVisible({ timeout: 10000 });
     // By role + accessible name, not CSS class: the vibe-edit UI ships in the plugins bundle.
     const enterSelectMode = () =>
@@ -483,7 +453,7 @@ test.describe('inlined platform CSS resolves theme tokens', () => {
         data: await parsedResponse(engine, SCHEMA_A),
       });
       await page.goto(harness.url);
-      await expect(drawn(page.frameLocator('#plugin'), 'SchemaTestA__c')).toBeVisible({
+      await expect(drawn(webPluginFrame(page), 'SchemaTestA__c')).toBeVisible({
         timeout: 10000,
       });
       const canvas = await bundleFrame(page).evaluate(() =>
@@ -551,9 +521,7 @@ test.describe('real parse through the host IFileSystem', () => {
   });
 
   test('malformed file → structured Parsing error, never throws', async ({ engine }) => {
-    const outcome = await engine.getParsedMetadata(
-      path.join(FIXTURE_ROOT, `${D}/flexipages/Malformed.flexipage-meta.xml`)
-    );
+    const outcome = await engine.getParsedMetadata(fixturePath(FILES.malformedFlexipage));
     expect(outcome.result).toBeNull();
     expect(outcome.error?.category).toBe(ErrorCategory.Parsing);
   });

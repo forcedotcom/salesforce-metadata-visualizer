@@ -27,12 +27,14 @@
 import { mkdtemp, cp, rm, writeFile, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import {
   createWebVisualizationEngine,
   type WebVisualizationEngine,
 } from '@salesforce/metadata-visualizer-web';
-import { createEngine, startHarness, FIXTURE_ROOT, type Harness } from './engine-harness.js';
+import { createErrorGate } from '../../shared/error-gate.js';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
+import { createEngine, startHarness, type Harness } from './engine-harness.js';
 import { NodeFileSystem } from './node-file-system.js';
 
 export type Serve = (init: Parameters<typeof startHarness>[0]) => Promise<Harness>;
@@ -63,30 +65,18 @@ export const test = base.extend<
   // bundle posted to parent.html, unless `allowedErrors` matches it. Checked only when the
   // test passed, so a real failure isn't buried.
   context: async ({ context, allowedErrors, expectedErrors }, use, testInfo) => {
-    const errors: string[] = [];
-    const watch = (page: Page) => {
-      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-      page.on('crash', () => errors.push('crash'));
-      page.on('console', (m) => {
-        if (m.type() === 'error') {
-          errors.push(`console: ${m.text()}`);
-        }
-      });
-    };
+    const gate = createErrorGate();
     // Live, not read at teardown: a page that closed or crashed still reports.
     await context.exposeBinding('__mvOnPluginError', (_source, m: unknown) => {
-      errors.push(`PLUGIN_ERROR: ${JSON.stringify(m)}`);
+      gate.record(`PLUGIN_ERROR: ${JSON.stringify(m)}`);
     });
-    context.pages().forEach(watch);
-    context.on('page', watch);
+    context.pages().forEach((p) => gate.watch(p));
+    context.on('page', (p) => gate.watch(p));
     await use(context);
     if (testInfo.status !== 'passed') {
       return;
     }
-    const missing = expectedErrors.filter((re) => !errors.some((e) => re.test(e)));
-    expect(missing.map(String), 'expected errors not caught').toEqual([]);
-    const ok = [...allowedErrors, ...expectedErrors];
-    expect(errors.filter((e) => !ok.some((re) => re.test(e)))).toEqual([]);
+    gate.verify({ allowed: allowedErrors, expected: expectedErrors });
   },
   engine: [
     async ({}, use) => {

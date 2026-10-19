@@ -7,7 +7,7 @@
 #   - Unit Tests
 #   - Build Extension
 #   - E2E Tests
-#   - Engine E2E (web-engine Playwright seam)
+#   - Web E2E (web-engine Playwright seam)
 #
 # Each workflow appears as a separate check, making it easy to identify
 # which part of the pipeline failed.
@@ -33,7 +33,6 @@ jobs:
   code-quality:
     name: Code Quality
     uses: ./.github/workflows/codeQuality.yml
-    secrets: inherit
 
   # ===========================================================================
   # Job: Unit Tests
@@ -41,7 +40,6 @@ jobs:
   unit-tests:
     name: Unit Tests
     uses: ./.github/workflows/unitTests.yml
-    secrets: inherit
 
   # ===========================================================================
   # Job: Build Extension
@@ -49,7 +47,6 @@ jobs:
   build-extension:
     name: Build Extension
     uses: ./.github/workflows/build.yml
-    secrets: inherit
     with:
       label: vsix-${{ github.sha }}
 
@@ -59,11 +56,10 @@ jobs:
   e2e-tests:
     name: E2E Tests
     uses: ./.github/workflows/e2eTests.yml
-    secrets: inherit
 
   # ===========================================================================
-  # Job: Engine E2E (web-engine Playwright seam)
+  # Job: Web E2E (web-engine Playwright seam)
   # ===========================================================================
-  engine-e2e:
-    name: Engine E2E
-    uses: ./.github/workflows/engineE2E.yml
+  web-e2e:
+    name: Web E2E
+    uses: ./.github/workflows/webE2E.yml

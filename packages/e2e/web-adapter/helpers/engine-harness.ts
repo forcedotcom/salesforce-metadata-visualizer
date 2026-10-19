@@ -27,12 +27,10 @@ import {
   createWebVisualizationEngine,
   type WebVisualizationEngine,
 } from '@salesforce/metadata-visualizer-web';
+import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
 import { NodeFileSystem } from './node-file-system.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-/** Absolute path to the committed fixture sfdx workspace. */
-export const FIXTURE_ROOT = path.resolve(HERE, '../../test-data/metadata');
 
 /**
  * The `PLUGIN_DATA_RESPONSE.payload` the bundle resolves with: core-sdk's own

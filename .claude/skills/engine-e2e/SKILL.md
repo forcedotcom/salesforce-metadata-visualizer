@@ -15,9 +15,10 @@ host relay), not any one plugin's UI. `schema` is the representative for the
 JS-method and transport cases; the render round-trip loops over all five
 file-based plugins only to prove the bundle boots each one.
 
-Lives in `packages/e2e/playwright/` (in the private `@salesforce/metadata-visualizer-e2e`
+Lives in `packages/e2e/web-adapter/` (in the private `@salesforce/metadata-visualizer-e2e`
 workspace, not a dependency of any other package). Distinct from the VS Code
 extension automation in `packages/visualizer-vscode-ext` (`e2eTests.yml`).
+CI job: `web-e2e` (`.github/workflows/webE2E.yml`).
 
 ## What it does NOT do
 
@@ -32,7 +33,7 @@ extension automation in `packages/visualizer-vscode-ext` (`e2eTests.yml`).
 ```bash
 npm run build:core-sdk && npm run build:framework && npm run build:web
 npx playwright install --with-deps chromium   # first time
-npm run test:e2e:web                           # → packages/e2e/playwright
+npm run test:e2e:web                           # → packages/e2e/web-adapter
 npm run test:e2e:web -- --grep schema
 ```
 
@@ -51,10 +52,14 @@ packages/e2e/
 ├── tsconfig.json             # shared (infra)
 ├── test-data/metadata/       # FROZEN — one sfdx workspace, a file per plugin
 │   └── force-app/main/default/{objects,aiAgents,flows,permissionsets,flexipages}/…
-├── vscode/                   # planned VS Code suite
-└── playwright/
+├── shared/                   # FROZEN — shared by web + vscode lanes
+│   ├── plugin-cases.ts       # FROZEN — PLUGIN_CASES, FILES, FIXTURE_ROOT
+│   ├── selectors.ts          # FROZEN — drawn(), frame selectors
+│   └── error-gate.ts         # FROZEN — page/console/PLUGIN_ERROR gate
+├── vscode/                   # VS Code lane: helpers/, setup/, specs/, probe-ext/ (see vscode/README.md)
+└── web-adapter/
     ├── README.md             # numbered list of what's tested
-    ├── playwright.config.ts  # FROZEN — testDir specs/, chromium, no webServer, CI retry/flaky policy
+    ├── playwright.config.ts  # FROZEN — project `web`: testDir specs/, chromium, no webServer, CI retry/flaky policy
     ├── helpers/
     │   ├── node-file-system.ts # FROZEN — real Node IFileSystem (fs + glob)
     │   ├── engine-harness.ts   # FROZEN — createEngine + node:http harness
@@ -67,7 +72,7 @@ packages/e2e/
         └── live-edit.e2e.ts        # FROZEN — edit/break/delete a file on disk, UI follows
 ```
 
-## The contract (playwright/helpers/parent.html)
+## The contract (web-adapter/helpers/parent.html)
 
 Encodes the **parent** side of the browser postMessage contract, the same one
 the browser-platform service uses in production. Do not fork it.
@@ -127,7 +132,7 @@ PR that touches the e2e baselines or the consumer-facing contract:
   `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts /
   webview message types, web-adapter public types and engine, and the VS
   Code `extension.ts` / `registerCommands.ts` (command ids).
-- `e2e:tests-changed` — `playwright/specs/`, `playwright/helpers/`, `test-data/`,
+- `e2e:tests-changed` — `web-adapter/specs/`, `web-adapter/helpers/`, `vscode/` specs, helpers, setup, unit and probe, `shared/`, `test-data/`,
   `.github/labels.mjs`, `.github/scripts/__tests__/`. Manifests, configs, workflows and scripts carry no label.
 
 It only labels and posts one sticky comment listing the files (15 per label,

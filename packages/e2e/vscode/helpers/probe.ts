@@ -43,13 +43,16 @@ export class Probe {
 
   private async call<T>(request: Record<string, unknown>, timeoutMs = 20_000): Promise<T> {
     const id = `${Date.now()}-${randomUUID()}`;
-    const reqDir = path.join(this.dir, 'req');
+    const reqFile = path.join(this.dir, 'req', `${id}.json`);
     const res = path.join(this.dir, 'res', `${id}.json`);
     // Rename into place so the probe never reads half a file.
     const tmp = path.join(this.dir, `${id}.tmp`);
     // The probe times out a bit sooner, so a hung command comes back as an error, not silence.
-    await fs.promises.writeFile(tmp, JSON.stringify({ ...request, timeoutMs: timeoutMs - 1_000 }));
-    await fs.promises.rename(tmp, path.join(reqDir, `${id}.json`));
+    await fs.promises.writeFile(
+      tmp,
+      JSON.stringify({ ...request, timeoutMs: Math.max(1, timeoutMs - 1_000) })
+    );
+    await fs.promises.rename(tmp, reqFile);
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       if (fs.existsSync(res)) {
@@ -64,6 +67,9 @@ export class Probe {
       }
       await sleep(25);
     }
+    // Drop the request and any late reply, so a stalled probe cannot run it during a later test.
+    await fs.promises.rm(reqFile, { force: true });
+    await fs.promises.rm(res, { force: true });
     throw new Error(`probe ${String(request.op)} got no reply in ${timeoutMs}ms`);
   }
 
@@ -77,6 +83,11 @@ export class Probe {
       }
       await sleep(100);
     }
+  }
+
+  /** Round trip to the probe. Resolves when it answers. */
+  ping(timeoutMs = 20_000): Promise<unknown> {
+    return this.call({ op: 'ping' }, timeoutMs);
   }
 
   snapshot(extensions: string[] = []): Promise<Snapshot> {

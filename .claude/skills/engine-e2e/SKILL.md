@@ -132,7 +132,7 @@ PR that touches the e2e baselines or the consumer-facing contract:
   `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts /
   webview message types, web-adapter public types and engine, and the VS
   Code `extension.ts` / `registerCommands.ts` (command ids).
-- `e2e:tests-changed` — `web-adapter/specs/`, `web-adapter/helpers/`, `vscode/` specs, helpers, setup and probe, `shared/`, `test-data/`,
+- `e2e:tests-changed` — `web-adapter/specs/`, `web-adapter/helpers/`, `vscode/` specs, helpers, setup, unit and probe, `shared/`, `test-data/`,
   `.github/labels.mjs`, `.github/scripts/__tests__/`. Manifests, configs, workflows and scripts carry no label.
 
 It only labels and posts one sticky comment listing the files (15 per label,

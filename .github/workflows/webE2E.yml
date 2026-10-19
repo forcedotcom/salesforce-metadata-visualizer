@@ -42,6 +42,9 @@ jobs:
       - name: Typecheck e2e
         run: npm run typecheck:e2e --workspace=packages/e2e
 
+      - name: VS Code harness unit tests
+        run: npm run test:unit:vscode
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

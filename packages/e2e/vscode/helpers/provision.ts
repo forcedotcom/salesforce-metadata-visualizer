@@ -13,17 +13,17 @@
  *   1. Download VS Code (cached under `.vscode-test/`). `E2E_VSCODE_VERSION` pins it, default `stable`.
  *   2. Install the real `salesforce.salesforcedx-vscode-core` from the marketplace.
  *      The visualizer needs it for the Salesforce workspace context. `E2E_CORE_VERSION` pins it, default latest.
+ *      The cache is keyed on the VS Code build (version, commit, platform, arch), so a new host gets a fresh core.
  *   3. If `E2E_VSIX` is set, install that packaged VSIX too (the release lane tests what ships).
  *      Otherwise the extension loads from source through `--extensionDevelopmentPath`.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  downloadAndUnzipVSCode,
-  resolveCliArgsFromVSCodeExecutablePath,
-} from '@vscode/test-electron';
+import { downloadAndUnzipVSCode } from '@vscode/test-electron';
+import { resolveElectronBinary } from './binary.js';
+import { cacheDirFor, installedCoreVersion, needsCoreInstall, parseCliVersion } from './cache.js';
+import { resolveCliInvocation, runCli, type CliInvocation } from './cli.js';
 import { CACHE_DIR, EXTENSION_PATH, PROVISION_FILE } from './paths.js';
 
 export const CORE_EXTENSION_ID = 'salesforce.salesforcedx-vscode-core';
@@ -57,7 +57,7 @@ const ENV_ALLOW = new Set([
   'LOCALAPPDATA',
   'PROGRAMDATA',
 ]);
-const ENV_ALLOW_PREFIXES = ['XDG_', 'LC_', 'E2E_'];
+const ENV_ALLOW_PREFIXES = ['XDG_', 'LC_'];
 
 /**
  * Env for VS Code and its CLI: an allowlist, not `process.env`. CI env holds
@@ -80,45 +80,33 @@ export const vscodeEnv = (extra: Record<string, string> = {}): Record<string, st
 export interface Provision {
   /** The Electron binary Playwright launches. */
   executablePath: string;
-  /** The `code` CLI used to install extensions. */
-  cliPath: string;
-  cliArgs: string[];
+  /** How to run the `code` CLI that installs extensions. Never goes through a shell. */
+  cli: CliInvocation;
+  /** The VS Code version, as the CLI reports it. */
   version: string;
+  /** The `salesforcedx-vscode-core` version in the cache. */
+  coreVersion: string;
   /** Cached extensions dir with the core extension (and the VSIX, if any). Sessions copy it, never use it directly. */
   extensionsDir: string;
   /** Absolute path of the VSIX under test, or undefined to load from source. */
   vsix?: string;
 }
 
-/**
- * The real binary inside a VS Code download. `@vscode/test-electron` still
- * returns `MacOS/Electron` on macOS, but current builds ship `MacOS/Code`.
- */
-export const resolveElectronBinary = (reported: string): string => {
-  const dir = path.dirname(reported);
-  const candidates = [reported, path.join(dir, 'Code'), path.join(dir, 'Electron')];
-  const found = candidates.find((c) => fs.existsSync(c));
-  if (!found) {
-    throw new Error(`No VS Code binary found. Tried: ${candidates.join(', ')}`);
-  }
-  return found;
-};
-
-const run = (cliPath: string, args: string[]): void => {
-  // No ELECTRON_RUN_AS_NODE: `code` on Linux/macOS is a shell launcher, and running it as node would break it.
-  const result = spawnSync(cliPath, args, { encoding: 'utf8', env: vscodeEnv(), timeout: 300_000 });
+const run = (cli: CliInvocation, args: string[]): string => {
+  const result = runCli(cli, args, vscodeEnv());
   if (result.status !== 0) {
     throw new Error(
       `code ${args.join(' ')} failed (${result.status}): ${result.stderr || result.stdout}`
     );
   }
+  return result.stdout;
 };
 
 /** Retry with a growing wait: the marketplace is a network call. */
-const runWithRetry = async (cliPath: string, args: string[], attempts = 3): Promise<void> => {
+const runWithRetry = async (cli: CliInvocation, args: string[], attempts = 3): Promise<void> => {
   for (let i = 1; ; i++) {
     try {
-      run(cliPath, args);
+      run(cli, args);
       return;
     } catch (error) {
       if (i >= attempts) {
@@ -144,48 +132,50 @@ export const provisionVSCode = async (): Promise<Provision> => {
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   const reported = await downloadAndUnzipVSCode({ cachePath: CACHE_DIR, version: requested });
   const executablePath = resolveElectronBinary(reported);
-  const [cliPath, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(reported);
+  // Windows spawns the exe binary.ts found. Elsewhere test-electron's path only locates bin/code.
+  const cli = resolveCliInvocation(process.platform === 'win32' ? executablePath : reported);
 
   const coreVersion = process.env.E2E_CORE_VERSION;
-  // Source and VSIX runs, and each core pin, get their own extensions dir, so none leaks into another.
-  const extensionsDir = path.join(
-    CACHE_DIR,
-    `${vsix ? 'extensions-vsix' : 'extensions-source'}${coreVersion ? `-core-${coreVersion}` : ''}`
-  );
   // Throwaway: the CLI writes state here that the cache has no use for.
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-e2e-install-'));
-  const base = [
-    ...cliArgs,
-    '--extensions-dir',
-    extensionsDir,
-    '--user-data-dir',
-    userDataDir,
-    '--force',
-  ];
-  const hasCore =
-    fs.existsSync(extensionsDir) &&
-    fs.readdirSync(extensionsDir).some((d) => d.startsWith(`${CORE_EXTENSION_ID}-`));
+  let version: string;
+  let extensionsDir: string;
+  let installedCore: string | undefined;
   try {
-    if (!hasCore) {
-      await runWithRetry(cliPath, [
+    // Ask the CLI which build this is: `stable` and `insiders` move, so the requested name can't key the cache.
+    const host = parseCliVersion(run(cli, ['--user-data-dir', userDataDir, '--version']));
+    version = host.version;
+    // Host build, source vs VSIX, and core pin each get their own extensions dir, so none leaks into another.
+    extensionsDir = path.join(CACHE_DIR, cacheDirFor(host, { vsix: !!vsix, coreVersion }));
+    const base = ['--extensions-dir', extensionsDir, '--user-data-dir', userDataDir, '--force'];
+    if (needsCoreInstall(extensionsDir, CORE_EXTENSION_ID, coreVersion)) {
+      await runWithRetry(cli, [
         ...base,
         '--install-extension',
         coreVersion ? `${CORE_EXTENSION_ID}@${coreVersion}` : CORE_EXTENSION_ID,
       ]);
     }
     if (vsix) {
-      run(cliPath, [...base, '--install-extension', vsix]);
+      run(cli, [...base, '--install-extension', vsix]);
     }
+    installedCore = installedCoreVersion(extensionsDir, CORE_EXTENSION_ID);
   } finally {
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
+  if (!installedCore) {
+    throw new Error(`${CORE_EXTENSION_ID} is not in ${extensionsDir} after the install.`);
+  }
+  if (coreVersion && installedCore !== coreVersion) {
+    throw new Error(
+      `${CORE_EXTENSION_ID}@${coreVersion} was requested, but ${installedCore} is in ${extensionsDir}.`
+    );
+  }
 
-  const version = /vscode-[^/\\]*?-(\d+\.\d+\.\d+)/.exec(reported)?.[1] ?? requested;
   const provision: Provision = {
     executablePath,
-    cliPath,
-    cliArgs,
+    cli,
     version,
+    coreVersion: installedCore,
     extensionsDir,
     vsix,
   };

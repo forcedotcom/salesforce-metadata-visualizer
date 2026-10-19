@@ -19,6 +19,6 @@ test('provision VS Code and the core extension', async () => {
   test.setTimeout(900_000);
   const provision = await provisionVSCode();
   console.log(
-    `[vscode-e2e] VS Code ${provision.version}, ${provision.vsix ? `VSIX ${provision.vsix}` : 'extension from source'}`
+    `[vscode-e2e] VS Code ${provision.version}, core ${provision.coreVersion}, ${provision.vsix ? `VSIX ${provision.vsix}` : 'extension from source'}`
   );
 });

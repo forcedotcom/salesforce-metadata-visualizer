@@ -171,6 +171,10 @@ const CASES = {
     'packages/e2e/vscode/setup/provision.setup.ts',
     'packages/e2e/vscodeX/setup/a.ts',
   ],
+  'packages/e2e/vscode/unit/**': [
+    'packages/e2e/vscode/unit/cache.unit.ts',
+    'packages/e2e/vscode/playwright.unit.config.ts',
+  ],
   'packages/e2e/vscode/probe-ext/*.cjs': [
     'packages/e2e/vscode/probe-ext/extension.cjs',
     'packages/e2e/vscode/probe-ext/package.json',

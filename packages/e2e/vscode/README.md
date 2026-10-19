@@ -11,6 +11,11 @@ npm run compile -w salesforcedx-metadata-visualizer-vscode
 npm run test:e2e:vscode
 ```
 
+## Unit tests
+
+`npm run test:unit:vscode` tests the helpers (cache keys, CLI lookup, binary lookup). No VS Code,
+no display, no network. CI runs them in the web e2e workflow (`webE2E.yml`).
+
 ## CI vs local
 
 |           | Display                                | Started by                                          |
@@ -27,6 +32,11 @@ No junk is left behind. Each run uses a temp user-data dir, a temp extensions di
 of the cache) and a temp copy of the fixture workspace. VS Code is closed on teardown,
 also after a failure, and a last-resort exit hook kills it if the worker dies. Only the VS Code
 download and the core extension are cached, in `packages/e2e/.vscode-test/` (git-ignored).
+The extensions cache is keyed on the VS Code build (version, commit, platform, arch), so a new
+VS Code gets a fresh core install. An unpinned core stays cached until the host changes or you
+delete the cache; the setup log prints the core version in use. Pin it with `E2E_CORE_VERSION`
+for a fixed combination. Old `extensions-*` dirs from earlier host builds are safe to delete
+(`rm -rf packages/e2e/.vscode-test/extensions-*`).
 `E2E_KEEP_SESSION=1` keeps the temp dirs for debugging.
 
 | Env                     | Effect                                                                   |
@@ -43,10 +53,14 @@ vscode/
 ├── setup/provision.setup.ts   # project "vscode-setup": download VS Code, install core (+ VSIX)
 ├── helpers/
 │   ├── provision.ts           # download + install
+│   ├── binary.ts              # find the Electron binary in a download (macOS stable, Insiders)
+│   ├── cache.ts               # cache key and core-version checks
+│   ├── cli.ts                 # run the `code` CLI without a shell (Windows: Code.exe + cli.js)
 │   ├── launch.ts              # _electron.launch, throwaway profile, baseline settings
 │   ├── probe.ts               # test side of the probe extension
 │   ├── workbench.ts           # user actions: title button, palette, context menus, frames
 │   └── vscode-test.ts         # the specs' `test`: session, page, probe, workspace, gate
+├── unit/                      # *.unit.ts for the helpers above: `npm run test:unit:vscode`
 ├── probe-ext/                 # test-only extension (plain CJS), answers JSON requests over files
 └── specs/                     # *.e2e.ts
 ```

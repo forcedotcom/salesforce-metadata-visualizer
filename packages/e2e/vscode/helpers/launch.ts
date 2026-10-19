@@ -90,7 +90,13 @@ export const launchVSCode = async (provision: Provision): Promise<Session> => {
   const extensionsDir = path.join(sessionDir, 'ext');
   const removeSessionDir = (): void => {
     if (!process.env.E2E_KEEP_SESSION) {
-      fs.rmSync(sessionDir, { recursive: true, force: true });
+      // Retry: on Windows a dying helper can still hold files for a moment.
+      // Never throw: a leftover dir must not hide the real failure or skip cleanup.
+      try {
+        fs.rmSync(sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        console.warn(`[vscode-e2e] could not remove ${sessionDir}: ${String(error)}`);
+      }
     }
   };
   try {

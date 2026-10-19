@@ -46,6 +46,7 @@ export const labels = [
       'packages/e2e/vscode/specs/**',
       'packages/e2e/vscode/helpers/**',
       'packages/e2e/vscode/setup/**',
+      'packages/e2e/vscode/unit/**',
       'packages/e2e/vscode/probe-ext/*.cjs',
       'packages/e2e/shared/**',
       'packages/e2e/test-data/**',

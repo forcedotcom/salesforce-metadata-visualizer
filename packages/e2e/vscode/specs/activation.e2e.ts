@@ -18,6 +18,7 @@ import { CORE_EXTENSION_ID } from '../helpers/provision.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import { openFile, titleButton } from '../helpers/workbench.js';
 
+// launchVSCode already waits for both extensions, so this is a named smoke check.
 test('the visualizer and the core extension are active in the fixture workspace', async ({
   probe,
 }) => {

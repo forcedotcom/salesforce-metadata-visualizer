@@ -19,16 +19,20 @@
  *               a passing test fails on a webview page error or console error, or on a fixture file it left changed, unless
  *               `allowedErrors` matches it. `expectedErrors` must each be caught.
  *               The workbench has its own noise; only errors from the webview count.
+ *               Tracing runs until the last check; any failure, body or teardown, attaches the
+ *               trace and a shot of the window taken before the reset (see diagnostics.ts).
  */
 /* eslint-disable no-empty-pattern */
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { FIXTURE_ROOT } from '../../shared/plugin-cases.js';
-import { createErrorGate, type ErrorGate, type RawError } from '../../shared/error-gate.js';
+import { createErrorGate, type ErrorGate } from '../../shared/error-gate.js';
+import { withDiagnostics } from './diagnostics.js';
 import { BASELINE_THEME_KIND, launchVSCode, type Session } from './launch.js';
 import type { Probe } from './probe.js';
 import { readProvision } from './provision.js';
+import { acceptWebviewError } from './webview-errors.js';
 
 export interface Workspace {
   /** Absolute path of the workspace VS Code has open. */
@@ -53,25 +57,6 @@ const changedFixtureFiles = (workspaceDir: string): string[] =>
           fs.readFileSync(path.join(FIXTURE_ROOT, relative), 'utf8')
       );
     });
-
-/**
- * Errors that fail a test: a crash, anything from the webview's origins
- * (`vscode-webview://`, the webview resource origin), and any error with no url
- * (code run in the page, console or uncaught). The workbench always runs from
- * `vscode-file://`, so its console noise is ignored.
- */
-export const isWebviewError = ({ kind, url }: RawError): boolean =>
-  kind === 'crash' ||
-  url === '' ||
-  url.startsWith('vscode-webview://') ||
-  url.includes('vscode-resource');
-
-/**
- * VS Code's own webview shell (`webview/browser/pre/index.html`) throws this when a
- * frame or its service worker is briefly gone while frames swap. It is VS Code's
- * race, not ours, so every test allows it. Exact text only.
- */
-const VSCODE_SHELL_NOISE = [/^pageerror: Found unexpected null$/];
 
 /** The workspace a test sees, and the undo the gate runs once VS Code has let go of the files. */
 interface WorkspaceFiles {
@@ -195,37 +180,35 @@ export const test = base.extend<
   // Auto: runs for every test, so no test has to remember to clean up.
   gate: [
     async ({ session, files, allowedErrors, expectedErrors }, use, testInfo) => {
-      const gate = createErrorGate({ accept: isWebviewError });
-      const unwatch = gate.watch(session.page);
-      const context = session.app.context();
-      await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
-      await use(gate);
-      unwatch();
-      const failed = testInfo.status !== testInfo.expectedStatus;
-      if (failed) {
-        const tracePath = testInfo.outputPath('trace.zip');
-        await context.tracing.stop({ path: tracePath });
-        await testInfo.attach('trace', { path: tracePath, contentType: 'application/zip' });
-        await testInfo.attach('window', {
-          body: await session.page.screenshot(),
-          contentType: 'image/png',
-        });
-      } else {
-        await context.tracing.stop();
-      }
-      // No keys here: a key sent at teardown lands in whatever has focus, an editor included.
-      // Close the view before files change back, so it never reloads mid-teardown.
-      await session.probe.reset();
-      files.restore();
-      await expectBaseline(session);
-      if (!failed) {
-        // A test that leaves a fixture changed would poison the next one.
-        expect(changedFixtureFiles(session.workspaceDir), 'fixture files left changed').toEqual([]);
-        gate.verify({
-          allowed: [...VSCODE_SHELL_NOISE, ...allowedErrors],
-          expected: expectedErrors,
-        });
-      }
+      const gate = createErrorGate({ accept: acceptWebviewError });
+      await withDiagnostics(
+        { tracing: session.app.context().tracing, screenshot: () => session.page.screenshot() },
+        testInfo,
+        async () => {
+          // Watch only once the body runs: if tracing fails to start, no listener is left on the page.
+          const unwatch = gate.watch(session.page);
+          try {
+            await use(gate);
+          } finally {
+            // Errors the reset raises (closing the view) are not the test's.
+            unwatch();
+          }
+        },
+        async (bodyFailed) => {
+          // No keys here: a key sent at teardown lands in whatever has focus, an editor included.
+          // Close the view before files change back, so it never reloads mid-teardown.
+          await session.probe.reset();
+          files.restore();
+          await expectBaseline(session);
+          if (!bodyFailed) {
+            // A test that leaves a fixture changed would poison the next one.
+            expect(changedFixtureFiles(session.workspaceDir), 'fixture files left changed').toEqual(
+              []
+            );
+            gate.verify({ allowed: allowedErrors, expected: expectedErrors });
+          }
+        }
+      );
     },
     { auto: true },
   ],

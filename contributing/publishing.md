@@ -154,6 +154,18 @@ The VS Code suite runs under a virtual display on the runner, so no window shows
 job fails or does not run, the tag, the release and every publish job are skipped. A dry run
 still runs the E2E jobs, then stops before tagging.
 
+**The VS Code suite is not pinned.** It runs against the latest VS Code `stable` and the latest
+`salesforcedx-vscode-core` from the marketplace. So a new VS Code or core extension release can
+fail it, and block a release of any package, even one that did not change. Re-running does not help.
+To unblock:
+
+1. Check the failure is the new VS Code, not the change. Run the suite locally with
+   `E2E_VSCODE_VERSION=<last good version, e.g. 1.142.0> npm run test:e2e:vscode`. For the core
+   extension, use `E2E_CORE_VERSION=<version>`.
+2. Pin it for the release. In `releasePackage.yml`, add `vscode-version: '<last good version>'`
+   under `vscode-e2e.with`.
+3. Fix the suite for the new version (usually a workbench selector). Then remove the pin.
+
 ### Step 5: Verify Release
 
 After the pipeline completes:

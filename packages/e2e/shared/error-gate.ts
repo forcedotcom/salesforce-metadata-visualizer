@@ -58,13 +58,18 @@ export const createErrorGate = (options: ErrorGateOptions = {}): ErrorGate => {
     errors,
     record,
     watch: (page) => {
-      // A page error carries no url of its own; the first one in its stack says where it came from.
-      const onPageError = (e: Error): void =>
+      // A page error carries no url of its own; the first frame in its stack says where it came from.
+      // Skip the "Name: message" header first: a url inside the message is not where it ran.
+      const onPageError = (e: Error): void => {
+        const stack = e.stack ?? '';
+        const header = `${e.name}: ${e.message}`;
+        const frames = stack.startsWith(header) ? stack.slice(header.length) : stack;
         report({
           kind: 'pageerror',
           text: e.message,
-          url: /[a-z-]+:\/\/[^\s)]+/.exec(e.stack ?? '')?.[0] ?? '',
+          url: /[a-z-]+:\/\/[^\s)]+/.exec(frames)?.[0] ?? '',
         });
+      };
       const onCrash = (): void => report({ kind: 'crash', text: '', url: '' });
       const onConsole = (m: ConsoleMessage): void => {
         if (m.type() === 'error') {

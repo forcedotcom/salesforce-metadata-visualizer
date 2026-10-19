@@ -318,7 +318,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 `salesforcedx-vscode-core`. Playwright's `_electron` drives VS Code.
 `@vscode/test-electron` only downloads it and installs extensions.
 
-- Run: `npm run compile -w salesforcedx-metadata-visualizer-vscode`, then `npm run test:e2e:vscode`.
+- Run: `npm run build:core-sdk && npm run build:framework && npm run build:visualizer`, then `npm run test:e2e:vscode`.
   Local runs open a real window; CI uses `xvfb-run` so none shows. Own config (`vscode/playwright.config.ts`), so it never runs from `npm test`, the web lane, hooks or a bare `playwright test`. Temp profile/extensions dirs, closed on teardown even after a failure. First run downloads VS Code into `packages/e2e/.vscode-test/`.
 - Env: `E2E_VSIX=path/to.vsix` tests a packaged VSIX instead of the source. `E2E_VSCODE_VERSION` pins VS Code (default `stable`). `E2E_CORE_VERSION` pins `salesforcedx-vscode-core` (default latest). `E2E_KEEP_SESSION=1` keeps the temp profile.
 - One VS Code per worker (`workers: 1`). After each test the `gate` auto fixture closes editors, clears notifications and undoes settings; workspace files a test wrote are restored.

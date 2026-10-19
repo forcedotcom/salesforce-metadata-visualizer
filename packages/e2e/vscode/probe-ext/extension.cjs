@@ -18,7 +18,8 @@
  *   snapshot { extensions? }      -> tabs, active editor, theme kind, extension state
  *   execute { command, args? }    -> the command's result (args: { $uri: path } becomes a Uri)
  *   config { section, key, value } -> set a user setting; `reset` puts it back
- *   edit { path, text, save? }    -> replace a file's whole text in the editor model (a user edit); optionally save
+ *   edit { path, text, save? }    -> replace a file's whole text in the editor model (a user edit); optionally save.
+ *                                    A rejected edit or save is `{ ok: false }` (see edit.cjs)
  *   reset                         -> close all editors and the modal editor, clear notifications, undo `config` changes,
  *                                    and make the visualizer forget its last auto-loaded file
  *
@@ -29,6 +30,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
+const { createEdit } = require('./edit.cjs');
 
 const POLL_MS = 25;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -101,23 +103,11 @@ const setConfig = async ({ section, key, value }) => {
 /** Disk content of files a test saved through `edit`, so `reset` can put them back. */
 const savedOriginals = new Map();
 
-const edit = async ({ path: file, text, save }) => {
-  const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
-  if (save && !savedOriginals.has(file)) {
-    savedOriginals.set(file, fs.readFileSync(file, 'utf8'));
-  }
-  const range = new vscode.Range(
-    document.positionAt(0),
-    document.positionAt(document.getText().length)
-  );
-  const change = new vscode.WorkspaceEdit();
-  change.replace(document.uri, range, text);
-  const applied = await vscode.workspace.applyEdit(change);
-  if (applied && save) {
-    await document.save();
-  }
-  return { applied };
-};
+const edit = createEdit({
+  vscode,
+  readFile: (file) => fs.readFileSync(file, 'utf8'),
+  savedOriginals,
+});
 
 const reset = async () => {
   // Unsaved edits are dropped first: closing a dirty editor would open a save prompt.

@@ -125,7 +125,7 @@ export const provisionVSCode = async (): Promise<Provision> => {
   }
   if (!vsix && !fs.existsSync(path.join(EXTENSION_PATH, 'dist/extension.cjs'))) {
     throw new Error(
-      'The extension is not built. Run "npm run compile -w salesforcedx-metadata-visualizer-vscode" first, or set E2E_VSIX.'
+      'The extension is not built. Run "npm run build:core-sdk && npm run build:framework && npm run build:visualizer" first, or set E2E_VSIX.'
     );
   }
 

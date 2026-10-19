@@ -16,6 +16,7 @@ import { defineConfig } from '@playwright/test';
  * `xvfb-run`, so no window shows there; locally the dev sees one.
  *
  * `vscode-setup` runs first (it downloads VS Code); `vscode` depends on it.
+ * `vscode-helpers` tests the harness itself in plain Node: no VS Code, no setup.
  */
 export default defineConfig({
   outputDir: './test-results',
@@ -27,6 +28,11 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]],
   projects: [
+    {
+      name: 'vscode-helpers',
+      testDir: './helpers/__tests__',
+      testMatch: '**/*.test.ts',
+    },
     {
       name: 'vscode-setup',
       testDir: './setup',

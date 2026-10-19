@@ -14,7 +14,7 @@
  *   probe     — talks to the extension host (see probe.ts).
  *   workspace — the fixture workspace copy. Files a test writes are restored (or removed, if new) after it,
  *               once the reset has closed the view.
- *   gate      — auto: every test is reset after it (editors, dialogs, notifications, settings), then
+ *   gate      — auto: every test is reset after it (editors, the modal editor, notifications, settings), then
  *               checked to be back at the baseline (no tabs, no dialog, baseline theme), and
  *               a passing test fails on a webview page error or console error, or on a fixture file it left changed, unless
  *               `allowedErrors` matches it. `expectedErrors` must each be caught.

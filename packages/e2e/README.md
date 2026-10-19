@@ -38,7 +38,8 @@ packages/e2e/
 
 Only the VS Code lane needs a display, and CI gives it a virtual one. No other job needs one.
 `vscodeE2E.yml` takes an optional `vsix-artifact` input: it then installs and tests that packaged
-VSIX instead of the source build. The release pipeline uses it so what ships is what was tested.
+VSIX instead of the source build. PRs and the release pipeline both pass the VSIX that Build Extension
+made, so what ships is what was tested.
 Locally, `npm run test:e2e:vscode` opens a visible window and runs only when started by name.
 
 ## Test data (fixtures)

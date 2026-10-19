@@ -337,8 +337,8 @@ with the real `salesforcedx-vscode-core`. Playwright's `_electron` drives it.
 **Run tests:**
 
 ```bash
-npm run compile -w salesforcedx-metadata-visualizer-vscode   # build the extension
-npm run test:e2e:vscode                                       # opens a real VS Code window
+npm run build:core-sdk && npm run build:framework && npm run build:visualizer   # build the extension
+npm run test:e2e:vscode                                                         # opens a real VS Code window
 ```
 
 **Visible locally, invisible in CI.** On your machine a real VS Code window opens, and only

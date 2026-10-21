@@ -5,7 +5,13 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { WebviewMessageType, PluginDataResponse, WebviewMessage } from '../webviewMessageTypes.js';
+import {
+  WebviewMessageType,
+  PluginDataResponse,
+  SubmitEditResult,
+  WebviewMessage,
+  type EditRequest,
+} from '../webviewMessageTypes.js';
 
 /** Single-flight guard: one in-flight getPluginData request at a time. */
 let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
@@ -17,9 +23,34 @@ let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
 declare global {
   interface Window {
     __ExtensionHostPostMessage?: (message: WebviewMessage) => void;
+    /**
+     * VS Code webview API accessor installed by the extension's bootstrap
+     * (`vscodeHostApiBootstrap`), which wraps `acquireVsCodeApi()`. Present ONLY
+     * in the VS Code host — the web adapter's bootstrap provides
+     * `__ExtensionHostPostMessage` but never `getHostApi`. Used purely as the
+     * host discriminator by {@link isVsCodeHost}; `__ExtensionHostPostMessage`
+     * itself is provided by BOTH hosts, so it can't tell them apart.
+     */
+    getHostApi?: () => unknown;
     /** Immutable correlation id installed by hosts that support render scoping. */
     __ExtensionHostExpectedRenderId?: string;
   }
+}
+
+/**
+ * True when the plugin iframe is running inside the VS Code extension host.
+ *
+ * The VS Code webview bootstrap installs `window.getHostApi` (its
+ * `acquireVsCodeApi()` wrapper) before plugin code loads; browser hosts (the web
+ * adapter, App Studio / Builder Central) never define it — they provide only
+ * `__ExtensionHostPostMessage`. The vibe-edit hook uses this to render the new
+ * composer UI ONLY in VS Code and keep the classic panel on the web — and,
+ * because the composer is lazily imported behind this gate, to keep it out of
+ * the web bundles entirely. SSR/eval-safe: false when there
+ * is no `window`.
+ */
+export function isVsCodeHost(): boolean {
+  return typeof window !== 'undefined' && typeof window.getHostApi === 'function';
 }
 
 /**
@@ -80,6 +111,62 @@ export function sendToHost(message: WebviewMessage): boolean {
   // eslint-disable-next-line no-console
   console.error('[sendToHost] No host communication channel available');
   return false;
+}
+
+/**
+ * Submit an edit to the VS Code host and wait for its handoff acknowledgement.
+ * Browser hosts retain the existing send-only protocol and must not call this.
+ */
+export function submitEditToHost(request: EditRequest): Promise<SubmitEditResult> {
+  if (!isVsCodeHost() || typeof window.__ExtensionHostPostMessage !== 'function') {
+    return Promise.reject(
+      new Error('vibe-edit: acknowledged submission is only available in VS Code')
+    );
+  }
+
+  const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  return new Promise((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      cleanup();
+      reject(new Error('vibe-edit: host acknowledgement timed out; the edit may still be pending'));
+    }, 120000);
+    const cleanup = () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener('message', onMessage);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (!isTrustedHostMessage(event)) {
+        return;
+      }
+      const message = event.data as WebviewMessage;
+      const payload = message.payload as SubmitEditResult | undefined;
+      if (
+        message.type !== WebviewMessageType.SUBMIT_EDIT_RESULT ||
+        !matchesExpectedRender(message) ||
+        payload?.requestId !== requestId
+      ) {
+        return;
+      }
+      cleanup();
+      if (payload.result.delivered) {
+        resolve(payload);
+      } else {
+        reject(new Error(payload.result.detail ?? 'vibe-edit: host did not deliver the edit'));
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    try {
+      window.__ExtensionHostPostMessage!({
+        type: WebviewMessageType.SUBMIT_EDIT,
+        payload: request,
+        requestId,
+      });
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
+  });
 }
 
 /**

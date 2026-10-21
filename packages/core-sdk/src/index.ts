@@ -52,10 +52,18 @@ export type {
   SpatialContext,
   EditRequest,
   EditHandoffResult,
+  SubmitEditResult,
+  ChatTarget,
 } from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
-export { getPluginData, sendToHost, onDataUpdate } from './sdk/utils/HostCommunicationUtils.js';
+export {
+  getPluginData,
+  sendToHost,
+  onDataUpdate,
+  isVsCodeHost,
+  submitEditToHost,
+} from './sdk/utils/HostCommunicationUtils.js';
 
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';

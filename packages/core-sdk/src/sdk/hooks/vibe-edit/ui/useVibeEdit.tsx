@@ -33,6 +33,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
 import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
@@ -42,10 +43,36 @@ import {
   buildContextsFromNodes,
 } from '../selection/selectionGraphEngine.js';
 import { VibeEditPanel, type VibeEditChip } from './VibeEditPanel.js';
-import { sendToHost } from '../../../utils/HostCommunicationUtils.js';
+import {
+  sendToHost,
+  isVsCodeHost,
+  submitEditToHost,
+} from '../../../utils/HostCommunicationUtils.js';
 import { WebviewMessageType } from '../../../webviewMessageTypes.js';
-import type { EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
+import type { ChatTarget, EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
+import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
+import { SELECT_ICON_PATHS } from './composer/iconPaths.js';
 import './useVibeEdit.css';
+
+/**
+ * The VS-Code-only composer, lazily imported so it and its styling land in a
+ * separate async chunk that only the VS Code host ever fetches. The classic web /
+ * Builder Central path renders VibeEditPanel and never loads this chunk — see the
+ * `panel` branch below and isVsCodeHost(). Declared at module scope so its lazy
+ * identity is stable across renders.
+ */
+const VibeEditComposer = React.lazy(() => import('./composer/VibeEditComposer.js'));
+
+/**
+ * DOM id of the host-chrome header-actions slot the VS Code extension renders
+ * (see HeaderBarTemplate in visualizer-vscode-ext). The extension wraps the
+ * plugin's HTML with the header in the SAME document (there is no iframe), so
+ * the plugin can portal its select-mode toggle into this slot to place it in
+ * the visualization's top header bar next to the filename — matching the
+ * design. The literal MUST stay in sync with the id emitted by
+ * HeaderBarTemplate. Absent on non-VS-Code hosts (the toggle stays inline).
+ */
+const HEADER_ACTIONS_SLOT_ID = 'viz-header-actions';
 
 /** Optional ergonomics for the hook's built-in UI pieces. */
 export interface UseVibeEditOptions {
@@ -66,6 +93,16 @@ export interface UseVibeEditOptions {
    * leaving select-mode. Receives the node id (data-mv-id) of the activated element.
    */
   onActivate?: (nodeId: string) => void;
+  /**
+   * VS Code host only. When false (default), the select-mode toggle is portaled
+   * into the extension's header-bar slot (#viz-header-actions) so it renders in
+   * the visualization's top header next to the filename, matching the design.
+   * Set true to keep the toggle inline where the plugin mounts it — used by
+   * nested overlays (e.g. the agent subagent-detail panel) that have their own
+   * inline header and must NOT collide in the single shared header slot. No
+   * effect on non-VS-Code hosts, which always render the toggle inline.
+   */
+  toggleInline?: boolean;
 }
 
 export interface UseVibeEditResult {
@@ -121,35 +158,24 @@ function defaultChipFor(ctx: SpatialContext): VibeEditChip {
 }
 
 /**
- * Toggle glyph: a pointer/cursor arrow sitting inside a dashed marquee box —
- * "select (drag a box) to edit". Matches the design's Select-to-Edit icon
- * (cursor + marquee), replacing the earlier dashed-box-with-checkmark.
+ * Toggle glyph: the Agentforce Vibes Select-to-Edit icon — a dashed marquee with
+ * an outlined (hollow) pointer arrow. Shares its path data with the composer
+ * header so the CTA and the "N selected" header always match.
  */
 function ToggleIcon(): React.ReactElement {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      {/* dashed marquee box — square corners (no rx) per design: the dashes
-          stay, the rounded corners do not. */}
-      <rect
-        x="1.5"
-        y="1.5"
-        width="9"
-        height="9"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeDasharray="2 1.75"
-      />
-      {/* cursor / pointer arrow, tip near the box's lower-right */}
-      <path
-        d="M7 7l7 2.6-2.9 0.9-0.9 2.9L7 7z"
-        fill="currentColor"
-        stroke="currentColor"
-        strokeWidth="0.5"
-        strokeLinejoin="round"
-      />
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      {SELECT_ICON_PATHS.map((d) => (
+        <path key={d} d={d} fill="currentColor" />
+      ))}
     </svg>
   );
 }
+
+/** Most `@apiName` mentions folded into the prompt before collapsing to "and N more". */
+const MAX_PROMPT_MENTIONS = 20;
+/** Total characters of mentions folded into the prompt, well under the host's prompt cap. */
+const MAX_PROMPT_MENTION_CHARS = 2000;
 
 /**
  * The vibe-edit hook. Mount the three returned nodes (toggleButton, overlay,
@@ -176,6 +202,26 @@ export function useVibeEdit(args: {
   const selectingLabel = options?.selectingLabel ?? 'Selecting';
   const chipFor = options?.chipFor ?? defaultChipFor;
   const onActivate = options?.onActivate;
+  const toggleInline = options?.toggleInline ?? false;
+
+  // VS Code host chrome renders a header-actions slot (#viz-header-actions) into
+  // the SAME document as the plugin (the extension wraps the plugin HTML with
+  // HeaderBarTemplate — no iframe). When present and header placement is enabled,
+  // the select-mode toggle is portaled there so it sits in the top header bar.
+  // Resolved lazily on mount — the slot exists in the painted HTML before plugin
+  // JS runs — with an effect fallback to survive any remount ordering. Null on
+  // non-VS-Code hosts and when `toggleInline` is set, so the toggle renders inline.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(() =>
+    !toggleInline && isVsCodeHost() && typeof document !== 'undefined'
+      ? document.getElementById(HEADER_ACTIONS_SLOT_ID)
+      : null
+  );
+  useEffect(() => {
+    if (toggleInline || headerSlot || !isVsCodeHost() || typeof document === 'undefined') {
+      return;
+    }
+    setHeaderSlot(document.getElementById(HEADER_ACTIONS_SLOT_ID));
+  }, [toggleInline, headerSlot]);
 
   const [selectMode, setSelectMode] = useState(false);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
@@ -184,6 +230,10 @@ export function useVibeEdit(args: {
   // user sees what WILL be selected while still dragging. Empty when not dragging.
   const [previewed, setPreviewed] = useState<SelectedItem[]>([]);
   const marquee = useMarqueeSelection();
+
+  // NOTE: the VS Code composer's "applying" pulse is owned by VibeEditComposer,
+  // driven by the composer's onEdit promise (see composerOnEdit below). The
+  // classic web path has no pulse (its VibeEditPanel never had one).
 
   // The plugin rendered data-mv-id={node.id}; the engine stamps the hit-test
   // contract (data-mv-selectable / -type) onto those elements and keeps it live
@@ -302,6 +352,111 @@ export function useVibeEdit(args: {
     [contexts, marquee]
   );
 
+  // The engine's selection, projected into the shape the composer wants
+  // (id + type + label + data). Built per-item straight from the nodes so each
+  // element carries its own id (SpatialContext has none); items whose id has no
+  // node are dropped, mirroring buildContextsFromNodes.
+  const composerElements = useMemo<VibeEditComposerElement[]>(
+    () =>
+      marquee.items.flatMap((item) => {
+        const [ctx] = buildContextsFromNodes([item], nodes, fileName);
+        if (!ctx) {
+          return [];
+        }
+        return [
+          {
+            id: item.id,
+            elementType: ctx.elementType,
+            label: chipFor(ctx).label,
+            // The element's structured SpatialContext payload.
+            data: ctx as unknown as Record<string, unknown>,
+          },
+        ];
+      }),
+    [marquee.items, nodes, fileName, chipFor]
+  );
+
+  // Resolve a selected element's live DOM node for the composer: the engine's
+  // tag map first (kept live by the MutationObserver), falling back to a direct
+  // data-mv-id lookup for nodes outside the tagger's current set. Used for the
+  // popover anchor rect and ProcessingPulseOverlay's per-frame measurement.
+  const nodeFor = useCallback((id: string): HTMLElement | null => {
+    const tagged = graphTagRef.current.get(id);
+    if (tagged) {
+      return tagged;
+    }
+    if (typeof document === 'undefined') {
+      return null;
+    }
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
+    return document.querySelector<HTMLElement>(`[data-mv-id="${escaped}"]`);
+  }, []);
+
+  // The composer's edit dispatch. Rebuilds the SpatialContext attachments
+  // straight from the ids the composer hands back (which reflect any chips the
+  // user deleted), carries the composer's chatTarget, and hands off via the SAME
+  // SUBMIT_EDIT emit as the web path. Resolving the promise lets the composer
+  // clear its draft; THROWING drives its inline error (draft kept to retry). We resolve
+  // on a successful host handoff — the host owns the asynchronous edit from here
+  // (there is no completion ack wired back, so "success" means "accepted").
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const focusToggle = useCallback(() => toggleRef.current?.focus(), []);
+
+  const composerOnEdit = useCallback(
+    async (
+      elementIds: string[],
+      instruction: string,
+      chatTarget: ChatTarget
+    ): Promise<void | { chatId?: string; chatLabel?: string }> => {
+      const items = elementIds.map((id) => ({ type: '', id }));
+      const attachments = buildContextsFromNodes(items, nodes, fileName);
+      // The composer renders selections as chips outside the instruction text,
+      // so fold them back in as leading `@apiName` mentions — the chat bubble
+      // then reads like a normal @mention and the agent sees which elements.
+      // Capped: the host truncates the prompt's tail, which is the instruction.
+      const shown: string[] = [];
+      let mentionChars = 0;
+      for (const a of attachments.slice(0, MAX_PROMPT_MENTIONS)) {
+        const mention = `@${a.apiName}`;
+        if (shown.length > 0 && mentionChars + mention.length + 1 > MAX_PROMPT_MENTION_CHARS) {
+          break;
+        }
+        shown.push(mention);
+        mentionChars += mention.length + 1;
+      }
+      const hidden = attachments.length - shown.length;
+      const mentions = (hidden > 0 ? [...shown, `and ${hidden} more`] : shown).join(' ');
+      const request: EditRequest = {
+        prompt: [mentions, instruction.trim()].filter((part) => part.length > 0).join(' '),
+        attachments,
+        chatTarget,
+        selectionIds: elementIds,
+      };
+      const { result } = await submitEditToHost(request);
+      // Mirror the web path: clear the selection and leave select-mode on a
+      // successful handoff. The composer's pulse keeps its own
+      // id snapshot, so the applying pulse survives this clear.
+      marquee.clear();
+      setSelectMode(false);
+      return result.conversationId ? { chatId: result.conversationId } : undefined;
+    },
+    [nodes, fileName, marquee]
+  );
+
+  // Mirror a composer chip-delete back to the engine: drop the matching item
+  // from the one unified selection set. The SelectionBridge guards against the
+  // reverse (engine-driven) removals bouncing back, so this never loops.
+  const handleComposerDeselect = useCallback(
+    (id: string) => {
+      const item = marquee.items.find((it) => it.id === id);
+      if (item) {
+        marquee.toggle(item);
+      }
+    },
+    [marquee]
+  );
+
   // Explicit, gesture-free deselect: remove one selected element by its chip
   // index. chips/contexts are derived from marquee.items in order, so the chip
   // index maps directly to marquee.items[index]. toggle() removes it (it's
@@ -363,8 +518,9 @@ export function useVibeEdit(args: {
     };
   }
 
-  const toggleButton = (
+  const toggleButtonEl = (
     <button
+      ref={toggleRef}
       className={`mv-vibe-edit-toggle ${selectMode ? 'mv-vibe-edit-toggle--active' : ''}`}
       onClick={handleToggleSelectMode}
       aria-label="Select components to edit with AI"
@@ -375,6 +531,11 @@ export function useVibeEdit(args: {
       <span>{selectMode ? selectingLabel : selectLabel}</span>
     </button>
   );
+
+  // In the VS Code host, portal the toggle into the header-bar slot so it renders
+  // next to the filename (design placement). Where no slot is resolved (web hosts,
+  // or `toggleInline`), it renders inline wherever the plugin mounts `toggleButton`.
+  const toggleButton = headerSlot ? createPortal(toggleButtonEl, headerSlot) : toggleButtonEl;
 
   const overlay = (
     <MarqueeSelection
@@ -390,15 +551,39 @@ export function useVibeEdit(args: {
     />
   );
 
-  const panel = (
-    <VibeEditPanel
-      chips={chips}
-      onSubmit={handleSubmit}
-      onClear={marquee.clear}
-      onRemove={handleRemove}
-      placeholder={placeholder}
-    />
-  );
+  // VS Code renders the Select-to-Edit composer (lazily loaded so it stays out
+  // of the web bundles); every other host keeps the
+  // classic VibeEditPanel unchanged, which emits no chatTarget (the host then
+  // reuses the session conversation). The engine's selection is the single
+  // source of truth both consume (composerElements vs chips both derive from
+  // marquee.items), so the two panels never drift. The composer stays mounted
+  // regardless of selectMode so the post-send pulse can play out.
+  let panel: React.ReactNode;
+  if (isVsCodeHost()) {
+    panel = (
+      <React.Suspense fallback={null}>
+        <VibeEditComposer
+          elements={composerElements}
+          active={selectMode}
+          nodeFor={nodeFor}
+          onEdit={composerOnEdit}
+          onDeselect={handleComposerDeselect}
+          onSent={focusToggle}
+          onClose={focusToggle}
+        />
+      </React.Suspense>
+    );
+  } else {
+    panel = (
+      <VibeEditPanel
+        chips={chips}
+        onSubmit={handleSubmit}
+        onClear={marquee.clear}
+        onRemove={handleRemove}
+        placeholder={placeholder}
+      />
+    );
+  }
 
   return {
     toggleButton,

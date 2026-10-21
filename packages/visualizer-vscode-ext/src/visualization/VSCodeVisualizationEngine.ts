@@ -24,9 +24,12 @@ import {
   ErrorCategory,
   WebviewMessageType,
   PluginDataResponse,
+  SelectableNode,
   type TrustedSources,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
+import { VibeEditHost } from './VibeEditHost';
+import { DebouncedPathWatcher } from './DebouncedPathWatcher';
 import { VisualizationMode } from '../types/VisualizationMode';
 import { WebviewHost } from './webview/WebviewHost';
 import { VisualizerModeFactory } from './modes';
@@ -48,7 +51,7 @@ export type FileRenderOutcome = 'success' | 'failed' | 'superseded' | 'disposed'
 
 type StoredPluginDataContext = Pick<
   PluginDataResponse,
-  'data' | 'context' | 'fileId' | 'revision'
+  'data' | 'context' | 'fileId' | 'revision' | 'selectableNodes'
 > & { renderId: string };
 type PaintedRenderState =
   | { kind: 'none' }
@@ -159,6 +162,19 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * {@link registerPanelDisposeHook}) instead of once per render.
    */
   private disposeHookAttachedFor?: WebviewHost;
+  /**
+   * Vibe-edit feature orchestration (validated SUBMIT_EDIT → agent handoff),
+   * kept isolated so the feature is a minimal, removable seam here.
+   */
+  private readonly vibeEdit: VibeEditHost;
+  /** Render ids with a SUBMIT_EDIT handoff still in flight (one at a time per render). */
+  private readonly submitEditInFlight = new Set<string>();
+  /**
+   * Watches the active visualization's source files for on-disk changes (e.g. an
+   * agent applying an edit) and re-renders. A generic mechanism owned here; the
+   * engine only supplies which paths to watch and what re-render means.
+   */
+  private readonly vizWatcher: DebouncedPathWatcher;
 
   constructor(context: IPlatformContext, pluginManager: PluginManager) {
     super(context, pluginManager);
@@ -166,6 +182,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.configStore = new VisualizerConfigStore();
     this.fileSystem = new VisualizerFileSystem();
     this.telemetry = context.telemetry.createChild({ component: 'VSCodeVisualizationEngine' });
+    this.vibeEdit = new VibeEditHost(this.vsCodeLogger, this.telemetry);
+    this.vizWatcher = new DebouncedPathWatcher(this.vsCodeLogger);
 
     // Subscribe to error events from the framework
     this.setupErrorHandling();
@@ -224,6 +242,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // generation. Source changes clear it immediately to avoid refreshing a
     // file that is no longer represented by the panel.
     const ticket: RenderTicket = { generation, target: nextTarget, updateToken };
+    if (!isSameFileRefresh) {
+      this.vizWatcher.dispose();
+    }
     this.transition({ kind: 'begin', ticket, preserveActivePaths: isSameFileRefresh });
     if (
       previousTarget?.kind === 'payload' &&
@@ -403,7 +424,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const panelOptions = modeImpl.getPanelOptions();
       host = WebviewHost.createOrShow(extensionUri, filePath, panelOptions, pluginsReactBuildUri);
 
-      // Start a new session if this is a fresh panel (not reused)
+      // Start a new session if this is a fresh panel (not reused). Re-renders
+      // (including watcher-driven auto re-renders) reuse the panel and skip this,
+      // so panel-scoped setup registers exactly once per panel — no stacking.
       if (!hadExistingPanel) {
         this.startSession(request.target);
       }
@@ -518,6 +541,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.messageHandlerDisposable?.dispose();
       this.messageHandlerDisposable = undefined;
       this.disposeHookAttachedFor = undefined;
+      // Vibe-edit: tear down the source-file watcher when the panel closes so it
+      // stops firing re-renders against a disposed panel.
+      this.vizWatcher.dispose();
       this.endSession('panelClosed');
     });
   }
@@ -782,6 +808,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: `${options.renderId}@${revision}`,
       revision,
       renderId: options.renderId,
+      selectableNodes: outcome.result.selectableNodes,
     };
 
     // Committing before postMessage makes subsequent REQUEST_PLUGIN_DATA calls
@@ -798,6 +825,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           context: context.context,
           fileId: context.fileId,
           revision: context.revision,
+          selectableNodes: context.selectableNodes,
         } satisfies PluginDataResponse,
         renderId: options.renderId,
       });
@@ -894,7 +922,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     ticket: RenderTicket,
     pluginsReactBuildUri?: vscode.Uri
   ): Promise<boolean> {
-    const { plugin, rendered, validation, data } = result;
+    const { plugin, rendered, validation, data, selectableNodes } = result;
     if (result.source.kind !== target.kind) {
       throw new Error(
         `Visualization source mismatch: expected ${target.kind}, received ${result.source.kind}`
@@ -968,6 +996,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: target.renderId,
       renderId: target.renderId,
       revision: 0,
+      // Vibe-edit (SelectionGraph): reuse the nodes the framework already computed
+      // on the VisualizationResult (VisualizationEngine.computeSelectableNodes).
+      // Recomputing here would run the parser's getSelectableNodes hook twice.
+      selectableNodes,
     };
     const activeVizPaths: string[] = [];
     if (target.kind === 'file') {
@@ -997,6 +1029,26 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       pluginDataContext,
       activeVizPaths,
     });
+
+    // Vibe-edit (SelectionGraph): watch the active visualization's source files
+    // for on-disk changes so the panel re-renders automatically after an external
+    // edit (e.g. a coding agent applying a vibe-edit). Independent of editor-open
+    // state and the autoLoadVisualization setting, both of which the
+    // registerListeners handlers depend on and which don't hold for agent-driven
+    // file writes. Only file targets have source files to watch; extensionUri and
+    // the trigger path are captured now so a later re-render can't read a
+    // stale/cleared field.
+    if (target.kind === 'file') {
+      const extensionUri = this.extensionUriVSCode;
+      if (extensionUri) {
+        const triggerFilePath = target.filePath;
+        this.vizWatcher.watch(activeVizPaths, () =>
+          this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri).then(
+            () => undefined
+          )
+        );
+      }
+    }
 
     this.trackVisualization(target, pluginId);
 
@@ -1431,6 +1483,85 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           );
           break;
 
+        case WebviewMessageType.SUBMIT_EDIT: {
+          // Plugin handed us a vibe-edit request (prompt + selected elements);
+          // the VibeEditHost validates it and delivers it to the coding agent.
+          if (
+            this.renderState.kind !== 'pluginContent' ||
+            this.renderState.renderId !== target.renderId ||
+            typeof message.requestId !== 'string'
+          ) {
+            break;
+          }
+          const selectableNodes = this.currentPluginDataContext?.selectableNodes;
+          if (!selectableNodes) {
+            this.vsCodeLogger.warn('Rejected SUBMIT_EDIT without a current selection graph');
+            // Answer the request so the composer shows its error instead of
+            // spinning until the ack timeout.
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: {
+                requestId: message.requestId,
+                result: {
+                  delivered: false,
+                  channel: 'none',
+                  detail: 'No selection graph is available for the current visualization',
+                },
+              },
+              renderId: target.renderId,
+            });
+            break;
+          }
+          // One submit at a time per render: the host can't observe the user's Send
+          // click, so this bounds how many agent turns a buggy or compromised
+          // plugin bundle can start without waiting for each handoff to settle.
+          if (this.submitEditInFlight.has(target.renderId)) {
+            this.vsCodeLogger.warn('Rejected SUBMIT_EDIT while another edit is being sent');
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: {
+                requestId: message.requestId,
+                result: {
+                  delivered: false,
+                  channel: 'none',
+                  detail: 'Another edit is still being sent',
+                },
+              },
+              renderId: target.renderId,
+            });
+            break;
+          }
+          // Claim the render before asking Vibes to admit the turn. This prevents
+          // duplicate webview messages from causing redundant command submissions.
+          this.submitEditInFlight.add(target.renderId);
+          let result: Awaited<ReturnType<VibeEditHost['handleSubmitEdit']>>;
+          try {
+            result = await this.vibeEdit.handleSubmitEdit(
+              message.payload,
+              selectableNodes,
+              () =>
+                this.currentTarget?.renderId === target.renderId &&
+                this.currentHost === host &&
+                this.renderState.kind === 'pluginContent' &&
+                this.renderState.renderId === target.renderId
+            );
+          } finally {
+            this.submitEditInFlight.delete(target.renderId);
+          }
+          if (
+            this.currentTarget?.renderId === target.renderId &&
+            this.currentHost === host &&
+            this.renderState.kind === 'pluginContent'
+          ) {
+            void host.postMessage({
+              type: WebviewMessageType.SUBMIT_EDIT_RESULT,
+              payload: { requestId: message.requestId, result },
+              renderId: target.renderId,
+            });
+          }
+          break;
+        }
+
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
@@ -1518,6 +1649,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       context: pluginDataContext.context,
       fileId: pluginDataContext.fileId,
       revision: pluginDataContext.revision,
+      selectableNodes: pluginDataContext.selectableNodes,
     };
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,
@@ -1594,6 +1726,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   // --- Session Tracking ---
 
   private startSession(target: RenderTarget): void {
+    // A genuinely new edit session begins here (fresh visualizer panel), so drop
+    // any conversationId the vibe-edit bridge was reusing — the next edit should
+    // start a fresh Agentforce Vibes conversation rather than continue the old one.
+    this.vibeEdit.resetConversation();
     try {
       const filePath = target.kind === 'file' ? target.filePath : undefined;
       const fileExtension = filePath ? this.fileSystem.extname(filePath) || 'unknown' : 'none';
@@ -1752,6 +1888,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     if (this.currentTicket) {
       this.currentTicket.invalidatedBy = 'disposed';
     }
+    this.vizWatcher.dispose();
     this.generation += 1;
     if (this.panelLayoutTimer) {
       clearTimeout(this.panelLayoutTimer);

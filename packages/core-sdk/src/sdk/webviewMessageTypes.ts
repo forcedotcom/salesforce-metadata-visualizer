@@ -39,6 +39,8 @@ export const WebviewMessageType = {
    * platform embeds.
    */
   SUBMIT_EDIT: 'SUBMIT_EDIT',
+  /** Host reports the outcome of a correlated VS Code edit submission. */
+  SUBMIT_EDIT_RESULT: 'SUBMIT_EDIT_RESULT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -115,6 +117,16 @@ export interface SpatialContext {
 }
 
 /**
+ * Where a vibe edit should land in the agent chat: a brand-new conversation, or
+ * a continuation of the current one. The webview composer's routing control
+ * produces this; the host maps it onto the Agentforce Vibes conversation
+ * lifecycle (a `new` target resets the session so a fresh conversation opens;
+ * `existing` reuses the remembered conversationId). `id`/`label` are the
+ * composer's own display handles — the host branches only on `kind`.
+ */
+export type ChatTarget = { kind: 'new' } | { kind: 'existing'; id: string; label: string };
+
+/**
  * Payload for SUBMIT_EDIT: the user's instruction plus one SpatialContext per
  * selected element. The host assembles this into an agent prompt.
  */
@@ -123,22 +135,40 @@ export interface EditRequest {
   prompt: string;
   /** Spatial context for each selected element (one entry per element). */
   attachments: SpatialContext[];
+  /**
+   * Optional chat routing for this edit. Omitted by the classic panel (web /
+   * Builder Central), so those hosts keep the pre-existing shape byte-for-byte;
+   * the VS Code composer sets it to drive new-vs-current conversation routing.
+   */
+  chatTarget?: ChatTarget;
+  /** Stable SelectionGraph ids for host-side reconstruction in trusted hosts. */
+  selectionIds?: string[];
 }
 
 /**
  * Result of a host's attempt to deliver an EditRequest to the embedded agent.
  *
- * `channel` records which delivery mechanism actually fired (see the fallback
- * chain in the design doc): the Agentforce Vibes inject command, the standard
- * chat command, or the universal clipboard floor.
+ * Delivery is a single stream channel — an auto-run Agentforce Vibes submission
+ * (`vibes.submit`). There is no fallback: `channel` is `'vibes.submit'` on
+ * success, or `'none'` when the edit could not be delivered (Vibes unavailable
+ * after retries, or a terminal rejection) — in which case the host surfaces an
+ * error to the user.
  */
 export interface EditHandoffResult {
-  /** Whether the request was delivered to (or staged for) the agent. */
+  /** Whether the request was delivered to (or durably queued for) the agent. */
   delivered: boolean;
-  /** Which delivery channel was used. */
-  channel: 'vibes.inject' | 'chat.open' | 'clipboard' | 'none';
-  /** Optional human-readable detail (e.g. why a channel was skipped). */
+  /** Which delivery channel was used (`'none'` when delivery failed). */
+  channel: 'vibes.submit' | 'none';
+  /** Optional human-readable detail (e.g. why delivery failed). */
   detail?: string;
+  /** Conversation created or continued by a typed Vibes acceptance. */
+  conversationId?: string;
+}
+
+/** A correlated VS Code result for one SUBMIT_EDIT request. */
+export interface SubmitEditResult {
+  requestId: string;
+  result: EditHandoffResult;
 }
 
 /** Set of all valid message types for whitelist validation */
@@ -161,4 +191,6 @@ export interface WebviewMessage {
    * expected value.
    */
   renderId?: string;
+  /** Correlates a request/response pair when the host supports acknowledgements. */
+  requestId?: string;
 }

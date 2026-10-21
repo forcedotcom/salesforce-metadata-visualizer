@@ -117,6 +117,9 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number; additive: boolean } | null>(null);
   const [box, setBox] = useState<Rect | null>(null);
+  const [spacePanning, setSpacePanning] = useState(false);
+  const spacePanningRef = useRef(false);
+  const dragPointerIdRef = useRef<number | null>(null);
 
   // Hover funnel state. rafRef throttles hit-testing to one probe per frame;
   // lastPointRef holds the most recent pointer coords the scheduled probe reads;
@@ -131,11 +134,53 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     return overlayRef.current?.parentElement ?? null;
   }, []);
 
+  const cancelDrag = useCallback((): void => {
+    const pointerId = dragPointerIdRef.current;
+    if (pointerId !== null && overlayRef.current?.hasPointerCapture(pointerId)) {
+      overlayRef.current.releasePointerCapture(pointerId);
+    }
+    dragPointerIdRef.current = null;
+    startRef.current = null;
+    setBox(null);
+    onMarqueePreview?.([]);
+  }, [onMarqueePreview]);
+
+  const setPanning = useCallback(
+    (next: boolean): void => {
+      spacePanningRef.current = next;
+      setSpacePanning(next);
+      if (next) {
+        cancelDrag();
+      }
+    },
+    [cancelDrag]
+  );
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>): void => {
+      if (event.code === 'Space' && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        setPanning(true);
+      }
+    },
+    [setPanning]
+  );
+
+  const handleKeyUp = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>): void => {
+      if (event.code === 'Space') {
+        setPanning(false);
+      }
+    },
+    [setPanning]
+  );
+
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!active || e.button !== 0) {
+      if (!active || spacePanningRef.current || e.button !== 0) {
         return;
       }
+      e.currentTarget.focus();
       startRef.current = {
         x: e.clientX,
         y: e.clientY,
@@ -143,6 +188,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       };
       setBox(rectFromPoints(e.clientX, e.clientY, e.clientX, e.clientY));
       overlayRef.current?.setPointerCapture(e.pointerId);
+      dragPointerIdRef.current = e.pointerId;
       // A drag is starting: drop any hover so the outline doesn't linger under
       // the marquee, and cancel a pending hover probe.
       if (rafRef.current !== null) {
@@ -220,6 +266,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     (e: React.PointerEvent<HTMLDivElement>) => {
       const s = startRef.current;
       startRef.current = null;
+      dragPointerIdRef.current = null;
       setBox(null);
       // Drag is over: cancel a pending preview probe and clear the preview marks
       // (the covered elements become the actual selection via onReplace/onAdd).
@@ -302,6 +349,10 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
     }
   }, [onHover]);
 
+  const handlePointerCancel = useCallback(() => {
+    cancelDrag();
+  }, [cancelDrag]);
+
   // On unmount, cancel any in-flight hover probe so its callback can't run
   // against a torn-down tree, and drop a still-active hover so the parent's
   // hovered state isn't left stale (e.g. select-mode toggled off with the
@@ -346,10 +397,17 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   return (
     <div
       ref={overlayRef}
-      className="mv-marquee-overlay"
+      className={`mv-marquee-overlay${spacePanning ? ' mv-marquee-overlay--panning' : ''}`}
+      tabIndex={0}
+      aria-label="Metadata selection canvas"
+      onKeyDown={handleKeyDown}
+      onKeyUp={handleKeyUp}
+      onBlur={() => setPanning(false)}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onLostPointerCapture={handlePointerCancel}
       onPointerLeave={handlePointerLeave}
       onDoubleClick={handleDoubleClick}
     >

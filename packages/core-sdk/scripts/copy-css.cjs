@@ -78,6 +78,7 @@ const HOOK_CSS = [
   path.join('vibe-edit', 'ui', 'MarqueeSelection.css'),
   path.join('vibe-edit', 'ui', 'VibeEditPanel.css'),
   path.join('vibe-edit', 'ui', 'useVibeEdit.css'),
+  path.join('vibe-edit', 'ui', 'composer', 'VibeEditComposer.css'),
 ];
 const HOOKS_SRC_DIR = path.join('src', 'sdk', 'hooks');
 const HOOKS_DIST_DIR = path.join('dist', 'sdk', 'hooks');

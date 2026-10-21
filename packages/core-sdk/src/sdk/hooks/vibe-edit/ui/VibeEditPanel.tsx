@@ -70,10 +70,6 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
 
   const count = chips.length;
   const empty = count === 0;
-  const signature = chips
-    .map((c) => c.title ?? c.label)
-    .sort()
-    .join(',');
 
   // Focus the textarea as soon as a selection brings the panel up.
   useEffect(() => {
@@ -82,7 +78,8 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
     }
   }, [empty]);
 
-  // Reset the transient "sent" confirmation when the selection changes.
+  // Reset the transient "sent" status when the selection changes.
+  const signature = chips.map((c) => c.title ?? c.label).join('|');
   useEffect(() => {
     setSent(false);
   }, [signature]);
@@ -175,7 +172,8 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
       </div>
 
       <div className="vibe-edit-panel__footer">
-        <span className="vibe-edit-panel__hint">
+        {/* Polite live region so assistive tech hears the dispatch confirmation. */}
+        <span className="vibe-edit-panel__hint" role="status" aria-live="polite">
           {sent ? '✓ Sent to agent' : '⌘/Ctrl + Enter to send'}
         </span>
       </div>

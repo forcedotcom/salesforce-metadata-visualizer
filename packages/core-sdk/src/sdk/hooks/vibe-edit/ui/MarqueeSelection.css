@@ -17,6 +17,11 @@
   background: transparent;
 }
 
+/* Space temporarily returns the canvas's native pointer gestures to the host. */
+.mv-marquee-overlay--panning {
+  pointer-events: none;
+}
+
 .mv-marquee-box {
   position: absolute;
   pointer-events: none;

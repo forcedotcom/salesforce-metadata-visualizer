@@ -71,7 +71,20 @@ export const workspace = {
   onDidChangeWorkspaceFolders: jest.fn(),
   findFiles: jest.fn(() => Promise.resolve([])),
   openTextDocument: jest.fn(),
+  createFileSystemWatcher: jest.fn(() => ({
+    onDidChange: jest.fn(),
+    onDidCreate: jest.fn(),
+    onDidDelete: jest.fn(),
+    dispose: jest.fn(),
+  })),
 };
+
+export class RelativePattern {
+  constructor(
+    public readonly base: any,
+    public readonly pattern: string
+  ) {}
+}
 
 export const commands = {
   registerCommand: jest.fn((_command: string, _callback: Function) => ({
@@ -79,6 +92,13 @@ export const commands = {
   })),
   executeCommand: jest.fn(),
   getCommands: jest.fn(() => Promise.resolve([])),
+};
+
+export const env = {
+  clipboard: {
+    writeText: jest.fn(() => Promise.resolve()),
+    readText: jest.fn(() => Promise.resolve('')),
+  },
 };
 
 export const extensions = {

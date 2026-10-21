@@ -119,6 +119,9 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (vscode.workspace.getConfiguration as jest.Mock).mockImplementation(() => ({
+      get: jest.fn((_: string, defaultValue?: unknown) => defaultValue),
+    }));
     delete plugin.metadata.trustedSources;
     delete plugin.metadata.payloadTrustedSources;
     delete filePlugin.metadata.trustedSources;
@@ -259,7 +262,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     expect(firstTicket.updateToken).toBeUndefined();
   });
 
-  it('withholds selectable nodes from the initial plugin data response', async () => {
+  it('includes selectable nodes without preflighting Vibes availability', async () => {
     const selectableNodes = [{ id: 'node-1', type: 'node', apiName: 'Start' }];
     jest.spyOn(engine, 'visualizeData').mockResolvedValue({
       result: { ...visualization, selectableNodes },
@@ -275,7 +278,60 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     const response = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
-    expect(response?.payload).not.toHaveProperty('selectableNodes');
+    expect(response?.payload.selectableNodes).toEqual(selectableNodes);
+  });
+
+  it('serializes duplicate edit submissions before Vibes admission completes', async () => {
+    jest.spyOn(engine, 'visualizeData').mockResolvedValue({
+      result: {
+        ...visualization,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
+      },
+      error: null,
+    });
+    const result = await engine.visualizeDataAndRender({}, extensionUri, options);
+    if (!result.ok) {
+      throw new Error('expected successful payload render');
+    }
+    let resolveSubmission!: (result: { delivered: boolean; channel: string }) => void;
+    jest
+      .spyOn((engine as any).vibeEdit, 'handleSubmitEdit')
+      .mockImplementation(() => new Promise((resolve) => (resolveSubmission = resolve)));
+    host.postMessage.mockClear();
+
+    const first = host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-1',
+      payload: { prompt: 'Rename Start', attachments: [] },
+    });
+    const second = host.emitMessage({
+      type: 'SUBMIT_EDIT',
+      renderId: result.renderId,
+      requestId: 'request-2',
+      payload: { prompt: 'Rename Start again', attachments: [] },
+    });
+
+    await second;
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-2',
+        result: { delivered: false, channel: 'none', detail: 'Another edit is still being sent' },
+      },
+    });
+
+    resolveSubmission({ delivered: true, channel: 'vibes.submit' });
+    await first;
+    expect(host.postMessage).toHaveBeenCalledWith({
+      type: 'SUBMIT_EDIT_RESULT',
+      renderId: result.renderId,
+      payload: {
+        requestId: 'request-1',
+        result: { delivered: true, channel: 'vibes.submit' },
+      },
+    });
   });
 
   it('uses only the separately reviewed payload CSP sources from cached metadata', async () => {
@@ -683,12 +739,15 @@ describe('VSCodeVisualizationEngine payload generations', () => {
         context: { kind: 'payload', pluginId: 'flowintent' },
         fileId: `${initial.renderId}@1`,
         revision: 1,
+        selectableNodes: [{ id: 'node-1', type: 'node', apiName: 'Start' }],
       },
     });
     const update = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_UPDATE'
     )?.[0];
-    expect(update?.payload).not.toHaveProperty('selectableNodes');
+    expect(update?.payload.selectableNodes).toEqual([
+      { id: 'node-1', type: 'node', apiName: 'Start' },
+    ]);
 
     host.postMessage.mockClear();
     await host.emitMessage({ type: 'REQUEST_PLUGIN_DATA', renderId: initial.renderId });
@@ -701,7 +760,9 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     const response = host.postMessage.mock.calls.find(
       ([message]) => message.type === 'PLUGIN_DATA_RESPONSE'
     )?.[0];
-    expect(response?.payload).not.toHaveProperty('selectableNodes');
+    expect(response?.payload.selectableNodes).toEqual([
+      { id: 'node-1', type: 'node', apiName: 'Start' },
+    ]);
 
     host.postMessage.mockClear();
     await expect(

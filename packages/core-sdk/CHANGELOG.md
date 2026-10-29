@@ -2,6 +2,13 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.8.0
+
+## Added
+
+- We added **Vibe Editing for VS Code**, enabling users to select an element in a metadata visualization, describe the intended change in plain language, and send the contextual request to Agentforce Vibes.
+- We added a Vibes-aligned **Select to Edit** composer that keeps the selected metadata context attached to the request and starts the Vibes workflow directly from the visualizer.
+
 # 1.7.0
 
 ## Added

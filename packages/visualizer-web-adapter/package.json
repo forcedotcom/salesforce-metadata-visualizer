@@ -55,7 +55,7 @@
     "verify": "npm run lint && npm run typecheck && npm run build && npm run test"
   },
   "dependencies": {
-    "@salesforce/metadata-core-sdk": "^1.7.0",
+    "@salesforce/metadata-core-sdk": "^1.8.0",
     "@salesforce/metadata-visualizer-core": "^1.11.0"
   },
   "devDependencies": {

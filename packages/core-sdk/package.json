@@ -1,6 +1,6 @@
 {
   "name": "@salesforce/metadata-core-sdk",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Core SDK with shared contracts and platform abstractions for visualization plugins",
   "type": "module",
   "main": "dist/index.js",

@@ -6,12 +6,8 @@ All notable changes to `@salesforce/metadata-core-sdk` will be documented in thi
 
 ## Added
 
-- We added **Select to Edit**, enabling hosts to pass a selected visualization element and a plain-language request directly to Agentforce Vibes.
-
-## Fixed
-
-- We made the Vibes handoff more reliable by validating eligible org sessions, acknowledging accepted submissions, preventing duplicate sends, and reporting a clear failure state when delivery cannot complete.
-- We improved the Select to Edit composer so keyboard focus returns predictably after closing it and its controls remain accessible.
+- We added **Vibe Editing for VS Code**, enabling users to select an element in a metadata visualization, describe the intended change in plain language, and send the contextual request to Agentforce Vibes.
+- We added a Vibes-aligned **Select to Edit** composer that keeps the selected metadata context attached to the request and starts the Vibes workflow directly from the visualizer.
 
 # 1.7.0
 

@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.12.0
+
+## Added
+
+- We added **Vibe Editing for VS Code**, enabling the visualization host to send a selected metadata element and a plain-language request directly to Agentforce Vibes, then refresh the visualization when the metadata changes.
+
 # 1.11.0
 
 ## Added

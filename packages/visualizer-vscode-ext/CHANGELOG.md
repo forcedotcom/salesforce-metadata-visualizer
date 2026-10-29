@@ -2,6 +2,13 @@
 
 All notable changes to `salesforcedx-metadata-visualizer-vscode` will be documented in this file.
 
+# 1.5.0
+
+## Added
+
+- We added **Vibe Editing**: select elements in a compatible metadata visualization, describe the change you want, and send it directly to Agentforce Vibes for execution.
+- We added automatic visualization refreshes after Vibes edits the source metadata, so the diagram stays synchronized with the file.
+
 # 1.4.0
 
 ## Added

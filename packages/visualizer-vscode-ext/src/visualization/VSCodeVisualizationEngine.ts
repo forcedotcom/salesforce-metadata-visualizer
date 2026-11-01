@@ -1562,6 +1562,19 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           break;
         }
 
+        case WebviewMessageType.REQUEST_TRANSLATIONS:
+          // Metadata-label translation is brokered by hosts that hold a Core session
+          // (Builder Central / Codey). VS Code has none, so answer explicitly with no
+          // translations: the plugin keeps its master labels without waiting on a
+          // timeout, and this is not logged as an unknown message.
+          void host.postMessage({
+            type: WebviewMessageType.TRANSLATIONS_RESPONSE,
+            payload: { translations: {}, source: 'none' },
+            requestId: message.requestId,
+            renderId: target.renderId,
+          });
+          break;
+
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;

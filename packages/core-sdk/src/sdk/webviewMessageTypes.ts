@@ -41,6 +41,17 @@ export const WebviewMessageType = {
   SUBMIT_EDIT: 'SUBMIT_EDIT',
   /** Host reports the outcome of a correlated VS Code edit submission. */
   SUBMIT_EDIT_RESULT: 'SUBMIT_EDIT_RESULT',
+
+  /**
+   * Plugin asks the host to translate display labels it is about to show
+   * (payload: TranslationRequest). The plugin owns WHAT is translatable; the
+   * host owns the user's locale and WHERE translations come from (Core /
+   * Translation Workbench). Hosts that do not implement this never answer, so
+   * plugins must treat the request as best-effort and render the master labels.
+   */
+  REQUEST_TRANSLATIONS: 'REQUEST_TRANSLATIONS',
+  /** Host answers a REQUEST_TRANSLATIONS (payload: TranslationResponse, correlated by requestId). */
+  TRANSLATIONS_RESPONSE: 'TRANSLATIONS_RESPONSE',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];
@@ -173,6 +184,39 @@ export interface SubmitEditResult {
 
 /** Set of all valid message types for whitelist validation */
 export const VALID_MESSAGE_TYPES = new Set<string>(Object.values(WebviewMessageType));
+
+/**
+ * One display string a plugin wants translated. `key` is opaque to the host: the
+ * host echoes it back untouched so the plugin can map the answer onto its own
+ * data without the host knowing the plugin's data shape.
+ */
+export interface TranslationItem {
+  /** Plugin-chosen correlation key, unique within a request (e.g. `field:Account.Industry`). */
+  key: string;
+  /** Kind of metadata the label belongs to, e.g. `object` | `field`. Drives host-side lookup. */
+  type: string;
+  /** Identity of the element. Never changes; the translation only replaces the display label. */
+  apiName: string;
+  /** apiName of the containing element (the object, for a field). */
+  parent?: string;
+  /** The master-language label currently shown. Lets a host fall back or pseudo-translate. */
+  label?: string;
+}
+
+/** Payload for REQUEST_TRANSLATIONS. */
+export interface TranslationRequest {
+  items: TranslationItem[];
+}
+
+/** Payload for TRANSLATIONS_RESPONSE. Items the host could not translate are simply absent. */
+export interface TranslationResponse {
+  /** Translated display label by {@link TranslationItem.key}. */
+  translations: Record<string, string>;
+  /** Locale the translations are in (BCP-47), when the host knows it. */
+  locale?: string;
+  /** Where the labels came from; `dummy` marks local-development fixture data. */
+  source?: 'core' | 'dummy' | 'none';
+}
 
 /**
  * Standard message structure for webview <-> extension host communication

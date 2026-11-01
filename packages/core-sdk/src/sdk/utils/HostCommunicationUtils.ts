@@ -11,6 +11,8 @@ import {
   SubmitEditResult,
   WebviewMessage,
   type EditRequest,
+  type TranslationItem,
+  type TranslationResponse,
 } from '../webviewMessageTypes.js';
 
 /** Single-flight guard: one in-flight getPluginData request at a time. */
@@ -335,4 +337,92 @@ export function onDataUpdate(callback: (data: PluginDataResponse) => void): () =
   return () => {
     window.removeEventListener('message', messageHandler);
   };
+}
+
+/** Default wait for a host to answer {@link requestTranslations}. */
+export const TRANSLATION_REQUEST_TIMEOUT_MS = 4000;
+
+/**
+ * Ask the host to translate display labels. Best-effort and never rejects: it
+ * resolves to `{}` when there is nothing to translate, no host channel, the host
+ * does not implement translation (it simply never answers), or the wait times out.
+ * Callers keep their master labels in every one of those cases.
+ *
+ * The plugin does not say which language it wants — the host owns the user's
+ * locale and returns labels already in it.
+ *
+ * @param items Elements whose labels should be translated.
+ * @param timeoutMs Maximum wait for the host's answer.
+ * @returns Translated labels by item key (possibly empty).
+ */
+export function requestTranslations(
+  items: TranslationItem[],
+  timeoutMs: number = TRANSLATION_REQUEST_TIMEOUT_MS
+): Promise<Record<string, string>> {
+  if (items.length === 0 || typeof window === 'undefined') {
+    return Promise.resolve({});
+  }
+  if (typeof window.__ExtensionHostPostMessage !== 'function') {
+    return Promise.resolve({});
+  }
+
+  const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  return new Promise((resolve) => {
+    let timeoutId = 0;
+    const cleanup = () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = 0;
+      }
+      window.removeEventListener('message', onMessage);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (!isTrustedHostMessage(event)) {
+        return;
+      }
+      const message = event.data as WebviewMessage;
+      if (
+        message?.type !== WebviewMessageType.TRANSLATIONS_RESPONSE ||
+        message.requestId !== requestId ||
+        !matchesExpectedRender(message)
+      ) {
+        return;
+      }
+      cleanup();
+      resolve(
+        sanitizeTranslations((message.payload as TranslationResponse | undefined)?.translations)
+      );
+    };
+
+    window.addEventListener('message', onMessage);
+    timeoutId = window.setTimeout(() => {
+      cleanup();
+      resolve({});
+    }, timeoutMs);
+
+    try {
+      window.__ExtensionHostPostMessage!({
+        type: WebviewMessageType.REQUEST_TRANSLATIONS,
+        payload: { items },
+        requestId,
+      });
+    } catch {
+      cleanup();
+      resolve({});
+    }
+  });
+}
+
+/** Keep only string values from an untrusted host payload. */
+function sanitizeTranslations(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof raw !== 'object' || raw === null) {
+    return out;
+  }
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'string' && value.trim() !== '') {
+      out[key] = value;
+    }
+  }
+  return out;
 }

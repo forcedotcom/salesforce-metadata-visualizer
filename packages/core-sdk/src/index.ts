@@ -54,6 +54,9 @@ export type {
   EditHandoffResult,
   SubmitEditResult,
   ChatTarget,
+  TranslationItem,
+  TranslationRequest,
+  TranslationResponse,
 } from './sdk/webviewMessageTypes.js';
 
 // Host communication utilities for plugins (platform-agnostic)
@@ -63,6 +66,8 @@ export {
   onDataUpdate,
   isVsCodeHost,
   submitEditToHost,
+  requestTranslations,
+  TRANSLATION_REQUEST_TIMEOUT_MS,
 } from './sdk/utils/HostCommunicationUtils.js';
 
 // Version Types

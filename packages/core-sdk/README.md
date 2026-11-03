@@ -99,6 +99,57 @@ interface IPlatformContext {
 
 Platforms (like the VS Code extension) implement these interfaces to provide platform-specific functionality.
 
+### Telemetry
+
+The iframe reports anonymous usage to whichever host embeds it by posting `TELEMETRY_EVENT` messages. The iframe is host-agnostic: it never knows which host it runs in, and it never sends a plugin id (the host adds that from its own state). Each host turns the events into analytics with one shared function, `relayTelemetryEvent`, so validation and attribution rules live in tested code instead of being re-implemented per host.
+
+Payload (mirrors `ITelemetry.sendEvent`):
+
+```typescript
+interface TelemetryEventPayload {
+  schemaVersion: 1;
+  name: 'vibeEdit.selectMode' | 'vibeEdit.selection' | 'vibeEdit.promptAbandoned';
+  properties: Record<string, string>; // closed lists only
+  measurements: Record<string, number>; // bounded integers only
+}
+```
+
+| Event                      | Properties                                                                             | Measurements                   |
+| -------------------------- | -------------------------------------------------------------------------------------- | ------------------------------ |
+| `vibeEdit.selectMode`      | `action`: `enter`, `exit`                                                              | none                           |
+| `vibeEdit.selection`       | `action`: `add`, `remove`; `elementType`: a closed list of element types, else `other` | `count` (1 to 10000)           |
+| `vibeEdit.promptAbandoned` | `hadText`: `true`, `false`                                                             | `attachmentCount` (0 to 10000) |
+
+Counts are aggregated in the iframe and flushed when the page hides (`pagehide`, `visibilitychange` to hidden), when the user leaves select mode, or 20 seconds after the first pending count (a host can replace the iframe before the page-hide flush is accepted). `vibeEdit.promptAbandoned` is reported on `pagehide` or when select mode is left without a submit, never on a tab switch. Sending is fire-and-forget: it never throws, logs or retries.
+
+**Never sent:** prompt text, api names, parent ids, file paths or names, attribute values, source locations, node or selection ids, chat targets, or any other free-form string. The host-side validator rejects anything outside the closed lists, so these cannot be added by accident.
+
+**Plugin authors** have nothing to call. Vibe edit events are emitted by the shared vibe edit UI with no plugin work.
+
+**Host authors** forward a received `TELEMETRY_EVENT` to their own telemetry. `relayTelemetryEvent` rate-limits, strictly validates, merges the host's own properties last (so the iframe can never override them) and returns `'forwarded'`, `'invalid'` or `'rate_limited'`. It never throws and never logs.
+
+```typescript
+import {
+  relayTelemetryEvent,
+  TelemetryRateLimiter,
+  WebviewMessageType,
+} from '@salesforce/metadata-core-sdk';
+
+const limiter = new TelemetryRateLimiter(); // one per iframe, 120 events per minute
+
+window.addEventListener('message', (event) => {
+  if (event.source !== iframe.contentWindow) return;
+  if (event.data?.type !== WebviewMessageType.TELEMETRY_EVENT) return;
+  relayTelemetryEvent(event.data.payload, {
+    sink: myTelemetry, // anything with sendEvent(name, properties, measurements)
+    hostProperties: { pluginId: pluginIdYouLoaded }, // derived by the host, never from the iframe
+    limiter,
+  });
+});
+```
+
+The VS Code extension host does this in `VSCodeVisualizationEngine`, with the same `ITelemetry` as its other events.
+
 ### Design System
 
 Design tokens for building consistent plugin UIs:
@@ -176,9 +227,16 @@ const cssFile = designSystemCssFileName(userTheme);
 
 ### Webview Messaging
 
-- **`WebviewMessageType`** - Message type constants for webview ↔ extension host communication (`PLUGIN_ERROR`, `RETRY_VISUALIZATION`, `COPY_STACK_TRACE`, `OPEN_SETTINGS`)
+- **`WebviewMessageType`** - Message type constants for webview ↔ extension host communication (`PLUGIN_ERROR`, `RETRY_VISUALIZATION`, `COPY_STACK_TRACE`, `OPEN_SETTINGS`, `TELEMETRY_EVENT`)
 - **`VALID_MESSAGE_TYPES`** - Set of all valid message types for whitelist validation
 - **`WebviewMessageTypeValue`** - Union type of all message type values
+
+### Telemetry API
+
+- **`relayTelemetryEvent(payload, { sink, hostProperties, limiter? })`** - Host-side: validate and forward an iframe `TELEMETRY_EVENT` to an `ITelemetry`-shaped sink
+- **`TelemetryRateLimiter`** - Sliding-window limiter for `relayTelemetryEvent` (default 120 events per 60 seconds)
+- **`parseTelemetryEvent(value)`** - Strict validator used by the relay; returns a validated copy or `null`
+- **`TELEMETRY_SCHEMA_VERSION`**, **`TELEMETRY_EVENT_NAMES`**, **`SELECTION_ELEMENT_TYPES`** - The closed lists behind the schema
 
 ### Constants
 
@@ -205,6 +263,8 @@ import {
   ErrorBoundary,
   WebviewMessageType,
   VALID_MESSAGE_TYPES,
+  relayTelemetryEvent,
+  TelemetryRateLimiter,
   PLUGINS_DIR,
   PLUGINS_DIST_DIR,
   REACT_UI_DIR_NAME,

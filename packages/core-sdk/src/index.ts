@@ -65,6 +65,28 @@ export {
   submitEditToHost,
 } from './sdk/utils/HostCommunicationUtils.js';
 
+// Telemetry: the iframe -> host TELEMETRY_EVENT contract. Host side: validate and
+// forward with `relayTelemetryEvent` (strict schema, rate limit, host-owned
+// attribution). React-free and Node-safe like the rest of this barrel. The buffer
+// instance and the silent sender stay internal on purpose: the shared vibe edit
+// hook is the only emitter, so plugins have nothing to call.
+export {
+  parseTelemetryEvent,
+  TELEMETRY_SCHEMA_VERSION,
+  TELEMETRY_EVENT_NAMES,
+  SELECTION_ELEMENT_TYPES,
+} from './sdk/utils/telemetry/telemetryEvents.js';
+export type {
+  TelemetryEventPayload,
+  TelemetryEventName,
+} from './sdk/utils/telemetry/telemetryEvents.js';
+export { relayTelemetryEvent, TelemetryRateLimiter } from './sdk/utils/telemetry/telemetryRelay.js';
+export type {
+  TelemetrySink,
+  RelayResult,
+  RelayTelemetryOptions,
+} from './sdk/utils/telemetry/telemetryRelay.js';
+
 // Version Types
 export type { VersionInfo } from './sdk/contracts/types/VersionInfo.js';
 

@@ -68,6 +68,7 @@ Message passing replaces global scope data injection for security and flexibilit
 - `PLUGIN_DATA_UPDATE` — Host pushes updated data to a loaded plugin iframe (payload: `PluginDataResponse<T>`). Used by the web SDK's `getUpdatedParsedMetadata` for live updates.
 - `PLUGIN_ERROR` — Plugin reports error to host
 - `RETRY_VISUALIZATION` — User requests re-visualization after error
+- `TELEMETRY_EVENT` — Plugin iframe reports an aggregated usage event (payload: `TelemetryEventPayload`). The host must pass it through `relayTelemetryEvent` (strict validation, rate limit, host-derived `pluginId`); the iframe never sends a plugin id. Only closed-list values and bounded counts are allowed, never prompt text, api names, paths or ids. Emitted by the vibe edit hook via the silent `sendTelemetryToHost` (not exported from the barrel)
 
 `PluginDataResponse<T = unknown>` is generic so plugin code can opt into typing the parsed data: `PluginDataResponse<MyData>`. Default-typed callers continue to work unchanged.
 

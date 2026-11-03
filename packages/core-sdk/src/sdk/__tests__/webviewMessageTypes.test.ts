@@ -47,6 +47,11 @@ describe('WebviewMessageTypes - postMessage validation', () => {
       expect(VALID_MESSAGE_TYPES.has(WebviewMessageType.OPEN_SETTINGS)).toBe(true);
     });
 
+    it('should contain TELEMETRY_EVENT type', () => {
+      expect(VALID_MESSAGE_TYPES.has('TELEMETRY_EVENT')).toBe(true);
+      expect(VALID_MESSAGE_TYPES.has(WebviewMessageType.TELEMETRY_EVENT)).toBe(true);
+    });
+
     it('should not contain unknown message types', () => {
       expect(VALID_MESSAGE_TYPES.has('UNKNOWN_TYPE')).toBe(false);
       expect(VALID_MESSAGE_TYPES.has('malicious_message')).toBe(false);

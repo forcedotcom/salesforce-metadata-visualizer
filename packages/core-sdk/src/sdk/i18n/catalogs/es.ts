@@ -5,7 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import type { Catalog } from '../index';
+import type { Catalog } from '../index.js';
 
 export const es: Catalog = {
   'zoom.legend': 'Leyenda',

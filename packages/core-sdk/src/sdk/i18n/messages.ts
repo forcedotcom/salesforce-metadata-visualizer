@@ -5,12 +5,12 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
-import { createTranslator, type Catalogs } from './index';
-import { en } from './catalogs/en';
-import { fr } from './catalogs/fr';
-import { de } from './catalogs/de';
-import { es } from './catalogs/es';
-import { ja } from './catalogs/ja';
+import { createTranslator, type Catalogs } from './index.js';
+import { en } from './catalogs/en.js';
+import { fr } from './catalogs/fr.js';
+import { de } from './catalogs/de.js';
+import { es } from './catalogs/es.js';
+import { ja } from './catalogs/ja.js';
 
 /** Key of every string the SDK renders. English is the source of truth. */
 export type SdkMessageKey = keyof typeof en;

@@ -73,6 +73,7 @@ export { PLUGINS_DIST_DIR, PLUGINS_DIR, REACT_UI_DIR_NAME } from './sdk/constant
 
 // Design System
 export * from './sdk/design-system/index.js';
+export * from './sdk/i18n/entry.js';
 
 // Vibe-edit feature (plugin-side, SelectionGraph). The feature is split across
 // two entry points so that importing this MAIN barrel in a plain Node/ESM

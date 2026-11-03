@@ -26,6 +26,8 @@ import {
   PluginDataResponse,
   SelectableNode,
   type TrustedSources,
+  applyDocumentLang,
+  normalizeLocale,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
 import { VibeEditHost } from './VibeEditHost';
@@ -1108,7 +1110,9 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Resolve @dist/ prefixed paths (simpler, maintainable approach)
     html = await this.resolveDistPaths(html, webview);
 
-    return html;
+    // Hand the user's VS Code display language to the plugin UI. Plugins read it
+    // from <html lang> (and mirror dir for RTL), so no extra messaging is needed.
+    return applyDocumentLang(html, normalizeLocale(vscode.env.language) ?? 'en');
   }
 
   private getTrustedSourcesForTarget(

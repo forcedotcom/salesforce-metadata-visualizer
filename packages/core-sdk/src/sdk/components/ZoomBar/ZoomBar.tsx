@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Panel, useReactFlow, useViewport } from '@xyflow/react';
 import './ZoomBar.css';
+import { sdkT } from '../../i18n/messages';
 
 export interface ZoomBarProps {
   /** Optional legend popover content. When provided, a legend toggle button is rendered. */
@@ -52,7 +53,7 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
             <button
               className={`mv-zoom-bar__btn ${legendOpen ? 'mv-zoom-bar__btn--active' : ''}`}
               onClick={() => setLegendOpen(!legendOpen)}
-              aria-label="Legend"
+              aria-label={sdkT('zoom.legend')}
               aria-haspopup="true"
               aria-expanded={legendOpen}
             >
@@ -92,7 +93,11 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
             <span className="mv-zoom-bar__divider" />
           </>
         )}
-        <button className="mv-zoom-bar__btn" onClick={() => zoomOut()} aria-label="Zoom out">
+        <button
+          className="mv-zoom-bar__btn"
+          onClick={() => zoomOut()}
+          aria-label={sdkT('zoom.out')}
+        >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5" />
             <line
@@ -116,7 +121,7 @@ export const ZoomBar: React.FC<ZoomBarProps> = ({ legend }) => {
           </svg>
         </button>
         <span className="mv-zoom-bar__level">{zoomPercent}</span>
-        <button className="mv-zoom-bar__btn" onClick={() => zoomIn()} aria-label="Zoom in">
+        <button className="mv-zoom-bar__btn" onClick={() => zoomIn()} aria-label={sdkT('zoom.in')}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5" />
             <line

@@ -7,6 +7,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import './VibeEditPanel.css';
+import { sdkT } from '../../../i18n/messages';
 
 /** Paper-plane send glyph for the "Send to Agent" CTA (matches the design). */
 function SendIcon(): React.ReactElement {
@@ -110,13 +111,13 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   };
 
   return (
-    <div className="vibe-edit-panel" role="dialog" aria-label="Edit selected metadata with AI">
+    <div className="vibe-edit-panel" role="dialog" aria-label={sdkT('panel.dialog')}>
       <div className="vibe-edit-panel__header">
-        <span className="vibe-edit-panel__title">Edit Element ({count} Selected)</span>
+        <span className="vibe-edit-panel__title">{sdkT('panel.title', { count })}</span>
         <button
           className="vibe-edit-panel__close"
           onClick={onClear}
-          aria-label="Clear selection"
+          aria-label={sdkT('panel.clear')}
           type="button"
         >
           ✕
@@ -137,7 +138,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
               <button
                 type="button"
                 className="vibe-edit-panel__chip-remove"
-                aria-label={`Remove ${chip.label} from selection`}
+                aria-label={sdkT('panel.removeChip', { label: chip.label })}
                 onClick={() => onRemove(i)}
               >
                 ✕
@@ -157,7 +158,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder ?? 'Describe the change you want…'}
+          placeholder={placeholder ?? sdkT('panel.placeholder')}
           rows={3}
         />
         <button
@@ -167,14 +168,14 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
           type="button"
         >
           <SendIcon />
-          <span>Send to Agent</span>
+          <span>{sdkT('panel.send')}</span>
         </button>
       </div>
 
       <div className="vibe-edit-panel__footer">
         {/* Polite live region so assistive tech hears the dispatch confirmation. */}
         <span className="vibe-edit-panel__hint" role="status" aria-live="polite">
-          {sent ? '✓ Sent to agent' : '⌘/Ctrl + Enter to send'}
+          {sent ? sdkT('panel.sent') : sdkT('panel.hint')}
         </span>
       </div>
     </div>

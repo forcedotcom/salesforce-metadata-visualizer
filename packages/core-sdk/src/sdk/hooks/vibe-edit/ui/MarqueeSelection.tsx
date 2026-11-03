@@ -16,6 +16,7 @@ import {
 } from '../selection/selectionGeometry.js';
 import { CLICK_THRESHOLD_PX, type SelectedItem } from '../selection/types.js';
 import './MarqueeSelection.css';
+import { sdkT } from '../../../i18n/messages';
 
 /**
  * Pure hover-funnel step. Given the previously-hovered key (`type::id` or null),
@@ -399,7 +400,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
       ref={overlayRef}
       className={`mv-marquee-overlay${spacePanning ? ' mv-marquee-overlay--panning' : ''}`}
       tabIndex={0}
-      aria-label="Metadata selection canvas"
+      aria-label={sdkT('vibeEdit.canvas')}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
       onBlur={() => setPanning(false)}

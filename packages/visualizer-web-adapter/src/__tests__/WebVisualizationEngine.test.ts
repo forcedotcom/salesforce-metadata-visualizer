@@ -230,6 +230,52 @@ describe('WebVisualizationEngine', () => {
       expect(readDesignSystemCss).not.toHaveBeenCalled();
     });
 
+    describe('locale', () => {
+      const makeEngine = (reader = makeAssetReader()) =>
+        new WebVisualizationEngine({
+          framework: makeFramework({ errorManager: new FakeErrorManager() }),
+          pluginManager: makePluginManager([
+            { metadata: { id: 'schema', name: 'Schema' } },
+          ]) as never,
+          pluginAssetReader: reader,
+        });
+
+      it.each([
+        ['fr', '<html lang="fr" dir="ltr"'],
+        ['pt_BR', '<html lang="pt-BR" dir="ltr"'],
+        ['zh_CN', '<html lang="zh-CN" dir="ltr"'],
+        ['ar', '<html lang="ar" dir="rtl"'],
+        ['he', '<html lang="he" dir="rtl"'],
+      ])('stamps lang and dir on the bundle for locale %s', async (locale, expected) => {
+        const { bundle, error } = await makeEngine().visualizeMetadata('schema', { locale });
+
+        expect(error).toBeNull();
+        expect(bundle?.body).toContain(expected);
+      });
+
+      it('leaves the document untouched when no locale is given', async () => {
+        const { bundle } = await makeEngine().visualizeMetadata('schema');
+
+        expect(bundle?.body).not.toContain('lang=');
+      });
+
+      it('rejects a malformed locale before touching assets', async () => {
+        const readPluginIndexHtml = jest.fn();
+        const engine = makeEngine(
+          makeAssetReader({ readPluginIndexHtml } as Partial<BundledPluginAssetReader>)
+        );
+
+        const { bundle, error } = await engine.visualizeMetadata('schema', {
+          locale: '"><script>',
+        });
+
+        expect(bundle).toBeNull();
+        expect(error?.category).toBe(ErrorCategory.Validation);
+        expect(error?.message).toBe('Invalid locale: "><script>');
+        expect(readPluginIndexHtml).not.toHaveBeenCalled();
+      });
+    });
+
     it('validates the theme before plugin verification', async () => {
       const errorManager = new FakeErrorManager();
       const engine = new WebVisualizationEngine({

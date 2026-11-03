@@ -43,6 +43,14 @@ import {
   buildContextsFromNodes,
 } from '../selection/selectionGraphEngine.js';
 import { VibeEditPanel, type VibeEditChip } from './VibeEditPanel.js';
+import { getTelemetryBuffer } from '../../../utils/telemetry/telemetryBuffer.js';
+import { MAX_TELEMETRY_COUNT } from '../../../utils/telemetry/telemetryEvents.js';
+import {
+  diffSelection,
+  recordSelectionDiff,
+  selectionTypeMap,
+  shouldReportAbandon,
+} from '../selection/selectionTelemetry.js';
 import {
   sendToHost,
   isVsCodeHost,
@@ -231,6 +239,106 @@ export function useVibeEdit(args: {
   const [previewed, setPreviewed] = useState<SelectedItem[]>([]);
   const marquee = useMarqueeSelection();
 
+  // --- Telemetry ---------------------------------------------------------------
+  // Aggregate, anonymous usage counts (see utils/telemetry). Recorded from event
+  // handlers and effects, never from a setState updater (StrictMode calls those
+  // twice). Refs mirror the values the handlers need so they stay stable.
+  const vibeEditAvailable = isVibeEditAvailable(nodes);
+  const selectModeRef = useRef(false);
+  const itemCountRef = useRef(0);
+  const draftHasTextRef = useRef(false);
+  const prevSelectionRef = useRef<Map<string, string>>(new Map());
+  // Set just before a programmatic clear (exit select mode, successful submit) so
+  // the resulting selection change is not counted as the user removing elements.
+  const suppressSelectionDiffRef = useRef(false);
+  // At most one promptAbandoned per select-mode session: pagehide can fire again
+  // (for example a bfcache restore followed by another hide) and would otherwise
+  // re-report the same draft.
+  const abandonReportedRef = useRef(false);
+  // True while a composer submit is awaiting the host, so toggling select mode
+  // in that window is not reported as an abandon of a prompt that is being sent.
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    selectModeRef.current = selectMode;
+  }, [selectMode]);
+
+  const handleDraftChange = useCallback((hasText: boolean) => {
+    draftHasTextRef.current = hasText;
+  }, []);
+
+  const reportAbandonIfNeeded = useCallback(() => {
+    if (abandonReportedRef.current || submittingRef.current) {
+      return;
+    }
+    const attachmentCount = Math.min(itemCountRef.current, MAX_TELEMETRY_COUNT);
+    const hadText = draftHasTextRef.current;
+    if (shouldReportAbandon({ submitted: false, attachmentCount, hadText })) {
+      abandonReportedRef.current = true;
+      getTelemetryBuffer().emitNow(
+        'vibeEdit.promptAbandoned',
+        { hadText: String(hadText) },
+        { attachmentCount }
+      );
+    }
+  }, []);
+
+  // The next selection change is a programmatic clear, not the user removing
+  // elements. Only armed when a clear will actually change something, so a stale
+  // flag can never swallow a later real change.
+  const suppressNextSelectionDiff = useCallback(() => {
+    if (itemCountRef.current > 0) {
+      suppressSelectionDiffRef.current = true;
+    }
+  }, []);
+
+  // A successful submit ends select mode: flush the selection counts and record
+  // the exit. Not an abandon.
+  const recordSubmittedExit = useCallback(() => {
+    const telemetry = getTelemetryBuffer();
+    suppressNextSelectionDiff();
+    telemetry.flush('vibeEdit.selection');
+    if (selectModeRef.current) {
+      selectModeRef.current = false;
+      telemetry.emitNow('vibeEdit.selectMode', { action: 'exit' });
+    }
+  }, [suppressNextSelectionDiff]);
+
+  // Count selection changes by element type. Programmatic clears are skipped.
+  useEffect(() => {
+    const diff = diffSelection(prevSelectionRef.current, marquee.items);
+    prevSelectionRef.current = selectionTypeMap(marquee.items);
+    itemCountRef.current = marquee.items.length;
+    if (diff.added.length === 0 && diff.removed.length === 0) {
+      return;
+    }
+    if (suppressSelectionDiffRef.current) {
+      suppressSelectionDiffRef.current = false;
+      return;
+    }
+    if (vibeEditAvailable) {
+      recordSelectionDiff(getTelemetryBuffer(), diff);
+    }
+  }, [marquee.items, vibeEditAvailable]);
+
+  // Page unload while select mode is on: report the abandoned prompt. Only
+  // `pagehide` counts: a tab switch (visibilitychange) is not an abandon, the user
+  // may come back and submit. The buffer's own listeners flush the aggregated counts.
+  useEffect(() => {
+    if (!vibeEditAvailable || typeof window === 'undefined') {
+      return undefined;
+    }
+    const onPageHide = () => {
+      if (selectModeRef.current) {
+        reportAbandonIfNeeded();
+      }
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [vibeEditAvailable, reportAbandonIfNeeded]);
+
   // NOTE: the VS Code composer's "applying" pulse is owned by VibeEditComposer,
   // driven by the composer's onEdit promise (see composerOnEdit below). The
   // classic web path has no pulse (its VibeEditPanel never had one).
@@ -344,12 +452,13 @@ export function useVibeEdit(args: {
       // than waiting on the host's async edit to complete. Only reset on a
       // successful send so a failed handoff leaves the selection intact to retry.
       if (sent) {
+        recordSubmittedExit();
         marquee.clear();
         setSelectMode(false);
       }
       return sent;
     },
-    [contexts, marquee]
+    [contexts, marquee, recordSubmittedExit]
   );
 
   // The engine's selection, projected into the shape the composer wants
@@ -433,15 +542,23 @@ export function useVibeEdit(args: {
         chatTarget,
         selectionIds: elementIds,
       };
-      const { result } = await submitEditToHost(request);
+      let response: Awaited<ReturnType<typeof submitEditToHost>>;
+      submittingRef.current = true;
+      try {
+        response = await submitEditToHost(request);
+      } finally {
+        submittingRef.current = false;
+      }
+      const { result } = response;
       // Mirror the web path: clear the selection and leave select-mode on a
       // successful handoff. The composer's pulse keeps its own
       // id snapshot, so the applying pulse survives this clear.
+      recordSubmittedExit();
       marquee.clear();
       setSelectMode(false);
       return result.conversationId ? { chatId: result.conversationId } : undefined;
     },
-    [nodes, fileName, marquee]
+    [nodes, fileName, marquee, recordSubmittedExit]
   );
 
   // Mirror a composer chip-delete back to the engine: drop the matching item
@@ -489,25 +606,35 @@ export function useVibeEdit(args: {
   );
 
   const handleToggleSelectMode = useCallback(() => {
-    setSelectMode((prev) => {
-      const next = !prev;
-      // Leaving select-mode clears the selection (matches prior plugin behavior)
-      // and drops any lingering hover / marquee preview so no outline persists.
-      if (!next) {
-        marquee.clear();
-        setHovered(null);
-        setPreviewed([]);
-      }
-      return next;
-    });
-  }, [marquee]);
+    const telemetry = getTelemetryBuffer();
+    if (!selectModeRef.current) {
+      selectModeRef.current = true;
+      abandonReportedRef.current = false;
+      telemetry.emitNow('vibeEdit.selectMode', { action: 'enter' });
+      setSelectMode(true);
+      return;
+    }
+    // Leaving select-mode clears the selection (matches prior plugin behavior)
+    // and drops any lingering hover / marquee preview so no outline persists.
+    // Telemetry reads the selection and draft BEFORE the clear, and the clear
+    // itself is not counted as the user removing elements.
+    selectModeRef.current = false;
+    reportAbandonIfNeeded();
+    suppressNextSelectionDiff();
+    marquee.clear();
+    setHovered(null);
+    setPreviewed([]);
+    setSelectMode(false);
+    telemetry.flush('vibeEdit.selection');
+    telemetry.emitNow('vibeEdit.selectMode', { action: 'exit' });
+  }, [marquee, reportAbandonIfNeeded, suppressNextSelectionDiff]);
 
   // Graceful degradation: when the host forwarded no selectable nodes, vibe-edit
   // is gated off (or unsupported) for this host/file — render NOTHING (no toggle,
   // overlay, or panel) so the visualization is a plain diagram. Placed after all
   // hook calls above to keep hook order stable across renders (rules of hooks);
   // only the returned UI is withheld.
-  if (!isVibeEditAvailable(nodes)) {
+  if (!vibeEditAvailable) {
     return {
       toggleButton: null,
       overlay: null,
@@ -570,6 +697,7 @@ export function useVibeEdit(args: {
           onDeselect={handleComposerDeselect}
           onSent={focusToggle}
           onClose={focusToggle}
+          onDraftChange={handleDraftChange}
         />
       </React.Suspense>
     );
@@ -581,6 +709,7 @@ export function useVibeEdit(args: {
         onClear={marquee.clear}
         onRemove={handleRemove}
         placeholder={placeholder}
+        onDraftChange={handleDraftChange}
       />
     );
   }

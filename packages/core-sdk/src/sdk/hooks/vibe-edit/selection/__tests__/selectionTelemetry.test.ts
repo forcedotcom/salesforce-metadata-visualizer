@@ -74,19 +74,14 @@ describe('diffSelection', () => {
 
 describe('shouldReportAbandon', () => {
   it.each([
-    // submitted, attachmentCount, hadText, expected
-    [false, 0, false, false],
-    [false, 1, false, true],
-    [false, 0, true, true],
-    [false, 3, true, true],
-    [true, 0, false, false],
-    [true, 3, true, false],
-  ])(
-    'submitted=%p attachments=%p hadText=%p -> %p',
-    (submitted, attachmentCount, hadText, expected) => {
-      expect(shouldReportAbandon({ submitted, attachmentCount, hadText })).toBe(expected);
-    }
-  );
+    // attachmentCount, hadText, expected
+    [0, false, false],
+    [1, false, true],
+    [0, true, true],
+    [3, true, true],
+  ])('attachments=%p hadText=%p -> %p', (attachmentCount, hadText, expected) => {
+    expect(shouldReportAbandon({ attachmentCount, hadText })).toBe(expected);
+  });
 });
 
 describe('recordSelectionDiff', () => {
@@ -149,7 +144,7 @@ describe('telemetry privacy (sentinel)', () => {
     recordSelectionDiff(buffer, diffSelection(new Map(), [sensitive, customType]));
     recordSelectionDiff(buffer, diffSelection(selectionTypeMap([sensitive, customType]), []));
     buffer.emitNow('vibeEdit.selectMode', { action: 'enter' });
-    if (shouldReportAbandon({ submitted: false, attachmentCount: 2, hadText: prompt.length > 0 })) {
+    if (shouldReportAbandon({ attachmentCount: 2, hadText: prompt.length > 0 })) {
       // Only the boolean and the count are ever passed along, never the text.
       buffer.emitNow('vibeEdit.promptAbandoned', { hadText: 'true' }, { attachmentCount: 2 });
     }

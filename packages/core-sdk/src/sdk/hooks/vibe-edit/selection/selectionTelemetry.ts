@@ -60,15 +60,13 @@ export function diffSelection(
 }
 
 /**
- * A prompt counts as abandoned when select mode ends without a successful submit
- * and the user had either picked elements or typed something.
+ * A prompt counts as abandoned when the user had either picked elements or typed
+ * something. Whether select mode ended in a submit is not decided here: the hook
+ * never asks while a submit is in flight and exits through `recordSubmittedExit`
+ * after one, so this only sees draft state.
  */
-export function shouldReportAbandon(state: {
-  submitted: boolean;
-  attachmentCount: number;
-  hadText: boolean;
-}): boolean {
-  return !state.submitted && (state.attachmentCount > 0 || state.hadText);
+export function shouldReportAbandon(state: { attachmentCount: number; hadText: boolean }): boolean {
+  return state.attachmentCount > 0 || state.hadText;
 }
 
 /** Buffer one `vibeEdit.selection` count per changed element, bucketed by type. */

@@ -273,7 +273,7 @@ export function useVibeEdit(args: {
     }
     const attachmentCount = Math.min(itemCountRef.current, MAX_TELEMETRY_COUNT);
     const hadText = draftHasTextRef.current;
-    if (shouldReportAbandon({ submitted: false, attachmentCount, hadText })) {
+    if (shouldReportAbandon({ attachmentCount, hadText })) {
       abandonReportedRef.current = true;
       getTelemetryBuffer().emitNow(
         'vibeEdit.promptAbandoned',

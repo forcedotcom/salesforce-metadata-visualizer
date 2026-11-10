@@ -135,7 +135,7 @@ import {
   WebviewMessageType,
 } from '@salesforce/metadata-core-sdk';
 
-const limiter = new TelemetryRateLimiter(); // one per iframe, 120 events per minute
+const limiter = new TelemetryRateLimiter(); // one per iframe, 300 events per minute
 
 window.addEventListener('message', (event) => {
   if (event.source !== iframe.contentWindow) return;
@@ -234,7 +234,7 @@ const cssFile = designSystemCssFileName(userTheme);
 ### Telemetry API
 
 - **`relayTelemetryEvent(payload, { sink, hostProperties, limiter? })`** - Host-side: validate and forward an iframe `TELEMETRY_EVENT` to an `ITelemetry`-shaped sink
-- **`TelemetryRateLimiter`** - Sliding-window limiter for `relayTelemetryEvent` (default 120 events per 60 seconds)
+- **`TelemetryRateLimiter`** - Sliding-window limiter for `relayTelemetryEvent` (default 300 events per 60 seconds)
 - **`parseTelemetryEvent(value)`** - Strict validator used by the relay; returns a validated copy or `null`
 - **`TELEMETRY_SCHEMA_VERSION`**, **`TELEMETRY_EVENT_NAMES`**, **`SELECTION_ELEMENT_TYPES`** - The closed lists behind the schema
 

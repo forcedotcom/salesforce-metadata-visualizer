@@ -35,30 +35,83 @@ export type SelectionAction = (typeof SELECTION_ACTIONS)[number];
 /**
  * `SelectableNode.type` values emitted by the first-party plugins, plus the
  * `'other'` fallback. Anything outside this list is bucketed to `'other'` by
- * `toElementTypeBucket`, so a third-party plugin's custom type is counted but
- * never named.
+ * `toElementTypeBucket` (iframe side) and by `parseTelemetryEvent` (host side),
+ * so a third-party plugin's custom type, or a type added after this host shipped,
+ * is counted but never named.
+ *
+ * Keep in step with the plugins repo: Flow emits its `FlowNodeKind`, Permission
+ * set emits its named-access section keys, Agent emits the types below. Every
+ * entry adds up to two buckets per flush (add and remove), so the default of
+ * `TelemetryRateLimiter` must stay above `2 * SELECTION_ELEMENT_TYPES.length`.
  */
 export const SELECTION_ELEMENT_TYPES = [
   // Agent
   'agent',
   'start-agent',
+  'subagent',
+  'topic',
   'system-instructions',
   'reasoning',
   'reasoning-action',
   'action',
   'action-target',
+  'action-input',
+  'action-output',
   'messages',
   'description',
   'heading',
-  // Flow
+  // Flow (rows and stage steps, then FlowNodeKind minus the non-selectable end/group)
   'step',
   'detail',
+  'start',
+  'screen',
+  'apexAction',
+  'apexPluginCall',
+  'emailAction',
+  'externalCallout',
+  'routeWork',
+  'addScreenPop',
+  'addSkillRequirement',
+  'checkAvailability',
+  'setScreenProperty',
+  'assignment',
+  'addPromptInstructions',
+  'decision',
+  'loop',
+  'recordCreate',
+  'recordLookup',
+  'recordUpdate',
+  'recordDelete',
+  'recordRollback',
+  'subflow',
+  'wait',
+  'collectionProcessor',
+  'collectionSort',
+  'transform',
+  'customError',
+  'stage',
+  'interactiveStep',
+  'managedContentStep',
   // Permission set
   'permissionset',
   'objectPermission',
   'fieldPermission',
   'recordTypeVisibility',
   'tabSetting',
+  'apexClassAccesses',
+  'pageAccesses',
+  'flowAccesses',
+  'agentAccesses',
+  'customPermissions',
+  'customMetadataTypeAccesses',
+  'customSettingAccesses',
+  'externalDataSourceAccesses',
+  'externalCredentialPrincipalAccesses',
+  'servicePresenceStatusAccesses',
+  'emailRoutingAddressAccesses',
+  'genComputingSummaryDefAccesses',
+  'userPermissions',
+  'applicationVisibilities',
   // Schema
   'object',
   'field',
@@ -88,6 +141,12 @@ interface EventSchema {
   properties: Record<string, readonly string[]>;
   /** Exact measurement keys, each with an inclusive integer range. */
   measurements: Record<string, { min: number; max: number }>;
+  /**
+   * Value substituted when a property is a string outside its closed list. A
+   * property without an entry is rejected instead. Only for properties whose
+   * list is expected to grow, so an iframe newer than the host still counts.
+   */
+  fallbacks?: Record<string, string>;
 }
 
 /** One table drives both the emitters' type buckets and the host validator. */
@@ -99,6 +158,7 @@ const SCHEMA: Record<TelemetryEventName, EventSchema> = {
   'vibeEdit.selection': {
     properties: { action: SELECTION_ACTIONS, elementType: SELECTION_ELEMENT_TYPES },
     measurements: { count: { min: 1, max: MAX_TELEMETRY_COUNT } },
+    fallbacks: { elementType: 'other' },
   },
   'vibeEdit.promptAbandoned': {
     properties: { hadText: BOOLEAN_STRINGS },
@@ -148,10 +208,12 @@ function snapshotExactKeys(
 
 /**
  * Strict host-side check of an iframe TELEMETRY_EVENT payload. Returns a fresh,
- * validated copy, or null. Nothing is coerced: any deviation from the schema
- * (unknown name, extra or missing key, out-of-list value, non-integer or
- * out-of-range measurement) is rejected. Never throws, even on hostile input
- * (proxies, throwing getters).
+ * validated copy, or null. Nothing is coerced except a string `elementType`
+ * outside the closed list, which becomes `'other'` (the schema's `fallbacks`), so
+ * the copy still only holds closed-list values. Any other deviation from the
+ * schema (unknown name, extra or missing key, out-of-list value, non-string
+ * value, non-integer or out-of-range measurement) is rejected. Never throws, even
+ * on hostile input (proxies, throwing getters).
  */
 export function parseTelemetryEvent(value: unknown): TelemetryEventPayload | null {
   try {
@@ -180,10 +242,18 @@ export function parseTelemetryEvent(value: unknown): TelemetryEventPayload | nul
     const cleanProperties: Record<string, string> = {};
     for (const [key, allowedValues] of Object.entries(schema.properties)) {
       const propertyValue = properties[key];
-      if (typeof propertyValue !== 'string' || !allowedValues.includes(propertyValue)) {
+      if (typeof propertyValue !== 'string') {
         return null;
       }
-      cleanProperties[key] = propertyValue;
+      if (allowedValues.includes(propertyValue)) {
+        cleanProperties[key] = propertyValue;
+        continue;
+      }
+      const fallback = schema.fallbacks?.[key];
+      if (fallback === undefined) {
+        return null;
+      }
+      cleanProperties[key] = fallback;
     }
 
     const cleanMeasurements: Record<string, number> = {};

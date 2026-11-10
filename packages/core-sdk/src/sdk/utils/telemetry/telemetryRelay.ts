@@ -30,14 +30,17 @@ export type RelayResult = 'forwarded' | 'invalid' | 'rate_limited';
  * Sliding-window rate limiter. A host creates one per render target (VS Code) or
  * per iframe (browser hosts) so a misbehaving page cannot flood the sink.
  *
- * The default of 120 per minute leaves room for one legitimate selection flush,
- * which can emit up to 46 buckets at once (add/remove times the 23 element types).
+ * The default of 300 per minute leaves room for the worst-case selection flush,
+ * which emits one bucket per (add/remove, element type) pair, plus the
+ * select-mode and abandon events around it. A single iframe renders one plugin,
+ * so a real flush is well below the worst case; the headroom covers a few flushes
+ * inside one window (leaving select mode, page hide, the 20 second timer).
  */
 export class TelemetryRateLimiter {
   private readonly timestamps: number[] = [];
 
   constructor(
-    private readonly maxEvents: number = 120,
+    private readonly maxEvents: number = 300,
     private readonly windowMs: number = 60_000,
     private readonly now: () => number = Date.now
   ) {}

@@ -80,7 +80,44 @@ describe('parseTelemetryEvent', () => {
     it.each([...SELECTION_ELEMENT_TYPES])('vibeEdit.selection elementType %s', (elementType) => {
       expect(
         parseTelemetryEvent(mutated('selection', (p) => (p.properties.elementType = elementType)))
-      ).not.toBeNull();
+      ).toMatchObject({ properties: { elementType } });
+    });
+
+    it('counts an elementType this host does not know as other, instead of dropping the event', () => {
+      // An iframe built against a newer element type list than the host's.
+      const parsed = parseTelemetryEvent(
+        mutated('selection', (p) => (p.properties.elementType = 'SENTINEL_FUTURE_TYPE'))
+      );
+      expect(parsed).toEqual({
+        ...VALID.selection,
+        properties: { action: 'add', elementType: 'other' },
+      });
+      expect(JSON.stringify(parsed)).not.toContain('SENTINEL');
+    });
+  });
+
+  describe('SELECTION_ELEMENT_TYPES', () => {
+    it('has no duplicates and ends with the other fallback', () => {
+      expect(new Set(SELECTION_ELEMENT_TYPES).size).toBe(SELECTION_ELEMENT_TYPES.length);
+      expect(SELECTION_ELEMENT_TYPES[SELECTION_ELEMENT_TYPES.length - 1]).toBe('other');
+    });
+
+    it.each([
+      // Types the first-party plugins emit that an earlier list missed.
+      'subagent',
+      'topic',
+      'action-input',
+      'action-output',
+      'screen',
+      'assignment',
+      'decision',
+      'recordCreate',
+      'subflow',
+      'stage',
+      'flowAccesses',
+      'applicationVisibilities',
+    ])('names %s instead of bucketing it to other', (type) => {
+      expect(toElementTypeBucket(type)).toBe(type);
     });
   });
 
@@ -109,21 +146,21 @@ describe('parseTelemetryEvent', () => {
       ).toBeNull();
     });
 
-    it('a property value outside the closed list', () => {
+    it('a property value outside the closed list, where no fallback applies', () => {
       expect(
         parseTelemetryEvent(mutated('selection', (p) => (p.properties.action = 'Account')))
-      ).toBeNull();
-      expect(
-        parseTelemetryEvent(mutated('selection', (p) => (p.properties.elementType = 'Account__c')))
       ).toBeNull();
       expect(
         parseTelemetryEvent(mutated('abandoned', (p) => (p.properties.hadText = 'maybe')))
       ).toBeNull();
     });
 
-    it('a non-string property value', () => {
+    it('a non-string property value, including elementType', () => {
       expect(
         parseTelemetryEvent(mutated('abandoned', (p) => (p.properties.hadText = true)))
+      ).toBeNull();
+      expect(
+        parseTelemetryEvent(mutated('selection', (p) => (p.properties.elementType = 7)))
       ).toBeNull();
     });
 

@@ -55,7 +55,7 @@ describe('relayTelemetryEvent', () => {
     ['an unknown name', { ...VALID, name: 'other.event' }],
     ['an extra top-level key', { ...VALID, pluginId: 'spoof' }],
     ['an out-of-range measurement', { ...VALID, measurements: { count: 10001 } }],
-    ['an out-of-enum property', { ...VALID, properties: { action: 'add', elementType: 'X' } }],
+    ['an out-of-enum property', { ...VALID, properties: { action: 'X', elementType: 'field' } }],
   ])('rejects %s without calling the sink', (_label, payload) => {
     expect(relayTelemetryEvent(payload, { sink, hostProperties: {} })).toBe('invalid');
     expect(sink.sendEvent).not.toHaveBeenCalled();
@@ -69,13 +69,18 @@ describe('relayTelemetryEvent', () => {
     expect(relayTelemetryEvent(VALID, { sink, hostProperties: {} })).toBe('invalid');
   });
 
-  it('does not forward an event that carries sentinel data', () => {
+  it('never forwards sentinel data, even in a property that has a fallback', () => {
     const sentinel = {
       ...VALID,
       properties: { action: 'add', elementType: 'SENTINEL_API__c' },
     };
-    expect(relayTelemetryEvent(sentinel, { sink, hostProperties: {} })).toBe('invalid');
-    relayTelemetryEvent(VALID, { sink, hostProperties: { pluginId: 'schema' } });
+    // An unknown element type is counted as 'other' rather than dropped, and the
+    // original string never reaches the sink.
+    expect(relayTelemetryEvent(sentinel, { sink, hostProperties: {} })).toBe('forwarded');
+    expect(sink.sendEvent.mock.calls[0][1]).toEqual({ action: 'add', elementType: 'other' });
+
+    const sentinelAction = { ...VALID, properties: { action: 'SENTINEL', elementType: 'field' } };
+    expect(relayTelemetryEvent(sentinelAction, { sink, hostProperties: {} })).toBe('invalid');
     expect(JSON.stringify(sink.sendEvent.mock.calls)).not.toContain('SENTINEL');
   });
 
@@ -151,15 +156,15 @@ describe('TelemetryRateLimiter', () => {
     expect(limiter.tryAcquire()).toBe(true);
   });
 
-  it('defaults to 120 events per minute', () => {
+  it('defaults to 300 events per minute', () => {
     const limiter = new TelemetryRateLimiter();
     let allowed = 0;
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 400; i += 1) {
       if (limiter.tryAcquire()) {
         allowed += 1;
       }
     }
-    expect(allowed).toBe(120);
+    expect(allowed).toBe(300);
   });
 
   it('leaves room for one worst-case selection flush (add/remove x element types)', () => {

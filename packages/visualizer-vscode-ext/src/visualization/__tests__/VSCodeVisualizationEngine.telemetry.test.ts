@@ -254,7 +254,7 @@ describe('VSCodeVisualizationEngine TELEMETRY_EVENT relay', () => {
     ['an out-of-range count', { ...VALID_EVENT, measurements: { count: 1_000_000 } }],
     [
       'free text in a property',
-      { ...VALID_EVENT, properties: { action: 'add', elementType: 'My secret field' } },
+      { ...VALID_EVENT, properties: { action: 'My secret field', elementType: 'field' } },
     ],
   ])('drops %s quietly: no sendEvent, no warn, one debug', async (_label, payload) => {
     const result = await renderPayload();
@@ -267,6 +267,23 @@ describe('VSCodeVisualizationEngine TELEMETRY_EVENT relay', () => {
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.debug).toHaveBeenCalledTimes(1);
     expect(logger.debug).toHaveBeenCalledWith('Dropped telemetry event (invalid)');
+  });
+
+  it('counts an unknown elementType as other and never forwards the text', async () => {
+    const result = await renderPayload();
+
+    await host.emitMessage({
+      type: 'TELEMETRY_EVENT',
+      renderId: result.renderId,
+      payload: {
+        ...VALID_EVENT,
+        properties: { action: 'add', elementType: 'My secret field' },
+      },
+    });
+
+    expect(relayed()).toHaveLength(1);
+    expect(relayed()[0][1]).toMatchObject({ action: 'add', elementType: 'other' });
+    expect(JSON.stringify(telemetry.sendEvent.mock.calls)).not.toContain('secret');
   });
 
   it('drops events with a stale or missing renderId', async () => {
@@ -302,14 +319,14 @@ describe('VSCodeVisualizationEngine TELEMETRY_EVENT relay', () => {
   it('rate-limits a flood, and a new render gets a fresh budget', async () => {
     const first = await renderPayload();
 
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 400; i += 1) {
       await host.emitMessage({
         type: 'TELEMETRY_EVENT',
         renderId: first.renderId,
         payload: VALID_EVENT,
       });
     }
-    expect(relayed()).toHaveLength(120);
+    expect(relayed()).toHaveLength(300);
 
     const second = await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
     if (!second.ok) {
@@ -320,7 +337,7 @@ describe('VSCodeVisualizationEngine TELEMETRY_EVENT relay', () => {
       renderId: second.renderId,
       payload: VALID_EVENT,
     });
-    expect(relayed()).toHaveLength(121);
+    expect(relayed()).toHaveLength(301);
   });
 
   it('leaves PLUGIN_ERROR handling and its IFRAME_ERROR telemetry unchanged', async () => {

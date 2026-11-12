@@ -48,6 +48,11 @@ interface VibeEditPanelProps {
   onRemove?: (index: number) => void;
   /** Optional placeholder for the prompt textarea. */
   placeholder?: string;
+  /**
+   * Reports whether the user has a non-empty draft while the panel is showing.
+   * Only the boolean leaves the panel (never the text); used for abandon telemetry.
+   */
+  onDraftChange?: (hasText: boolean) => void;
 }
 
 /**
@@ -63,6 +68,7 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
   onClear,
   onRemove,
   placeholder,
+  onDraftChange,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [sent, setSent] = useState(false);
@@ -77,6 +83,12 @@ export const VibeEditPanel: React.FC<VibeEditPanelProps> = ({
       textareaRef.current?.focus();
     }
   }, [empty]);
+
+  // Tell the owner whether a draft is in progress (boolean only, never the text).
+  const draftHasText = !empty && prompt.trim().length > 0;
+  useEffect(() => {
+    onDraftChange?.(draftHasText);
+  }, [draftHasText, onDraftChange]);
 
   // Reset the transient "sent" status when the selection changes.
   const signature = chips.map((c) => c.title ?? c.label).join('|');

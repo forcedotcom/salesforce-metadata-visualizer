@@ -72,6 +72,12 @@ export interface VibeEditComposerProps {
    * the select toggle so it never falls to document.body (WCAG 2.4.3).
    */
   onClose?: () => void;
+  /**
+   * Reports whether the user has a non-empty draft while a selection is showing.
+   * Only the boolean leaves the composer (never the text); used for abandon
+   * telemetry.
+   */
+  onDraftChange?: (hasText: boolean) => void;
 }
 
 type Phase = 'idle' | 'applying' | 'error';
@@ -234,6 +240,7 @@ export default function VibeEditComposer({
   onDeselect,
   onSent,
   onClose,
+  onDraftChange,
 }: VibeEditComposerProps): React.ReactElement | null {
   const [draft, setDraft] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -273,6 +280,12 @@ export default function VibeEditComposer({
   const hasSelection = count > 0;
   const applying = phase === 'applying';
   const canSend = hasSelection && draft.trim().length > 0 && !applying;
+
+  // Tell the owner whether a draft is in progress (boolean only, never the text).
+  const draftHasText = hasSelection && draft.trim().length > 0;
+  useEffect(() => {
+    onDraftChange?.(draftHasText);
+  }, [draftHasText, onDraftChange]);
 
   const setBoundedPosition = useCallback((next: ComposerPosition): void => {
     const card = cardRef.current;

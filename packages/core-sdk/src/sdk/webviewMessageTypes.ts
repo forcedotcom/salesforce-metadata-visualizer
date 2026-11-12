@@ -41,6 +41,15 @@ export const WebviewMessageType = {
   SUBMIT_EDIT: 'SUBMIT_EDIT',
   /** Host reports the outcome of a correlated VS Code edit submission. */
   SUBMIT_EDIT_RESULT: 'SUBMIT_EDIT_RESULT',
+
+  /**
+   * Plugin reports an anonymous, aggregate usage event to the host (payload:
+   * TelemetryEventPayload, see utils/telemetry). Fire-and-forget: the host never
+   * replies. The host MUST validate the payload (relayTelemetryEvent /
+   * parseTelemetryEvent) and add its own attribution such as `pluginId`; the
+   * plugin never sends one.
+   */
+  TELEMETRY_EVENT: 'TELEMETRY_EVENT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];

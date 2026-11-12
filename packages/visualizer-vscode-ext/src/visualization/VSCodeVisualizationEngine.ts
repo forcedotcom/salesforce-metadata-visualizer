@@ -24,7 +24,8 @@ import {
   ErrorCategory,
   WebviewMessageType,
   PluginDataResponse,
-  SelectableNode,
+  relayTelemetryEvent,
+  TelemetryRateLimiter,
   type TrustedSources,
 } from '@salesforce/metadata-core-sdk';
 import { VSCodeHelpers } from '../utils/vscodeHelpers';
@@ -1398,6 +1399,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       this.messageHandlerDisposable.dispose();
     }
 
+    // One budget per render target, so a misbehaving page cannot flood telemetry
+    // and a new render starts fresh.
+    const telemetryLimiter = new TelemetryRateLimiter();
+
     this.messageHandlerDisposable = host.onDidReceiveMessage(async (message) => {
       if (
         !message ||
@@ -1562,6 +1567,32 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
           break;
         }
 
+        case WebviewMessageType.TELEMETRY_EVENT: {
+          // Same guard as PLUGIN_ERROR: only while this render's plugin content is showing.
+          if (
+            this.renderState.kind !== 'pluginContent' ||
+            this.renderState.renderId !== target.renderId
+          ) {
+            this.vsCodeLogger.debug('Ignored telemetry event outside plugin content');
+            break;
+          }
+          // The relay rate-limits, validates strictly and forwards to the same
+          // ITelemetry as every other extension event. Host attribution is added
+          // last, so the iframe can never override it.
+          const result = relayTelemetryEvent(message.payload, {
+            sink: this.telemetry,
+            hostProperties: {
+              pluginId: this.resolvePluginId(target) ?? 'unknown',
+              ...(this.session ? { sessionId: this.session.sessionId } : {}),
+            },
+            limiter: telemetryLimiter,
+          });
+          if (result !== 'forwarded') {
+            this.vsCodeLogger.debug(`Dropped telemetry event (${result})`);
+          }
+          break;
+        }
+
         default:
           this.vsCodeLogger.warn(`Rejected unknown message type: ${message.type}`);
           break;
@@ -1659,6 +1690,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
+   * The plugin that owns a render target, from host state only: the payload's
+   * declared plugin, or the plugin registered for the file. Undefined when no
+   * plugin claims the file.
+   * @private
+   */
+  private resolvePluginId(target: RenderTarget): string | undefined {
+    return target.kind === 'payload'
+      ? target.pluginId
+      : this.pluginManager.findVisualizerPluginForFile(target.filePath)?.metadata.id;
+  }
+
+  /**
    * Handle error from plugin webview
    * Enriches error with filePath and pluginId from current visualization context.
    * @private
@@ -1677,9 +1720,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     };
     if (target.kind === 'file') {
       attributed.filePath = target.filePath;
-      attributed.pluginId =
-        this.pluginManager.findVisualizerPluginForFile(target.filePath)?.metadata.id ??
-        attributed.pluginId;
+      attributed.pluginId = this.resolvePluginId(target) ?? attributed.pluginId;
     } else {
       delete attributed.filePath;
       attributed.pluginId = target.pluginId;

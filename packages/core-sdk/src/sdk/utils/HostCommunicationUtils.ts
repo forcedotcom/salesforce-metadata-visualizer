@@ -12,6 +12,7 @@ import {
   WebviewMessage,
   type EditRequest,
 } from '../webviewMessageTypes.js';
+import type { TelemetryEventPayload } from './telemetry/telemetryEvents.js';
 
 /** Single-flight guard: one in-flight getPluginData request at a time. */
 let inFlightPluginDataRequest: Promise<PluginDataResponse | null> | null = null;
@@ -62,22 +63,21 @@ function matchesExpectedRender(message: WebviewMessage): boolean {
   return expectedRenderId === undefined || message.renderId === expectedRenderId;
 }
 
-/**
- * Send a message to the host via the platform-agnostic postMessage function.
- * Platform implementations provide window.__ExtensionHostPostMessage (e.g., VS Code via vscodeHostApiBootstrap).
- *
- * Fallback strategy:
- * 1. Try window.__ExtensionHostPostMessage (primary platform channel)
- * 2. If unavailable, try window.parent.postMessage (iframe fallback)
- * 3. If both fail, log error and return false
- *
- * @param message Message to send to host
- * @returns true if sent successfully, false if no communication channel available
- */
-export function sendToHost(message: WebviewMessage): boolean {
-  if (typeof window === 'undefined') {
+/** Logs a send failure unless the caller asked for a silent send. */
+function logSendError(quiet: boolean, ...args: unknown[]): void {
+  if (!quiet) {
     // eslint-disable-next-line no-console
-    console.error('[sendToHost] Not in browser context');
+    console.error(...args);
+  }
+}
+
+/**
+ * Channel logic shared by {@link sendToHost} (logs failures) and the telemetry
+ * sender (`quiet`, never logs). Behavior is identical apart from the logging.
+ */
+function postToHost(message: WebviewMessage, quiet: boolean): boolean {
+  if (typeof window === 'undefined') {
+    logSendError(quiet, '[sendToHost] Not in browser context');
     return false;
   }
 
@@ -87,8 +87,7 @@ export function sendToHost(message: WebviewMessage): boolean {
       window.__ExtensionHostPostMessage(message);
       return true;
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('[sendToHost] Error sending via __ExtensionHostPostMessage:', error);
+      logSendError(quiet, '[sendToHost] Error sending via __ExtensionHostPostMessage:', error);
       // Fall through to try window.parent
     }
   }
@@ -103,14 +102,47 @@ export function sendToHost(message: WebviewMessage): boolean {
       window.parent.postMessage(message, targetOrigin);
       return true;
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('[sendToHost] Error sending via window.parent:', error);
+      logSendError(quiet, '[sendToHost] Error sending via window.parent:', error);
     }
   }
 
-  // eslint-disable-next-line no-console
-  console.error('[sendToHost] No host communication channel available');
+  logSendError(quiet, '[sendToHost] No host communication channel available');
   return false;
+}
+
+/**
+ * Send a message to the host via the platform-agnostic postMessage function.
+ * Platform implementations provide window.__ExtensionHostPostMessage (e.g., VS Code via vscodeHostApiBootstrap).
+ *
+ * Fallback strategy:
+ * 1. Try window.__ExtensionHostPostMessage (primary platform channel)
+ * 2. If unavailable, try window.parent.postMessage (iframe fallback)
+ * 3. If both fail, log error and return false
+ *
+ * @param message Message to send to host
+ * @returns true if sent successfully, false if no communication channel available
+ */
+export function sendToHost(message: WebviewMessage): boolean {
+  return postToHost(message, false);
+}
+
+/**
+ * Send a TELEMETRY_EVENT to the host through the same channels as
+ * {@link sendToHost}, but silently: it never throws and never logs, because
+ * telemetry is fire-and-forget and the web e2e gate fails on console errors.
+ *
+ * Internal to core-sdk. Deliberately not re-exported from the package barrel;
+ * the shared vibe edit hook emits events, and hosts receive them through
+ * `relayTelemetryEvent`.
+ *
+ * @returns true if a channel accepted the message, false otherwise
+ */
+export function sendTelemetryToHost(payload: TelemetryEventPayload): boolean {
+  try {
+    return postToHost({ type: WebviewMessageType.TELEMETRY_EVENT, payload }, true);
+  } catch {
+    return false;
+  }
 }
 
 /**

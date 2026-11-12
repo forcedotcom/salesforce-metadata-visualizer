@@ -229,6 +229,10 @@ The host's UI mounts an `<iframe>` whose `src` is the bundle URL above. Because 
 
 This relay logic lives entirely on the host's side. The package gives the iframe a working `__ExtensionHostPostMessage` and an HTML document; the host decides what listens to those messages on the parent.
 
+#### Host responsibilities for `TELEMETRY_EVENT`
+
+Plugins also post `TELEMETRY_EVENT` messages (aggregated usage counts, flushed when the page hides). This package only builds the bundle and does not route messages, so a host that wants this analytics must handle them on the parent window. Pass the payload to `relayTelemetryEvent` from `@salesforce/metadata-core-sdk` with the host's own telemetry as the sink, a `pluginId` the host knows from the bundle it loaded, and one `TelemetryRateLimiter` per iframe. The relay validates strictly and merges host properties last, so the iframe cannot spoof attribution. A host that does nothing simply drops the messages. See the Telemetry section of the core-sdk README for the event catalog and a minimal example.
+
 ---
 
 ## Architecture rules enforced by tests

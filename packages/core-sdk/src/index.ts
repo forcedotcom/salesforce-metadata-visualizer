@@ -55,6 +55,26 @@ export type {
   SubmitEditResult,
   ChatTarget,
 } from './sdk/webviewMessageTypes.js';
+export {
+  DEFAULT_VIBE_EDIT_CAPABILITY,
+  VIBE_EDIT_PROTOCOL_VERSION,
+  VibeEditHostMessageType,
+} from './sdk/hooks/vibe-edit/kernel/vibeEditTypes.js';
+export type {
+  VibeEditCapability,
+  VibeEditSelectionSnapshot,
+  VibeEditSessionState,
+  MvReadyPayload,
+  MvSetEditStatePayload,
+  MvRestoreSelectionPayload,
+  MvCommandResultPayload,
+} from './sdk/hooks/vibe-edit/kernel/vibeEditTypes.js';
+export {
+  buildSelectionSnapshot,
+  hashSelection,
+  isVibeEditAvailable,
+  restoreItemsFromNodeIds,
+} from './sdk/hooks/vibe-edit/kernel/vibeEditKernel.js';
 
 // Host communication utilities for plugins (platform-agnostic)
 export {

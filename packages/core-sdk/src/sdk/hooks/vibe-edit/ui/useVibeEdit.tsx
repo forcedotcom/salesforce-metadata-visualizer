@@ -60,6 +60,13 @@ import { WebviewMessageType } from '../../../webviewMessageTypes.js';
 import type { ChatTarget, EditRequest, SpatialContext } from '../../../webviewMessageTypes.js';
 import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
 import { SELECT_ICON_PATHS } from './composer/iconPaths.js';
+import { useVibeEditHostBridge } from '../kernel/useVibeEditHostBridge.js';
+import {
+  buildSelectionSnapshot,
+  isVibeEditAvailable as kernelAvailable,
+  restoreItemsFromNodeIds,
+} from '../kernel/vibeEditKernel.js';
+import type { VibeEditSessionState } from '../kernel/vibeEditTypes.js';
 import './useVibeEdit.css';
 
 /**
@@ -153,7 +160,7 @@ export interface UseVibeEditResult {
  * testing-library); the hook branches on it to render no selection UI when off.
  */
 export function isVibeEditAvailable(nodes: SelectableNode[]): boolean {
-  return nodes.length > 0;
+  return kernelAvailable(nodes);
 }
 
 /** Default chip projection from a SpatialContext. */
@@ -232,6 +239,10 @@ export function useVibeEdit(args: {
   }, [toggleInline, headerSlot]);
 
   const [selectMode, setSelectMode] = useState(false);
+  const [hostControlled, setHostControlled] = useState(false);
+  const [sessionState, setSessionState] = useState<VibeEditSessionState>('inactive');
+  const [sessionId, setSessionId] = useState('');
+  const [revision, setRevision] = useState(0);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
   // Elements the in-progress marquee currently covers (bulk-selection preview).
   // Keyed by `type::id`; reflected onto the DOM as the dotted hover mark so the
@@ -434,6 +445,64 @@ export function useVibeEdit(args: {
     () => buildContextsFromNodes(marquee.items, nodes, fileName),
     [nodes, marquee.items, fileName]
   );
+
+  const snapshot = useMemo(
+    () =>
+      sessionId
+        ? buildSelectionSnapshot({
+            sessionId,
+            revision,
+            items: marquee.items,
+            nodes,
+            fileName,
+          })
+        : null,
+    [sessionId, revision, marquee.items, nodes, fileName]
+  );
+
+  const applyHostState = useCallback((nextSessionId: string, state: VibeEditSessionState) => {
+    setHostControlled(true);
+    setSessionId(nextSessionId);
+    setSessionState(state);
+    const nextSelect = state === 'selecting';
+    setSelectMode(nextSelect);
+    if (state === 'inactive') {
+      marquee.clear();
+      setHovered(null);
+      setPreviewed([]);
+      setRevision(0);
+    }
+  }, [marquee]);
+
+  const restoreSelection = useCallback(
+    (nextSessionId: string, nodeIds: readonly string[]) => {
+      setHostControlled(true);
+      setSessionId(nextSessionId);
+      setSessionState('selecting');
+      setSelectMode(true);
+      marquee.replace(restoreItemsFromNodeIds(nodeIds, nodes));
+      setRevision((prev) => prev + 1);
+    },
+    [marquee, nodes]
+  );
+
+  useEffect(() => {
+    if (!hostControlled || sessionState !== 'selecting') {
+      return;
+    }
+    setRevision((prev) => prev + 1);
+  }, [marquee.items, hostControlled, sessionState]);
+
+  useVibeEditHostBridge({
+    nodes,
+    selectMode,
+    sessionState,
+    sessionId,
+    snapshot,
+    applyHostState,
+    restoreSelection,
+    marquee,
+  });
 
   const chips = useMemo<VibeEditChip[]>(() => contexts.map(chipFor), [contexts, chipFor]);
 
@@ -645,6 +714,11 @@ export function useVibeEdit(args: {
     };
   }
 
+  // The iframe retains its established control until a v2 host explicitly claims
+  // the session. This keeps legacy hosts functional while guaranteeing that a
+  // negotiated host owns the only visible edit control.
+  const hideEmbeddedChrome =
+    typeof window !== 'undefined' && window.parent !== window && hostControlled;
   const toggleButtonEl = (
     <button
       ref={toggleRef}
@@ -662,7 +736,8 @@ export function useVibeEdit(args: {
   // In the VS Code host, portal the toggle into the header-bar slot so it renders
   // next to the filename (design placement). Where no slot is resolved (web hosts,
   // or `toggleInline`), it renders inline wherever the plugin mounts `toggleButton`.
-  const toggleButton = headerSlot ? createPortal(toggleButtonEl, headerSlot) : toggleButtonEl;
+  const toggleButtonNode = headerSlot ? createPortal(toggleButtonEl, headerSlot) : toggleButtonEl;
+  const toggleButton = hideEmbeddedChrome ? null : toggleButtonNode;
 
   const overlay = (
     <MarqueeSelection
@@ -685,9 +760,9 @@ export function useVibeEdit(args: {
   // source of truth both consume (composerElements vs chips both derive from
   // marquee.items), so the two panels never drift. The composer stays mounted
   // regardless of selectMode so the post-send pulse can play out.
-  let panel: React.ReactNode;
+  let panelNode: React.ReactNode;
   if (isVsCodeHost()) {
-    panel = (
+    panelNode = (
       <React.Suspense fallback={null}>
         <VibeEditComposer
           elements={composerElements}
@@ -702,7 +777,7 @@ export function useVibeEdit(args: {
       </React.Suspense>
     );
   } else {
-    panel = (
+    panelNode = (
       <VibeEditPanel
         chips={chips}
         onSubmit={handleSubmit}
@@ -713,6 +788,7 @@ export function useVibeEdit(args: {
       />
     );
   }
+  const panel = hideEmbeddedChrome ? null : panelNode;
 
   return {
     toggleButton,

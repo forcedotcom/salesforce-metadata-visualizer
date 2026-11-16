@@ -35,6 +35,28 @@ export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js'
 export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
 export { MarqueeSelection } from './ui/MarqueeSelection.js';
 
+// --- headless kernel + iframe host bridge ---
+export {
+  buildSelectionSnapshot,
+  hashSelection,
+  restoreItemsFromNodeIds,
+} from './kernel/vibeEditKernel.js';
+export {
+  DEFAULT_VIBE_EDIT_CAPABILITY,
+  VIBE_EDIT_PROTOCOL_VERSION,
+  VibeEditHostMessageType,
+} from './kernel/vibeEditTypes.js';
+export type {
+  VibeEditCapability,
+  VibeEditHostMessageTypeValue,
+  VibeEditSelectionSnapshot,
+  VibeEditSessionState,
+  MvReadyPayload,
+  MvSetEditStatePayload,
+  MvRestoreSelectionPayload,
+  MvCommandResultPayload,
+} from './kernel/vibeEditTypes.js';
+
 // --- selection layer (logic) ---
 export { useMarqueeSelection, type MarqueeSelectionApi } from './selection/useMarqueeSelection.js';
 export { itemKey } from './selection/selectionGeometry.js';

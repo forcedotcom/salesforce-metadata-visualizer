@@ -50,6 +50,21 @@ export const WebviewMessageType = {
    * plugin never sends one.
    */
   TELEMETRY_EVENT: 'TELEMETRY_EVENT',
+
+  /** Visualizer advertises v2 host-controlled vibe-edit after iframe boot. */
+  MV_READY: 'MV_READY',
+  /** Host sets selecting / locked / inactive for a session. */
+  MV_SET_EDIT_STATE: 'MV_SET_EDIT_STATE',
+  /** Host asks for an immutable selection snapshot. */
+  MV_GET_SELECTION_SNAPSHOT: 'MV_GET_SELECTION_SNAPSHOT',
+  /** Visualizer pushes a full selection revision. */
+  MV_SELECTION_CHANGED: 'MV_SELECTION_CHANGED',
+  /** Visualizer replies to MV_GET_SELECTION_SNAPSHOT. */
+  MV_SELECTION_SNAPSHOT: 'MV_SELECTION_SNAPSHOT',
+  /** Host restores stable semantic node IDs after remount. */
+  MV_RESTORE_SELECTION: 'MV_RESTORE_SELECTION',
+  /** Correlated command acknowledgement. */
+  MV_COMMAND_RESULT: 'MV_COMMAND_RESULT',
 } as const;
 
 export type WebviewMessageTypeValue = (typeof WebviewMessageType)[keyof typeof WebviewMessageType];

@@ -41,7 +41,7 @@ A telemetry hook for tracking usage and errors, passed to `createWebVisualizatio
 
 ## What the host gets back from the SDK
 
-After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods:
+After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods (plus a sync `getAllVisualizablePlugins()` list helper):
 
 ### Core API Methods
 
@@ -92,6 +92,32 @@ const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id, { theme:
 - Parses file and generates `PluginDataUpdateMessage` ready for iframe postMessage
 - Use with file watchers to push updates to already-loaded visualizations
 - Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
+
+### Standalone: `getAllVisualizablePlugins(opts | pluginManager)`
+
+A top-level function (not a method), exported next to `createWebVisualizationEngine`. It lists the enabled, successfully loaded registered plugins without building an engine.
+
+```ts
+// Two call forms. Passing neither is a compile error.
+function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[]>;
+function getAllVisualizablePlugins(pluginManager: PluginManager): Promise<PluginInfo[]>;
+```
+
+- **With `pluginManager`:** maps its registered plugins to `PluginInfo[]`. Nothing is loaded.
+- **With only `opts`:** builds a platform context (host `fileSystem` wrapped in the bundled-asset composite), creates a new `PluginManager`, runs `loadPlugins()`, then maps the result. `opts.fileSystem` is used during plugin `initialize` (read-only use is enough).
+- **With neither:** compile error. At runtime (untyped callers) rejects with `Error('Either opts or pluginManager must be provided ...')`. A missing `opts.fileSystem` also rejects.
+- **Result:** `PluginInfo[]` (`{ id, displayName, filePatterns, priority? }`). It is the project-independent plugin set, not tied to one file.
+- **Filtering:** plugins that are invalid, failed to load, or disabled are left out. No `pluginSettings` are passed, so payload-only plugins are left out too (they need a `payloadPlugins` allowlist).
+- **Cost and caching:** the `opts` path loads and initializes all plugins on every call. It does not cache. The caller should cache the result, or pass a `pluginManager` it already owns.
+- **Cleanup:** the `PluginManager` created from `opts` is disposed (every plugin unregistered) in a `finally` before returning. A caller-supplied `pluginManager` is never disposed.
+- **Limitation:** `PluginManager` does not expose a list of failed plugins, so a plugin that fails to load is silently skipped (a no-op logger is always used). The result can be a silent partial list.
+- **Versus the class method:** `WebVisualizationEngine#getAllVisualizablePlugins()` is sync and returns the same list from the engine's own `PluginManager`. Use it when you already hold an engine. Use the function when you need the list without an engine.
+
+```ts
+// e.g. a service route that lists visualizable plugins
+const plugins = await getAllVisualizablePlugins({ fileSystem });
+res.json(plugins.map((p) => ({ id: p.id, name: p.displayName })));
+```
 
 ---
 
@@ -261,13 +287,15 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 ### Core Class
 
-- `WebVisualizationEngine` — Main class with five methods:
+- `WebVisualizationEngine` — Main class with six methods:
   - `getPlugin(metadataFilePath)` — Resolve a file path to its registered plugin
   - `visualizeMetadata(pluginId, options?)` — Generate the plugin UI shell (HTML bundle, no parsing); `options.theme` selects a design-system theme
   - `getParsedMetadata(metadataFilePath)` — Parse metadata only
   - `getUpdatedParsedMetadata(metadataFilePath)` — Generate update message for live updates
+  - `getAllVisualizablePlugins()` — Sync list of all registered plugins (`PluginInfo[]`)
   - `dispose()` — Release resources
 - `createWebVisualizationEngine(opts)` — Async factory function
+- `getAllVisualizablePlugins(opts | pluginManager)` — Async standalone plugin listing, no engine needed (see above)
 
 ### Supporting Types
 

@@ -15,7 +15,10 @@
  */
 
 // Factory + engine.
-export { createWebVisualizationEngine } from './createWebVisualizationEngine.js';
+export {
+  createWebVisualizationEngine,
+  getAllVisualizablePlugins,
+} from './createWebVisualizationEngine.js';
 export { WebVisualizationEngine } from './WebVisualizationEngine.js';
 
 // Public types.

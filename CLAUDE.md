@@ -170,6 +170,14 @@ The `WebVisualizationEngine` class exposes these methods:
 
 5. **`dispose()`** — Releases all resources (idempotent, call on shutdown)
 
+**Plugin listing** (no engine needed):
+
+- `getAllVisualizablePlugins(opts | pluginManager)` — Async (2 overloads; neither is a compile error), returns `PluginInfo[]`. Exported from `src/index.ts`.
+  - With `pluginManager`: maps its registered plugins (no loading). With only `opts`: builds a new `PluginManager` and runs `loadPlugins()`. With neither, or no `opts.fileSystem`: throws at runtime.
+  - Loads and initializes plugins on every `opts` call. No caching. The caller caches. The created manager is disposed (unregisterVisualizer per id) in `finally`. A caller-supplied manager is never disposed. Failed plugins are not exposed by `PluginManager`, so the list can be silently partial.
+  - Lists enabled, loaded plugins only. Disabled, invalid and payload-only plugins are not listed (no `pluginSettings` passed).
+  - `WebVisualizationEngine#getAllVisualizablePlugins()` is the sync class-method equivalent.
+
 ### Integration Pattern
 
 ```typescript

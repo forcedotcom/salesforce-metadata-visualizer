@@ -399,7 +399,7 @@ export class WebVisualizationEngine {
  * Convert framework plugin metadata to web adapter's PluginInfo format.
  * Renames 'name' to 'displayName' for consistency with HTTP API conventions.
  */
-function toPluginInfo(meta: {
+export function toPluginInfo(meta: {
   id: string;
   name: string;
   filePatterns?: readonly string[];

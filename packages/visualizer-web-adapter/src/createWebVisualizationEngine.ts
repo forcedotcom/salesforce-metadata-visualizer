@@ -16,8 +16,9 @@ import {
 import { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
 import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
 import { createCompositeFileSystem } from './internal/CompositeFileSystem.js';
-import { WebVisualizationEngine } from './WebVisualizationEngine.js';
+import { WebVisualizationEngine, toPluginInfo } from './WebVisualizationEngine.js';
 import type { WebAdapterOptions } from './types/WebAdapterOptions.js';
+import type { PluginInfo } from './types/PluginInfo.js';
 
 /**
  * Build a fully-initialized `WebVisualizationEngine`. This is the only
@@ -39,20 +40,7 @@ import type { WebAdapterOptions } from './types/WebAdapterOptions.js';
 export async function createWebVisualizationEngine(
   opts: WebAdapterOptions
 ): Promise<WebVisualizationEngine> {
-  const bundledPluginsRoot = resolveBundledPluginsRoot();
-
-  const composite = createCompositeFileSystem(opts.fileSystem, resolveBundledRoot());
-
-  const platformContext: IPlatformContext = {
-    fileSystem: composite,
-    logger: new NoOpLogger(),
-    telemetry: opts.telemetry ?? new NoOpTelemetry(),
-    // Framework constructs `<reactBuildsBasePath>/<pluginId>/ui/index.html`
-    // and reads through `fileSystem`. With the composite in place, those
-    // reads land on the adapter's bundled assets without the host's IFS
-    // ever seeing them.
-    reactBuildsBasePath: bundledPluginsRoot,
-  };
+  const platformContext = buildPlatformContext(opts);
 
   const pluginManager = new PluginManager(platformContext);
   await pluginManager.loadPlugins();
@@ -65,6 +53,89 @@ export async function createWebVisualizationEngine(
     pluginManager,
     pluginAssetReader,
   });
+}
+
+/**
+ * Build the platform context shared by the engine and plugin discovery.
+ * Wraps the host's `IFileSystem` in a composite that serves the adapter's
+ * bundled plugin assets from Node fs.
+ */
+function buildPlatformContext(opts: WebAdapterOptions): IPlatformContext {
+  const bundledPluginsRoot = resolveBundledPluginsRoot();
+  const composite = createCompositeFileSystem(opts.fileSystem, resolveBundledRoot());
+
+  return {
+    fileSystem: composite,
+    logger: new NoOpLogger(),
+    telemetry: opts.telemetry ?? new NoOpTelemetry(),
+    // Framework constructs `<reactBuildsBasePath>/<pluginId>/ui/index.html`
+    // and reads through `fileSystem`. With the composite in place, those
+    // reads land on the adapter's bundled assets without the host's IFS
+    // ever seeing them.
+    reactBuildsBasePath: bundledPluginsRoot,
+  };
+}
+
+/**
+ * List the enabled, successfully loaded plugins registered with the
+ * framework: the host-true, project-independent set. No engine is built.
+ *
+ * Cost: when called with `opts`, plugins are loaded on every call (each
+ * plugin's `initialize` runs), then disposed. Callers that need this
+ * repeatedly should cache the result, or pass an existing `pluginManager`.
+ *
+ * `opts.fileSystem` is used during plugin initialization. Read-only use is
+ * sufficient.
+ *
+ * Limitation: `PluginManager` does not expose a list of plugins that failed
+ * to load. Failures are silently skipped (a no-op logger is always used), so the
+ * result may be a partial list.
+ *
+ * Call forms: `(opts)` or `(pluginManager)`. A supplied manager is read as-is
+ * and never disposed.
+ *
+ * @param optsOrManager - Adapter options (a temporary manager is built, used,
+ *   and disposed), or an existing `PluginManager` to read from.
+ * @returns Info for each enabled, successfully loaded plugin.
+ * @throws If the argument is missing, if `opts.fileSystem` is missing, or if
+ *   plugin loading fails fatally.
+ */
+
+export function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[]>;
+export function getAllVisualizablePlugins(pluginManager: PluginManager): Promise<PluginInfo[]>;
+export async function getAllVisualizablePlugins(
+  optsOrManager: WebAdapterOptions | PluginManager
+): Promise<PluginInfo[]> {
+  const convertToPluginInfos = (manager: PluginManager): PluginInfo[] =>
+    manager.getAllVisualizerPlugins().map((plugin) => toPluginInfo(plugin.metadata));
+  if (!optsOrManager) {
+    throw new Error(
+      'Either opts or pluginManager must be provided to find all visualizable plugins.'
+    );
+  }
+  // case: plugin manager provided directly. Use it and skip plugin loading.
+  if (optsOrManager instanceof PluginManager) {
+    return convertToPluginInfos(optsOrManager);
+  }
+
+  // case: adapter options provided. Guard against untyped callers passing `{}` - i.e. an empty object for file system.
+  if (!(optsOrManager as WebAdapterOptions).fileSystem) {
+    throw new Error('opts.fileSystem is required to find all visualizable plugins.');
+  }
+
+  // case: adapter options provided, build a temporary manager to load plugins and convert to PluginInfo.
+  const temporaryPluginManager = new PluginManager(
+    buildPlatformContext(optsOrManager as WebAdapterOptions)
+  );
+  try {
+    await temporaryPluginManager.loadPlugins();
+    return convertToPluginInfos(temporaryPluginManager);
+  } finally {
+    // Unregister each plugin so its dispose() runs (the temporary manager has no public dispose).
+    for (const plugin of temporaryPluginManager.getAllVisualizerPlugins()) {
+      temporaryPluginManager.unregisterVisualizer(plugin.metadata.id);
+    }
+  }
 }
 
 /**

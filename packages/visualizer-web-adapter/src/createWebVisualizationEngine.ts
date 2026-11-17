@@ -78,11 +78,15 @@ function buildPlatformContext(opts: WebAdapterOptions): IPlatformContext {
 
 /**
  * List the enabled, successfully loaded plugins registered with the
- * framework: the host-true, project-independent set. No engine is built.
+ * framework: the host-true, project-independent set.
  *
- * Cost: when called with `opts`, plugins are loaded on every call (each
- * plugin's `initialize` runs), then disposed. Callers that need this
- * repeatedly should cache the result, or pass an existing `pluginManager`.
+ * Call forms:
+ *   - `(engine)`: synchronous. Reads the engine's already-loaded plugins via
+ *     `engine.getAllVisualizablePlugins()`. Nothing is loaded.
+ *   - `(opts)`: asynchronous. Builds a temporary `PluginManager`, loads plugins
+ *     on every call (each plugin's `initialize` runs), maps them, then disposes
+ *     them in `finally`. Callers that need this repeatedly should cache the
+ *     result or use the engine form.
  *
  * `opts.fileSystem` is used during plugin initialization. Read-only use is
  * sufficient.
@@ -91,45 +95,40 @@ function buildPlatformContext(opts: WebAdapterOptions): IPlatformContext {
  * to load. Failures are silently skipped (a no-op logger is always used), so the
  * result may be a partial list.
  *
- * Call forms: `(opts)` or `(pluginManager)`. A supplied manager is read as-is
- * and never disposed.
- *
- * @param optsOrManager - Adapter options (a temporary manager is built, used,
- *   and disposed), or an existing `PluginManager` to read from.
- * @returns Info for each enabled, successfully loaded plugin.
- * @throws If the argument is missing, if `opts.fileSystem` is missing, or if
- *   plugin loading fails fatally.
+ * @param engineOrOpts - A built engine, or adapter options.
+ * @returns Info for each enabled, successfully loaded plugin. Sync for an
+ *   engine, a Promise for opts.
+ * @throws If the argument is missing, if `opts.fileSystem` is missing (opts
+ *   form rejects), if the engine is disposed, or if plugin loading fails fatally.
  */
-
+export function getAllVisualizablePlugins(engine: WebVisualizationEngine): PluginInfo[];
 export function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[]>;
-export function getAllVisualizablePlugins(pluginManager: PluginManager): Promise<PluginInfo[]>;
-export async function getAllVisualizablePlugins(
-  optsOrManager: WebAdapterOptions | PluginManager
-): Promise<PluginInfo[]> {
-  const convertToPluginInfos = (manager: PluginManager): PluginInfo[] =>
-    manager.getAllVisualizerPlugins().map((plugin) => toPluginInfo(plugin.metadata));
-  if (!optsOrManager) {
+export function getAllVisualizablePlugins(
+  engineOrOpts: WebVisualizationEngine | WebAdapterOptions
+): PluginInfo[] | Promise<PluginInfo[]> {
+  if (!engineOrOpts) {
     throw new Error(
-      'Either opts or pluginManager must be provided to find all visualizable plugins.'
+      'Either engine or web adapter options must be provided to find all visualizable plugins.'
     );
   }
-  // case: plugin manager provided directly. Use it and skip plugin loading.
-  if (optsOrManager instanceof PluginManager) {
-    return convertToPluginInfos(optsOrManager);
+  // case: engine provided. Delegate to it (sync, no loading).
+  if (engineOrOpts instanceof WebVisualizationEngine) {
+    return engineOrOpts.getAllVisualizablePlugins();
   }
+  return listPluginsFromOptions(engineOrOpts);
+}
 
-  // case: adapter options provided. Guard against untyped callers passing `{}` - i.e. an empty object for file system.
-  if (!(optsOrManager as WebAdapterOptions).fileSystem) {
+async function listPluginsFromOptions(opts: WebAdapterOptions): Promise<PluginInfo[]> {
+  // Guard against untyped callers passing `{}` (no file system).
+  if (!opts.fileSystem) {
     throw new Error('opts.fileSystem is required to find all visualizable plugins.');
   }
-
-  // case: adapter options provided, build a temporary manager to load plugins and convert to PluginInfo.
-  const temporaryPluginManager = new PluginManager(
-    buildPlatformContext(optsOrManager as WebAdapterOptions)
-  );
+  const temporaryPluginManager = new PluginManager(buildPlatformContext(opts));
   try {
     await temporaryPluginManager.loadPlugins();
-    return convertToPluginInfos(temporaryPluginManager);
+    return temporaryPluginManager
+      .getAllVisualizerPlugins()
+      .map((plugin) => toPluginInfo(plugin.metadata));
   } finally {
     // Unregister each plugin so its dispose() runs (the temporary manager has no public dispose).
     for (const plugin of temporaryPluginManager.getAllVisualizerPlugins()) {

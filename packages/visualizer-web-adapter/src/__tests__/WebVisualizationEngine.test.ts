@@ -656,6 +656,45 @@ describe('WebVisualizationEngine', () => {
     });
   });
 
+  describe('getAllVisualizablePlugins', () => {
+    it('lists every registered plugin as PluginInfo', () => {
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager: new FakeErrorManager() }),
+        pluginManager: makePluginManager([
+          { metadata: { id: 'a', name: 'A', filePatterns: ['*.a'], priority: 2 } },
+          { metadata: { id: 'b', name: 'B' } },
+        ]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      expect(engine.getAllVisualizablePlugins()).toEqual([
+        { id: 'a', displayName: 'A', filePatterns: ['*.a'], priority: 2 },
+        { id: 'b', displayName: 'B', filePatterns: [], priority: undefined },
+      ]);
+    });
+
+    it('throws after dispose', () => {
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager: new FakeErrorManager() }),
+        pluginManager: makePluginManager([]) as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+      engine.dispose();
+
+      expect(() => engine.getAllVisualizablePlugins()).toThrow(/disposed/i);
+    });
+
+    it('throws when the plugin manager is missing', () => {
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager: new FakeErrorManager() }),
+        pluginManager: undefined as never,
+        pluginAssetReader: makeAssetReader(),
+      });
+
+      expect(() => engine.getAllVisualizablePlugins()).toThrow(/no plugin manager/i);
+    });
+  });
+
   describe('dispose', () => {
     it('delegates to framework.dispose() once', async () => {
       const errorManager = new FakeErrorManager();

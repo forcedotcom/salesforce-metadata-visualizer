@@ -105,13 +105,12 @@ function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[
 
 - **Which form:** with no engine, you must make an async call that provides `opts` (`WebAdapterOptions`, including `fileSystem`), because plugins must be loaded first. With an engine it is a sync read of its already-loaded plugins. Use the engine form whenever you already have an engine.
 - **With `engine`:** synchronous. Delegates to `engine.getAllVisualizablePlugins()`, which reads the engine's already-loaded plugins. Nothing is loaded. Throws if the engine is disposed.
-- **With `opts`:** async. Builds a platform context (host `fileSystem` wrapped in the bundled-asset composite), creates a temporary `PluginManager`, runs `loadPlugins()` on every call, then maps the result. `opts.fileSystem` is used during plugin `initialize` (read-only use is enough). A missing `opts.fileSystem` rejects.
-- **With neither:** compile error. At runtime (untyped callers) throws `Error('Either engine or opts must be provided ...')`.
+- **With `opts`:** async. Builds a platform context (host `fileSystem` wrapped in the bundled-asset composite), creates a temporary `PluginManager`, runs `loadPlugins()` on every call, then maps the result. `opts.fileSystem` is used during plugin `initialize` (read-only use is enough). A missing `opts.fileSystem` throws synchronously (same as a missing argument).
 - **Result:** `PluginInfo[]` (`{ id, displayName, filePatterns, priority? }`). It is the project-independent plugin set, not tied to one file.
 - **Filtering:** plugins that are invalid, failed to load, or disabled are left out. No `pluginSettings` are passed, so payload-only plugins are left out too (they need a `payloadPlugins` allowlist).
 - **Cost and caching:** the `opts` path loads and initializes all plugins on every call. It does not cache. The caller should cache the result, or use the engine form.
 - **Cleanup:** the temporary `PluginManager` created from `opts` is disposed (every plugin unregistered) in a `finally` before returning. The engine form disposes nothing.
-- **Limitation:** `PluginManager` does not expose a list of failed plugins, so a plugin that fails to load is silently skipped (a no-op logger is always used). The result can be a silent partial list.
+- **Known limitation (follow-up planned):** `PluginManager` does not expose a list of failed plugins, and the adapter logger is a no-op. A plugin that fails to load is silently skipped, so the result can be a silent partial list. The only signal is a `plugin.load_error` telemetry event, and only if you pass `opts.telemetry`. A follow-up will surface failed plugin ids.
 - **Versus the class method:** `WebVisualizationEngine#getAllVisualizablePlugins()` is sync and returns the same list from the engine's own `PluginManager`. Use it when you already hold an engine. Use the function when you need the list without an engine.
 
 ```ts

@@ -414,6 +414,8 @@ export class WebVisualizationEngine {
 /**
  * Convert framework plugin metadata to web adapter's PluginInfo format.
  * Renames 'name' to 'displayName' for consistency with HTTP API conventions.
+ *
+ * @internal Exported for `createWebVisualizationEngine.ts` only; not part of the public API.
  */
 export function toPluginInfo(meta: {
   id: string;

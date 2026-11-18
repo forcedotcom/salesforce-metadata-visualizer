@@ -6,7 +6,6 @@
  **/
 
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   type ILogger,
   LogLevel,
@@ -14,6 +13,7 @@ import {
   NoOpTelemetry,
 } from '@salesforce/metadata-core-sdk';
 import { PluginManager, VisualizationEngine } from '@salesforce/metadata-visualizer-core';
+import { resolveBundledRoot } from './internal/bundledRoot.js';
 import { BundledPluginAssetReader } from './pluginAssets/BundledPluginAssetReader.js';
 import { createCompositeFileSystem } from './internal/CompositeFileSystem.js';
 import { WebVisualizationEngine, toPluginInfo } from './WebVisualizationEngine.js';
@@ -61,8 +61,9 @@ export async function createWebVisualizationEngine(
  * bundled plugin assets from Node fs.
  */
 function buildPlatformContext(opts: WebAdapterOptions): IPlatformContext {
-  const bundledPluginsRoot = resolveBundledPluginsRoot();
-  const composite = createCompositeFileSystem(opts.fileSystem, resolveBundledRoot());
+  const bundledRoot = resolveBundledRoot();
+  const bundledPluginsRoot = path.join(bundledRoot, 'plugins');
+  const composite = createCompositeFileSystem(opts.fileSystem, bundledRoot);
 
   return {
     fileSystem: composite,
@@ -99,7 +100,7 @@ function buildPlatformContext(opts: WebAdapterOptions): IPlatformContext {
  * @returns Info for each enabled, successfully loaded plugin. Sync for an
  *   engine, a Promise for opts.
  * @throws If the argument is missing, if `opts.fileSystem` is missing (opts
- *   form rejects), if the engine is disposed, or if plugin loading fails fatally.
+ *   form; thrown synchronously, not a rejection), if the engine is disposed, or if plugin loading fails fatally.
  */
 export function getAllVisualizablePlugins(engine: WebVisualizationEngine): PluginInfo[];
 export function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[]>;
@@ -111,18 +112,22 @@ export function getAllVisualizablePlugins(
       'Either engine or web adapter options must be provided to find all visualizable plugins.'
     );
   }
-  // case: engine provided. Delegate to it (sync, no loading).
-  if (engineOrOpts instanceof WebVisualizationEngine) {
-    return engineOrOpts.getAllVisualizablePlugins();
+  // case: engine provided. Delegate to it (sync, no loading). Structural check
+  // (not instanceof): instanceof fails when the host and this package load
+  // duplicate copies of the class (different class identity).
+  if (typeof (engineOrOpts as WebVisualizationEngine).getAllVisualizablePlugins === 'function') {
+    return (engineOrOpts as WebVisualizationEngine).getAllVisualizablePlugins();
   }
-  return listPluginsFromOptions(engineOrOpts);
-}
-
-async function listPluginsFromOptions(opts: WebAdapterOptions): Promise<PluginInfo[]> {
-  // Guard against untyped callers passing `{}` (no file system).
+  const opts = engineOrOpts as WebAdapterOptions;
+  // Guard against untyped callers passing `{}` (no file system). Checked here,
+  // before the async work, so it throws synchronously like the other guards.
   if (!opts.fileSystem) {
     throw new Error('opts.fileSystem is required to find all visualizable plugins.');
   }
+  return listPluginsFromOptions(opts);
+}
+
+async function listPluginsFromOptions(opts: WebAdapterOptions): Promise<PluginInfo[]> {
   const temporaryPluginManager = new PluginManager(buildPlatformContext(opts));
   try {
     await temporaryPluginManager.loadPlugins();
@@ -135,20 +140,6 @@ async function listPluginsFromOptions(opts: WebAdapterOptions): Promise<PluginIn
       temporaryPluginManager.unregisterVisualizer(plugin.metadata.id);
     }
   }
-}
-
-/**
- * Resolve the adapter's own `dist/` directory at runtime. After the build
- * step, this is `<package>/dist/`, which contains `plugins/...` and
- * `design-system/platform.css`.
- */
-function resolveBundledRoot(): string {
-  return path.dirname(fileURLToPath(import.meta.url));
-}
-
-/** Resolve the bundled plugins root (`<dist>/plugins`). */
-function resolveBundledPluginsRoot(): string {
-  return path.join(resolveBundledRoot(), 'plugins');
 }
 
 /**

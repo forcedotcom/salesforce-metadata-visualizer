@@ -1,6 +1,6 @@
 {
   "name": "@salesforce/metadata-visualizer-web",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Web/HTTP SDK for the Salesforce Metadata Visualizer framework. Lets any HTTP server plug a host-supplied IFileSystem into the framework and serve plugin visualizations.",
   "type": "module",
   "main": "./dist/index.js",

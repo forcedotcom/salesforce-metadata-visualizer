@@ -1,98 +1,69 @@
-# Changelog
+# [1.9.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/core-sdk@1.8.0...core-sdk@1.9.0) (2026-11-19)
 
-All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
-# 1.8.0
+### Bug Fixes
 
-## Added
+* **core-sdk:** format composer vibe-edit UI to satisfy lint @W-24036386@ ([b5cc93f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b5cc93f976769d67d6cca049d43c03e3f7db1808))
+* **vibe-edit:** acknowledge and validate host submissions ([06d386c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/06d386c40362407acd71eafb738f7be44c2667e1))
+* **vibe-edit:** add submit timeout, restore focus on composer close ([1be0ec3](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/1be0ec3797ee56cefea731bdb47ab9cb9d8128fe))
+* **vibe-edit:** address PR review - DUPLICATE delivery, composer a11y, mention cap ([b3a0c8b](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b3a0c8b0465fefb9f1e60c3737533cd4fa187303))
+* **vibe-edit:** address review - ack missing selection graph, a11y status and header group ([1863f09](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/1863f0927c2711c12cef8d203ed83859e53fb9d2))
+* **vibe-edit:** address review - host-owned chat routing, submit gate, double-send guard ([4b69f16](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4b69f16b9ca466a04ad36fddf4efd24156840563))
+* **vibe-edit:** block expired org sessions @W-23038638@ ([50ed5dc](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/50ed5dc5b5de34f0991df5ae75248f5dc588ff8b))
+* **vibe-edit:** commit generated vibes-ui artifacts; drop private-registry dep from install/CI ([bc9bd7f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/bc9bd7f86b1b47afed88f7a30826e6902f3ce919))
+* **vibe-edit:** dock composer at bottom, drop send dialog, keep one chat per session ([ee9eead](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ee9eeadb444115b8f5b8e1bf5b34b5ad037bdb8c))
+* **vibe-edit:** improve composer placement and org capability checks @W-23038638@ ([5947daa](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/5947daa2ed23d0aa021beadf2bf53b18a55b2963))
+* **vibe-edit:** match Vibes CTA icon, panel shade and empty-composer caret ([7cccaca](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7cccaca0f976f284244d5bbb0c1508da967def2a))
+* **vibe-edit:** match Vibes select-to-edit composer and send [@element](https://git.soma.salesforce.com/element) mentions ([dce6bee](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/dce6beea378d62c53a4984f8ffc20245648a0d81))
+* **vibe-edit:** move composer docking rule into the imported overrides stylesheet ([720dc29](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/720dc2946f8e3cbce9a7408dd05776eace8c93bb))
+* **vibe-edit:** refine composer and submit handling @W-23038638@ ([7b21fe5](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7b21fe5cd8a13be6ae7ff4085de7d97ac8588247))
+* **vibe-edit:** remove mic button from composer to match Vibes ([7edae35](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7edae35cbcdd680c4222efd00c95a02c8b58ff65))
+* **vibe-edit:** show caret in empty composer ([0f42f81](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/0f42f814aa7611bbc11506122d8f1f6f5ad0000f))
+* **vibe-edit:** show only the generic send-failure message ([ad6f3ec](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/ad6f3ec6936833e51453ca8e3b3e138fe83cc5ce))
+* **vibe-edit:** single vibes delivery channel with auto-retry, drop clipboard fallback (W-23038638) ([f3f303f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/f3f303f9dd989733361e8b9bfbb0b3ad3eea79ef))
+* **vibe-edit:** trim edit-delivery to submit->clipboard; PR [#117](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/117) review (W-23038638) ([173f1e2](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/173f1e2924c2e162afa5cda11e88f87b33644bee))
+* **vibe-edit:** use Vibes admission feedback @W-23038638@ ([fe3253e](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fe3253e49bd6138b0f0a3071490431394a15168d))
 
-- We added **Vibe Editing for VS Code**, enabling users to select an element in a metadata visualization, describe the intended change in plain language, and send the contextual request to Agentforce Vibes.
-- We added a Vibes-aligned **Select to Edit** composer that keeps the selected metadata context attached to the request and starts the Vibes workflow directly from the visualizer.
 
-# 1.7.0
+### Features
 
-## Added
+* **core-sdk:** add iframe-to-host telemetry contract and host relay @W-24694232@ ([#153](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/153)) ([7af4da3](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7af4da355b53045d69ffc973796a007145ceaaa7))
+* **core-sdk:** emit Vibe Edit selection and abandon telemetry @W-24694237@ ([#154](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/154)) ([f599215](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/f59921510954345c5b1a15de6e749dcfefced055))
+* **vibe-edit:** add vibes.submit auto-run channel to AgentBridge ([9e91822](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/9e91822966b888e7fbe04d6aa7a8ff27008f73ab))
+* **vibe-edit:** adopt vibes-ui Select-to-Edit UI in VS Code host via pre-bundled JS/CSS ([9c77654](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/9c77654a50dbcd621bda22eafdc19f53b0c3086f))
+* **vibe-edit:** graft VS-Code-only composer UI onto useVibeEdit engine (W-23038638) ([fa3b101](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fa3b101524bfdfbe36710791b29edd2cac01eadd))
+* **vibe-edit:** replace vibes-ui with a self-contained Select-to-Edit composer ([01b8f31](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/01b8f31d893a842d551e88f0eb5997cee22bfe3d))
 
-- We added a **by-id in-memory rendering seam**: parsers can implement the optional `parseContent(raw)` hook on `IMetadataParser` to visualize a structured payload without a file on disk, routed via `VisualizationEngine.visualizeData(raw, pluginId)`.
-- We added **render correlation** via an optional `renderId` on `WebviewMessage`; `HostCommunicationUtils` filters stale `PLUGIN_DATA_RESPONSE` / `PLUGIN_DATA_UPDATE` messages against `window.__ExtensionHostExpectedRenderId` when the host installs one.
-- We added the **`CLOSE_VISUALIZER`** `WebviewMessageType` and an optional `revision` counter on `PluginDataResponse`.
 
-## Changed
 
-- We reshaped **`PluginDataResponse.context`** into a discriminated union: `{ kind: 'file'; filePath; fileName }` or `{ kind: 'payload'; pluginId }`.
+# [1.7.0](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/compare/core-sdk@1.6.0...core-sdk@1.7.0) (2026-09-02)
 
-# 1.6.0
 
-## Added
+### Bug Fixes
 
-- We added the **vibe-edit "Select to Edit" selection feature** to core-sdk. The new `useVibeEdit` hook and its selection UI let a host turn a visualization into a selectable surface — users toggle a Select-to-Edit pill, drag a crosshair marquee (or drill in) to pick individual elements, see hover highlighting and a selected state, collect them as removable chips, then describe the change they want. Nested selectables are highlighted at a finer grain during a marquee drag so it's clear what a selection will capture.
-- We added the **SelectionGraph engine** as core-sdk's selection path. The engine produces a normalized `selectableNodes` list from a parser's projection and resolves a clicked element back to its node by a deterministic id lookup, so plugins adopt selection with almost no plugin-side code. `useVibeEdit` also degrades gracefully — a host that produces no selectable nodes gets a plain, non-selectable diagram.
-- We exposed the vibe-edit React UI from a dedicated **`@salesforce/metadata-core-sdk/vibe-edit`** subpath, keeping the package's main barrel Node/ESM-safe. Filesystem-only consumers (such as the visualization service) import contracts and types from the main entry without pulling in React or CSS; only UI consumers import from the `/vibe-edit` subpath. The `useVibeEdit` result includes an imperative `toggle(type, id)` so a host can toggle an element's selection programmatically (for example from an off-canvas sidebar row). The host seam validates untrusted iframe and metadata input so a malicious or malformed message cannot drive the selection layer.
+* **core-sdk:** clear hover on overlay unmount + consistent nextHover shape @W-23038638@ ([b4b1ced](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b4b1cedc49e7b3a9e6d1cc6200b434d92d3f31af)), closes [#116](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/116)
+* **core-sdk:** keep chip remove button visible when selection name is long @W-23038638@ ([88e35d5](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/88e35d5cb69429e2e638ca851922a10d53394b46))
+* **core-sdk:** keep main barrel Node/ESM-safe and populate SpatialContext.fileName @W-23038638@ ([22c94f8](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/22c94f8d9d924e227387b4eae3fdf64b022564e5)), closes [#108](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/108)
+* **core-sdk:** move vibe-edit UI to ./vibe-edit subpath so main entry is Node/ESM-safe @W-23038638@ ([dba445d](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/dba445df08c606f5eb641a76dd68e93fd816ce32))
+* **core-sdk:** remove duplicate jsx key in tsconfig @W-23038638@ ([b1e8489](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/b1e8489fb0c27882ca1eaf5fb675f9eaa76f00f3))
+* **core-sdk:** satisfy whole-repo eslint (header year + prettier) for vibe-edit @W-23038638@ ([f33ef29](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/f33ef29a93aa212706d685ee8fa544ca059814e7))
+* **vibe-edit:** harden host seam against untrusted iframe/metadata input @W-23038638@ ([4bad443](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4bad4437edcf612342bdd69f873753eee61e9ef8))
 
-# 1.5.0
 
-## Added
+### Features
 
-- We added a **design-system theme catalog** to core-sdk (`DESIGN_SYSTEM_THEMES`, `DesignSystemTheme`, `isDesignSystemTheme`, `designSystemCssFileName`) plus an authored **light theme** stylesheet. This lets non–VS Code hosts request light-mode visualizations while the dark theme remains the default. The light chart palette is tuned so every color clears WCAG contrast floors (graphical colors ≥ 3:1, body text ≥ 4.5:1 on white).
+* **core-sdk:** hover-to-highlight for selectable elements @W-23038638@ ([fc80f47](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fc80f47d7ed1365e56fb173eb71dfc04f706ba21))
+* **core-sdk:** style vibe-edit as Select-to-Edit pill + demo-aligned panel copy @W-23038638@ ([da1273d](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/da1273d798b67ff753ec4f08af3b16a0589bb27e))
+* **core-sdk:** vibe-edit selection UX — drill-in, selected state, chip remove @W-23038638@ ([fce9570](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fce95707bd97ad3aaebf8efe2f9ee9d3b9397c9d))
+* **selection:** selectionGraph engine in core-sdk + KO-3 fix (W-23038638) ([7cc6b0f](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/7cc6b0fa71c34e726c3640ca66e32f03ca738487)), closes [#97](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/97)
+* **vibe-edit:** apply design-review UI polish @W-23038638@ ([91aec2c](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/91aec2cb5a6c17082314e0415dc8d013cebcc788))
+* **vibe-edit:** expose imperative toggle(type,id) from useVibeEdit ([53ffef2](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/53ffef2ff4e7c6b62add227f4a4437554b09d02d))
+* **vibe-edit:** highlight finer selectables during marquee drag ([c1a40d1](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/c1a40d1fdce9035eebac15390c7cfdce157e82af))
+* **vibe-edit:** produce selectableNodes + degrade useVibeEdit when absent @W-23038638@ ([fa23f9a](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/fa23f9a48055206ff111b740e89b31cba194715a))
+* **vibe-edit:** stronger selection styling + panel-matched chip + square toggle icon @W-23038638@ ([4481082](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/4481082b73927e7f4022d6250125769f20125e16))
+* **vibe-edit:** use crosshair cursor for marquee select mode @W-23038638@ ([f7504a6](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/f7504a6576df27007a250ccef2d829a5d6eb5711))
+* **vscode-ext:** add by-id in-memory render seam @W-23729683@ ([#125](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/125)) ([466ba44](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/466ba445cc9152f21627552691d3ac05910d5aa2)), closes [#61](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/61) [#61](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/61) [#128](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/128) [#133](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/133)
+* **web-adapter:** thread light theme option through visualizeMetadata ([3043fa7](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/commits/3043fa7aba3a36f62e3ca60de7d46af5e7e04b0d)), closes [#4bca81](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/4bca81) [#fe9339](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/fe9339) [#e4a201](https://git.soma.salesforce.com/es-platform-ai/salesforce-metadata-visualizer/issues/e4a201)
 
-# 1.4.0
 
-## Added
 
-- We added a `displayName` field to **MetadataPluginInfo** so plugins can present a friendly, VS Code settings–specific label that differs from their internal `name` (falls back to `name` when omitted).
-- We added a `defaultEnabled` field to **MetadataPluginInfo**, letting plugins declare whether they are enabled by default in VS Code settings (defaults to `true` when unspecified).
-
-# 1.3.0
-
-## Added
-
-- We added a shared **`LegendPanel`** component that plugins can use to render a consistent legend popover with a header and item rows, each driven by a caller-provided icon node and label.
-- We added a shared **`ZoomBar`** component built on React Flow that provides zoom-in, zoom-out, current-zoom display, and an optional legend toggle, so plugins get a uniform zoom and legend experience without re-implementing it.
-
-# 1.2.1
-
-## Fixed
-
-- We fixed a regression where **`getPluginData`** could silently time out inside the VS Code webview. The host's `PLUGIN_DATA_RESPONSE` arrives with `event.source` set to a cross-realm `WindowProxy` of the webview itself, which previously failed our trusted-source check. We now accept `Window`-typed sources when running at the top level (no iframe parent), so VS Code plugins receive their initial data again. Sibling iframes and popups in the web-adapter case continue to be rejected.
-
-# 1.2.0
-
-## Added
-
-- We added the **`MetadataFileInfo`** type and the **`extractMetadataInfo`** parser hook on `IMetadataParser`, so plugins can derive display labels (such as title and subtitle) directly from already-parsed metadata.
-- We added **`onDataUpdate`** to `HostCommunicationUtils`, letting plugins subscribe to live `PLUGIN_DATA_UPDATE` messages from the host and refresh their UI without a full reload. Untrusted-origin updates are dropped automatically.
-- We added the **`PLUGIN_DATA_UPDATE`** `WebviewMessageType` and a generic `PluginDataResponse<T>` payload, giving hosts a typed channel for pushing updated parsed metadata to a loaded plugin iframe.
-
-## Fixed
-
-- We fixed a security gap in **`getPluginData`** by applying the same trusted-origin check used by `onDataUpdate`. Sibling iframes, popups, and same-window self-posts can no longer race the host to resolve a plugin's initial data load with attacker-controlled content.
-
-# 1.1.0
-
-## Added
-
-- We added **postMessage-based host–plugin communication** via the new `HostCommunicationUtils` module. Plugins can now call `getPluginData()` and `sendToHost()` from `@salesforce/metadata-core-sdk/utils/HostCommunicationUtils` to request parsed metadata and report errors, replacing the previous global-scope data injection pattern with a safer, message-driven API.
-- We added new `WebviewMessageType` contracts (`REQUEST_PLUGIN_DATA`, `PLUGIN_DATA_RESPONSE`, `PLUGIN_ERROR`, `RETRY_VISUALIZATION`) so plugins and hosts share a typed communication protocol.
-
-## Changed
-
-- We simplified `ErrorBuilder` and related error setup handlers to make error reporting more consistent across plugins.
-- We removed `ErrorBoundary` from the core SDK; it now lives in the plugins repo (`src/shared/components/ErrorBoundary.tsx`) where React UI concerns belong. Plugins should import `ErrorBoundary` from the plugins repo instead of core-sdk.
-
-## Fixed
-
-- We fixed several TypeScript type issues in the core SDK exports, telemetry interface, and XML parser utilities to improve type safety for plugin authors.
-
-# 1.0.0
-
-## Added
-
-- We added the core plugin contracts (`IVisualizationPlugin`, `IMetadataParser`) that define how visualization plugins interact with the framework.
-- We added platform abstractions (`IPlatformContext`, `IFileSystem`, `ILogger`, `ITelemetry`) so plugins stay platform-agnostic and can run in any host environment.
-- We added a shared XML parser (`SalesforceXMLParser`) for parsing Salesforce metadata files consistently across all plugins.
-- We added a design system module with design tokens (colors, spacing, typography) that plugins can import via `@salesforce/metadata-core-sdk/design-system` to match the Salesforce look and feel.
-- We added React utilities via `@salesforce/metadata-core-sdk/react` for plugins that render interactive UIs.
-- We added a structured error handling system (`ErrorBuilder`, `ErrorBoundary`, `setupErrorHandlers`) for consistent error reporting across the plugin ecosystem.
-- We added webview messaging contracts (`WebviewMessageType`) for communication between plugins and the host platform.
-- We added test helpers via `@salesforce/metadata-core-sdk/test-helpers` to make it easy for plugin authors to write unit tests.
-- We added telemetry support with `TelemetrySpan` for capturing performance metrics in plugin operations.

@@ -6,20 +6,8 @@ All notable changes to `@salesforce/metadata-core-sdk` will be documented in thi
 
 ## Added
 
-- We added a **Select-to-Edit composer** for **Vibe Edit** that lets you describe a change for the elements you select.
-- We added a **vibes.submit** channel to the agent bridge so submitted edits run automatically.
 - We added an **iframe-to-host telemetry contract** and host relay so plugins can report aggregated usage events safely.
 - We added **Vibe Edit telemetry** for selection and abandon events, with no prompt text or metadata names.
-
-## Fixed
-
-- We fixed **Vibe Edit** to block submissions when the org session has **expired**.
-- We fixed host submissions to be **acknowledged and validated**, with a **submit timeout** so the composer never hangs.
-- We fixed the composer to **dock at the bottom**, keep **one chat per session**, and restore **focus** when it closes.
-- We fixed **accessibility** gaps in the composer, including status announcements and header grouping.
-- We fixed the composer look to match Vibes: CTA icon, panel shade, visible **caret** in an empty composer, and no mic button.
-- We fixed send failures to show only a **generic error message**.
-- We fixed delivery to use a **single channel with auto-retry** and removed the clipboard fallback.
 
 # 1.8.0
 

@@ -11,6 +11,7 @@ import { buildContextsFromNodes, indexNodes } from '../selection/selectionGraphE
 import type { SelectedItem } from '../selection/types.js';
 import type { SpatialContext } from '../../../webviewMessageTypes.js';
 import {
+  type VibeEditSelectionAnchor,
   type VibeEditSelectionSnapshot,
   type VibeEditSessionState,
   VIBE_EDIT_MAX_SELECTION_COUNT,
@@ -40,6 +41,7 @@ export function buildSelectionSnapshot(args: {
   items: ReadonlyArray<SelectedItem>;
   nodes: ReadonlyArray<SelectableNode>;
   fileName?: string;
+  anchor?: VibeEditSelectionAnchor | null;
 }): VibeEditSelectionSnapshot {
   const contexts = buildContextsFromNodes(args.items, args.nodes, args.fileName);
   const stableNodeIds = args.items.map((item) => item.id);
@@ -49,6 +51,7 @@ export function buildSelectionSnapshot(args: {
     selectionHash: hashSelection(stableNodeIds, contexts),
     contexts,
     stableNodeIds,
+    ...(args.anchor ? { anchor: args.anchor } : {}),
   };
 }
 

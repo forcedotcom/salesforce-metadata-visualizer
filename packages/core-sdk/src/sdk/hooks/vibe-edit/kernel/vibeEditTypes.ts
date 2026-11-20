@@ -18,12 +18,25 @@ export interface VibeEditCapability {
   maxPayloadBytes: number;
 }
 
+/** Viewport-relative box (iframe coordinates) of the first selected element. */
+export interface VibeEditSelectionAnchor {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface VibeEditSelectionSnapshot {
   sessionId: string;
   revision: number;
   selectionHash: string;
   contexts: readonly SpatialContext[];
   stableNodeIds: readonly string[];
+  /**
+   * Where the first selected element sits in the iframe viewport, so the host
+   * can place its composer beside it. Optional and NOT part of selectionHash.
+   */
+  anchor?: VibeEditSelectionAnchor;
 }
 
 export const VIBE_EDIT_PROTOCOL_VERSION = 2;

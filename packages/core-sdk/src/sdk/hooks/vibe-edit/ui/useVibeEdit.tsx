@@ -67,7 +67,7 @@ import {
   isVibeEditAvailable as kernelAvailable,
   restoreItemsFromNodeIds,
 } from '../kernel/vibeEditKernel.js';
-import type { VibeEditSessionState } from '../kernel/vibeEditTypes.js';
+import type { VibeEditSelectionAnchor, VibeEditSessionState } from '../kernel/vibeEditTypes.js';
 import './useVibeEdit.css';
 
 /**
@@ -447,6 +447,46 @@ export function useVibeEdit(args: {
     [nodes, marquee.items, fileName]
   );
 
+  // Viewport box of the first selected element so a host-owned composer can sit
+  // beside it. Measured after the selection marks land; re-measured on resize.
+  const [anchor, setAnchor] = useState<VibeEditSelectionAnchor | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const first = marquee.items[0];
+    if (!selectMode || !first) {
+      setAnchor(null);
+      return undefined;
+    }
+    const measure = () => {
+      const el = graphTagRef.current.get(first.id);
+      if (!el || !el.isConnected) {
+        setAnchor(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const next = {
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+      };
+      setAnchor((prev) =>
+        prev &&
+        prev.x === next.x &&
+        prev.y === next.y &&
+        prev.width === next.width &&
+        prev.height === next.height
+          ? prev
+          : next
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [selectMode, marquee.items, nodes]);
+
   const snapshot = useMemo(
     () =>
       sessionId
@@ -456,10 +496,24 @@ export function useVibeEdit(args: {
             items: marquee.items,
             nodes,
             fileName,
+            anchor,
           })
         : null,
-    [sessionId, revision, marquee.items, nodes, fileName]
+    [sessionId, revision, marquee.items, nodes, fileName, anchor]
   );
+
+  // Host-owned chrome (App Studio) gets the Builder Central selection look. The
+  // marker lives on <html> so the CSS can restyle the selection marks without
+  // touching the VS Code / standalone appearance.
+  const hostOwnsChrome =
+    typeof window !== 'undefined' && window.parent !== window && hostControlled;
+  useEffect(() => {
+    if (!hostOwnsChrome || typeof document === 'undefined') {
+      return undefined;
+    }
+    document.documentElement.setAttribute('data-mv-host-chrome', '');
+    return () => document.documentElement.removeAttribute('data-mv-host-chrome');
+  }, [hostOwnsChrome]);
 
   const applyHostState = useCallback((nextSessionId: string, state: VibeEditSessionState) => {
     setHostControlled(true);

@@ -77,3 +77,20 @@
   background-color: color-mix(in srgb, var(--mv-interactive-primary) 16%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mv-interactive-primary) 40%, transparent);
 }
+
+/* Builder Central parity — only when the host owns the chrome (App Studio).
+   Selected: solid accent ring + faint fill. Hover / marquee preview: lighter
+   ring, no fill. Marquee: dashed rectangle. Specificity (:root + attribute) beats
+   plugin-level [data-mv-selected] rules so every plugin reads the same. */
+:root[data-mv-host-chrome] [data-mv-hover] {
+  outline: 2px solid color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 60%, transparent);
+  outline-offset: -2px;
+  background-color: transparent;
+}
+
+:root[data-mv-host-chrome] [data-mv-selected] {
+  outline: 2px solid var(--mv-interactive-primary, #2864f6);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 6%, transparent);
+  box-shadow: none;
+}

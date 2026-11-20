@@ -1,0 +1,96 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/* Soft glow over every selectable element when select mode arms. The layer
+   never takes pointer input, so it cannot interfere with the marquee. */
+.mv-select-glow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+.mv-select-glow {
+  position: fixed;
+  border-radius: var(--mv-radius-md, 8px);
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow 450ms ease;
+}
+
+.mv-select-glow--on {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 30%, transparent),
+    0 0 14px 3px color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 26%, transparent);
+}
+
+/* "Select any element on screen" toast, top-centre of the visualization. */
+.mv-select-hint {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--mv-border-default, #454545);
+  border-radius: var(--mv-radius-lg, 8px);
+  background: var(--mv-bg-surface, #252526);
+  color: var(--mv-text-primary, #cccccc);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transform: translateX(-50%) translateY(-4px);
+  transition:
+    opacity 340ms ease,
+    transform 340ms ease;
+  pointer-events: none;
+}
+
+.mv-select-hint--visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+.mv-select-hint__icon {
+  display: inline-flex;
+  color: var(--mv-text-secondary, #999999);
+}
+
+.mv-select-hint__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mv-text-secondary, #999999);
+  cursor: pointer;
+}
+
+.mv-select-hint__dismiss:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.mv-select-hint__dismiss:focus-visible {
+  outline: 2px solid var(--mv-interactive-primary, #2864f6);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-select-glow,
+  .mv-select-hint {
+    transition: none;
+  }
+}

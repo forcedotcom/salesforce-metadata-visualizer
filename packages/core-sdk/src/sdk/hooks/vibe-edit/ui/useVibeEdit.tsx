@@ -35,6 +35,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MarqueeSelection } from './MarqueeSelection.js';
+import { SelectModeAffordances } from './SelectModeAffordances.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
 import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
@@ -739,19 +740,28 @@ export function useVibeEdit(args: {
   const toggleButtonNode = headerSlot ? createPortal(toggleButtonEl, headerSlot) : toggleButtonEl;
   const toggleButton = hideEmbeddedChrome ? null : toggleButtonNode;
 
+  // Builder Central / Codey Studio only (the host owns the chrome there): replay
+  // the "select any element" toast + glow each time select mode arms. VS Code and
+  // legacy hosts keep their established, cue-free behaviour.
+  const getTaggedElements = () => Array.from(graphTagRef.current.values());
   const overlay = (
-    <MarqueeSelection
-      active={selectMode}
-      selected={marquee.selected}
-      onReplace={marquee.replace}
-      onAdd={marquee.add}
-      onToggle={marquee.toggle}
-      onClear={marquee.clear}
-      clearOnEmptyClick={!hideEmbeddedChrome}
-      onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
-      onHover={setHovered}
-      onMarqueePreview={setPreviewed}
-    />
+    <>
+      {hideEmbeddedChrome ? (
+        <SelectModeAffordances active={selectMode} getElements={getTaggedElements} />
+      ) : null}
+      <MarqueeSelection
+        active={selectMode}
+        selected={marquee.selected}
+        onReplace={marquee.replace}
+        onAdd={marquee.add}
+        onToggle={marquee.toggle}
+        onClear={marquee.clear}
+        clearOnEmptyClick={!hideEmbeddedChrome}
+        onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
+        onHover={setHovered}
+        onMarqueePreview={setPreviewed}
+      />
+    </>
   );
 
   // VS Code renders the Select-to-Edit composer (lazily loaded so it stays out

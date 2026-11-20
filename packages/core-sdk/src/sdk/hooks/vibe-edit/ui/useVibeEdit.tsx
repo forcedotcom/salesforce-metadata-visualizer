@@ -747,6 +747,7 @@ export function useVibeEdit(args: {
       onAdd={marquee.add}
       onToggle={marquee.toggle}
       onClear={marquee.clear}
+      clearOnEmptyClick={!hideEmbeddedChrome}
       onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
       onHover={setHovered}
       onMarqueePreview={setPreviewed}

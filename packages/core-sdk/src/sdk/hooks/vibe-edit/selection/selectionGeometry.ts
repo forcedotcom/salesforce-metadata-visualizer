@@ -10,6 +10,7 @@ import {
   TYPE_ATTR,
   ID_ATTR,
   COVERAGE_THRESHOLD,
+  WHOLE_CONTAINER_COVERAGE,
   type SelectedItem,
 } from './types.js';
 
@@ -78,8 +79,10 @@ export function itemKey(item: SelectedItem): string {
  * marquee covers an element AND its selectable ancestor, we keep only the
  * ancestor — dragging a box over a whole card selects the object, not the
  * object plus all its fields. Dragging a box over just a few rows (not enough
- * of the card) selects those fields. This gives intuitive granularity from a
- * single gesture.
+ * of the card) selects those fields. A container wins only when framed to at
+ * least {@link WHOLE_CONTAINER_COVERAGE}; a card that is merely >=50% covered
+ * while its rows are also covered yields to those rows. This gives intuitive
+ * granularity from a single gesture.
  */
 export function selectInMarquee(
   root: ParentNode,
@@ -97,19 +100,42 @@ export function selectInMarquee(
   });
   const coveredSet = new Set(covered);
 
-  // Ancestor-wins: drop any covered element that has a covered selectable ancestor.
-  const result: SelectedItem[] = [];
+  // A covered element is a "container" when another covered element sits inside it.
+  const hasCoveredDescendant = new Set<Element>();
   for (const el of covered) {
     let parent = el.parentElement;
-    let hasCoveredAncestor = false;
     while (parent) {
       if (coveredSet.has(parent)) {
-        hasCoveredAncestor = true;
+        hasCoveredDescendant.add(parent);
+      }
+      parent = parent.parentElement;
+    }
+  }
+  const isWhole = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    return (
+      coverage(marquee, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) >=
+      WHOLE_CONTAINER_COVERAGE
+    );
+  };
+  // Containers only win when (nearly) fully framed; a partly framed container
+  // yields to the rows the user actually dragged over.
+  const winners = covered.filter((el) => !hasCoveredDescendant.has(el) || isWhole(el));
+  const winnerSet = new Set(winners);
+
+  // Ancestor-wins: drop any winner that has a winning selectable ancestor.
+  const result: SelectedItem[] = [];
+  for (const el of winners) {
+    let parent = el.parentElement;
+    let hasWinningAncestor = false;
+    while (parent) {
+      if (winnerSet.has(parent)) {
+        hasWinningAncestor = true;
         break;
       }
       parent = parent.parentElement;
     }
-    if (hasCoveredAncestor) {
+    if (hasWinningAncestor) {
       continue;
     }
     const item = itemOf(el);

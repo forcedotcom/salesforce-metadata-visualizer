@@ -135,6 +135,39 @@ describe('selectInMarquee (ancestor-wins)', () => {
     expect(items).toEqual([{ type: 'field', id: 'industry' }]);
   });
 
+  it('keeps the rows, not the card, when the card is only partly framed (50-80%)', () => {
+    const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
+    const f1 = selectable('field', 'name', { left: 10, top: 10, right: 90, bottom: 30 });
+    const f2 = selectable('field', 'phone', { left: 10, top: 35, right: 90, bottom: 55 });
+    f1.parentElement = card;
+    f2.parentElement = card;
+    // Marquee frames the top 60% of the card: card coverage 0.6 (>= 0.5, < 0.8)
+    // and both rows fully inside it.
+    const items = selectInMarquee(rootOf([card, f1, f2]), {
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 60,
+    });
+    expect(items).toEqual([
+      { type: 'field', id: 'name' },
+      { type: 'field', id: 'phone' },
+    ]);
+  });
+
+  it('keeps the card when it is framed to 80% or more', () => {
+    const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
+    const f1 = selectable('field', 'name', { left: 10, top: 10, right: 90, bottom: 30 });
+    f1.parentElement = card;
+    const items = selectInMarquee(rootOf([card, f1]), {
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 85,
+    });
+    expect(items).toEqual([{ type: 'object', id: 'acct' }]);
+  });
+
   it('returns every covered top-level element when none nests', () => {
     const a = selectable('object', 'a', { left: 0, top: 0, right: 40, bottom: 40 });
     const b = selectable('object', 'b', { left: 60, top: 0, right: 100, bottom: 40 });

@@ -13,7 +13,7 @@
  * suppresses hover during a marquee drag, and clears on pointerleave/down.
  */
 
-import { nextHover } from '../MarqueeSelection.js';
+import { nextHover, shouldClearOnEmptyClick } from '../MarqueeSelection.js';
 import { HOVER_ATTR } from '../../selection/types.js';
 import type { SelectedItem } from '../../selection/types.js';
 
@@ -88,5 +88,20 @@ describe('MarqueeSelection hover funnel (nextHover)', () => {
     // The one emitting branch still carries the resolved item.
     const changedStep = nextHover(null, FIELD, false);
     expect(changedStep).toEqual({ changed: true, key: 'field::field_industry', item: FIELD });
+  });
+});
+
+describe('MarqueeSelection empty-space click (shouldClearOnEmptyClick)', () => {
+  it('clears on a plain empty-space click by default (legacy hosts)', () => {
+    expect(shouldClearOnEmptyClick(false, true)).toBe(true);
+  });
+
+  it('keeps the selection on a plain empty-space click when the host owns the session', () => {
+    expect(shouldClearOnEmptyClick(false, false)).toBe(false);
+  });
+
+  it('never clears on an additive click', () => {
+    expect(shouldClearOnEmptyClick(true, true)).toBe(false);
+    expect(shouldClearOnEmptyClick(true, false)).toBe(false);
   });
 });

@@ -48,5 +48,14 @@ export interface SelectedItem {
 /** Fraction of an element's area the marquee must cover to select it (drag). */
 export const COVERAGE_THRESHOLD = 0.5;
 
+/**
+ * Fraction of a CONTAINER's area the marquee must cover for the container to win
+ * over its own covered children. A card spans all its inner rows, so dragging
+ * over a few rows incidentally covers a slice of the card; below this the user
+ * meant the rows, not the card. Elements with no covered children still select
+ * at {@link COVERAGE_THRESHOLD}.
+ */
+export const WHOLE_CONTAINER_COVERAGE = 0.8;
+
 /** Pointer travel (px) under which a gesture is treated as a click, not a drag. */
 export const CLICK_THRESHOLD_PX = 5;

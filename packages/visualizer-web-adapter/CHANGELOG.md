@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.9.0
+
+## Changed
+
+- We updated `@salesforce/metadata-visualizer-core` to `^1.14.0`.
+
 # 1.8.0
 
 ## Added

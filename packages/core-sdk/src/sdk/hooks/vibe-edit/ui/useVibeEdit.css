@@ -78,7 +78,12 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mv-interactive-primary) 40%, transparent);
 }
 
-/* Builder Central parity — only when the host owns the chrome (App Studio).
+/* CSS contract: `data-mv-host-chrome` is an attribute on <html>. useVibeEdit sets
+   it while a v2 host has claimed the edit session inside an iframe, and removes it
+   when that ends (and on unmount). Plugins must not set it. It is the only switch
+   for the host-owned look below; VS Code, standalone and legacy hosts never get it.
+
+   Builder Central parity — only when the host owns the chrome (App Studio).
    Selected: solid accent ring + faint fill. Hover / marquee preview: lighter
    ring, no fill. Marquee: dashed rectangle. Specificity (:root + attribute) beats
    plugin-level [data-mv-selected] rules so every plugin reads the same. */

@@ -63,10 +63,15 @@ import type { VibeEditComposerElement } from './composer/VibeEditComposer.js';
 import { SELECT_ICON_PATHS } from './composer/iconPaths.js';
 import { useVibeEditHostBridge } from '../kernel/useVibeEditHostBridge.js';
 import {
-  buildSelectionSnapshot,
+  INITIAL_REVISION_STATE,
+  advanceRevision,
+  buildSelectionContent,
+  isHostOwningChrome,
   isVibeEditAvailable as kernelAvailable,
   restoreItemsFromNodeIds,
+  selectionRevisionKey,
 } from '../kernel/vibeEditKernel.js';
+import type { VibeEditSelectionSnapshot } from '../kernel/vibeEditTypes.js';
 import type { VibeEditSelectionAnchor, VibeEditSessionState } from '../kernel/vibeEditTypes.js';
 import './useVibeEdit.css';
 
@@ -243,7 +248,6 @@ export function useVibeEdit(args: {
   const [hostControlled, setHostControlled] = useState(false);
   const [sessionState, setSessionState] = useState<VibeEditSessionState>('inactive');
   const [sessionId, setSessionId] = useState('');
-  const [revision, setRevision] = useState(0);
   const [hovered, setHovered] = useState<SelectedItem | null>(null);
   // Elements the in-progress marquee currently covers (bulk-selection preview).
   // Keyed by `type::id`; reflected onto the DOM as the dotted hover mark so the
@@ -487,26 +491,36 @@ export function useVibeEdit(args: {
     return () => window.removeEventListener('resize', measure);
   }, [selectMode, marquee.items, nodes]);
 
-  const snapshot = useMemo(
-    () =>
-      sessionId
-        ? buildSelectionSnapshot({
-            sessionId,
-            revision,
-            items: marquee.items,
-            nodes,
-            fileName,
-            anchor,
-          })
-        : null,
-    [sessionId, revision, marquee.items, nodes, fileName, anchor]
-  );
+  // The snapshot's `revision` is decided in exactly one place: it is bumped when
+  // the snapshot CONTENT changes (selection, contexts or anchor) and is never
+  // reset within a sessionId, so a host can order and dedupe on `revision` alone.
+  // `advanceRevision` is pure and returns the same result for the same inputs, so
+  // a StrictMode double render cannot advance it twice.
+  const revisionStateRef = useRef(INITIAL_REVISION_STATE);
+  const snapshot = useMemo<VibeEditSelectionSnapshot | null>(() => {
+    if (!sessionId) {
+      return null;
+    }
+    const content = buildSelectionContent({
+      sessionId,
+      items: marquee.items,
+      nodes,
+      fileName,
+      anchor,
+    });
+    revisionStateRef.current = advanceRevision(
+      revisionStateRef.current,
+      sessionId,
+      selectionRevisionKey(content)
+    );
+    return { ...content, revision: revisionStateRef.current.revision };
+  }, [sessionId, marquee.items, nodes, fileName, anchor]);
 
   // Host-owned chrome (App Studio) gets the Builder Central selection look. The
   // marker lives on <html> so the CSS can restyle the selection marks without
   // touching the VS Code / standalone appearance.
-  const hostOwnsChrome =
-    typeof window !== 'undefined' && window.parent !== window && hostControlled;
+  const inIframe = typeof window !== 'undefined' && window.parent !== window;
+  const hostOwnsChrome = isHostOwningChrome({ hostControlled, inIframe });
   useEffect(() => {
     if (!hostOwnsChrome || typeof document === 'undefined') {
       return undefined;
@@ -515,19 +529,21 @@ export function useVibeEdit(args: {
     return () => document.documentElement.removeAttribute('data-mv-host-chrome');
   }, [hostOwnsChrome]);
 
-  const applyHostState = useCallback((nextSessionId: string, state: VibeEditSessionState) => {
-    setHostControlled(true);
-    setSessionId(nextSessionId);
-    setSessionState(state);
-    const nextSelect = state === 'selecting';
-    setSelectMode(nextSelect);
-    if (state === 'inactive') {
-      marquee.clear();
-      setHovered(null);
-      setPreviewed([]);
-      setRevision(0);
-    }
-  }, [marquee]);
+  const applyHostState = useCallback(
+    (nextSessionId: string, state: VibeEditSessionState) => {
+      setHostControlled(true);
+      setSessionId(nextSessionId);
+      setSessionState(state);
+      const nextSelect = state === 'selecting';
+      setSelectMode(nextSelect);
+      if (state === 'inactive') {
+        marquee.clear();
+        setHovered(null);
+        setPreviewed([]);
+      }
+    },
+    [marquee]
+  );
 
   const restoreSelection = useCallback(
     (nextSessionId: string, nodeIds: readonly string[]) => {
@@ -536,27 +552,16 @@ export function useVibeEdit(args: {
       setSessionState('selecting');
       setSelectMode(true);
       marquee.replace(restoreItemsFromNodeIds(nodeIds, nodes));
-      setRevision((prev) => prev + 1);
     },
     [marquee, nodes]
   );
 
-  useEffect(() => {
-    if (!hostControlled || sessionState !== 'selecting') {
-      return;
-    }
-    setRevision((prev) => prev + 1);
-  }, [marquee.items, hostControlled, sessionState]);
-
   useVibeEditHostBridge({
     nodes,
-    selectMode,
     sessionState,
-    sessionId,
     snapshot,
     applyHostState,
     restoreSelection,
-    marquee,
   });
 
   const chips = useMemo<VibeEditChip[]>(() => contexts.map(chipFor), [contexts, chipFor]);
@@ -633,6 +638,7 @@ export function useVibeEdit(args: {
   // clear its draft; THROWING drives its inline error (draft kept to retry). We resolve
   // on a successful host handoff — the host owns the asynchronous edit from here
   // (there is no completion ack wired back, so "success" means "accepted").
+  const getTaggedElementsRef = useRef(() => Array.from(graphTagRef.current.values()));
   const toggleRef = useRef<HTMLButtonElement>(null);
   const focusToggle = useCallback(() => toggleRef.current?.focus(), []);
 
@@ -772,8 +778,7 @@ export function useVibeEdit(args: {
   // The iframe retains its established control until a v2 host explicitly claims
   // the session. This keeps legacy hosts functional while guaranteeing that a
   // negotiated host owns the only visible edit control.
-  const hideEmbeddedChrome =
-    typeof window !== 'undefined' && window.parent !== window && hostControlled;
+  const hideEmbeddedChrome = hostOwnsChrome;
   const toggleButtonEl = (
     <button
       ref={toggleRef}
@@ -797,7 +802,9 @@ export function useVibeEdit(args: {
   // Builder Central / Codey Studio only (the host owns the chrome there): replay
   // the "select any element" toast + glow each time select mode arms. VS Code and
   // legacy hosts keep their established, cue-free behaviour.
-  const getTaggedElements = () => Array.from(graphTagRef.current.values());
+  // Stable identity: SelectModeAffordances reads it through a ref, but a stable
+  // function keeps that contract safe if it ever starts subscribing on identity.
+  const getTaggedElements = getTaggedElementsRef.current;
   const overlay = (
     <>
       {hideEmbeddedChrome ? (

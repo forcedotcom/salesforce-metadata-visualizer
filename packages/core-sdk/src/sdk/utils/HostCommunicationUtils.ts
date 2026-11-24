@@ -299,7 +299,7 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
  * to live on the receive side because postMessage targetOrigin only
  * constrains the recipient's origin, not the sender's.
  */
-function isTrustedHostMessage(event: MessageEvent): boolean {
+export function isTrustedHostMessage(event: MessageEvent): boolean {
   if (event.source === null) {
     return true;
   }

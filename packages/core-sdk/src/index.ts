@@ -62,19 +62,15 @@ export {
 } from './sdk/hooks/vibe-edit/kernel/vibeEditTypes.js';
 export type {
   VibeEditCapability,
+  VibeEditSelectionAnchor,
   VibeEditSelectionSnapshot,
   VibeEditSessionState,
   MvReadyPayload,
   MvSetEditStatePayload,
   MvRestoreSelectionPayload,
+  MvGetSelectionSnapshotPayload,
   MvCommandResultPayload,
 } from './sdk/hooks/vibe-edit/kernel/vibeEditTypes.js';
-export {
-  buildSelectionSnapshot,
-  hashSelection,
-  isVibeEditAvailable,
-  restoreItemsFromNodeIds,
-} from './sdk/hooks/vibe-edit/kernel/vibeEditKernel.js';
 
 // Host communication utilities for plugins (platform-agnostic)
 export {

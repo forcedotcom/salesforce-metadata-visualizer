@@ -35,12 +35,7 @@ export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js'
 export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
 export { MarqueeSelection } from './ui/MarqueeSelection.js';
 
-// --- headless kernel + iframe host bridge ---
-export {
-  buildSelectionSnapshot,
-  hashSelection,
-  restoreItemsFromNodeIds,
-} from './kernel/vibeEditKernel.js';
+// --- host protocol (types and constants only; the kernel helpers stay internal) ---
 export {
   DEFAULT_VIBE_EDIT_CAPABILITY,
   VIBE_EDIT_PROTOCOL_VERSION,
@@ -49,11 +44,13 @@ export {
 export type {
   VibeEditCapability,
   VibeEditHostMessageTypeValue,
+  VibeEditSelectionAnchor,
   VibeEditSelectionSnapshot,
   VibeEditSessionState,
   MvReadyPayload,
   MvSetEditStatePayload,
   MvRestoreSelectionPayload,
+  MvGetSelectionSnapshotPayload,
   MvCommandResultPayload,
 } from './kernel/vibeEditTypes.js';
 

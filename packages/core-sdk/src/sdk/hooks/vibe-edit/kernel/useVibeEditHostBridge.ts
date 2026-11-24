@@ -6,57 +6,52 @@
  **/
 
 import { useCallback, useEffect, useRef } from 'react';
-import { sendToHost } from '../../../utils/HostCommunicationUtils.js';
+import { isTrustedHostMessage, sendToHost } from '../../../utils/HostCommunicationUtils.js';
+import type { WebviewMessageTypeValue } from '../../../webviewMessageTypes.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
-import type { MarqueeSelectionApi } from '../selection/useMarqueeSelection.js';
+import { handleHostCommand } from './hostCommandHandler.js';
 import { isVibeEditAvailable } from './vibeEditKernel.js';
 import {
   DEFAULT_VIBE_EDIT_CAPABILITY,
   VibeEditHostMessageType,
-  type MvCommandResultPayload,
-  type MvRestoreSelectionPayload,
-  type MvSetEditStatePayload,
   type VibeEditSelectionSnapshot,
   type VibeEditSessionState,
 } from './vibeEditTypes.js';
 
 export interface UseVibeEditHostBridgeArgs {
   nodes: ReadonlyArray<SelectableNode>;
-  selectMode: boolean;
   sessionState: VibeEditSessionState;
-  sessionId: string;
   snapshot: VibeEditSelectionSnapshot | null;
   applyHostState: (sessionId: string, state: VibeEditSessionState) => void;
   restoreSelection: (sessionId: string, nodeIds: readonly string[]) => void;
-  marquee: MarqueeSelectionApi;
 }
 
+/**
+ * Per-iframe-instance id, advertised in MV_READY and optionally echoed by the
+ * host on commands. It only tells instances apart, it is not a secret, so the
+ * non-cryptographic fallback (no `crypto.randomUUID`) is acceptable.
+ */
 function newInstanceId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `mv-${Date.now()}-${Math.random()}`;
 }
 
-function isTrustedParentMessage(event: MessageEvent): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  return event.source === window.parent;
-}
-
 /**
- * iframe ↔ host v2 transport. Advertises MV_READY after boot and whenever
- * availability or the current snapshot revision changes. Host commands enter
- * selecting / locked / inactive and request or restore an immutable snapshot.
+ * iframe <-> host v2 transport. Advertises MV_READY once after boot and again
+ * only when availability changes. Host commands (set edit state, snapshot,
+ * restore) are handled by `handleHostCommand`; selection changes are pushed as
+ * MV_SELECTION_CHANGED, which is how a host learns the committed selection.
+ *
+ * Trust: messages are accepted from the same senders as every other host
+ * message (`isTrustedHostMessage`), so there is one trust model for the iframe.
+ * Origin is not checked; trusting the embedding parent matches the existing
+ * model.
+ *
+ * Claim lifetime: the host's first command claims the session for the lifetime
+ * of this iframe. The host chrome and the iframe share a lifetime, so there is
+ * no release message; a host that drops its chrome reloads the iframe.
  */
 export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
-  const {
-    nodes,
-    selectMode,
-    sessionState,
-    sessionId,
-    snapshot,
-    applyHostState,
-    restoreSelection,
-  } = args;
+  const { nodes, sessionState, snapshot, applyHostState, restoreSelection } = args;
   const instanceIdRef = useRef(newInstanceId());
   const applyHostStateRef = useRef(applyHostState);
   const restoreSelectionRef = useRef(restoreSelection);
@@ -66,78 +61,39 @@ export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
   snapshotRef.current = snapshot;
 
   const post = useCallback((type: string, payload: unknown, requestId?: string) => {
-    sendToHost({ type: type as never, payload, requestId });
+    // `type` is always one of VibeEditHostMessageType, whose values come from
+    // WebviewMessageType, so the cast only widens the string for the shared helper.
+    sendToHost({ type: type as WebviewMessageTypeValue, payload, requestId });
   }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (!isTrustedParentMessage(event) || !event.data || typeof event.data !== 'object') {
+      if (!isTrustedHostMessage(event)) {
         return;
       }
-      const msg = event.data as { type?: string; payload?: unknown; requestId?: string };
-      if (msg.type === VibeEditHostMessageType.MV_SET_EDIT_STATE) {
-        const payload = msg.payload as MvSetEditStatePayload | undefined;
-        if (!payload?.sessionId || !payload.state) {
-          const result: MvCommandResultPayload = { ok: false, error: 'Malformed set-edit-state' };
-          post(VibeEditHostMessageType.MV_COMMAND_RESULT, result, msg.requestId);
-          return;
-        }
-        applyHostStateRef.current(payload.sessionId, payload.state);
-        post(
-          VibeEditHostMessageType.MV_COMMAND_RESULT,
-          { ok: true, snapshot: snapshotRef.current ?? undefined } satisfies MvCommandResultPayload,
-          msg.requestId
-        );
-        return;
-      }
-      if (msg.type === VibeEditHostMessageType.MV_GET_SELECTION_SNAPSHOT) {
-        const current = snapshotRef.current;
-        if (!current) {
-          post(
-            VibeEditHostMessageType.MV_COMMAND_RESULT,
-            { ok: false, error: 'No selection snapshot' } satisfies MvCommandResultPayload,
-            msg.requestId
-          );
-          return;
-        }
-        post(VibeEditHostMessageType.MV_SELECTION_SNAPSHOT, current, msg.requestId);
-        post(
-          VibeEditHostMessageType.MV_COMMAND_RESULT,
-          { ok: true, snapshot: current } satisfies MvCommandResultPayload,
-          msg.requestId
-        );
-        return;
-      }
-      if (msg.type === VibeEditHostMessageType.MV_RESTORE_SELECTION) {
-        const payload = msg.payload as MvRestoreSelectionPayload | undefined;
-        if (!payload?.sessionId || !Array.isArray(payload.nodeIds)) {
-          post(
-            VibeEditHostMessageType.MV_COMMAND_RESULT,
-            { ok: false, error: 'Malformed restore' } satisfies MvCommandResultPayload,
-            msg.requestId
-          );
-          return;
-        }
-        restoreSelectionRef.current(payload.sessionId, payload.nodeIds);
-        post(
-          VibeEditHostMessageType.MV_COMMAND_RESULT,
-          { ok: true, snapshot: snapshotRef.current ?? undefined } satisfies MvCommandResultPayload,
-          msg.requestId
-        );
-      }
+      handleHostCommand(event.data, {
+        instanceId: instanceIdRef.current,
+        getSnapshot: () => snapshotRef.current,
+        applyHostState: (sessionId, state) => applyHostStateRef.current(sessionId, state),
+        restoreSelection: (sessionId, nodeIds) => restoreSelectionRef.current(sessionId, nodeIds),
+        post,
+      });
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [post]);
 
+  // Re-advertise only when availability flips. `nodes` changes identity on every
+  // file update, and repeating MV_READY mid-session would make a host re-claim.
+  const available = isVibeEditAvailable(nodes);
   useEffect(() => {
     post(VibeEditHostMessageType.MV_READY, {
       instanceId: instanceIdRef.current,
       protocolVersions: DEFAULT_VIBE_EDIT_CAPABILITY.protocolVersions,
       capability: DEFAULT_VIBE_EDIT_CAPABILITY,
-      available: isVibeEditAvailable(nodes),
+      available,
     });
-  }, [nodes, post]);
+  }, [available, post]);
 
   useEffect(() => {
     if (!snapshot || sessionState === 'inactive') {
@@ -145,6 +101,4 @@ export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
     }
     post(VibeEditHostMessageType.MV_SELECTION_CHANGED, snapshot);
   }, [snapshot, sessionState, post]);
-
-  void selectMode;
 }

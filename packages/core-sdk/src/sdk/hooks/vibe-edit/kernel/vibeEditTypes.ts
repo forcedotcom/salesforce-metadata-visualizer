@@ -5,6 +5,7 @@
  * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  **/
 
+import { WebviewMessageType } from '../../../webviewMessageTypes.js';
 import type { SpatialContext } from '../../../webviewMessageTypes.js';
 
 export type VibeEditSessionState = 'inactive' | 'selecting' | 'locked';
@@ -42,6 +43,20 @@ export interface VibeEditSelectionSnapshot {
 export const VIBE_EDIT_PROTOCOL_VERSION = 2;
 export const VIBE_EDIT_MAX_SELECTION_COUNT = 100;
 export const VIBE_EDIT_MAX_PAYLOAD_BYTES = 256_000;
+/**
+ * Per-field caps on host commands. Together with VIBE_EDIT_MAX_SELECTION_COUNT
+ * they bound any accepted command to well under VIBE_EDIT_MAX_PAYLOAD_BYTES
+ * (100 ids x 512 chars + 128 chars is about 51 KB), so the advertised payload
+ * cap holds by construction, without serializing the payload to measure it.
+ */
+export const VIBE_EDIT_MAX_SESSION_ID_LENGTH = 128;
+export const VIBE_EDIT_MAX_NODE_ID_LENGTH = 512;
+
+export const VIBE_EDIT_SESSION_STATES: readonly VibeEditSessionState[] = [
+  'inactive',
+  'selecting',
+  'locked',
+];
 
 export const DEFAULT_VIBE_EDIT_CAPABILITY: VibeEditCapability = {
   protocolVersions: [VIBE_EDIT_PROTOCOL_VERSION],
@@ -52,14 +67,19 @@ export const DEFAULT_VIBE_EDIT_CAPABILITY: VibeEditCapability = {
   maxPayloadBytes: VIBE_EDIT_MAX_PAYLOAD_BYTES,
 };
 
+/**
+ * The v2 host-protocol message types. Every value is read from
+ * `WebviewMessageType`, the single source of truth, so the two lists cannot
+ * drift and the strings need no cast to be sent.
+ */
 export const VibeEditHostMessageType = {
-  MV_READY: 'MV_READY',
-  MV_SET_EDIT_STATE: 'MV_SET_EDIT_STATE',
-  MV_GET_SELECTION_SNAPSHOT: 'MV_GET_SELECTION_SNAPSHOT',
-  MV_SELECTION_CHANGED: 'MV_SELECTION_CHANGED',
-  MV_SELECTION_SNAPSHOT: 'MV_SELECTION_SNAPSHOT',
-  MV_RESTORE_SELECTION: 'MV_RESTORE_SELECTION',
-  MV_COMMAND_RESULT: 'MV_COMMAND_RESULT',
+  MV_READY: WebviewMessageType.MV_READY,
+  MV_SET_EDIT_STATE: WebviewMessageType.MV_SET_EDIT_STATE,
+  MV_GET_SELECTION_SNAPSHOT: WebviewMessageType.MV_GET_SELECTION_SNAPSHOT,
+  MV_SELECTION_CHANGED: WebviewMessageType.MV_SELECTION_CHANGED,
+  MV_SELECTION_SNAPSHOT: WebviewMessageType.MV_SELECTION_SNAPSHOT,
+  MV_RESTORE_SELECTION: WebviewMessageType.MV_RESTORE_SELECTION,
+  MV_COMMAND_RESULT: WebviewMessageType.MV_COMMAND_RESULT,
 } as const;
 
 export type VibeEditHostMessageTypeValue =
@@ -75,16 +95,32 @@ export interface MvReadyPayload {
 export interface MvSetEditStatePayload {
   sessionId: string;
   state: VibeEditSessionState;
+  /** Echo of MV_READY's `instanceId`; a command naming another instance is rejected. */
+  instanceId?: string;
 }
 
 export interface MvRestoreSelectionPayload {
   sessionId: string;
   nodeIds: readonly string[];
+  /** Echo of MV_READY's `instanceId`; a command naming another instance is rejected. */
+  instanceId?: string;
 }
 
+export interface MvGetSelectionSnapshotPayload {
+  sessionId?: string;
+  /** Echo of MV_READY's `instanceId`; a command naming another instance is rejected. */
+  instanceId?: string;
+}
+
+/**
+ * Acknowledgement of a host command, correlated by the envelope `requestId`.
+ * It says only whether the command was accepted. It never carries a snapshot:
+ * MV_SET_EDIT_STATE and MV_RESTORE_SELECTION queue React state updates, so the
+ * selection is not committed when the ack is sent. Hosts learn the selection
+ * from MV_SELECTION_CHANGED (pushed after each commit) or from
+ * MV_SELECTION_SNAPSHOT (the reply to MV_GET_SELECTION_SNAPSHOT).
+ */
 export interface MvCommandResultPayload {
-  requestId?: string;
   ok: boolean;
   error?: string;
-  snapshot?: VibeEditSelectionSnapshot;
 }

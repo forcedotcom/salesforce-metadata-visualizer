@@ -443,7 +443,8 @@ export function registerCommands(
 /**
  * Resolves a file path (absolute or relative) to a vscode.Uri.
  * Relative paths are resolved against the first workspace folder.
- * Uses the standard URL API for resolution (no custom path logic).
+ * Uses the standard URL API for resolution, except Windows absolute paths
+ * (drive letter or UNC), which URL would misread as a scheme (`C:/...` -> `c:`).
  */
 function resolvePathToUri(
   filePath: string,
@@ -451,6 +452,10 @@ function resolvePathToUri(
 ): vscode.Uri | undefined {
   if (!filePath) {
     return undefined;
+  }
+
+  if (/^[A-Za-z]:[\\/]/.test(filePath) || filePath.startsWith('\\\\')) {
+    return vscode.Uri.file(filePath);
   }
 
   const workspaceFolders = vscode.workspace.workspaceFolders;

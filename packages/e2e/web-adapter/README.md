@@ -166,6 +166,16 @@ retry still fails the run (`failOnFlakyTests`).
 - A missing or broken schema file is not an error: the schema plugin scans the
   objects folder. Break/delete cases use the flexipage.
 
+- The v2 host-controlled vibe-edit bridge (`MV_READY`, `MV_SET_EDIT_STATE`,
+  `MV_GET_SELECTION_SNAPSHOT`, `MV_SELECTION_CHANGED`, `MV_RESTORE_SELECTION`) has
+  no case in `bundle-roundtrip.e2e.ts` yet. That spec loads the published
+  `@salesforce/metadata-plugins` bundle, and the published release (1.13.0) was
+  built before the bridge existed, so it never sends `MV_READY` and a test would
+  wait on a message that cannot arrive. The kernel and handler are covered by unit
+  tests (`hostCommandHandler.test.ts`, `vibeEditKernel.protocol.test.ts`).
+  TODO: once a plugins release built against this core-sdk is published, add a
+  bundle case that waits for `MV_READY`, claims the session with
+  `MV_SET_EDIT_STATE`, and asserts an `MV_SELECTION_CHANGED` after a selection.
 - Boot tests don't check per-plugin DOM. That's the plugins repo.
 - Empty file parse isn't tested.
 - Outside `live-edit`, the first `PLUGIN_DATA_RESPONSE` envelope is built by the harness.

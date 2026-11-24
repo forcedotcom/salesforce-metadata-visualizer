@@ -41,6 +41,22 @@ export function hashSelection(ids: readonly string[], contexts: readonly Spatial
 /** Everything in a snapshot except its `revision`. */
 export type VibeEditSelectionContent = Omit<VibeEditSelectionSnapshot, 'revision'>;
 
+/**
+ * The part of a raw selection a host can act on: items whose node still exists,
+ * capped at VIBE_EDIT_MAX_SELECTION_COUNT. A node can vanish while its item is
+ * still selected (a file edit removed it), and `buildContextsFromNodes` drops
+ * such items, so ids and contexts must be derived from the SAME resolved list or
+ * they fall out of step. The host indexes chips by position and rejects a snapshot
+ * whose two arrays differ in length.
+ */
+export function resolveSelectionItems(
+  items: ReadonlyArray<SelectedItem>,
+  nodes: ReadonlyArray<SelectableNode>
+): SelectedItem[] {
+  const byId = indexNodes(nodes);
+  return items.filter((item) => byId.has(item.id)).slice(0, VIBE_EDIT_MAX_SELECTION_COUNT);
+}
+
 export function buildSelectionContent(args: {
   sessionId: string;
   items: ReadonlyArray<SelectedItem>;
@@ -48,8 +64,9 @@ export function buildSelectionContent(args: {
   fileName?: string;
   anchor?: VibeEditSelectionAnchor | null;
 }): VibeEditSelectionContent {
-  const contexts = buildContextsFromNodes(args.items, args.nodes, args.fileName);
-  const stableNodeIds = args.items.map((item) => item.id);
+  const resolved = resolveSelectionItems(args.items, args.nodes);
+  const contexts = buildContextsFromNodes(resolved, args.nodes, args.fileName);
+  const stableNodeIds = resolved.map((item) => item.id);
   return {
     sessionId: args.sessionId,
     selectionHash: hashSelection(stableNodeIds, contexts),

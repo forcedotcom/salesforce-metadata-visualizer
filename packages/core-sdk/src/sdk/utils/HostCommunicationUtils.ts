@@ -298,6 +298,9 @@ export async function getPluginData(timeoutMs: number = 5000): Promise<PluginDat
  * Anything else (sibling iframes, popups) is dropped silently. The check has
  * to live on the receive side because postMessage targetOrigin only
  * constrains the recipient's origin, not the sender's.
+ *
+ * @internal Shared by core-sdk's own receivers (including the vibe-edit bridge).
+ * It is deliberately not re-exported from the package index.
  */
 export function isTrustedHostMessage(event: MessageEvent): boolean {
   if (event.source === null) {

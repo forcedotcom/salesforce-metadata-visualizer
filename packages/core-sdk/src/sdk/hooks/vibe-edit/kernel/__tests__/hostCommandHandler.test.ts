@@ -21,7 +21,8 @@ function setup(snapshot: VibeEditSelectionSnapshot | null = SNAP) {
     instanceId: 'inst-1',
     getSnapshot: jest.fn(() => snapshot),
     applyHostState: jest.fn(),
-    restoreSelection: jest.fn(),
+    // Resolves every requested id by default.
+    restoreSelection: jest.fn((_sessionId: string, nodeIds: readonly string[]) => nodeIds.length),
     post: jest.fn(),
   } satisfies HostCommandDeps;
   return deps;
@@ -95,8 +96,33 @@ describe('handleHostCommand: MV_RESTORE_SELECTION', () => {
     const deps = setup();
     handleHostCommand(restore({ sessionId: 's1', nodeIds: ['a', 'b'] }, 'req-5'), deps);
     expect(deps.restoreSelection).toHaveBeenCalledWith('s1', ['a', 'b']);
-    expect(deps.post).toHaveBeenCalledWith(RESULT, { ok: true }, 'req-5');
+    expect(deps.post).toHaveBeenCalledWith(RESULT, { ok: true, restored: 2 }, 'req-5');
     expect(deps.getSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('reports how many ids resolved when only some do', () => {
+    const deps = setup();
+    deps.restoreSelection.mockReturnValueOnce(1);
+    handleHostCommand(restore({ sessionId: 's1', nodeIds: ['a', 'gone'] }, 'req-6'), deps);
+    expect(deps.post).toHaveBeenCalledWith(RESULT, { ok: true, restored: 1 }, 'req-6');
+  });
+
+  it('rejects when ids were requested but none resolve', () => {
+    const deps = setup();
+    deps.restoreSelection.mockReturnValueOnce(0);
+    handleHostCommand(restore({ sessionId: 's1', nodeIds: ['gone'] }, 'req-8'), deps);
+    expect(deps.post).toHaveBeenCalledWith(
+      RESULT,
+      { ok: false, error: 'None of the requested nodes exist' },
+      'req-8'
+    );
+  });
+
+  it('accepts an empty restore (clears the selection) as ok with 0 restored', () => {
+    const deps = setup();
+    deps.restoreSelection.mockReturnValueOnce(0);
+    handleHostCommand(restore({ sessionId: 's1', nodeIds: [] }, 'req-9'), deps);
+    expect(deps.post).toHaveBeenCalledWith(RESULT, { ok: true, restored: 0 }, 'req-9');
   });
 
   it.each([
@@ -113,6 +139,28 @@ describe('handleHostCommand: MV_RESTORE_SELECTION', () => {
 });
 
 describe('handleHostCommand: MV_GET_SELECTION_SNAPSHOT', () => {
+  it('rejects a snapshot request naming a different session', () => {
+    const deps = setup();
+    handleHostCommand(get({ sessionId: 'other' }, 'req-s'), deps);
+    expect(deps.post).toHaveBeenCalledTimes(1);
+    expect(deps.post).toHaveBeenCalledWith(
+      RESULT,
+      { ok: false, error: 'Unknown session' },
+      'req-s'
+    );
+  });
+
+  it('serves the snapshot when the named session matches', () => {
+    const deps = setup();
+    handleHostCommand(get({ sessionId: 's1' }, 'req-m'), deps);
+    expect(deps.post).toHaveBeenNthCalledWith(
+      1,
+      VibeEditHostMessageType.MV_SELECTION_SNAPSHOT,
+      SNAP,
+      'req-m'
+    );
+  });
+
   it('sends the snapshot once, as MV_SELECTION_SNAPSHOT, and a snapshot-free ok result', () => {
     const deps = setup();
     handleHostCommand(get({}, 'req-7'), deps);

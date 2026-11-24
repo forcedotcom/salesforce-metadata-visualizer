@@ -10,7 +10,6 @@ import {
   TYPE_ATTR,
   ID_ATTR,
   COVERAGE_THRESHOLD,
-  WHOLE_CONTAINER_COVERAGE,
   type SelectedItem,
 } from './types.js';
 
@@ -79,15 +78,20 @@ export function itemKey(item: SelectedItem): string {
  * marquee covers an element AND its selectable ancestor, we keep only the
  * ancestor — dragging a box over a whole card selects the object, not the
  * object plus all its fields. Dragging a box over just a few rows (not enough
- * of the card) selects those fields. A container wins only when framed to at
- * least {@link WHOLE_CONTAINER_COVERAGE}; a card that is merely >=50% covered
- * while its rows are also covered yields to those rows. This gives intuitive
- * granularity from a single gesture.
+ * of the card) selects those fields. This gives intuitive granularity from a
+ * single gesture.
+ *
+ * `wholeContainerCoverage` is opt-in. By default (equal to `threshold`) a covered
+ * container always beats its covered children, which is the established rule for
+ * VS Code and legacy hosts. A host that wants rows to win over a card that is
+ * only partly framed passes a higher value (see WHOLE_CONTAINER_COVERAGE): the
+ * container then wins only when framed to at least that fraction.
  */
 export function selectInMarquee(
   root: ParentNode,
   marquee: Rect,
-  threshold: number = COVERAGE_THRESHOLD
+  threshold: number = COVERAGE_THRESHOLD,
+  wholeContainerCoverage: number = threshold
 ): SelectedItem[] {
   const els = Array.from(root.querySelectorAll(`[${SELECTABLE_ATTR}]`));
 
@@ -115,7 +119,7 @@ export function selectInMarquee(
     const r = el.getBoundingClientRect();
     return (
       coverage(marquee, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) >=
-      WHOLE_CONTAINER_COVERAGE
+      wholeContainerCoverage
     );
   };
   // Containers only win when (nearly) fully framed; a partly framed container

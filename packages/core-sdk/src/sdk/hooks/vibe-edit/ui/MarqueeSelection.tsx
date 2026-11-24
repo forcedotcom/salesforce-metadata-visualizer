@@ -79,6 +79,13 @@ interface MarqueeSelectionProps {
    */
   clearOnEmptyClick?: boolean;
   /**
+   * Fraction of a container the drag box must frame for the container to win over
+   * its own covered children. Omit for the established rule (a covered container
+   * always wins). Host-owned chrome passes WHOLE_CONTAINER_COVERAGE so dragging
+   * over a few rows selects the rows, not the whole card.
+   */
+  wholeContainerCoverage?: number;
+  /**
    * Activate (open/drill-into) the item under a double-click. Lets a host drill
    * into a nested view (e.g. a subagent's detail) WITHOUT leaving select-mode —
    * single-click still toggles selection, double-click opens. Optional: overlays
@@ -128,6 +135,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   onToggle,
   onClear,
   clearOnEmptyClick = true,
+  wholeContainerCoverage,
   onActivate,
   onHover,
   onMarqueePreview,
@@ -318,14 +326,23 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
 
       // Drag gesture: marquee hit-test with the >=50% coverage rule.
       const marquee = rectFromPoints(s.x, s.y, e.clientX, e.clientY);
-      const items = selectInMarquee(root, marquee);
+      const items = selectInMarquee(root, marquee, undefined, wholeContainerCoverage);
       if (s.additive) {
         onAdd(items);
       } else {
         onReplace(items);
       }
     },
-    [getRoot, onAdd, onReplace, onToggle, onClear, clearOnEmptyClick, onMarqueePreview]
+    [
+      getRoot,
+      onAdd,
+      onReplace,
+      onToggle,
+      onClear,
+      clearOnEmptyClick,
+      wholeContainerCoverage,
+      onMarqueePreview,
+    ]
   );
 
   // Double-click drills into the item under the pointer without leaving

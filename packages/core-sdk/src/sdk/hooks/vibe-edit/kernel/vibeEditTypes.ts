@@ -123,4 +123,11 @@ export interface MvGetSelectionSnapshotPayload {
 export interface MvCommandResultPayload {
   ok: boolean;
   error?: string;
+  /**
+   * MV_RESTORE_SELECTION only: how many of the requested `nodeIds` resolved to a
+   * node. Fewer than requested means some ids no longer exist (for example a file
+   * edit removed them). When none of a non-empty request resolve, `ok` is false
+   * and the current selection is left untouched.
+   */
+  restored?: number;
 }

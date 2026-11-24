@@ -37,7 +37,13 @@ import { createPortal } from 'react-dom';
 import { MarqueeSelection } from './MarqueeSelection.js';
 import { SelectModeAffordances } from './SelectModeAffordances.js';
 import { useMarqueeSelection } from '../selection/useMarqueeSelection.js';
-import { TYPE_ATTR, SELECTED_ATTR, HOVER_ATTR, type SelectedItem } from '../selection/types.js';
+import {
+  TYPE_ATTR,
+  SELECTED_ATTR,
+  HOVER_ATTR,
+  WHOLE_CONTAINER_COVERAGE,
+  type SelectedItem,
+} from '../selection/types.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
 import {
   tagSelectionGraphLive,
@@ -459,7 +465,9 @@ export function useVibeEdit(args: {
       return undefined;
     }
     const first = marquee.items[0];
-    if (!selectMode || !first) {
+    // The anchor only feeds the v2 host snapshot, so measure only for a host that
+    // claimed the session; VS Code and legacy hosts never pay for it.
+    if (!hostControlled || !selectMode || !first) {
       setAnchor(null);
       return undefined;
     }
@@ -489,32 +497,36 @@ export function useVibeEdit(args: {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [selectMode, marquee.items, nodes]);
+  }, [hostControlled, selectMode, marquee.items, nodes]);
 
   // The snapshot's `revision` is decided in exactly one place: it is bumped when
   // the snapshot CONTENT changes (selection, contexts or anchor) and is never
   // reset within a sessionId, so a host can order and dedupe on `revision` alone.
-  // `advanceRevision` is pure and returns the same result for the same inputs, so
-  // a StrictMode double render cannot advance it twice.
-  const revisionStateRef = useRef(INITIAL_REVISION_STATE);
-  const snapshot = useMemo<VibeEditSelectionSnapshot | null>(() => {
-    if (!sessionId) {
-      return null;
-    }
-    const content = buildSelectionContent({
-      sessionId,
-      items: marquee.items,
-      nodes,
-      fileName,
-      anchor,
-    });
-    revisionStateRef.current = advanceRevision(
-      revisionStateRef.current,
-      sessionId,
-      selectionRevisionKey(content)
-    );
-    return { ...content, revision: revisionStateRef.current.revision };
-  }, [sessionId, marquee.items, nodes, fileName, anchor]);
+  // `advanceRevision` is pure, so it runs in render; the result is stored with the
+  // React "adjust state during render" pattern (no ref write, no side effect), and
+  // a StrictMode double render computes the same value both times.
+  const [revisionState, setRevisionState] = useState(INITIAL_REVISION_STATE);
+  const snapshotContent = useMemo(
+    () =>
+      sessionId
+        ? buildSelectionContent({ sessionId, items: marquee.items, nodes, fileName, anchor })
+        : null,
+    [sessionId, marquee.items, nodes, fileName, anchor]
+  );
+  const nextRevisionState = snapshotContent
+    ? advanceRevision(
+        revisionState,
+        snapshotContent.sessionId,
+        selectionRevisionKey(snapshotContent)
+      )
+    : revisionState;
+  if (nextRevisionState !== revisionState) {
+    setRevisionState(nextRevisionState);
+  }
+  const snapshot = useMemo<VibeEditSelectionSnapshot | null>(
+    () => (snapshotContent ? { ...snapshotContent, revision: nextRevisionState.revision } : null),
+    [snapshotContent, nextRevisionState.revision]
+  );
 
   // Host-owned chrome (App Studio) gets the Builder Central selection look. The
   // marker lives on <html> so the CSS can restyle the selection marks without
@@ -529,8 +541,13 @@ export function useVibeEdit(args: {
     return () => document.documentElement.removeAttribute('data-mv-host-chrome');
   }, [hostOwnsChrome]);
 
+  // Latest state the host asked for. Read by restoreSelection so a restore that
+  // arrives in the same tick as a set-edit-state sees that state, not a stale render.
+  const hostStateRef = useRef<VibeEditSessionState>('inactive');
+
   const applyHostState = useCallback(
     (nextSessionId: string, state: VibeEditSessionState) => {
+      hostStateRef.current = state;
       setHostControlled(true);
       setSessionId(nextSessionId);
       setSessionState(state);
@@ -545,13 +562,25 @@ export function useVibeEdit(args: {
     [marquee]
   );
 
+  // Returns how many of `nodeIds` resolved. When ids were requested but none
+  // resolve, nothing changes (the current selection and state are kept) and the
+  // handler answers the host with an error. A restore never leaves `locked`; from
+  // `inactive` it arms `selecting` so the restored chips are visible.
   const restoreSelection = useCallback(
-    (nextSessionId: string, nodeIds: readonly string[]) => {
+    (nextSessionId: string, nodeIds: readonly string[]): number => {
+      const items = restoreItemsFromNodeIds(nodeIds, nodes);
+      if (nodeIds.length > 0 && items.length === 0) {
+        return 0;
+      }
       setHostControlled(true);
       setSessionId(nextSessionId);
-      setSessionState('selecting');
-      setSelectMode(true);
-      marquee.replace(restoreItemsFromNodeIds(nodeIds, nodes));
+      if (hostStateRef.current !== 'locked') {
+        hostStateRef.current = 'selecting';
+        setSessionState('selecting');
+        setSelectMode(true);
+      }
+      marquee.replace(items);
+      return items.length;
     },
     [marquee, nodes]
   );
@@ -818,6 +847,7 @@ export function useVibeEdit(args: {
         onToggle={marquee.toggle}
         onClear={marquee.clear}
         clearOnEmptyClick={!hideEmbeddedChrome}
+        wholeContainerCoverage={hideEmbeddedChrome ? WHOLE_CONTAINER_COVERAGE : undefined}
         onActivate={onActivate ? (item) => onActivate(item.id) : undefined}
         onHover={setHovered}
         onMarqueePreview={setPreviewed}

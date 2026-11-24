@@ -25,7 +25,7 @@ import {
   selectAtPoint,
   type Rect,
 } from '../selectionGeometry.js';
-import { SELECTABLE_ATTR, TYPE_ATTR, ID_ATTR } from '../types.js';
+import { SELECTABLE_ATTR, TYPE_ATTR, ID_ATTR, WHOLE_CONTAINER_COVERAGE } from '../types.js';
 
 /**
  * Minimal fake of the DOM surface the geometry functions touch: a bounding box,
@@ -143,28 +143,43 @@ describe('selectInMarquee (ancestor-wins)', () => {
     f2.parentElement = card;
     // Marquee frames the top 60% of the card: card coverage 0.6 (>= 0.5, < 0.8)
     // and both rows fully inside it.
-    const items = selectInMarquee(rootOf([card, f1, f2]), {
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 60,
-    });
+    const items = selectInMarquee(
+      rootOf([card, f1, f2]),
+      { left: 0, top: 0, right: 100, bottom: 60 },
+      undefined,
+      WHOLE_CONTAINER_COVERAGE
+    );
     expect(items).toEqual([
       { type: 'field', id: 'name' },
       { type: 'field', id: 'phone' },
     ]);
   });
 
+  it('keeps the card (established rule) at 50-80% unless the host opts in', () => {
+    const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
+    const f1 = selectable('field', 'name', { left: 10, top: 10, right: 90, bottom: 30 });
+    const f2 = selectable('field', 'phone', { left: 10, top: 35, right: 90, bottom: 55 });
+    f1.parentElement = card;
+    f2.parentElement = card;
+    const items = selectInMarquee(rootOf([card, f1, f2]), {
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 60,
+    });
+    expect(items).toEqual([{ type: 'object', id: 'acct' }]);
+  });
+
   it('keeps the card when it is framed to 80% or more', () => {
     const card = selectable('object', 'acct', { left: 0, top: 0, right: 100, bottom: 100 });
     const f1 = selectable('field', 'name', { left: 10, top: 10, right: 90, bottom: 30 });
     f1.parentElement = card;
-    const items = selectInMarquee(rootOf([card, f1]), {
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 85,
-    });
+    const items = selectInMarquee(
+      rootOf([card, f1]),
+      { left: 0, top: 0, right: 100, bottom: 85 },
+      undefined,
+      WHOLE_CONTAINER_COVERAGE
+    );
     expect(items).toEqual([{ type: 'object', id: 'acct' }]);
   });
 

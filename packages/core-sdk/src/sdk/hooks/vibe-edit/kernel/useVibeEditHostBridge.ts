@@ -6,7 +6,11 @@
  **/
 
 import { useCallback, useEffect, useRef } from 'react';
-import { isTrustedHostMessage, sendToHost } from '../../../utils/HostCommunicationUtils.js';
+import {
+  isTrustedHostMessage,
+  isVsCodeHost,
+  sendToHost,
+} from '../../../utils/HostCommunicationUtils.js';
 import type { WebviewMessageTypeValue } from '../../../webviewMessageTypes.js';
 import type { SelectableNode } from '../selection/selectionGraph.js';
 import { handleHostCommand } from './hostCommandHandler.js';
@@ -23,7 +27,8 @@ export interface UseVibeEditHostBridgeArgs {
   sessionState: VibeEditSessionState;
   snapshot: VibeEditSelectionSnapshot | null;
   applyHostState: (sessionId: string, state: VibeEditSessionState) => void;
-  restoreSelection: (sessionId: string, nodeIds: readonly string[]) => void;
+  /** Returns how many of `nodeIds` resolved to a node (0 = none, nothing changed). */
+  restoreSelection: (sessionId: string, nodeIds: readonly string[]) => number;
 }
 
 /**
@@ -44,7 +49,12 @@ function newInstanceId(): string {
  * Trust: messages are accepted from the same senders as every other host
  * message (`isTrustedHostMessage`), so there is one trust model for the iframe.
  * Origin is not checked; trusting the embedding parent matches the existing
- * model.
+ * model. In a top-level context (window.parent === window) that model also
+ * trusts any Window-typed source, so MV_SET_EDIT_STATE / MV_RESTORE_SELECTION
+ * can come from there too. They only change selection state and are validated
+ * field by field, so the impact is low, but it is wider than "the iframe parent".
+ *
+ * VS Code: the bridge is inert there (no MV_READY, no listener); see `enabled`.
  *
  * Claim lifetime: the host's first command claims the session for the lifetime
  * of this iframe. The host chrome and the iframe share a lifetime, so there is
@@ -60,6 +70,11 @@ export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
   restoreSelectionRef.current = restoreSelection;
   snapshotRef.current = snapshot;
 
+  // The v2 bridge is for the iframe host (App Studio). VS Code has its own host
+  // protocol and rejects unknown message types, so it never sees MV_READY and
+  // never listens for MV_* commands.
+  const enabled = !isVsCodeHost();
+
   const post = useCallback((type: string, payload: unknown, requestId?: string) => {
     // `type` is always one of VibeEditHostMessageType, whose values come from
     // WebviewMessageType, so the cast only widens the string for the shared helper.
@@ -67,6 +82,9 @@ export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
     const onMessage = (event: MessageEvent) => {
       if (!isTrustedHostMessage(event)) {
         return;
@@ -81,24 +99,36 @@ export function useVibeEditHostBridge(args: UseVibeEditHostBridgeArgs): void {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [post]);
+  }, [enabled, post]);
 
   // Re-advertise only when availability flips. `nodes` changes identity on every
   // file update, and repeating MV_READY mid-session would make a host re-claim.
   const available = isVibeEditAvailable(nodes);
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     post(VibeEditHostMessageType.MV_READY, {
       instanceId: instanceIdRef.current,
       protocolVersions: DEFAULT_VIBE_EDIT_CAPABILITY.protocolVersions,
       capability: DEFAULT_VIBE_EDIT_CAPABILITY,
       available,
     });
-  }, [available, post]);
+  }, [enabled, available, post]);
 
+  // One MV_SELECTION_CHANGED per (sessionId, revision): a session-state change
+  // alone (locked -> selecting) leaves the snapshot content, and so the revision,
+  // unchanged and must not re-post it.
+  const lastEmittedRef = useRef<{ sessionId: string; revision: number } | null>(null);
   useEffect(() => {
-    if (!snapshot || sessionState === 'inactive') {
+    if (!enabled || !snapshot || sessionState === 'inactive') {
       return;
     }
+    const last = lastEmittedRef.current;
+    if (last && last.sessionId === snapshot.sessionId && last.revision === snapshot.revision) {
+      return;
+    }
+    lastEmittedRef.current = { sessionId: snapshot.sessionId, revision: snapshot.revision };
     post(VibeEditHostMessageType.MV_SELECTION_CHANGED, snapshot);
-  }, [snapshot, sessionState, post]);
+  }, [enabled, snapshot, sessionState, post]);
 }

@@ -18,7 +18,8 @@ export interface HostCommandDeps {
   instanceId: string;
   getSnapshot: () => VibeEditSelectionSnapshot | null;
   applyHostState: (sessionId: string, state: VibeEditSessionState) => void;
-  restoreSelection: (sessionId: string, nodeIds: readonly string[]) => void;
+  /** Returns how many of `nodeIds` resolved to a node; 0 for a non-empty request means nothing changed. */
+  restoreSelection: (sessionId: string, nodeIds: readonly string[]) => number;
   post: (type: string, payload: unknown, requestId?: string) => void;
 }
 
@@ -81,6 +82,10 @@ export function handleHostCommand(data: unknown, deps: HostCommandDeps): boolean
       if (!current) {
         return reject('No selection snapshot');
       }
+      // A host that names a session only gets that session's snapshot.
+      if (payload?.sessionId !== undefined && payload.sessionId !== current.sessionId) {
+        return reject('Unknown session');
+      }
       // The snapshot rides MV_SELECTION_SNAPSHOT; MV_COMMAND_RESULT only confirms
       // the request, so a host correlating on requestId gets both from one send.
       deps.post(VibeEditHostMessageType.MV_SELECTION_SNAPSHOT, current, requestId);
@@ -96,8 +101,11 @@ export function handleHostCommand(data: unknown, deps: HostCommandDeps): boolean
       if (wrongInstance) {
         return reject('Unknown instance');
       }
-      deps.restoreSelection(sessionId, nodeIds);
-      result({ ok: true });
+      const restored = deps.restoreSelection(sessionId, nodeIds);
+      if (nodeIds.length > 0 && restored === 0) {
+        return reject('None of the requested nodes exist');
+      }
+      result({ ok: true, restored });
       return true;
     }
     default:

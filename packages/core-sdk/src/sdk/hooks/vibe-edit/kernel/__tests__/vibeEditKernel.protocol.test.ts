@@ -13,6 +13,7 @@ import {
   parseNodeIds,
   parseSessionId,
   parseSessionState,
+  resolveSelectionItems,
   selectionRevisionKey,
 } from '../vibeEditKernel.js';
 import {
@@ -137,6 +138,56 @@ describe('selectionRevisionKey', () => {
     expect(selectionRevisionKey(content(anchor))).toBe(
       selectionRevisionKey(content({ ...anchor }))
     );
+  });
+});
+
+describe('buildSelectionContent: ids and contexts stay in step', () => {
+  const node = (id: string): SelectableNode => ({
+    id,
+    type: 'object',
+    apiName: id,
+    attributes: { label: id },
+  });
+
+  it('drops a selected item whose node no longer exists from BOTH arrays', () => {
+    const content = buildSelectionContent({
+      sessionId: 's1',
+      items: [
+        { type: 'object', id: 'a' },
+        { type: 'object', id: 'gone' },
+        { type: 'object', id: 'b' },
+      ],
+      nodes: [node('a'), node('b')],
+    });
+    expect(content.stableNodeIds).toEqual(['a', 'b']);
+    expect(content.contexts).toHaveLength(content.stableNodeIds.length);
+  });
+
+  it('caps both arrays at the shared selection limit', () => {
+    const ids = Array.from({ length: VIBE_EDIT_MAX_SELECTION_COUNT + 20 }, (_, i) => `n${i}`);
+    const content = buildSelectionContent({
+      sessionId: 's1',
+      items: ids.map((id) => ({ type: 'object' as const, id })),
+      nodes: ids.map(node),
+    });
+    expect(content.stableNodeIds).toHaveLength(VIBE_EDIT_MAX_SELECTION_COUNT);
+    expect(content.contexts).toHaveLength(VIBE_EDIT_MAX_SELECTION_COUNT);
+  });
+
+  it('resolveSelectionItems keeps order and only resolvable items', () => {
+    expect(
+      resolveSelectionItems(
+        [
+          { type: 'object', id: 'b' },
+          { type: 'object', id: 'x' },
+          { type: 'object', id: 'a' },
+        ],
+        [node('a'), node('b')]
+      )
+    ).toEqual([
+      { type: 'object', id: 'b' },
+      { type: 'object', id: 'a' },
+    ]);
   });
 });
 

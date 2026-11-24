@@ -2,6 +2,22 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.9.0
+
+## Changed
+
+- We updated `@salesforce/metadata-visualizer-core` to `^1.14.0`.
+
+# 1.8.0
+
+## Added
+
+- We added **`getAllVisualizablePlugins`** so hosts can list the enabled, loaded plugins, either from an existing engine (sync) or from `WebAdapterOptions` (async).
+
+## Changed
+
+- We updated `@salesforce/metadata-core-sdk` to `^1.9.0` and `@salesforce/metadata-visualizer-core` to `^1.13.0`.
+
 # 1.7.0
 
 ## Fixed

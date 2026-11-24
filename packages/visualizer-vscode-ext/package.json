@@ -87,8 +87,8 @@
     "webpack-cli": "^6.0.1"
   },
   "dependencies": {
-    "@salesforce/metadata-core-sdk": "^1.8.0",
-    "@salesforce/metadata-visualizer-core": "^1.12.0"
+    "@salesforce/metadata-core-sdk": "^1.9.0",
+    "@salesforce/metadata-visualizer-core": "^1.14.0"
   },
   "contributes": {
     "commands": [

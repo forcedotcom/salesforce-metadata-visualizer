@@ -368,6 +368,22 @@ export class WebVisualizationEngine {
   }
 
   /**
+   * List the enabled, successfully loaded plugins registered with this engine.
+   * Project-independent: does not depend on any workspace contents. Reads the
+   * engine's already-loaded plugin manager; nothing is loaded.
+   *
+   * @returns Info for each registered plugin.
+   * @throws If the engine is disposed or its plugin manager is missing.
+   */
+  getAllVisualizablePlugins(): PluginInfo[] {
+    this.assertNotDisposed();
+    if (!this.pluginManager) {
+      throw new Error('WebVisualizationEngine has no plugin manager');
+    }
+    return this.pluginManager.getAllVisualizerPlugins().map((p) => toPluginInfo(p.metadata));
+  }
+
+  /**
    * Find the registered plugin that handles a given file.
    * Matches file against plugin patterns (e.g., *.flexipage, *.object, *-meta.xml).
    *
@@ -398,8 +414,10 @@ export class WebVisualizationEngine {
 /**
  * Convert framework plugin metadata to web adapter's PluginInfo format.
  * Renames 'name' to 'displayName' for consistency with HTTP API conventions.
+ *
+ * @internal Exported for `createWebVisualizationEngine.ts` only; not part of the public API.
  */
-function toPluginInfo(meta: {
+export function toPluginInfo(meta: {
   id: string;
   name: string;
   filePatterns?: readonly string[];

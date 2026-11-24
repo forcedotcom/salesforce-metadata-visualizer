@@ -41,7 +41,7 @@ A telemetry hook for tracking usage and errors, passed to `createWebVisualizatio
 
 ## What the host gets back from the SDK
 
-After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods:
+After implementing `IFileSystem` and constructing the engine via `createWebVisualizationEngine`, the host calls these methods. The `WebVisualizationEngine` class provides five core methods (plus a sync `getAllVisualizablePlugins()` list helper):
 
 ### Core API Methods
 
@@ -92,6 +92,32 @@ const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id, { theme:
 - Parses file and generates `PluginDataUpdateMessage` ready for iframe postMessage
 - Use with file watchers to push updates to already-loaded visualizations
 - Plugins listen via `onDataUpdate` from `HostCommunicationUtils`
+
+### Standalone: `getAllVisualizablePlugins(engine | opts)`
+
+A top-level function (not a method), exported next to `createWebVisualizationEngine`. It lists the enabled, successfully loaded registered plugins.
+
+```ts
+// Two call forms. Passing neither is a compile error.
+function getAllVisualizablePlugins(engine: WebVisualizationEngine): PluginInfo[]; // sync
+function getAllVisualizablePlugins(opts: WebAdapterOptions): Promise<PluginInfo[]>; // async
+```
+
+- **Which form:** with no engine, you must make an async call that provides `opts` (`WebAdapterOptions`, including `fileSystem`), because plugins must be loaded first. With an engine it is a sync read of its already-loaded plugins. Use the engine form whenever you already have an engine.
+- **With `engine`:** synchronous. Delegates to `engine.getAllVisualizablePlugins()`, which reads the engine's already-loaded plugins. Nothing is loaded. Throws if the engine is disposed.
+- **With `opts`:** async. Builds a platform context (host `fileSystem` wrapped in the bundled-asset composite), creates a temporary `PluginManager`, runs `loadPlugins()` on every call, then maps the result. `opts.fileSystem` is used during plugin `initialize` (read-only use is enough). A missing `opts.fileSystem` throws synchronously (same as a missing argument).
+- **Result:** `PluginInfo[]` (`{ id, displayName, filePatterns, priority? }`). It is the project-independent plugin set, not tied to one file.
+- **Filtering:** plugins that are invalid, failed to load, or disabled are left out. No `pluginSettings` are passed, so payload-only plugins are left out too (they need a `payloadPlugins` allowlist).
+- **Cost and caching:** the `opts` path loads and initializes all plugins on every call. It does not cache. The caller should cache the result, or use the engine form.
+- **Cleanup:** the temporary `PluginManager` created from `opts` is disposed (every plugin unregistered) in a `finally` before returning. The engine form disposes nothing.
+- **Known limitation (follow-up planned):** `PluginManager` does not expose a list of failed plugins, and the adapter logger is a no-op. A plugin that fails to load is silently skipped, so the result can be a silent partial list. The only signal is a `plugin.load_error` telemetry event, and only if you pass `opts.telemetry`. A follow-up will surface failed plugin ids.
+- **Versus the class method:** `WebVisualizationEngine#getAllVisualizablePlugins()` is sync and returns the same list from the engine's own `PluginManager`. Use it when you already hold an engine. Use the function when you need the list without an engine.
+
+```ts
+// e.g. a service route that lists visualizable plugins
+const plugins = await getAllVisualizablePlugins({ fileSystem });
+res.json(plugins.map((p) => ({ id: p.id, name: p.displayName })));
+```
 
 ---
 
@@ -261,13 +287,15 @@ Build runs from the workspace root — `@salesforce/metadata-plugins` lives in t
 
 ### Core Class
 
-- `WebVisualizationEngine` — Main class with five methods:
+- `WebVisualizationEngine` — Main class with six methods:
   - `getPlugin(metadataFilePath)` — Resolve a file path to its registered plugin
   - `visualizeMetadata(pluginId, options?)` — Generate the plugin UI shell (HTML bundle, no parsing); `options.theme` selects a design-system theme
   - `getParsedMetadata(metadataFilePath)` — Parse metadata only
   - `getUpdatedParsedMetadata(metadataFilePath)` — Generate update message for live updates
+  - `getAllVisualizablePlugins()` — Sync list of all registered plugins (`PluginInfo[]`)
   - `dispose()` — Release resources
 - `createWebVisualizationEngine(opts)` — Async factory function
+- `getAllVisualizablePlugins(engine | opts)` — Standalone plugin listing: sync for an engine, async for opts (see above)
 
 ### Supporting Types
 

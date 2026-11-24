@@ -2,6 +2,13 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.9.0
+
+## Added
+
+- We added an **iframe-to-host telemetry contract** and host relay so plugins can report aggregated usage events safely.
+- We added **Vibe Edit telemetry** for selection and abandon events, with no prompt text or metadata names.
+
 # 1.8.0
 
 ## Added

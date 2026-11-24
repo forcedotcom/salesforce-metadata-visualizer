@@ -61,6 +61,7 @@ web-adapter/
 └── specs/
     ├── bundle-roundtrip.e2e.ts # bundle in an iframe, host contract, vibe-edit, parse
     ├── engine-errors.e2e.ts    # failure paths, dispose, the data envelope (no browser)
+    ├── list-plugins.e2e.ts     # getAllVisualizablePlugins, listed id boots in the iframe
     └── live-edit.e2e.ts        # edit, break, delete a file on disk, UI follows
 ```
 
@@ -94,7 +95,8 @@ Data is a real parse of `../test-data`. The live-update test posts the engine's
 ## What's tested
 
 Items 1 to 11 are in `specs/bundle-roundtrip.e2e.ts`, 12 to 16 and 20 in
-`specs/engine-errors.e2e.ts` and 17 to 19 in `specs/live-edit.e2e.ts`.
+`specs/engine-errors.e2e.ts`, 17 to 19 in `specs/live-edit.e2e.ts` and 21 to 23 in
+`specs/list-plugins.e2e.ts`.
 The last two files run on a temp copy of `../test-data` (`workspace` fixture in
 `helpers/engine-test.ts`), so a test can edit files.
 
@@ -147,6 +149,13 @@ retry still fails the run (`failOnFlakyTests`).
     no message; the fix re-renders.
 19. A delete (`Dependency` error, no message), then a re-create re-renders.
 20. The temp workspace refuses to write or delete outside its copy.
+21. `getAllVisualizablePlugins(engine)` lists the five file plugins, each with a
+    display name and file patterns; the `schema` id from the list builds a bundle
+    that boots in the iframe and draws a fixture label. This also proves the
+    bundled root resolves (`resolveBundledRoot`, from `import.meta.url`) in real ESM.
+22. The same through `getAllVisualizablePlugins({ fileSystem })`: same ids, and the
+    listed `schema` boots in the iframe.
+23. A missing argument, or `opts` without `fileSystem`, throws synchronously (no browser).
 
 ### Known gaps
 

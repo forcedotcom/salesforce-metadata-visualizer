@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.10.0
+
+## Added
+
+- We added the **Vibe Edit v2** release to the web adapter, bringing the host-controlled Vibe Edit experience to web hosts through the updated `@salesforce/metadata-core-sdk`, `@salesforce/metadata-visualizer-core` and bundled plugins.
+
 # 1.9.0
 
 ## Changed

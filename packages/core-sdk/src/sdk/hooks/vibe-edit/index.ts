@@ -35,6 +35,25 @@ export type { UseVibeEditResult, UseVibeEditOptions } from './ui/useVibeEdit.js'
 export { VibeEditPanel, type VibeEditChip } from './ui/VibeEditPanel.js';
 export { MarqueeSelection } from './ui/MarqueeSelection.js';
 
+// --- host protocol (types and constants only; the kernel helpers stay internal) ---
+export {
+  DEFAULT_VIBE_EDIT_CAPABILITY,
+  VIBE_EDIT_PROTOCOL_VERSION,
+  VibeEditHostMessageType,
+} from './kernel/vibeEditTypes.js';
+export type {
+  VibeEditCapability,
+  VibeEditHostMessageTypeValue,
+  VibeEditSelectionAnchor,
+  VibeEditSelectionSnapshot,
+  VibeEditSessionState,
+  MvReadyPayload,
+  MvSetEditStatePayload,
+  MvRestoreSelectionPayload,
+  MvGetSelectionSnapshotPayload,
+  MvCommandResultPayload,
+} from './kernel/vibeEditTypes.js';
+
 // --- selection layer (logic) ---
 export { useMarqueeSelection, type MarqueeSelectionApi } from './selection/useMarqueeSelection.js';
 export { itemKey } from './selection/selectionGeometry.js';

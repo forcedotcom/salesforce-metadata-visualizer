@@ -48,6 +48,16 @@ export function nextHover(
   return { changed: true, key, item: hit };
 }
 
+/**
+ * Pure decision for a click (drag under the threshold) that lands on empty
+ * space. A plain click clears the selection only when the owner allows it;
+ * additive clicks (shift/cmd/ctrl) never clear. Extracted so the contract is
+ * unit-testable without a DOM.
+ */
+export function shouldClearOnEmptyClick(additive: boolean, clearOnEmptyClick: boolean): boolean {
+  return clearOnEmptyClick && !additive;
+}
+
 interface MarqueeSelectionProps {
   /** When false, the overlay is inert and pointer events pass through. */
   active: boolean;
@@ -61,6 +71,20 @@ interface MarqueeSelectionProps {
   onToggle: (item: SelectedItem) => void;
   /** Clear the selection (click on empty space, no modifier). */
   onClear: () => void;
+  /**
+   * Whether a plain click on empty space clears the selection. Default true.
+   * A host that owns the edit session (Builder Central) sets this to false so the
+   * edit box stays up while the user pans, zooms and keeps selecting; the host's
+   * own close control or leaving select-mode then dismisses it.
+   */
+  clearOnEmptyClick?: boolean;
+  /**
+   * Fraction of a container the drag box must frame for the container to win over
+   * its own covered children. Omit for the established rule (a covered container
+   * always wins). Host-owned chrome passes WHOLE_CONTAINER_COVERAGE so dragging
+   * over a few rows selects the rows, not the whole card.
+   */
+  wholeContainerCoverage?: number;
   /**
    * Activate (open/drill-into) the item under a double-click. Lets a host drill
    * into a nested view (e.g. a subagent's detail) WITHOUT leaving select-mode —
@@ -110,6 +134,8 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
   onAdd,
   onToggle,
   onClear,
+  clearOnEmptyClick = true,
+  wholeContainerCoverage,
   onActivate,
   onHover,
   onMarqueePreview,
@@ -292,7 +318,7 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
         const hit = selectAtPoint(root, e.clientX, e.clientY);
         if (hit) {
           onToggle(hit);
-        } else if (!s.additive) {
+        } else if (shouldClearOnEmptyClick(s.additive, clearOnEmptyClick)) {
           onClear();
         }
         return;
@@ -300,14 +326,23 @@ export const MarqueeSelection: React.FC<MarqueeSelectionProps> = ({
 
       // Drag gesture: marquee hit-test with the >=50% coverage rule.
       const marquee = rectFromPoints(s.x, s.y, e.clientX, e.clientY);
-      const items = selectInMarquee(root, marquee);
+      const items = selectInMarquee(root, marquee, undefined, wholeContainerCoverage);
       if (s.additive) {
         onAdd(items);
       } else {
         onReplace(items);
       }
     },
-    [getRoot, onAdd, onReplace, onToggle, onClear, onMarqueePreview]
+    [
+      getRoot,
+      onAdd,
+      onReplace,
+      onToggle,
+      onClear,
+      clearOnEmptyClick,
+      wholeContainerCoverage,
+      onMarqueePreview,
+    ]
   );
 
   // Double-click drills into the item under the pointer without leaving

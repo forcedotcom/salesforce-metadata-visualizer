@@ -29,3 +29,10 @@
   border: 1px solid var(--mv-interactive-primary);
   border-radius: var(--mv-radius-sm);
 }
+
+/* Builder Central marquee: dashed outline, light fill (host-owned chrome only). */
+:root[data-mv-host-chrome] .mv-marquee-box {
+  background: color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 12%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--mv-interactive-primary, #2864f6) 90%, transparent);
+  border-radius: 4px;
+}

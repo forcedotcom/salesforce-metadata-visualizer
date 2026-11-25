@@ -2,6 +2,27 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.10.0
+
+## Added
+
+- We added a **host-controlled Vibe Edit bridge** so an embedding host, such as Builder Central, can own the Select to Edit experience. The visualizer advertises its capabilities with `MV_READY`, the host claims the session with `MV_SET_EDIT_STATE`, and the visualizer reports the current selection with revisioned snapshots and stable node ids. The host can restore a selection with `MV_RESTORE_SELECTION`. The built-in chrome hides only after the host's claim is acknowledged, so older hosts keep working unchanged.
+- We added a **selection anchor box** to the selection snapshot, plus **Builder Central selection styling**, so a host can position its own composer next to the selected elements.
+- We added a **select-any-element hint toast** and a soft glow over every selectable element when Select to Edit is armed, so it's clear what can be picked.
+
+## Changed
+
+- We updated **marquee selection** so that when the host owns the edit session, clicking empty canvas no longer clears the selection. You can pan, zoom, and keep adding elements. Close, Escape, or leaving select mode still dismisses it.
+- We updated **marquee selection** so a card is selected as a whole only when you frame at least 80% of it. If you cover less, you get the rows you dragged over. This rule is opt-in for host-controlled sessions, so VS Code and legacy hosts keep the existing 50% behavior.
+
+## Fixed
+
+- We fixed **host bridge input handling**. Host commands are now validated (allowed states, node id limits, session and instance checks), and acknowledgements no longer carry a stale selection.
+- We fixed **selection snapshots** so each revision maps to exactly one selection and is sent once. A snapshot request for a different session is now rejected.
+- We fixed **restoring a selection** so it never leaves the session locked, reports how many elements were restored, and is rejected when none can be resolved.
+- We fixed the **Vibe Edit bridge in VS Code**. It stays inactive there, so the VS Code experience is unchanged.
+- We fixed the **Select to Edit affordance styles** missing from the published package.
+
 # 1.9.0
 
 ## Added

@@ -2,6 +2,12 @@
 
 All notable changes to `@salesforce/metadata-visualizer-core` will be documented in this file.
 
+# 1.15.0
+
+## Changed
+
+Maintenance release. We updated the `@salesforce/metadata-core-sdk` and `@salesforce/metadata-plugins` dependencies to their latest versions. There are no other changes.
+
 # 1.14.0
 
 ## Changed

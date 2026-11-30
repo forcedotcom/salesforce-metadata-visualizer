@@ -156,7 +156,9 @@ Rules:
 
 Skipped in local mode and with `--dry-run` (print the payload instead).
 
-Post **one** review, not a stream of comments, pinned to the head SHA from Step 1:
+**Zero findings: do not post a GitHub review.** If no finding survived Step 3 (nothing at any severity, including nits), an empty "looks fine" review is noise on the PR and adds a notification for the author. Skip this step, go straight to Step 6, and let the Slack message carry the clean result (Verdict, Verified OK, work item). The Slack message then has no review link line. A review with only 🔵 nits is still posted.
+
+Otherwise, post **one** review, not a stream of comments, pinned to the head SHA from Step 1:
 
 1. Map each finding to a line **inside the PR diff** (new side, or `side: "LEFT"` for removed lines). A finding on a file or line the PR does not touch goes in the review body with the path named, not as an inline comment.
 2. Severity mapping from the Step 4 report: "Blocking" → 🔴 High; "Should fix" → 🟠 Medium (a reproducible bug or regression on a plausible path) or 🟡 Low (hardening, missing note); "Nits" → 🔵. The Slack counts use the same four tags. Each inline comment starts with the severity tag (`🔴 **High: <claim>.**`, `🟠 Medium`, `🟡 Low`, `🔵 Nit`), then the concrete failure scenario, then a suggested fix. Mark findings you reproduced, and say "I did not check X" for ones you did not.
@@ -183,7 +185,7 @@ Channel: `#vizualisation-preview-prs` (ID `C0B9T227M0B`). Use the Slack tools (l
    • Top finding: <one-line claim of the most severe finding, if any>
    • Verified OK: <CI result, dependency/leftover-reference result>
    • <Work item: W-xxxxxxx | Missing W- number in title/body>
-   <link to the full GitHub review>
+   <link to the full GitHub review; omit this line when zero findings meant no review was posted>
    Automated, AI-assisted review. Please verify findings before acting on them.
    ```
 
@@ -193,11 +195,12 @@ Channel: `#vizualisation-preview-prs` (ID `C0B9T227M0B`). Use the Slack tools (l
 
 ### Step 7: Report to the user
 
-Return the GitHub review URL, the Slack message link, a table of findings posted (severity, file:line), what was dropped and why, and anything not verified. In `--dry-run` or local mode, say explicitly that nothing was posted.
+Return the GitHub review URL (or "no review posted: zero findings"), the Slack message link, a table of findings posted (severity, file:line), what was dropped and why, and anything not verified. In `--dry-run` or local mode, say explicitly that nothing was posted.
 
 ## Posting rules
 
 - Post only in PR mode, only after Step 3 verification, and only once per head SHA.
+- No findings means no GitHub review; Slack only.
 - Never approve or request changes; `COMMENT` only.
 - Never review or post on a closed or merged PR.
 - A wrong inline comment on a colleague's PR costs trust: if you are not confident in a finding, label it "Worth confirming:" or leave it out.

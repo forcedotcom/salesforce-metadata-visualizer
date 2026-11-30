@@ -1,5 +1,5 @@
 ---
-name: visualizer-vsix
+name: vsix
 description: >-
   Build a side-loadable Metadata Visualizer VSIX from one or more OPEN PRs
   (salesforce-metadata-visualizer, optionally plus open salesforce-metadata-plugins
@@ -10,11 +10,11 @@ description: >-
   user says "build a VSIX from PRs", "combine these PRs into a build", "side-load
   PRs #X #Y", "vsix for PR #N", "test PR #N in VS Code as a VSIX", "package the
   visualizer with plugins PR #M". NOT for publishing to the Marketplace/OpenVSX
-  (use release-packages / the release workflow) and NOT for a live dev host (use
+  (use the release skill / the release workflow) and NOT for a live dev host (use
   run-visualizer).
 ---
 
-# visualizer-vsix
+# vsix
 
 Combine N open PRs on a fresh `origin/main`, gate them, and produce one VSIX you
 can `code --install-extension`. Adapted from `afv-vsix` (einstein-gpt repo) to this

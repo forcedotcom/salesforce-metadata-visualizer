@@ -1,5 +1,5 @@
 ---
-name: visualizer-audit
+name: audit
 description: >-
   Audit a package of the Metadata Visualizer monorepo for ARCHITECTURE drift — code
   sitting in the wrong layer, host-specific logic leaking into platform-agnostic
@@ -13,7 +13,7 @@ description: >-
   Modeled on afv-audit (salesforcedx-vscode-einstein-gpt).
 ---
 
-# visualizer-audit
+# audit
 
 Two modes, default **both** when invoked on a package; scope to one if the user names it
 ("docs drift" → A, "arch / layer / seam / boundary" → B).

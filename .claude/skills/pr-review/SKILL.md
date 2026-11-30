@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review the current branch's changes (or a specified PR) for correctness, architecture conformance, and repo conventions. Produces grounded, actionable findings ranked by severity. Enforces this repo's dependency direction, ESM rules, platform-agnostic constraints, and test expectations, including e2e coverage.
+description: Review the current branch's changes (or a specified PR) for correctness, architecture conformance, and repo conventions. Produces grounded, actionable findings ranked by severity. Enforces this repo's dependency direction, ESM rules, platform-agnostic constraints, and test expectations, including e2e coverage. Given a PR number or URL it runs end to end ("/pr-review 178"): verifies findings against the real PR head, posts ONE GitHub review with severity-tagged inline comments, then posts the review summary to the team's Slack channel (threaded under the PR request when one exists). Use `--dry-run` to only print.
 ---
 
 # PR Review
@@ -9,7 +9,14 @@ Review the changes on the current branch (or a specified PR) and produce a focus
 
 ## Arguments
 
-- `$ARGUMENTS` — Optional. Either a base branch to diff against (e.g., `main`, the default) or a PR number/URL. If a PR number is given and `gh` is available, fetch that PR's diff instead of the local branch.
+- `$ARGUMENTS` — Optional.
+  - **A PR number or URL** (e.g. `178`, or `https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/178`): **PR mode.** Review that PR, then post the GitHub review (Step 5) and the Slack summary (Step 6) automatically. Typing the command with a PR is the request to post; no further confirmation is asked.
+  - **Nothing, or a base branch** (e.g. `main`, the default): **local mode.** Review the current branch against its base and print the report. Nothing is posted.
+  - `--dry-run` (PR mode): do everything except posting; print the GitHub review payload and the Slack message instead.
+  - `--no-slack` (PR mode): post the GitHub review only.
+  - `--repo <owner/name>`: only when the PR is not in this repo (default: this repo's `origin`).
+
+PR mode is the on-demand version of what the hosted Warden Lite bot does automatically; it is not a bot and only runs when invoked.
 
 ## Workflow
 
@@ -27,9 +34,15 @@ Review the changes on the current branch (or a specified PR) and produce a focus
 - **Specified PR:** if `$ARGUMENTS` is a PR number/URL and `gh` is available:
 
   ```bash
+  gh pr view <number> --json number,title,author,url,headRefOid,baseRefName,isDraft,state,body,changedFiles
   gh pr diff <number>
-  gh pr view <number>
+  gh api repos/<owner>/<repo>/pulls/<number>/files --paginate   # file list; also gives the diff lines inline comments may use
+  gh pr checks <number>
   ```
+
+  Record the **head SHA** (`headRefOid`): the review is pinned to it, and verification in Step 3 happens at it. If the PR is `CLOSED` or `MERGED`, stop and say so; do not review or post. A draft PR is reviewed normally, and the Slack message says "draft". Note stacked PRs (base is not `main`) and unfilled template placeholders in the body.
+
+  **Work item check:** the title should carry `W-` + 7 or more digits and the body the `@W-…@` marker (PR Title Validation enforces both). If missing, that is a 🟡 finding. If present, read the item with the `gus-wi` skill's read path when GUS is authenticated, and note (not block on) a work item with no acceptance criteria. Skip silently if GUS is not reachable.
 
 Read the **full diff** plus any changed source file in its entirety when the diff is ambiguous. Reviewing only the hunk is how real bugs get missed — read enough surrounding code to judge correctness.
 
@@ -100,6 +113,8 @@ E2E severity:
 
 ### Step 3: Verify Findings Before Reporting
 
+In PR mode, verify at the PR's real head, not the local checkout: `git fetch origin pull/<number>/head:pr<number>` and read files with `git show pr<number>:<path>` (or a scratch worktree; never switch the user's working branch). Run the checks that can **clear** risk as well as find it, and report them under "Verified OK": CI status (`gh pr checks`), leftover references to removed names (`rg` at the head), and for dependency changes a `package-lock.json` diff plus `npm ci --dry-run --ignore-scripts`. Drop findings that are pre-existing (`git show <base>:<file>`), speculative, or contradicted by the code, and say which you dropped.
+
 For each candidate finding, confirm it against the actual code before including it. Prefer false negatives over false positives — a review full of wrong nits trains the team to ignore reviews. If you are not confident a finding is real, either verify it by reading more code or label it explicitly as a question ("Worth confirming:") rather than an assertion.
 
 ### Step 4: Report
@@ -137,9 +152,52 @@ Rules:
 - Never invent issues to fill a section. A clean diff gets a short, honest "no blocking issues" review.
 - Don't re-report the same root cause at multiple call sites — state it once and list the locations.
 
-### Step 5 (optional): Post the Review
+### Step 5: Post the GitHub Review (PR mode only)
 
-Only if the user explicitly asks to post the review to the PR:
+Skipped in local mode and with `--dry-run` (print the payload instead).
 
-- With `gh`: `gh pr review <number> --comment --body "<review>"` (use `--comment`, not `--approve`/`--request-changes`, unless the user specifies).
-- Confirm the PR number and that the user wants it posted publicly **before** running. Default to printing the review locally.
+Post **one** review, not a stream of comments, pinned to the head SHA from Step 1:
+
+1. Map each finding to a line **inside the PR diff** (new side, or `side: "LEFT"` for removed lines). A finding on a file or line the PR does not touch goes in the review body with the path named, not as an inline comment.
+2. Severity mapping from the Step 4 report: "Blocking" → 🔴 High; "Should fix" → 🟠 Medium (a reproducible bug or regression on a plausible path) or 🟡 Low (hardening, missing note); "Nits" → 🔵. The Slack counts use the same four tags. Each inline comment starts with the severity tag (`🔴 **High: <claim>.**`, `🟠 Medium`, `🟡 Low`, `🔵 Nit`), then the concrete failure scenario, then a suggested fix. Mark findings you reproduced, and say "I did not check X" for ones you did not.
+3. Body: the severity legend, the **Verified OK ✅** list from Step 3, the E2E line from Step 4, then "Findings are inline below." End with: `Automated, AI-assisted review. Please verify findings before acting on them.`
+4. Build the JSON with `jq -n` (never hand-quoted strings) and post it:
+
+   ```bash
+   gh api repos/<owner>/<repo>/pulls/<number>/reviews --method POST --input review.json
+   ```
+
+   with `commit_id` = the head SHA, `event` = `"COMMENT"` (never `APPROVE` or `REQUEST_CHANGES`; approval is a human call), `body`, and `comments[]`. On `422 Path could not be resolved` or `Line could not be resolved`, move that comment into the body and retry once. If the PR head moved since Step 1 (`headRefOid` changed), the review is for a stale commit: re-fetch and re-verify before posting, or post it clearly labeled with the SHA it covers.
+5. Keep the returned review URL (`html_url`) for Step 6. Do not post a second review for the same head SHA; a re-run on a new head is a new review.
+
+### Step 6: Post the Slack Summary (PR mode only; skipped by `--no-slack` and `--dry-run`)
+
+Channel: `#vizualisation-preview-prs` (ID `C0B9T227M0B`). Use the Slack tools (load them with ToolSearch if deferred).
+
+1. **Find the request thread.** Search the channel's recent messages (`slack_read_channel`, or `slack_search_public` for the PR URL and `pull/<number>`) for the message that asked for this PR's review. If found, reply in that thread (`thread_ts` = its timestamp). If not, post one top-level message. Never post more than one Slack message per run.
+2. **Message.** Short, no code, no secrets, nothing that is not already in the GitHub review:
+
+   ```
+   :robot_face: PR review for <PR URL|#<n> · <title>>  (<draft | ready>)
+   • Verdict: <No blocking issues | N blocking issue(s)>   🔴 <a> · 🟠 <b> · 🟡 <c> · 🔵 <d>
+   • Top finding: <one-line claim of the most severe finding, if any>
+   • Verified OK: <CI result, dependency/leftover-reference result>
+   • <Work item: W-xxxxxxx | Missing W- number in title/body>
+   <link to the full GitHub review>
+   Automated, AI-assisted review. Please verify findings before acting on them.
+   ```
+
+   List at most the two most severe findings. The detail stays on GitHub.
+3. **Tagging.** Do not @-mention anyone, including the PR author. Slack gets the summary; the author is notified by GitHub.
+4. If the Slack call fails, do not retry in a loop. Print the exact message text and the review URL so the user can paste it, and report the failure plainly.
+
+### Step 7: Report to the user
+
+Return the GitHub review URL, the Slack message link, a table of findings posted (severity, file:line), what was dropped and why, and anything not verified. In `--dry-run` or local mode, say explicitly that nothing was posted.
+
+## Posting rules
+
+- Post only in PR mode, only after Step 3 verification, and only once per head SHA.
+- Never approve or request changes; `COMMENT` only.
+- Never review or post on a closed or merged PR.
+- A wrong inline comment on a colleague's PR costs trust: if you are not confident in a finding, label it "Worth confirming:" or leave it out.

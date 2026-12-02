@@ -16,6 +16,15 @@ description: >-
 
 # vsix
 
+> ✅ **Local-only build skill — it never publishes and never pushes.** The output is a
+> `.vsix` file on disk for `code --install-extension`, and nothing else. It does not
+> publish to the VS Code Marketplace or OpenVSX, does not run `npm publish`, and does
+> not push a branch or open a PR. Packaging uses `vsce package` (not `vsce publish`);
+> the `vscode:prepublish` hook it triggers is only a local production build despite its
+> name. To publish, use `.github/workflows/releasePackage.yml` via the `release` skill.
+> The one caveat is that installing, building and testing a PR executes PR-controlled
+> code on your machine — use only trusted PRs (see "Run autonomously" below).
+
 Combine N open PRs on a fresh `origin/main`, gate them, and produce one VSIX you
 can `code --install-extension`. Adapted from `afv-vsix` (einstein-gpt repo) to this
 npm-workspaces repo, with the **plugin-dist handling embedded**.

@@ -5,6 +5,13 @@ description: Review the current branch's changes (or a specified PR) for correct
 
 # PR Review
 
+> ⚠️ **Write skill in PR mode — it posts to external, shared systems.** Given a PR number it
+> posts one GitHub review (`COMMENT` only — never approve/request-changes) and one Slack
+> message. Invoking it *with a PR number* is itself your explicit go-ahead to post; there is
+> no second confirmation prompt. To avoid posting: use `--dry-run` (prints both payloads),
+> `--no-slack` (GitHub only), or local mode (no PR number — prints the report, posts
+> nothing). It never posts twice for the same head SHA and never @-mentions anyone.
+
 Review the changes on the current branch (or a specified PR) and produce a focused, severity-ranked set of findings a maintainer can act on. Every finding must point to a specific file and line and explain the concrete consequence — no vague style nits, no invented problems.
 
 ## Arguments

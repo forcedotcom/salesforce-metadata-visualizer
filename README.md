@@ -280,17 +280,17 @@ npm run test -- --coverage
 
 ## 🤖 Claude Skills
 
-This repo ships [Claude Code](https://claude.com/claude-code) skills in `.claude/skills/`. A skill is a written, step-by-step procedure that Claude follows when you ask for the matching task, so the work is done the same way every time and reports what it did. Open the repo in Claude Code and either type the slash command (for example `/pr-review 178`) or describe the task in plain words ("run the checks on my change").
+This repo ships [Claude Code](https://claude.com/claude-code) skills in `.claude/skills/`. A skill is a written, step-by-step procedure that Claude follows when you ask for the matching task, so the work is done the same way every time and reports what it did. Open the repo in Claude Code and either type the slash command (for example `/raise-pr fix the e2e version mismatch`) or describe the task in plain words ("run the checks on my change").
 
-> **Status:** several skills below are still in open pull requests and appear in `.claude/skills/` only once their PR merges. The table marks each one.
+> **Note:** skills with a PR link in the catalog are in open pull requests and appear in `.claude/skills/` only once that PR merges. Remove the links as each one lands. Skills with no link are already on `main`.
 
 ### Which skill do I need?
 
 ```mermaid
 flowchart TD
-    A[What are you doing?] --> B{Writing a change}
-    A --> C{Reviewing a change}
-    A --> D{Shipping a release}
+    A[What are you doing?] --> B[Writing a change]
+    A --> C[Reviewing a change]
+    A --> D[Shipping a release]
     B --> B1[Check it: verify]
     B --> B2[See it run: dev-host]
     B --> B3[Test the seams: engine-e2e]
@@ -306,20 +306,20 @@ flowchart TD
 
 ### Skill catalog
 
-| Skill | Use it when | What you get | Changes anything? | Status |
+| Skill | Use it when | What you get | Changes anything? | PR |
 |---|---|---|---|---|
-| `verify` | You edited core-sdk or framework and plugin worktrees are linked | A pass/fail matrix: typecheck and tests, with core-sdk's dist rebuilt before plugins are checked | No source edits | PR open |
-| `dev-host` | You want to see the extension run, optionally with a plugins worktree or Agentforce Vibes | A running Extension Development Host with an SFDX project open | Writes build output only | PR open |
-| `engine-e2e` | You changed the web adapter, bundle, host contract, extension commands or webview | How to run and extend both Playwright lanes (web seam and VS Code) | Tests only | exists; VS Code lane in PR |
-| `vsix` | You need an installable extension package to try open PRs | A VSIX built from one or more open PRs merged on a fresh main in a throwaway worktree, with the plugin UI step done so it is not stale | Build output only, never pushed | PR #172 |
-| `qe` | A release is about to go out | A checklist built from the diff, an install into a throwaway profile, the E2E lane against the VSIX, and a GO / NO-GO | Never publishes | PR open |
-| `release` | You are ready to release a package | Guided release of core-sdk, viz-core, vscode-ext or web, in the right order | Merging the release PR publishes, only after your explicit yes | PR #175 |
-| `deps-sync` | Pins in `package.json` or the lockfile may be stale | A drift report and, on request, the fix as a PR | PR only after your yes | PR #176 |
-| `release-retro` | After a release | Timing, failures, manual toil and drift, with proposed follow-ups | Read-only until you approve the wiki entry or work items | PR open |
-| `gus-wi` | A change needs a GUS work item | Search for an existing item, preview, then create and read back | Creates an item only after your yes | PR #177 |
-| `raise-pr` | Your branch is ready | A PR with the title format and `@W-xxxxxxx@` marker CI requires | Opens a PR | on main |
-| `pr-review` | Someone posted a PR for review | One GitHub review (comment only) and a Slack summary | Posts, see below | PR #178 (PR mode) |
-| `audit` | You want to check a package for architecture drift | Candidates for code in the wrong layer, host logic leaking into platform-agnostic packages, and doc/code drift | Read-only, never moves code | PR #173 |
+| `verify` | You edited core-sdk or framework and plugin worktrees are linked | A pass/fail matrix: typecheck and tests, with core-sdk's dist rebuilt before plugins are checked | No source edits | [#179](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/179) |
+| `dev-host` | You want to see the extension run, optionally with a plugins worktree or Agentforce Vibes | A running Extension Development Host with an SFDX project open | Writes build output only | [#180](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/180) |
+| `engine-e2e` | You changed the web adapter, bundle, host contract, extension commands or webview | How to run and extend the web-seam Playwright lane (VS Code lane pending) | Tests only | On main; VS Code lane in [#183](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/183) |
+| `vsix` | You need an installable extension package to try open PRs | A VSIX built from one or more open PRs merged on a fresh main in a throwaway worktree, with the plugin UI step done so it is not stale | Build output only, never pushed | [#172](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/172) |
+| `qe` | A release is about to go out | A checklist built from the diff, an install into a throwaway profile, the E2E lane against the VSIX, and a GO / NO-GO | Never publishes | [#181](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/181) |
+| `release` | You are ready to release a package | Guided release of core-sdk, viz-core, vscode-ext or web, in the right order | Merging the release PR publishes; it merges only after your explicit yes | [#175](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/175) |
+| `deps-sync` | Pins in `package.json` or the lockfile may be stale | A drift report and, on request, the fix as a PR | PR only after your yes | [#176](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/176) |
+| `release-retro` | After a release | Timing, failures, manual toil and drift, with proposed follow-ups | Read-only until you approve the wiki entry or work items | [#182](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/182) |
+| `gus-wi` | A change needs a GUS work item | Search for an existing item, preview, then create and read back | Creates an item only after your yes | [#177](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/177) |
+| `raise-pr` | Your branch is ready | A PR with the title format and `@W-xxxxxxx@` marker CI requires | Commits, pushes and opens a PR, each step confirmed | On main |
+| `pr-review` | Someone posted a PR for review | One GitHub review (comment only) and a Slack summary | Local mode prints. PR mode posts on invocation, see Write skills and safety | On main; PR mode in [#178](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/178) |
+| `audit` | You want to check a package for architecture drift | Candidates for code in the wrong layer, host logic leaking into platform-agnostic packages, and doc/code drift | Read-only, never moves code | [#173](https://github.com/forcedotcom/salesforce-metadata-visualizer/pull/173) |
 
 ### Use cases and flows
 
@@ -355,12 +355,12 @@ For automated coverage, `engine-e2e` explains both lanes. The web lane tests the
 
 ```mermaid
 flowchart TD
-    A[What changed?] --> B{Web adapter or bundle}
-    A --> C{Extension commands, menus, webview}
-    A --> D{core-sdk message types}
-    B -->|yes| W[npm run test:e2e:web]
-    C -->|yes| V[npm run test:e2e:vscode]
-    D -->|yes| WV[Run both lanes]
+    A[What changed?] --> B[Web adapter or bundle]
+    A --> C[Extension commands, menus, webview]
+    A --> D[core-sdk message types]
+    B --> W[npm run test:e2e:web]
+    C --> V[npm run test:e2e:vscode]
+    D --> WV[Run both lanes]
 ```
 
 #### Opening and reviewing PRs
@@ -387,11 +387,11 @@ sequenceDiagram
 
 #### Releasing
 
-Releases are CI driven: a release PR is opened, and merging it publishes. The order is core-sdk, then plugins, then viz-core, then vscode-ext and web. `deps-sync` catches pins that went stale because downstream notification is off. `vsix` builds the artifact, `qe` tests that exact artifact before you decide, `release` runs the release, and `release-retro` records what the release cost.
+Releases are CI driven: a release PR is opened, and merging it publishes. The order is core-sdk, then plugins, then viz-core, then vscode-ext and web. `deps-sync` catches pins that went stale because downstream notification is off. `vsix` builds a VSIX locally from the same commits, `qe` tests that VSIX before you decide (the package CI publishes is built separately from the release tag, so `qe` checks the same code, not the same file), `release` runs the release, and `release-retro` records what the release cost.
 
 ```mermaid
 flowchart TD
-    A[deps-sync: pins current?] --> B[vsix: build the VSIX]
+    A[deps-sync: pins current?] --> B[vsix: build a local VSIX]
     B --> C[qe: checklist from the diff]
     C --> D[Install in a throwaway profile]
     D --> E[VS Code E2E against the VSIX]
@@ -408,13 +408,32 @@ flowchart TD
 
 #### What each skill will not do
 
-- It will not publish, tag, merge or push without your explicit yes. Merging a release PR is the publish step.
+- Destructive or irreversible steps (publish, tag, merge, push, creating work items, opening bump PRs) are gated on your explicit yes in `release`, `deps-sync`, `gus-wi` and `raise-pr`. Merging a release PR is the publish step. `pr-review` in PR mode is the exception: typing it with a PR number is the go-ahead to post (see below).
 - It will not hide a skipped step: skipped checks are listed as skipped, with the reason.
-- It will not run `npm install` inside a linked workspace (that would replace the links `verify` and `dev-host` rely on).
+- After linking worktrees, `verify` and `dev-host` will not run `npm install`, because that would replace the links. (`vsix` installs in its own throwaway worktree before linking, and `deps-sync` may run `npm install --package-lock-only` as part of a confirmed bump.)
+
+### Write skills and safety
+
+Every skill states its side-effect class in a "Safety posture" block. `vsix` never publishes and never pushes.
+
+| Class | Skills | Rule |
+|---|---|---|
+| Local-only | `vsix`, `verify`, `dev-host`, `qe`, `engine-e2e` | Writes build output or throwaway files only. Never pushes, publishes or posts. |
+| Read-mostly, gated writes | `audit`, `release-retro` | Reads and reports. `audit` never moves code. `release-retro` writes its wiki entry or work items only after a separate yes. |
+| External writes, human-gated | `release`, `deps-sync`, `gus-wi`, `raise-pr` | Preview, then explicit confirmation, then write. `release` never merges or publishes without a yes for that package and version. |
+| Posts on invocation | `pr-review` (PR mode) | Giving it a PR number is the go-ahead to post one GitHub review (comment only) and a Slack message. Use `--dry-run` or `--no-slack` to avoid posting; local mode (no number) posts nothing. |
 
 ### Adding or changing a skill
 
-One skill is one PR with one work item. A skill is `.claude/skills/<name>/SKILL.md` with a `name` and a `description` that lists the phrases that should trigger it. Name skills for the task (`verify`, not `visualizer-verify`). Keep the "will not" list honest and put any destructive step behind an explicit confirmation.
+The recommended convention is one skill per PR, with a `W-` work item (the PR title check requires the `W-` number; nothing enforces one skill per PR). A skill is `.claude/skills/<name>/SKILL.md` with a `name` and a `description` that lists the phrases that should trigger it. Name skills for the task (`verify`, not `visualizer-verify`). Keep the "will not" list honest and put any destructive step behind an explicit confirmation, and state its side-effect class in the table above. See [CONTRIBUTING.md](./CONTRIBUTING.md) for general PR guidance.
+
+To check the catalog against the directory, list any skill missing from the table (no output means in sync):
+
+```bash
+for d in .claude/skills/*/; do n=$(basename "$d"); grep -q "| \`$n\` |" README.md || echo "missing from catalog: $n"; done
+```
+
+Some directories are helpers rather than catalog entries (for example `pr-description`, `telemetry-kql`, `update-changelog`, `update-documentation`, `breaking-change-analysis`); expect them in the output until they are added or deliberately excluded.
 
 ## 📝 Contributing
 

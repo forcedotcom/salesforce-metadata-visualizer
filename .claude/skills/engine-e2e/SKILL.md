@@ -1,7 +1,25 @@
 ---
 name: engine-e2e
-description: Run or maintain the web-engine Playwright seam suite under packages/e2e. Invoke when changing WebVisualizationEngine's public methods, the assembled-bundle bootstrap / host postMessage contract, or the harness / fixture / spec baselines. Stays plugin-agnostic (schema is the representative).
+description: Run or maintain the two Playwright E2E lanes under packages/e2e. (1) Web-engine seam: invoke when changing WebVisualizationEngine's public methods, the assembled-bundle bootstrap / host postMessage contract, or the harness / fixture / spec baselines. (2) VS Code lane: invoke when changing the extension's commands, menus, settings, activation, webview host or payload API, or to test a packaged VSIX (E2E_VSIX). Both stay plugin-agnostic (schema is the representative).
 ---
+
+# E2E lanes (Playwright)
+
+> **Local-only dev/test skill.** It edits test files in your worktree and runs tests; local VS Code
+> runs open a real window. It never pushes, publishes or posts anything. Do not commit or push
+> without an explicit human yes.
+
+Two lanes share `packages/e2e/shared` and `test-data`:
+
+| Lane | Run | Needs | CI job | Opens a window? |
+|---|---|---|---|---|
+| **Web seam** | `npm run test:e2e:web` | core-sdk, framework, web built | `web-e2e` | No (headless chromium) |
+| **VS Code** | `npm run test:e2e:vscode` | core-sdk, framework, visualizer built | `vscode-e2e` | Locally yes, CI uses `xvfb-run` |
+
+Pick by what changed: web-adapter, bundle, host postMessage contract => web lane. Extension commands,
+menus, settings, activation, webview host, payload API, or a VSIX to verify => VS Code lane. A change to
+core-sdk message types or `HostCommunicationUtils` touches both: run both. The VS Code lane section is
+at the end of this file; the rest of this file describes the web lane.
 
 # Web-engine E2E (Playwright seam)
 
@@ -141,3 +159,102 @@ match never fails the job; transient API errors are retried, and a real API
 error (e.g. 401/422) fails it. Runs on `pull_request_target` from the base
 branch, so rule changes apply after merge. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts` (includes a parsed-YAML guard on `prLabeler.yml`). A harness/fixture/spec edit can
 mask real contract drift, so call it out in the PR description.
+
+# VS Code E2E lane (Playwright + Electron)
+
+Runs the real extension in a real VS Code with the real `salesforcedx-vscode-core`.
+Playwright's `_electron` drives the window; `@vscode/test-electron` only downloads VS Code and
+installs extensions. Lives in `packages/e2e/vscode/` (CI job `vscode-e2e`, `vscodeE2E.yml`).
+Full reference: `packages/e2e/vscode/README.md`. Read it before extending the lane.
+
+## Run it
+
+```bash
+npm run build:core-sdk && npm run build:framework && npm run build:visualizer   # skip when E2E_VSIX is set
+npm run test:e2e:vscode
+npm run test:unit:vscode      # helper tests only: no VS Code, no display, no network
+```
+
+A local run opens a real VS Code window: tell the user before starting it. The lane has its own
+config (`vscode/playwright.config.ts`), so `npm test`, the web lane, git hooks and a bare
+`playwright test` never open VS Code. On Linux without a display use `xvfb-run -a npm run test:e2e:vscode`.
+The first run downloads VS Code into `packages/e2e/.vscode-test/` (git-ignored, cached).
+
+## Environment variables
+
+| Env | Effect |
+|---|---|
+| `E2E_VSIX=/abs/path/x.vsix` | Install and test a packaged VSIX instead of the source build. With it set, the source build (and the three build commands above) is not needed |
+| `E2E_VSCODE_VERSION` | Pin VS Code (`1.141.1`, `insiders`); default `stable` |
+| `E2E_CORE_VERSION` | Pin `salesforcedx-vscode-core`; default latest |
+| `E2E_KEEP_SESSION=1` | Keep the temp profile and workspace copy for debugging |
+
+Set them with `export` in your shell or a small wrapper script, then run the npm command.
+
+## Layout
+
+```
+packages/e2e/vscode/
+├── playwright.config.ts       # own config; projects: vscode-helpers, vscode-setup, vscode (specs)
+├── playwright.unit.config.ts  # config for unit/ (npm run test:unit:vscode)
+├── setup/provision.setup.ts   # download VS Code, install core (+ VSIX)
+├── helpers/                   # (+ __tests__/ for helper tests) launch, probe, workbench actions, webview-errors, diagnostics, vscode-test (fixtures)
+├── probe-ext/                 # test-only extension (CommonJS .cjs files), answers JSON requests over files
+├── unit/                      # harness unit tests (Playwright runner; no VS Code, no display)
+└── specs/                     # activation, entry-points, errors, host-contract, live-update, payload-api, render, theme (*.e2e.ts)
+```
+
+## How it works (what to know before writing a spec)
+
+- **Retries**: `retries: 1`, local and CI. A test that fails and then passes on retry ends green and
+  the HTML report marks it flaky; read the `list` output and `playwright-report/` rather than only the exit code, and treat
+  a pass-on-retry as a flake signal. `trace` and the `window` screenshot are attached per failed attempt (the retry gets its own).
+- **One VS Code per worker** (`workers: 1`). After each test the auto `gate` fixture closes editors,
+  clears notifications and undoes settings set through `probe.setConfig`. Files written with
+  `workspace.write` are restored and files it created are removed; writes outside the workspace copy
+  throw. A failed test starts a fresh worker, so broken state never leaks.
+- **The extension host is out of reach of the DOM**, so use the probe extension (`probe` in specs):
+  `snapshot`, `execute` (any command, also hidden ones), `config`, `edit` (a user edit, optionally
+  saved) and `reset`. Do not try to read extension state any other way.
+- **The webview is two frames deep**: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
+- **Edits**: the view reads the file on disk. An unsaved edit shows a "save your file" notice; saving
+  redraws only with `autoLoadVisualization` on. A test that saves gets its file rolled back.
+- **Payload API** (`sf.metadata.viz.showVisualizerData` / `updateVisualizerData`) is driven through
+  `probe.execute`; the payload-only plugin `flowintent` is on in the baseline settings.
+- **Context menus**: macOS draws them natively, so the lane holds the menu VS Code builds and picks by
+  label; Linux and Windows click the DOM `.monaco-menu`.
+- **Specs loop over `PLUGIN_CASES`** from `shared/plugin-cases.ts`: a plugin added there is covered in both lanes.
+- **No silent errors** (`isWebviewError`): a crash, any error from the webview's origins and any error with
+  no url (code run in the page) fail the test. Workbench console noise and VS Code's own webview-shell
+  race (`Found unexpected null`) are ignored. Both rules live in `helpers/webview-errors.ts`.
+- **Failure evidence**: a failing test attaches `trace` and a pre-reset `window` screenshot.
+- **No skipped tests** (same ESLint ban as the web lane); for a known product bug, comment the test out
+  with a `TODO(bug)` note.
+
+## When to run which lane
+
+| Change | Web | VS Code |
+|---|---|---|
+| `visualizer-web-adapter` engine, bundle, asset inliner | yes | no |
+| core-sdk `webviewMessageTypes`, `HostCommunicationUtils` | yes | yes |
+| vibe-edit (covered by web `bundle-roundtrip.e2e.ts`; no VS Code spec) | yes | no |
+| `visualizer-vscode-ext` commands, menus, settings, activation | no | yes |
+| `VSCodeVisualizationEngine`, `src/visualization/webview/**` | no | yes |
+| Plugins pin bump | smoke | yes (all plugin cases render) |
+| Pre-release VSIX check | no | yes, with `E2E_VSIX` |
+| Docs / CI only | no | no |
+
+## CI and labels
+
+- `vscodeE2E.yml` (job `vscode-e2e`) runs on every PR under `xvfb-run`. Optional input `vsix-artifact`
+  tests a packaged VSIX; PRs (`commit.yml`) and releases both pass the Build Extension VSIX. VS Code and
+  the core extension are cached (key rotates weekly). Neither lane is part of `verify` or git hooks.
+- A change to `vscode/` specs, helpers, setup, unit tests or the probe `.cjs` carries `e2e:tests-changed`;
+  a change to `extension.ts` / `registerCommands.ts` (command ids) carries `contract:consumer-shapes-changed`.
+  Call both out in the PR description.
+- When you add or change a VS Code spec, update `packages/e2e/vscode/README.md`.
+
+## Related
+
+- Run `npm run verify` (typecheck and unit tests) first.
+- To look at the extension by hand, launch it in the VS Code Extension Development Host (F5); this lane is the automated counterpart.

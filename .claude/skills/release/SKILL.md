@@ -9,20 +9,22 @@ description: >-
   (dispatch prepareRelease.yml, finish the release branch, merge the release PR,
   watch releasePackage.yml), runs dry-runs, handles the hotfix lane, and debugs a
   failed release against a known-failure playbook. Every side effect is
-  confirmation-gated; it never merges or publishes on its own. Use when someone says
-  "cut/start/ship a release", "release core-sdk", "release status", "what needs
-  releasing", "prepare release", "validate the release", "release failed",
-  "hotfix", "dry-run the release", or "release process".
+  confirmation-gated; it never merges or publishes on its own. Use when someone
+  explicitly asks to release a package, check release status, or debug a failed release.
 ---
 
 # release
 
+> **WRITE skill with side effects outside the local repo.** It dispatches GitHub
+> workflows, pushes release branches, and merging a release PR publishes to npm,
+> the VS Code Marketplace and OpenVSX **irreversibly**. Every side-effecting step is
+> separately human-gated: approval of one step never carries to the next. It is
+> **read-only by default** (status/detection only) until you explicitly say otherwise.
+
 Front door for releasing this monorepo. The release is **CI-driven**: nothing is
 published from a laptop. This skill detects where you are, tells you the next
 safe step, and — only after you confirm — performs the local/GitHub steps around the
-pipeline. It replaces the earlier draft skills `detect-dependent-changes`,
-`prepare-release`, `validate-release` and `release-packages`, and the
-`RELEASE_SKILLS_GUIDE.md` that described a local-publish flow this repo does not have.
+pipeline.
 
 ## Safety posture
 
@@ -112,7 +114,7 @@ Interpret:
 - **Tag exists but npm lacks the version** (or the reverse) -> a half-published release;
   go to the failure playbook before starting anything new.
 - **Latest plugins version > framework's `@salesforce/metadata-plugins` range** -> `viz-core`
-  would ship stale plugins; flag it (the `deps-sync` skill owns the full drift report).
+  would ship stale plugins; flag it (a dependency-sync skill, if available, can produce the full drift report).
 - **Open `release/*` PR already exists** for the package -> continue it, do not start another.
 - `package.json` version vs last tag mismatch on `main` -> investigate before proceeding.
 
@@ -138,6 +140,8 @@ Interpret:
 
 ### 3b. Dispatch `prepareRelease.yml` (confirm first)
 
+**STOP and ask for an explicit yes** (package, bump, resulting version) before running the dispatch.
+
 ```bash
 gh workflow run prepareRelease.yml --repo forcedotcom/salesforce-metadata-visualizer \
   -f package=<core-sdk|viz-core|vscode-ext|metadata-visualizer-web> \
@@ -149,6 +153,8 @@ with the version bump, dependent range updates and an auto-generated CHANGELOG s
 Poll `gh pr list --search "head:release/<alias>@"` until the PR appears.
 
 ### 3c. Finish the release branch (confirm before pushing)
+
+**STOP and ask for an explicit yes** before committing or pushing to the release branch (local edits to the throwaway worktree are fine; the push is gated).
 
 The generated PR is not release-ready. Recent releases each carried a follow-up commit.
 Check out the release branch in a throwaway worktree and:
@@ -163,10 +169,12 @@ Check out the release branch in a throwaway worktree and:
    (`chore(deps): update metadata-plugins to ^x.y.z and curate x.y.z changelog`).
 4. Run `npm run verify` (lint + typecheck + build + test). The pipeline re-runs build,
    unit tests and both E2E suites; failing early is cheaper.
-5. Push the follow-up commit to the release branch (the `commit-push` agent handles git
-   friction). Let CI go green on the PR.
+5. After the explicit yes, push the follow-up commit to the release branch with plain
+   `git -C <worktree> push` (use the `raise-pr` skill only for opening PRs). Let CI go green on the PR.
 
 ### 3d. Dry-run (recommended for major bumps or first use)
+
+**STOP and ask for an explicit yes** before dispatching, even though `dry-run=true` skips publishing: it still consumes CI and must target the right ref. Confirm `dry-run=true` is in the command.
 
 `releasePackage.yml` accepts `dry-run`: it runs detect, validate, build, unit tests and both
 E2E suites but skips tag, GitHub Release, marketplace and npm (npm is chained behind the tag
@@ -181,6 +189,8 @@ Watch with `gh run watch`. Note: on `workflow_dispatch` the version is read from
 on that ref, so dispatch against the release branch, not `main`.
 
 ### 3e. Merge = publish (explicit confirmation required)
+
+**STOP and ask for an explicit yes** for this exact package + version. A yes to 3b, 3c or 3d does not count.
 
 State exactly what will happen ("merging release/core-sdk@1.11.0 will tag core-sdk@1.11.0,
 create the GitHub Release, and publish to npm if NPM_PUBLISHING_ENABLED is true"), ask,
@@ -202,6 +212,8 @@ VSIX asset. Then move to the next package in the plan, and finish with the downs
 
 ### Hotfix lane
 
+**STOP and ask for an explicit yes** before each side-effecting step here (creating/pushing the `hotfix/*` branch, opening the PR, dry-run dispatch, and especially merge, which publishes). Approval of one step does not carry to the next.
+
 Branch `hotfix/<alias>@<version>` **from the release tag** (`git worktree add -b ... <tag>`),
 apply the fix, bump the version (patch), curate the changelog, PR into `main`. Merging a
 `hotfix/*` PR triggers the same `releasePackage.yml`. Run the same gates; do not skip E2E.
@@ -214,23 +226,23 @@ Always start with `gh run view <id> --repo ... --log-failed`.
 | Symptom | Cause | Action |
 |---|---|---|
 | `Version mismatch: package.json has X but branch indicates Y` | Release branch name and `package.json` disagree | Fix the version (or rename) on the release branch; do not re-dispatch from `main` |
-| `Tag <alias>@<v> already exists` | A prior run tagged before failing, or a re-run | The tag job is not idempotent. Inspect what already published; if tag exists and later phases did not run, publish the remaining steps manually per package, or cut the next patch. Never delete a published tag |
+| `Tag <alias>@<v> already exists` | A prior run tagged before failing, or a re-run | The tag job is not idempotent (`tagAndRelease.yml` fails if the tag exists), and `npm-publish` and the marketplace jobs need `tag-and-release` to succeed, so re-running the workflow cannot publish. Inspect what already published (`npm view`, `gh release view`, Marketplace). If something published, cut the next patch. If **nothing** published (tag/release only), a repo admin may delete that tag and GitHub Release (separate explicit confirmation) and re-run; otherwise cut the next patch. Never delete a tag whose version reached npm/Marketplace |
 | Build / unit / E2E job red | Real regression, flaky E2E, or Marketplace-cache issue | Fix forward on the release branch for real failures; re-run failed jobs only for flakes. Both E2E suites gate every package, including core-sdk |
-| npm job skipped, everything else green | `NPM_PUBLISHING_ENABLED` is not `true` | Report it; the owner of repo variables must enable it, then re-run the workflow (npm job has an already-published guard) |
+| npm job skipped, everything else green | `NPM_PUBLISHING_ENABLED` is not `true` | Report it; the owner of repo variables must enable it. **A plain re-run will not publish**: the tag already exists, so `tag-and-release` fails and `npm-publish` is skipped. Follow the `Tag already exists` recovery above (delete tag + release if nothing published, then re-run; or cut the next patch) |
 | `Version x is already published to npm - skipping` | Re-run after partial success | Expected and safe |
 | npm `403` / auth error | `NPM_TOKEN` missing or lacks write | Escalate to repo admins; no local workaround |
 | Vulnerability check failed | Known-compromised dependency found in the tree | Do not bypass; update the dependency |
 | VSIX publish failed (Marketplace/OpenVSX) | Token/availability | Retry the corresponding `publishVSCode*`/`publishOpenVSX*` workflow manually with the artifact; never rebuild a different VSIX for the same version |
 | Release PR merged but no run started | PR head branch not `release/*`/`hotfix/*`, or dispatch needed | Dispatch `releasePackage.yml` manually with the package (version read from `package.json`) |
-| Downstream consumers did not update | `notify-downstream` is disabled | Expected; use the `deps-sync` skill to find and bump consumer pins |
+| Downstream consumers did not update | `notify-downstream` is disabled | Expected; find and bump consumer pins by hand (a dependency-sync skill, if available, can help) |
 
 ## Step 5: After the cut
 
 - List consumers that pin these packages and need a follow-up bump: `sfdx-metadata-visualization-service`
-  (core-sdk + metadata-visualizer-web), Codey Studio, and the AFV extension. The `deps-sync`
-  skill produces the full list; this skill only reminds.
-- If the process fought you, note the gap (stale doc, missing guard) for the wiki page
-  `concepts/release-cycle-and-dependency-graph.md` instead of silently working around it.
+  (core-sdk + metadata-visualizer-web), Codey Studio, and the AFV extension. This skill only
+  reminds; it does not bump consumers.
+- If the process fought you, report the gap (stale doc, missing guard) to the user instead
+  of silently working around it.
 
 ## Answering questions
 

@@ -5,6 +5,10 @@ description: Run or maintain the two Playwright E2E lanes under packages/e2e. (1
 
 # E2E lanes (Playwright)
 
+> **Local-only dev/test skill.** It edits test files in your worktree and runs tests; local VS Code
+> runs open a real window. It never pushes, publishes or posts anything. Do not commit or push
+> without an explicit human yes.
+
 Two lanes share `packages/e2e/shared` and `test-data`:
 
 | Lane | Run | Needs | CI job | Opens a window? |
@@ -166,7 +170,7 @@ Full reference: `packages/e2e/vscode/README.md`. Read it before extending the la
 ## Run it
 
 ```bash
-npm run build:core-sdk && npm run build:framework && npm run build:visualizer
+npm run build:core-sdk && npm run build:framework && npm run build:visualizer   # skip when E2E_VSIX is set
 npm run test:e2e:vscode
 npm run test:unit:vscode      # helper tests only: no VS Code, no display, no network
 ```
@@ -180,29 +184,31 @@ The first run downloads VS Code into `packages/e2e/.vscode-test/` (git-ignored, 
 
 | Env | Effect |
 |---|---|
-| `E2E_VSIX=/abs/path/x.vsix` | Install and test a packaged VSIX instead of the source build. This is how the `qe` skill tests the release artifact |
+| `E2E_VSIX=/abs/path/x.vsix` | Install and test a packaged VSIX instead of the source build. With it set, the source build (and the three build commands above) is not needed |
 | `E2E_VSCODE_VERSION` | Pin VS Code (`1.141.1`, `insiders`); default `stable` |
 | `E2E_CORE_VERSION` | Pin `salesforcedx-vscode-core`; default latest |
 | `E2E_KEEP_SESSION=1` | Keep the temp profile and workspace copy for debugging |
 
-On this machine, do not write these as an inline `VAR=value npm ...` prefix (it breaks permission
-matching and re-prompts). Put the `export` and run lines in a small script outside the repo and run
-that, or have the user run the command with the variable set in their own shell (`!` prefix).
+Set them with `export` in your shell or a small wrapper script, then run the npm command.
 
 ## Layout
 
 ```
 packages/e2e/vscode/
-├── playwright.config.ts       # own config; projects: vscode-setup, vscode specs
+├── playwright.config.ts       # own config; projects: vscode-helpers, vscode-setup, vscode (specs)
+├── playwright.unit.config.ts  # config for unit/ (npm run test:unit:vscode)
 ├── setup/provision.setup.ts   # download VS Code, install core (+ VSIX)
-├── helpers/                   # launch, probe, workbench actions, webview-errors, diagnostics, vscode-test (fixtures)
-├── probe-ext/                 # test-only extension (plain CJS), answers JSON requests over files
-├── unit/                      # harness tests, plain Node
+├── helpers/                   # (+ __tests__/ for helper tests) launch, probe, workbench actions, webview-errors, diagnostics, vscode-test (fixtures)
+├── probe-ext/                 # test-only extension (CommonJS .cjs files), answers JSON requests over files
+├── unit/                      # harness unit tests (Playwright runner; no VS Code, no display)
 └── specs/                     # activation, entry-points, errors, host-contract, live-update, payload-api, render, theme (*.e2e.ts)
 ```
 
 ## How it works (what to know before writing a spec)
 
+- **Retries**: `retries: 1`, local and CI. A test that fails and then passes on retry ends green and
+  the HTML report marks it flaky; read the `list` output and `playwright-report/` rather than only the exit code, and treat
+  a pass-on-retry as a flake signal. `trace` and the `window` screenshot are attached per failed attempt (the retry gets its own).
 - **One VS Code per worker** (`workers: 1`). After each test the auto `gate` fixture closes editors,
   clears notifications and undoes settings set through `probe.setConfig`. Files written with
   `workspace.write` are restored and files it created are removed; writes outside the workspace copy
@@ -230,11 +236,12 @@ packages/e2e/vscode/
 | Change | Web | VS Code |
 |---|---|---|
 | `visualizer-web-adapter` engine, bundle, asset inliner | yes | no |
-| core-sdk `webviewMessageTypes`, `HostCommunicationUtils`, vibe-edit | yes | yes |
+| core-sdk `webviewMessageTypes`, `HostCommunicationUtils` | yes | yes |
+| vibe-edit (covered by web `bundle-roundtrip.e2e.ts`; no VS Code spec) | yes | no |
 | `visualizer-vscode-ext` commands, menus, settings, activation | no | yes |
 | `VSCodeVisualizationEngine`, `src/visualization/webview/**` | no | yes |
 | Plugins pin bump | smoke | yes (all plugin cases render) |
-| Pre-release VSIX check | no | yes, with `E2E_VSIX` (see `qe`) |
+| Pre-release VSIX check | no | yes, with `E2E_VSIX` |
 | Docs / CI only | no | no |
 
 ## CI and labels
@@ -247,8 +254,7 @@ packages/e2e/vscode/
   Call both out in the PR description.
 - When you add or change a VS Code spec, update `packages/e2e/vscode/README.md`.
 
-## Related skills
+## Related
 
-- `qe`: runs this lane against a packaged VSIX before a release.
-- `dev-host`: look at the extension by hand; this lane is the automated counterpart.
-- `verify`: typecheck and unit tests; run it first.
+- Run `npm run verify` (typecheck and unit tests) first.
+- To look at the extension by hand, launch it in the VS Code Extension Development Host (F5); this lane is the automated counterpart.

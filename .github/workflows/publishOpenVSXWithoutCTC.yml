@@ -34,34 +34,20 @@ on:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Check if Open VSX publishing is enabled
-  # ---------------------------------------------------------------------------
-  check-secret:
-    name: Check Publishing Availability
-    runs-on: ubuntu-latest
-    outputs:
-      has-secret: ${{ steps.check.outputs.has-secret }}
-
-    steps:
-      - name: Check for OVSX token
-        id: check
-        run: |
-          if [ -n "${{ secrets.IDEE_OVSX_PAT }}" ]; then
-            echo "has-secret=true" >> $GITHUB_OUTPUT
-          else
-            echo "has-secret=false" >> $GITHUB_OUTPUT
-            echo "::warning::IDEE_OVSX_PAT not set. Open VSX publishing is disabled."
-          fi
-
-  # ---------------------------------------------------------------------------
   # Publish
   # ---------------------------------------------------------------------------
   publish:
     name: Publish Extension
-    needs: [check-secret]
-    if: needs.check-secret.outputs.has-secret == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # ovsx exchanges this token for a short-lived Open VSX publish token
+      # (--trusted-publishing below) -- no PAT stored. Open VSX trust keys off
+      # workflow_ref, the top-level workflow that initiated the run -- this
+      # workflow is invoked via workflow_call from releasePackage.yml, so the
+      # trusted publisher must be registered against releasePackage.yml.
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -88,5 +74,5 @@ jobs:
             PRERELEASE_FLAG="--pre-release"
           fi
           for vsix_file in ./artifacts/*.vsix; do
-            ovsx publish "$vsix_file" --skip-duplicate -p "${{ secrets.IDEE_OVSX_PAT }}" $PRERELEASE_FLAG
+            ovsx publish "$vsix_file" --skip-duplicate --trusted-publishing $PRERELEASE_FLAG
           done

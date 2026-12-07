@@ -15,9 +15,9 @@ description: >-
 
 > **WRITE skill.** Creates/updates work items in GUS, an external shared system (always
 > `--target-org gus`). Reads are free. Every create/update requires showing the exact payload and an
-> explicit human "yes" for **that item**. Search for duplicates first. Never bulk-writes without
-> per-item confirmation. Never changes status, sprint, or points of items it did not just create
-> unless the user asks.
+> explicit human confirmation for **that item**. Search for duplicates first. A batch is permitted
+> only after every complete item payload has been shown and the user explicitly confirms that named
+> batch. Never changes status, sprint, or points of items it did not just create unless the user asks.
 
 One work item per change, one PR per work item. This skill owns the GUS side of that
 contract for this repo, and the `W-` marker that the PR checks require.
@@ -26,7 +26,8 @@ contract for this repo, and the `W-` marker that the PR checks require.
 
 - **Read first, write second.** Always search for an existing item before creating one.
 - Every create/update is preview -> explicit confirmation -> write -> read-back. Approval of one
-  item does not cover another. Never write on inference.
+  item does not cover another, except an explicitly named batch after every item has its own complete
+  preview. Never write unconfirmed inference.
 - Never hard-code user-specific Salesforce IDs in this skill or in committed files; resolve them
   at runtime (Step 2). IDs in a scratch JSON under `/tmp` are fine.
 - Use the rules of the `sfcli:gus` skill (an external plugin skill, not part of this repo; if you
@@ -69,19 +70,42 @@ matches, say so and create a new one.
 
 Resolve and show each value; never guess. Query, do not remember:
 
-| Need | Query |
-|---|---|
-| Me | `SELECT Id, Name FROM User WHERE Email = '<sf user email>'` (from `sf org display --target-org gus`) |
-| Product tag | the tag used by the team's recent items: `SELECT Product_Tag__c, Product_Tag__r.Name FROM ADM_Work__c WHERE Assignee__c = '<me>' ORDER BY CreatedDate DESC LIMIT 5` |
-| Team | `SELECT Id, Name FROM ADM_Scrum_Team__c WHERE Name = 'Visualizers and Previews'` |
-| Current sprint | `SELECT Id, Name, Start_Date__c, End_Date__c FROM ADM_Sprint__c WHERE Scrum_Team__c = '<team>' AND Start_Date__c <= TODAY AND End_Date__c >= TODAY` |
-| QA / Product Owner | copy from the team's recent items (same query as product tag, add `QA_Engineer__c`, `Product_Owner__c`) and confirm with the user |
-| User Story record type | `SELECT Id FROM RecordType WHERE SobjectType = 'ADM_Work__c' AND DeveloperName = 'User_Story'` |
+| Need                   | Query                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Me                     | `SELECT Id, Name FROM User WHERE Email = '<sf user email>'` (from `sf org display --target-org gus`)                                                                |
+| Product tag            | the tag used by the team's recent items: `SELECT Product_Tag__c, Product_Tag__r.Name FROM ADM_Work__c WHERE Assignee__c = '<me>' ORDER BY CreatedDate DESC LIMIT 5` |
+| Team                   | `SELECT Id, Name FROM ADM_Scrum_Team__c WHERE Name = 'Visualizers and Previews'`                                                                                    |
+| Current sprint         | `SELECT Id, Name, Start_Date__c, End_Date__c FROM ADM_Sprint__c WHERE Scrum_Team__c = '<team>' AND Start_Date__c <= TODAY AND End_Date__c >= TODAY`                 |
+| QA / Product Owner     | copy from the team's recent items (same query as product tag, add `QA_Engineer__c`, `Product_Owner__c`) and confirm with the user                                   |
+| User Story record type | `SELECT Id FROM RecordType WHERE SobjectType = 'ADM_Work__c' AND DeveloperName = 'User_Story'`                                                                      |
 
 If no current sprint exists (the next one has not been created), create the item **unscheduled**
 and say so; do not pick a past or unrelated sprint.
 
-## Step 3: Compose and preview
+## Step 3: Gather the work before composing
+
+Ask short questions and use the user's answers to establish the work before drafting a new item:
+
+- What problem or opportunity does this address, and why now?
+- What is in scope?
+- What action is expected?
+- How will the result be verified?
+
+If a required answer is unknown, ask again; do not fill it with a guess, `TBD`, or generic text.
+Unknown content blocks the write. Use only user-supplied facts in the body. You may suggest wording
+that follows from those facts, but label every such value **PROPOSED** in the preview and write it
+only if the user explicitly confirms the final preview.
+
+If the request sounds exploratory (for example, "investigate", "explore", or "not sure yet"),
+suggest a `[SPIKE]` or `[POC]` subject prefix. It is a proposal, not a classification: show the exact
+prefix in the preview and apply it only if the user confirms it. The prefix is the only marker; do
+not add a body banner, change the record type, or silently relax the fields.
+
+For a confirmed spike or POC, a section may be deliberately open-ended when that wording comes from
+or is explicitly approved by the user. That is different from an unknown required section: unknown
+content blocks the write.
+
+## Step 4: Compose and preview
 
 Rules that have each caused a failed create:
 
@@ -91,15 +115,48 @@ Rules that have each caused a failed create:
 - `Story_Points__c` is a whole number (scale 0). Use `1` for a small change; `0.5` is rejected.
 - Subject: a plain imperative sentence; avoid ticket-ese. Example for a skills work item:
   `[Skill]: Add <Name> Skill for Metadata Visualizer` (or `Upgrade ...`).
-- Lead the body with what and why in plain words, then acceptance bullets. Keep paths and SHAs out.
+- `Details__c` always uses these four HTML sections, in order. Keep paths and SHAs out unless the
+  user explicitly needs them:
 
-Show the user the full field list (subject, type, product tag, team/sprint, assignee, QA, PO,
-points, body) as a table and ask: create it?
+  ```html
+  <h2>Problem</h2>
+  <p>...</p>
+  <h2>Action Items</h2>
+  <ul>
+    <li>...</li>
+  </ul>
+  <h2>Test Plan</h2>
+  <ul>
+    <li>...</li>
+  </ul>
+  <h2>Acceptance Criteria</h2>
+  <ul>
+    <li>...</li>
+  </ul>
+  ```
 
-**STOP. Do not run Step 4 until the user explicitly says yes to this item.** Silence, a prior yes
-for a different item, or "looks fine" about something else is not confirmation.
+  Escape user text before placing it in HTML. Do not create child acceptance-criteria records unless
+  the user asks.
 
-## Step 4: Create and read back (only after an explicit yes for this item)
+Show one fixed preview with two parts:
+
+1. The exact API-keyed JSON payload that will be submitted. It must include every submitted field:
+   `Subject__c`, `RecordTypeId`, `Type__c`, `Product_Tag__c`, `Scrum_Team__c`, `Sprint__c`,
+   `Assignee__c`, `QA_Engineer__c`, `Product_Owner__c`, `Story_Points__c`, `Details__c`, and any
+   additional field. When no sprint exists, omit `Sprint__c` from the payload and label that choice
+   **UNSCHEDULED** in the companion list.
+2. A field-by-field companion list that labels each payload value **USER-SUPPLIED**, **PROPOSED**,
+   or **UNRESOLVED**. Do not offer confirmation while a required value is **UNRESOLVED**.
+
+End the preview with: **`(y = create this exact item / edit / cancel)`**. A scope answer, a prefix
+answer, a prior confirmation for another item, silence, or "looks fine" about something else is not
+confirmation. `edit` changes the draft, then requires a new complete preview; `cancel` performs no
+write. Build the scratch JSON from the final approved preview and do not alter it before the POST.
+
+**STOP. Do not run Step 5 until the user explicitly chooses `y` or otherwise unambiguously approves
+this exact unchanged item.**
+
+## Step 5: Create and read back (only after an explicit yes for this item)
 
 ```bash
 # body in a scratch file, not committed
@@ -107,17 +164,20 @@ sf api request rest /services/data/v64.0/sobjects/ADM_Work__c --target-org gus \
   --method POST --body @/tmp/wi/<slug>.json
 # the response carries the Id; fetch the W-number and verify
 sf data query --target-org gus --json --query \
- "SELECT Name, Subject__c, Status__c, Story_Points__c, Sprint__r.Name, Assignee__r.Name
+ "SELECT Name, Subject__c, Status__c, RecordTypeId, Type__c, Product_Tag__c, Scrum_Team__c,
+  Sprint__c, Assignee__c, QA_Engineer__c, Product_Owner__c, Story_Points__c, Details__c
   FROM ADM_Work__c WHERE Id = '<id>'"
 ```
 
 If the REST call fails on API version (`UNSUPPORTED_API_VERSION` or `NOT_FOUND` on the version
 segment), follow the `sfcli:gus` skill's `API-versions.md` and retry with the version the org
-supports; do not change it for field or permission errors. Compare the read-back against the
-preview and report any difference. Report the `W-` number and URL
+supports; do not change it for field or permission errors. Extend the SELECT list for every
+additional submitted field, then compare every submitted field, including the four `Details__c`
+sections, against the approved payload and report any difference or field that cannot be verified.
+Report the `W-` number and URL
 (`https://gus.lightning.force.com/lightning/r/ADM_Work__c/<id>/view`).
 
-## Step 5: Attach to the PR
+## Step 6: Attach to the PR
 
 1. Title: add `(W-xxxxxxx)` to the conventional-commit title.
 2. Body: put `@W-xxxxxxx@` on its own line near the top.
@@ -128,16 +188,17 @@ preview and report any difference. Report the `W-` number and URL
 ## Status updates
 
 Moving an item (`In Progress`, `Ready for Review`, `QA In Progress`, `Fixed`, `Closed`) is an
-update like any other: preview the diff, **STOP and ask**, write only after an explicit yes, read
-back. Never touch status, sprint, or points of an item you did not just create unless asked. Do not close an item before its
-PR is merged. When a PR is merged and the work is done, offer to set the status; do not do it
-unasked.
+update like any other: preview the exact diff, offer `(y / edit / cancel)`, write only after an
+explicit yes to the unchanged preview, read back. Never touch status, sprint, or points of an item
+you did not just create unless asked. Do not close an item before its PR is merged. When a PR is
+merged and the work is done, offer to set the status; do not do it unasked.
 
 ## Bulk creation
 
 For several related items (a program of skills, a release train), build one JSON per item from a
-single shared `common` block, but confirm **per item**: show each item's full payload (every field,
-as in Step 3), **STOP and ask**, and write only that item after its explicit yes. A table of titles
-is a planning aid, not a confirmation. If the user wants to approve several at once, they must say
-"create all N" after you have listed every item's complete payload; anything less is per item. Each
-item still gets its own read-back row in the final summary. Keep the scratch JSON under `/tmp`.
+single shared `common` block. A table of titles is a planning aid, not a confirmation. By default,
+confirm **per item**: show each item's complete payload and write only that unchanged item after its
+explicit yes. As the only exception, the user may confirm a batch by saying `create all N` after you
+have listed every complete item payload, its proposed values, and its exact subject; `N` must match
+the displayed count. Any edit requires a new preview and confirmation for the changed item or batch.
+Each item still gets its own read-back row in the final summary. Keep the scratch JSON under `/tmp`.

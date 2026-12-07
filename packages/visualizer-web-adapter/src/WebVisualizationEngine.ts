@@ -6,7 +6,12 @@
  **/
 
 import type { PluginError } from '@salesforce/metadata-core-sdk';
-import { WebviewMessageType, ErrorCategory } from '@salesforce/metadata-core-sdk';
+import {
+  WebviewMessageType,
+  ErrorCategory,
+  applyDocumentLang,
+  normalizeLocale,
+} from '@salesforce/metadata-core-sdk';
 import {
   isDesignSystemTheme,
   type DesignSystemTheme,
@@ -44,6 +49,14 @@ export interface VisualizeMetadataOptions {
    * silently falling back.
    */
   theme?: DesignSystemTheme;
+  /**
+   * Optional BCP 47 / Salesforce locale (e.g. `fr`, `pt-BR`, `zh_CN`, `ar`) of
+   * the end user. It is stamped onto the bundle as `<html lang dir>`, which is
+   * how plugin UIs pick their bundled translations. If omitted the bundle is
+   * English. A malformed value is rejected with a `Validation` error rather
+   * than silently falling back, matching `theme`.
+   */
+  locale?: string;
 }
 
 /**
@@ -94,6 +107,7 @@ export class WebVisualizationEngine {
    * @param pluginId - ID of the registered plugin to generate bundle for
    * @param options - Optional bundle options. `theme` selects a design-system
    *   theme (e.g. `'light'`); omitting it yields the default dark-fallback bundle.
+   *   `locale` sets the plugin UI language (e.g. `'fr'`); omitting it yields English.
    * @returns Object containing the bundle (null if failed) and error (null if successful)
    *
    * @example
@@ -149,6 +163,19 @@ export class WebVisualizationEngine {
       };
     }
 
+    // Same contract for locale: a malformed value is a caller error, not a silent
+    // English fallback.
+    const locale = options?.locale === undefined ? undefined : normalizeLocale(options.locale);
+    if (options?.locale !== undefined && locale === null) {
+      return {
+        bundle: null,
+        error: {
+          message: `Invalid locale: ${options.locale}`,
+          category: ErrorCategory.Validation,
+        },
+      };
+    }
+
     // Verify plugin is registered before attempting asset read
     if (!this.requireKnownPlugin(pluginId)) {
       return {
@@ -176,6 +203,9 @@ export class WebVisualizationEngine {
       html = await inlineAssets(html, pluginId, this.assetReader, platformCss);
       // Bootstrap script enables host-plugin postMessage communication
       html = injectBootstrap(html, BROWSER_IFRAME_BOOTSTRAP);
+      if (locale) {
+        html = applyDocumentLang(html, locale);
+      }
 
       return {
         bundle: {
@@ -189,7 +219,8 @@ export class WebVisualizationEngine {
           // default bundle and later requests light for the same plugin would be
           // served the stale cached copy. `public, max-age=86400` still allows a day
           // of caching but lets the client revalidate after that or on hard refresh.
-          // Multi-theme callers should vary their own cache key by theme.
+          // Multi-theme callers should vary their own cache key by theme. The same
+          // holds for `locale`: callers must vary their cache key by (theme, locale).
           cacheControl: 'public, max-age=86400',
         },
         error: null,
@@ -203,7 +234,11 @@ export class WebVisualizationEngine {
           category: ErrorCategory.Runtime,
           // Include the theme so a themed-read failure (e.g. a missing theme
           // sheet) is distinguishable from a default-read failure by context.
-          context: { pluginId: pluginId, theme: options?.theme ?? 'default' },
+          context: {
+            pluginId: pluginId,
+            theme: options?.theme ?? 'default',
+            ...(options?.locale !== undefined && { locale: options.locale }),
+          },
           stackTrace: err instanceof Error ? err.stack : undefined,
         },
       };

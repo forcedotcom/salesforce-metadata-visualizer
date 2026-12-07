@@ -80,6 +80,7 @@ import {
 import type { VibeEditSelectionSnapshot } from '../kernel/vibeEditTypes.js';
 import type { VibeEditSelectionAnchor, VibeEditSessionState } from '../kernel/vibeEditTypes.js';
 import './useVibeEdit.css';
+import { sdkT } from '../../../i18n/messages';
 
 /**
  * The VS-Code-only composer, lazily imported so it and its styling land in a
@@ -225,8 +226,8 @@ export function useVibeEdit(args: {
 }): UseVibeEditResult {
   const { nodes, fileName, options } = args;
   const placeholder = options?.placeholder;
-  const selectLabel = options?.selectLabel ?? 'Select';
-  const selectingLabel = options?.selectingLabel ?? 'Selecting';
+  const selectLabel = options?.selectLabel ?? sdkT('vibeEdit.select');
+  const selectingLabel = options?.selectingLabel ?? sdkT('vibeEdit.selecting');
   const chipFor = options?.chipFor ?? defaultChipFor;
   const onActivate = options?.onActivate;
   const toggleInline = options?.toggleInline ?? false;
@@ -813,8 +814,8 @@ export function useVibeEdit(args: {
       ref={toggleRef}
       className={`mv-vibe-edit-toggle ${selectMode ? 'mv-vibe-edit-toggle--active' : ''}`}
       onClick={handleToggleSelectMode}
-      aria-label="Select components to edit with AI"
-      title="Select components to edit with AI"
+      aria-label={sdkT('vibeEdit.toggleTitle')}
+      title={sdkT('vibeEdit.toggleTitle')}
       type="button"
     >
       <ToggleIcon />

@@ -26,6 +26,10 @@
       "types": "./dist/sdk/components/*",
       "default": "./dist/sdk/components/*"
     },
+    "./i18n": {
+      "types": "./dist/sdk/i18n/entry.d.ts",
+      "default": "./dist/sdk/i18n/entry.js"
+    },
     "./constants": {
       "types": "./dist/sdk/constants.d.ts",
       "default": "./dist/sdk/constants.js"

@@ -31,6 +31,7 @@ import {
   type ComposerRect,
 } from './composerPlacement.js';
 import './VibeEditComposer.css';
+import { sdkT } from '../../../../i18n/messages';
 
 /** One selected element, as the engine hands it to the composer. */
 export interface VibeEditComposerElement {
@@ -523,7 +524,7 @@ export default function VibeEditComposer({
         clearDraft();
         setPhase('idle');
         setSendError('');
-        setStatus('Sent to Agentforce Vibes');
+        setStatus(sdkT('composer.statusSent'));
         onSent?.();
       }
     } catch (error) {
@@ -533,7 +534,7 @@ export default function VibeEditComposer({
         setSendError(
           error instanceof Error && error.message.length > 0
             ? error.message
-            : 'That edit couldn’t be sent. Try again.'
+            : sdkT('composer.sendFailed')
         );
         setPhase('error');
       }
@@ -580,7 +581,7 @@ export default function VibeEditComposer({
   // restores focus like the other close paths; otherwise focus stays in the card.
   const removeElement = (el: VibeEditComposerElement): void => {
     onDeselect(el.id);
-    setStatus(`Removed ${el.label}, ${count - 1} selected`);
+    setStatus(sdkT('composer.removed', { label: el.label, count: count - 1 }));
     if (count === 1) {
       onClose?.();
     }
@@ -625,7 +626,7 @@ export default function VibeEditComposer({
         <div
           className={`vibe-edit-composer${position ? ' vibe-edit-composer--positioned' : ''}`}
           role="dialog"
-          aria-label="Edit selected metadata with the agent"
+          aria-label={sdkT('composer.dialog')}
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           style={position ? { left: position.left, top: position.top } : undefined}
@@ -642,10 +643,10 @@ export default function VibeEditComposer({
                 <button
                   type="button"
                   className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm vibe-edit-composer__move-handle"
-                  aria-label="Move composer"
+                  aria-label={sdkT('composer.move')}
                   aria-expanded={showMoveControls}
                   aria-controls={showMoveControls ? moveControlsId : undefined}
-                  title="Drag to move composer. Arrow keys move it when focused."
+                  title={sdkT('composer.moveHint')}
                   onClick={() => {
                     if (suppressMoveHandleClickRef.current) {
                       suppressMoveHandleClickRef.current = false;
@@ -666,8 +667,8 @@ export default function VibeEditComposer({
                 <button
                   type="button"
                   className="vibe-edit-composer__icon-button vibe-edit-composer__icon-button--sm"
-                  aria-label="Exit select to edit"
-                  title="Exit"
+                  aria-label={sdkT('composer.exit')}
+                  title={sdkT('composer.exitTitle')}
                   onClick={dismiss}
                   disabled={applying}
                 >
@@ -681,33 +682,33 @@ export default function VibeEditComposer({
                 id={moveControlsId}
                 className="vibe-edit-composer__move-controls"
                 role="group"
-                aria-label="Move composer controls"
+                aria-label={sdkT('composer.moveControls')}
               >
                 <button
                   type="button"
                   onClick={() => nudgeComposer(0, -16)}
-                  aria-label="Move composer up"
+                  aria-label={sdkT('composer.up')}
                 >
                   Up
                 </button>
                 <button
                   type="button"
                   onClick={() => nudgeComposer(-16, 0)}
-                  aria-label="Move composer left"
+                  aria-label={sdkT('composer.left')}
                 >
                   Left
                 </button>
                 <button
                   type="button"
                   onClick={() => nudgeComposer(16, 0)}
-                  aria-label="Move composer right"
+                  aria-label={sdkT('composer.right')}
                 >
                   Right
                 </button>
                 <button
                   type="button"
                   onClick={() => nudgeComposer(0, 16)}
-                  aria-label="Move composer down"
+                  aria-label={sdkT('composer.down')}
                 >
                   Down
                 </button>
@@ -734,7 +735,7 @@ export default function VibeEditComposer({
                       <button
                         type="button"
                         className="vibe-edit-composer__chip-icon-wrap"
-                        aria-label={`Remove ${el.label} from selection`}
+                        aria-label={sdkT('composer.removeChip', { label: el.label })}
                         onClick={() => removeElement(el)}
                         disabled={applying}
                       >
@@ -756,14 +757,14 @@ export default function VibeEditComposer({
                     suppressContentEditableWarning
                     role="textbox"
                     aria-multiline="true"
-                    aria-label="Describe your edits…"
+                    aria-label={sdkT('composer.describe')}
                     aria-busy={applying || undefined}
                     onInput={onInput}
                     onKeyDown={onKeyDown}
                   />
                   {draft.length === 0 && (
                     <span className="vibe-edit-composer__placeholder" aria-hidden="true">
-                      Describe your edits…
+                      {sdkT('composer.describe')}
                     </span>
                   )}
                 </div>
@@ -774,13 +775,15 @@ export default function VibeEditComposer({
                       className="vibe-edit-composer__send"
                       disabled={!canSend}
                       onClick={() => void send()}
-                      aria-label="Send to Agent"
-                      title={chatRef.current ? 'Adds to the edits chat' : 'Opens in a new chat'}
+                      aria-label={sdkT('composer.send')}
+                      title={
+                        chatRef.current ? sdkT('composer.sendExisting') : sdkT('composer.sendNew')
+                      }
                     >
                       <span className="vibe-edit-composer__send-icon">
                         <AgentforceIcon />
                       </span>
-                      Send to Agent
+                      {sdkT('composer.send')}
                     </button>
                   </div>
                 </div>

@@ -7,6 +7,7 @@
 
 import React from 'react';
 import './LegendPanel.css';
+import { sdkT } from '../../i18n/messages';
 
 export interface LegendItem {
   /** Stable key for React list rendering. */
@@ -24,7 +25,10 @@ export interface LegendPanelProps {
   header?: string;
 }
 
-export const LegendPanel: React.FC<LegendPanelProps> = ({ items, header = 'LEGEND' }) => (
+export const LegendPanel: React.FC<LegendPanelProps> = ({
+  items,
+  header = sdkT('legend.header'),
+}) => (
   <div className="mv-legend-panel">
     <div className="mv-legend-panel__header">{header}</div>
     <div className="mv-legend-panel__body">

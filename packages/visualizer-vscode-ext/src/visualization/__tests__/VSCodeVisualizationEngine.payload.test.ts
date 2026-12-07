@@ -341,7 +341,7 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
 
-    expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', {
+    expect(host.showContent).toHaveBeenCalledWith('<html lang="en" dir="ltr">viz</html>', {
       scripts: ['https://payload.example.com'],
     });
     expect(plugin.getMetadataPluginInfo).not.toHaveBeenCalled();
@@ -361,7 +361,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
       updateToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
     });
 
-    expect(host.showContent).toHaveBeenCalledWith('<html>viz</html>', undefined);
+    expect(host.showContent).toHaveBeenCalledWith(
+      '<html lang="en" dir="ltr">viz</html>',
+      undefined
+    );
     expect(logger.warn).toHaveBeenCalledWith(
       'Ignoring invalid payloadTrustedSources for plugin flowintent; using the default CSP.'
     );
@@ -378,6 +381,28 @@ describe('VSCodeVisualizationEngine payload generations', () => {
     );
   });
 
+  it.each([
+    ['fr', '<html lang="fr" dir="ltr">viz</html>'],
+    ['zh-cn', '<html lang="zh-CN" dir="ltr">viz</html>'],
+    ['ar', '<html lang="ar" dir="rtl">viz</html>'],
+  ])(
+    'hands the VS Code display language (%s) to the plugin document',
+    async (language, expected) => {
+      const env = vscode.env as { language?: string };
+      const original = env.language;
+      env.language = language;
+      try {
+        jest.spyOn(engine, 'visualizeData').mockResolvedValue(success);
+
+        await engine.visualizeDataAndRender({ nodes: [] }, extensionUri, options);
+
+        expect(host.showContent).toHaveBeenCalledWith(expected, undefined);
+      } finally {
+        env.language = original;
+      }
+    }
+  );
+
   it('discards malformed file CSP sources and renders with the default CSP', async () => {
     filePlugin.metadata.trustedSources = {
       styles: 'https://not-an-array.example.com',
@@ -386,7 +411,10 @@ describe('VSCodeVisualizationEngine payload generations', () => {
 
     await engine.visualizeAndRender(vscode.Uri.file('/file.xml'), extensionUri);
 
-    expect(host.showContent).toHaveBeenCalledWith('<html>file viz</html>', undefined);
+    expect(host.showContent).toHaveBeenCalledWith(
+      '<html lang="en" dir="ltr">file viz</html>',
+      undefined
+    );
     expect(logger.warn).toHaveBeenCalledWith(
       'Ignoring invalid trustedSources for plugin flow; using the default CSP.'
     );

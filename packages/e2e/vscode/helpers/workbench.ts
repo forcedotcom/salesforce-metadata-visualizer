@@ -93,7 +93,8 @@ const pickContextMenuItem = async (
     await page
       .locator('.monaco-menu .action-label', { hasText: new RegExp(`^${label}$`) })
       .first()
-      .click({ timeout: UI_TIMEOUT });
+      // VS Code installs menu mouse-up handlers 100ms after rendering to avoid accidental clicks.
+      .click({ delay: 150, timeout: UI_TIMEOUT });
     return;
   }
   await forgetHeldMenu(app);

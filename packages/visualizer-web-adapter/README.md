@@ -71,12 +71,18 @@ After implementing `IFileSystem` and constructing the engine via `createWebVisua
 - Embed in an iframe by URL (`<iframe src>`) or inline (`<iframe srcdoc>`; opaque origin only when sandboxed without `allow-same-origin`)
 - The loaded plugin iframe requests its data separately via postMessage
 - Error handling: Check `error` field first, then use `bundle`
-- **Theming:** Pass `{ theme: 'light' }` to inline the light design-system sheet. Omitting `options` (or `options.theme`) yields the default dark-fallback bundle, byte-for-byte identical to the pre-theme behavior. An unknown theme returns a `Validation` error (no silent fallback), reported before any asset read. Valid theme names come from `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme` (re-exported from `@salesforce/metadata-core-sdk/design-system`).
+- **Theming:** Pass `{ theme: 'light' }` or `{ theme: 'navy_dark' }` to inline that design-system sheet (`navy_dark` is the Builder Central "Cascade" navy theme). Omitting `options` (or `options.theme`) yields the default dark-fallback bundle (VS Code dark, `#1e1e1e`). An unknown theme returns a `Validation` error (no silent fallback), reported before any asset read. Valid theme names come from `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme` (re-exported from `@salesforce/metadata-core-sdk/design-system`).
 - **Caching:** The bundle body varies by `(pluginId, theme)` at a stable URL, so its `cacheControl` is `public, max-age=86400` (no `immutable`). Multi-theme callers should vary their own cache key by theme.
 
 ```ts
 // Light theme bundle
 const { bundle, error } = await engine.visualizeMetadata(pluginInfo.id, { theme: 'light' });
+
+// navy_dark (Cascade) theme bundle
+const { bundle: navyDarkBundle, error: navyDarkError } = await engine.visualizeMetadata(
+  pluginInfo.id,
+  { theme: 'navy_dark' }
+);
 ```
 
 > **Known limitation:** React Flow chrome elements (canvas dots, minimap, attribution) in plugin UIs remain dark-mode styled. Those elements are rendered by the external `@salesforce/metadata-plugins` package and are not reached by the design-system theme layer. Closing this gap requires a separate plugins-repo change.

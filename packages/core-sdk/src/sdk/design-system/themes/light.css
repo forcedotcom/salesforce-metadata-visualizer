@@ -12,9 +12,11 @@
    fallbacks. Body text clears WCAG-AA (4.5:1) and every graphical color clears
    WCAG 1.4.11 (3:1) on white. Ratios in the trailing comments are measured
    with the WCAG 2.x relative-luminance formula (the same math the parity test
-   uses). Dark is NOT re-authored here — dark remains the base sheet's inline
-   fallbacks, so the default (no-theme) bundle stays byte-identical. */
+   uses). The default (no-theme) bundle is separate: it keeps the base sheet's
+   inline dark fallbacks. */
 :root {
+  color-scheme: light;
+
   /* ===== Canvas / shell ===== */
   --vscode-editor-background: #ffffff;
   --vscode-foreground: #3b3b3b; /* 11.2:1 on white — deliberately not pure black */

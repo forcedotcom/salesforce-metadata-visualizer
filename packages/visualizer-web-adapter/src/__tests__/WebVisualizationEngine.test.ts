@@ -204,6 +204,24 @@ describe('WebVisualizationEngine', () => {
       expect(readDesignSystemCss).toHaveBeenCalledWith('light');
     });
 
+    it('threads the navy_dark theme through to the design system CSS reader', async () => {
+      const errorManager = new FakeErrorManager();
+      const readDesignSystemCss = jest.fn().mockResolvedValue('/* navy_dark css */');
+      const engine = new WebVisualizationEngine({
+        framework: makeFramework({ errorManager }),
+        pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
+        pluginAssetReader: makeAssetReader({
+          readDesignSystemCss,
+        } as Partial<BundledPluginAssetReader>),
+      });
+
+      const { bundle, error } = await engine.visualizeMetadata('schema', { theme: 'navy_dark' });
+
+      expect(error).toBeNull();
+      expect(bundle).not.toBeNull();
+      expect(readDesignSystemCss).toHaveBeenCalledWith('navy_dark');
+    });
+
     it('rejects an unknown theme with a Validation error before touching assets', async () => {
       const errorManager = new FakeErrorManager();
       const readPluginIndexHtml = jest.fn();

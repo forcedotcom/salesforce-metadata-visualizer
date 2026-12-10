@@ -9,7 +9,7 @@
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support"
+    "url": "https://github.com/forcedotcom/salesforce-metadata-visualizer"
   },
   "homepage": "https://github.com/forcedotcom/salesforce-metadata-visualizer-support#readme",
   "bugs": {

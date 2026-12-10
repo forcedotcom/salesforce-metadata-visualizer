@@ -67,7 +67,7 @@ jobs:
           node-version: '22'
 
       - name: Install ovsx CLI
-        run: npm install -g ovsx
+        run: npm install -g ovsx@1.5.0
 
       - name: Download VSIX artifact
         uses: actions/download-artifact@v4

@@ -77,6 +77,6 @@
   },
   "dependencies": {
     "@salesforce/metadata-core-sdk": "^1.10.0",
-    "@salesforce/metadata-plugins": "^1.15.0"
+    "@salesforce/metadata-plugins": "^1.17.0"
   }
 }

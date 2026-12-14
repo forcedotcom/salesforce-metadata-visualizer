@@ -214,8 +214,10 @@ jobs:
       needs.vscode-e2e.result == 'success' &&
       needs.tag-and-release.result == 'success' &&
       needs.detect.outputs.package == 'vscode-ext'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/publishOpenVSXWithoutCTC.yml
-    secrets: inherit
     with:
       vsix-artifact-name: vsix-${{ github.sha }}
       pre-release: false

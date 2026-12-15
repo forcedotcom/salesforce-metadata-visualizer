@@ -52,7 +52,7 @@
  *   WORKFLOW_RUN_HEAD_SHA  — head sha of the triggering run
  */
 
-import { appendFileSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { labels } from '../labels.mjs';
@@ -278,6 +278,10 @@ export async function main({
       return;
     }
     // Untrusted file: refuse a big one before reading it into memory.
+    if (!existsSync(env.PR_NUMBER_FILE)) {
+      fail('PR number artifact missing.');
+      return;
+    }
     if (statSync(env.PR_NUMBER_FILE).size > 64) {
       fail('PR number artifact is too large.');
       return;

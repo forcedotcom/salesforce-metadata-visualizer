@@ -57,8 +57,10 @@ test('prLabeler: checks out the base branch only', () => {
 
 test('prLabeler: nothing reads the PR head', () => {
   // Whole-file check on the parsed tree (comments are gone), covering env, if, run and with.
-  // workflow_run.head_sha / head_repository / display_title / id are the run's own
-  // data and are used only for the script's stale check and the concurrency group.
+  // workflow_run.head_sha / head_repository / display_title / id are used only for
+  // the script's stale check and the concurrency group. display_title comes from
+  // the trigger's run-name, which a fork controls; head_repository.full_name is
+  // set by GitHub and is what actually scopes the group.
   const text = JSON.stringify(workflow);
   assert.doesNotMatch(text, /pull_request\.head|head_ref|\.head\.sha|merge_commit_sha/);
   assert.doesNotMatch(text, /workflow_run\.pull_requests|workflow_run\.head_commit/);

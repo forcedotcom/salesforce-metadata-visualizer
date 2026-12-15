@@ -37,10 +37,11 @@ jobs:
   label:
     name: Label contract / e2e changes
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
-    # The artifact is untrusted, so the group uses the run's own data: one group
-    # per PR (the trigger's run-name holds the number; head_branch is shared by
-    # stacked PRs). A new push cancels the older run; the script also skips a
-    # stale head sha.
+    # One group per PR (the trigger's run-name holds the number; head_branch is
+    # shared by stacked PRs). display_title comes from the trigger's run-name,
+    # which a fork controls, so it is attacker-influenced. head_repository.full_name
+    # is set by GitHub and is what actually scopes the group. A new push cancels
+    # the older run; the script also skips a stale head sha.
     concurrency:
       group: pr-labeler-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.display_title }}
       cancel-in-progress: true

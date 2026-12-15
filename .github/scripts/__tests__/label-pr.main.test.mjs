@@ -478,6 +478,13 @@ test('workflow_run: an oversized PR number artifact fails before any API call', 
   assert.ok(logs.some((l) => l.includes('PR number artifact is too large')));
 });
 
+test('workflow_run: a missing PR number artifact fails clearly before any API call', async (t) => {
+  const missing = path.join(tmpdir(), 'label-pr-no-such-dir', 'pr-number.txt');
+  const { exitCode, logs } = await runFromRun(t, null, { env: { PR_NUMBER_FILE: missing } });
+  assert.equal(exitCode, 1);
+  assert.ok(logs.some((l) => l.includes('PR number artifact missing')));
+});
+
 test('workflow_run: a head sha that moved is skipped without writes', async (t) => {
   const gh = fakeGitHub({ files: [CONTRACT_FILE], pr: openPr() });
   const { exitCode, logs } = await runFromRun(t, gh, { sha: 'older' });

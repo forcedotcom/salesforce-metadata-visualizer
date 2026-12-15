@@ -99,6 +99,8 @@ test.describe('refused before any render', () => {
       { pluginId: SCHEMA.id },
       'file_not_supported',
     ],
+    // Never plugin_not_payload_capable: callers read that code as "visualizer too old".
+    ['a payload-only plugin', FLOW.file, { pluginId: 'flowintent' }, 'file_not_supported'],
   ];
   for (const [name, file, overrides, code] of cases) {
     test(`for ${name}`, async ({ page, probe, workspace }) => {

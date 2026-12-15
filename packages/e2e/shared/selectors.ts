@@ -35,3 +35,4 @@ export const webPluginFrame = (page: Page): FrameLocator => page.frameLocator(WE
  */
 export const drawn = (frame: FrameLocator, text: string) =>
   frame.locator(PLUGIN_ROOT).getByText(text, { exact: true }).first();
+// labeler smoke

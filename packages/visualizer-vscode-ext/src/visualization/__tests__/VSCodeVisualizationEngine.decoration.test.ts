@@ -273,6 +273,96 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     expect(await requestPluginData()).not.toHaveProperty('decoration');
   });
 
+  describe('when the file watcher reports a change', () => {
+    const readFile = vscode.workspace.fs.readFile as jest.Mock;
+    const onDisk = (text: string) => readFile.mockResolvedValue(Buffer.from(text));
+    const reportFileChange = async () => {
+      const watcher = (vscode.workspace.createFileSystemWatcher as jest.Mock).mock.results.at(
+        -1
+      )?.value;
+      watcher.onDidChange.mock.calls.at(-1)[0](documentUri);
+      await jest.advanceTimersByTimeAsync(150);
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+      (vscode.workspace as unknown as { asRelativePath: jest.Mock }).asRelativePath = jest.fn(
+        (uri: vscode.Uri) => uri.fsPath
+      );
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      readFile.mockReset();
+    });
+
+    it('keeps the Decoration when the file still holds the text it drew', async () => {
+      const visualize = frameworkDecorationOutcome({
+        status: 'applied',
+        decoration: appliedDecoration,
+      });
+      onDisk('<Flow/>');
+      const { renderId } = await renderApplied();
+
+      await reportFileChange();
+
+      expect(visualize).toHaveBeenCalledTimes(1);
+      expect(currentRenderId()).toBe(renderId);
+      expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
+    });
+
+    it('redraws without the Decoration when the file text changed', async () => {
+      const visualize = frameworkDecorationOutcome({
+        status: 'applied',
+        decoration: appliedDecoration,
+      });
+      onDisk('<Flow/>');
+      await renderApplied();
+      onDisk('<Flow>edited</Flow>');
+
+      await reportFileChange();
+
+      expect(visualize).toHaveBeenCalledTimes(2);
+      expect(visualize).toHaveBeenLastCalledWith(filePath, currentRenderId());
+      expect(await requestPluginData()).not.toHaveProperty('decoration');
+    });
+
+    it('knows the text only of the current render of that file', async () => {
+      frameworkDecorationOutcome({ status: 'applied', decoration: appliedDecoration });
+      onDisk('<Flow/>');
+      await renderApplied();
+
+      expect(engine.isParsedText(filePath, '<Flow/>')).toBe(true);
+      expect(engine.isParsedText(filePath, '<Flow>edited</Flow>')).toBe(false);
+      expect(engine.isParsedText('/flows/Other.flow-meta.xml', '<Flow/>')).toBe(false);
+
+      (vscode.workspace as any).textDocuments = [{ fileName: filePath, isDirty: true }];
+      await engine.visualizeAndRender(documentUri, extensionUri);
+
+      expect(host.showUnsavedChanges).toHaveBeenCalledTimes(1);
+      expect(engine.isParsedText(filePath, '<Flow/>')).toBe(false);
+    });
+
+    it('redraws when the file goes back to the drawn text after a refresh failed', async () => {
+      const visualize = frameworkDecorationOutcome({
+        status: 'applied',
+        decoration: appliedDecoration,
+      });
+      onDisk('<Flow/>');
+      await renderApplied();
+      visualize.mockResolvedValueOnce(null);
+      onDisk('<Flow broken');
+      await reportFileChange();
+
+      onDisk('<Flow/>');
+      await reportFileChange();
+
+      expect(visualize).toHaveBeenCalledTimes(3);
+      expect(await requestPluginData()).toMatchObject({ data: { parsed: true } });
+    });
+  });
+
   it('reports the unsupported template as file_not_supported, while a plain render still succeeds', async () => {
     const visualize = jest.spyOn(engine, 'visualize');
     jest.spyOn(engine, 'canVisualize').mockReturnValue(false);

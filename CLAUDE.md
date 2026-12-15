@@ -82,7 +82,7 @@ A host lays a Decoration (for example a flow debug path) over a File render. VS 
 - **Refused before any render.** `file_not_supported` comes back when the file is missing, when no plugin renders it, or when `pluginId` names a different plugin. A payload-only plugin never renders a file. No panel opens, and an open panel keeps what it shows.
 - **No updates.** `sf.metadata.viz.updateVisualizerData` with the token of a decorated render returns `update_unsupported`. It checks `renderId` and the token first, so a wrong one still gives `stale_render` or `unauthorized`. The update codes are in `visualizer-vscode-ext/src/types/UpdateVisualizerData.ts`.
 - **Plugin hook**: the framework calls `parser.parseDecoration?(raw, data)` after `parse` and `validate`. No hook gives `decoration_unsupported`; a throw or an `undefined` return gives `decoration_rejected`. The file still draws in both cases, with no error panel.
-- **Lasts one parse.** Save, an outside change, Retry, an autoload file switch and reopening the panel all render without it.
+- **Lasts one parse.** Save, an outside change, Retry, an autoload file switch and reopening the panel all render without it. A file event that carries the text the render already parsed, such as the late echo of a write made just before the call, does not redraw.
 - **No text editor is opened**; the panel only. A closed panel opens and takes focus, like Show Visualizer. An open panel is shown without moving focus.
 - Telemetry (`visualization.decoration.applied` / `.rejected`) never carries the Decoration, the path or the flow name. Logs never carry the Decoration.
 

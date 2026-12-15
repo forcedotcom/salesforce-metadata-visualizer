@@ -91,6 +91,8 @@ interface RenderTicket {
   target: RenderTarget;
   updateToken?: Buffer;
   invalidatedBy?: 'superseded' | 'disposed';
+  /** The file's text, read before the parse so a write during the parse still redraws. */
+  sourceText?: string;
 }
 
 type RenderTransition =
@@ -248,6 +250,20 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
 
   get activeVizPaths(): readonly string[] {
     return this.activeVisualizationPaths;
+  }
+
+  /**
+   * Whether `text` is the text the current render of `filePath` parsed. VS Code can
+   * report a write made just before a render only after that render painted, and
+   * redrawing the same text would drop a Decoration.
+   */
+  isParsedText(filePath: string, text: string): boolean {
+    const ticket = this.currentTicket;
+    return (
+      ticket?.target.kind === 'file' &&
+      ticket.target.filePath === filePath &&
+      ticket.sourceText === text
+    );
   }
 
   /**
@@ -658,6 +674,8 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     this.vsCodeLogger.debug(
       'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
     );
+
+    request.sourceText = (await this.fileSystem.readFile(filePath)).data;
 
     // Call framework's visualize method (handles errors internally)
     const { decoration } = fileRequest;
@@ -1256,11 +1274,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       const extensionUri = this.extensionUriVSCode;
       if (extensionUri) {
         const triggerFilePath = target.filePath;
-        this.vizWatcher.watch(activeVizPaths, () =>
-          this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri).then(
-            () => undefined
-          )
-        );
+        // The watcher's event names no path, so a render with dependent files always redraws.
+        const watchesOnlyTheFile = activeVizPaths.length === 1;
+        this.vizWatcher.watch(activeVizPaths, async () => {
+          if (watchesOnlyTheFile) {
+            const onDisk = (await this.fileSystem.readFile(triggerFilePath)).data;
+            if (onDisk !== undefined && this.isParsedText(triggerFilePath, onDisk)) {
+              this.vsCodeLogger.debug('Skipped a refresh: the file still holds the parsed text');
+              return;
+            }
+          }
+          await this.visualizeAndRender(vscode.Uri.file(triggerFilePath), extensionUri);
+        });
       }
     }
 

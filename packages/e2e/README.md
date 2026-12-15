@@ -40,6 +40,9 @@ Only the VS Code lane needs a display, and CI gives it a virtual one. No other j
 `vscodeE2E.yml` takes an optional `vsix-artifact` input: it then installs and tests that packaged
 VSIX instead of the source build. PRs and the release pipeline both pass the VSIX that Build Extension
 made, so what ships is what was tested.
+Fork PRs run both lanes with no secrets. Repo admins should set Settings > Actions > General >
+"Approval for running fork pull request workflows from contributors" to
+"Require approval for all external contributors" so a fork's workflows wait for a maintainer.
 Locally, `npm run test:e2e:vscode` opens a visible window and runs only when started by name.
 
 ## Test data (fixtures)
@@ -87,7 +90,8 @@ Rules:
 ## PR labels
 
 `.github/workflows/prLabeler.yml` (rules in `.github/labels.mjs`) labels the PR
-and posts one sticky comment listing the matched files. That is all. It never
+and posts one sticky comment listing the matched files. It runs on `workflow_run`
+after `prLabelerTrigger.yml`, so fork PRs get it too. That is all. It never
 requests reviews or tags anyone. A match never fails the job; a real API error
 (e.g. 401/422) does, after retrying transient ones. Release PRs (`release/*`)
 are skipped.

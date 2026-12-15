@@ -312,9 +312,9 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
   then `npm run test:e2e:web`.
 - Two labels, by path (see `.github/labels.mjs`). `contract:consumer-shapes-changed`: customer-facing contracts and exports (the `src/index.ts` of core-sdk, framework and web-adapter, core-sdk contracts and message types, web-adapter types and engine, and the VS Code `extension.ts` / `registerCommands.ts`, where command ids live). `e2e:tests-changed`: `web-adapter/specs/`, `web-adapter/helpers/` (harness and host page), `vscode/` specs, helpers, setup, unit and the probe `.cjs`, `shared/`, `test-data/`, `labels.mjs` and the labeler's unit tests. Manifests, lint and TS configs, workflows and scripts carry no label. The labeler only labels and posts
   one sticky comment. No review requests. A match never fails the job; transient API errors are retried,
-  and a real API error (e.g. 401/422) fails it. It runs on `pull_request_target` from the base branch. Release PRs (`release/*`) are skipped.
+  and a real API error (e.g. 401/422) fails it. Two stages: `prLabelerTrigger.yml` (`pull_request`, no token scopes) uploads the PR number; `prLabeler.yml` (`workflow_run`, from the base branch) labels from the API data. The artifact is untrusted (one integer; PR must be open and head sha must match). Release PRs (`release/*`) are skipped.
   See `.github/labels.mjs`; unit tests via `npm run test:scripts` (needs Node >= 22.5, the root `engines` floor).
-  `pr-labeler-workflow.test.mjs` parses `prLabeler.yml` and fails if it ever checks out the PR head, widens the token or runs anything but the labeler.
+  `pr-labeler-workflow.test.mjs` parses both workflows and fails if the labeler ever checks out the PR head, widens the token or runs anything but the labeler, or if the trigger gets token scopes, secrets or a checkout. Actions in the pair are pinned to full SHAs.
 - No skipped tests: ESLint bans `skip`, `fixme`, `fail`, `only` and an early `return` in a `test()` body in `packages/e2e`.
   For a known product bug, comment the test out with a `TODO(bug)` note. Relative imports need a `.js` extension.
 - CI-only: not part of `verify` or git hooks (same as the plugins repo). Run

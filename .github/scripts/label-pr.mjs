@@ -40,9 +40,19 @@
  *   GITHUB_REPOSITORY  — "owner/repo"
  *   GITHUB_EVENT_PATH  — path to the event payload JSON
  *   GITHUB_STEP_SUMMARY, GITHUB_SERVER_URL, GITHUB_RUN_ID — run summary + its URL
+ *
+ * workflow_run mode (prLabeler.yml): with LABELER_EVENT=workflow_run the event
+ * payload is not a pull_request one. The PR number comes from an artifact that
+ * the PR's own workflow run wrote, so it is untrusted: only a plain integer is
+ * accepted from it. The PR is then fetched from the API and must be open, with
+ * a head sha equal to the run's (otherwise the run is skipped; a newer run
+ * labels it). Everything else comes from the API, as in pull_request mode.
+ *   LABELER_EVENT          — "workflow_run" to enable this mode
+ *   PR_NUMBER_FILE         — path to the downloaded file holding the PR number
+ *   WORKFLOW_RUN_HEAD_SHA  — head sha of the triggering run
  */
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { labels } from '../labels.mjs';
@@ -259,12 +269,30 @@ export async function main({
   }
 
   const [owner, repo] = repository.split('/');
-  const event = JSON.parse(readFileSync(eventPath, 'utf8'));
-  const prNumber = event.pull_request?.number;
-
-  if (!prNumber) {
-    console.log('Not a pull_request event — nothing to do.');
-    return;
+  const fromRun = env.LABELER_EVENT === 'workflow_run';
+  let prNumber;
+  if (fromRun) {
+    // The PR itself is fetched below, once the API helpers exist.
+    if (!env.PR_NUMBER_FILE || !env.WORKFLOW_RUN_HEAD_SHA) {
+      fail('Missing PR_NUMBER_FILE or WORKFLOW_RUN_HEAD_SHA.');
+      return;
+    }
+    // Untrusted file: refuse a big one before reading it into memory.
+    if (statSync(env.PR_NUMBER_FILE).size > 64) {
+      fail('PR number artifact is too large.');
+      return;
+    }
+    prNumber = readFileSync(env.PR_NUMBER_FILE, 'utf8').trim();
+    if (!/^[0-9]+$/.test(prNumber)) {
+      fail('PR number artifact is not a plain integer.');
+      return;
+    }
+  } else {
+    prNumber = JSON.parse(readFileSync(eventPath, 'utf8')).pull_request?.number;
+    if (!prNumber) {
+      console.log('Not a pull_request event — nothing to do.');
+      return;
+    }
   }
 
   const API = 'https://api.github.com';
@@ -302,6 +330,19 @@ export async function main({
       if (batch.length < 100 || stopWhen?.(batch)) break;
     }
     return items;
+  }
+
+  let pr;
+  if (fromRun) {
+    pr = await (await gh(`/repos/${owner}/${repo}/pulls/${prNumber}`)).json();
+    if (pr.head?.sha !== env.WORKFLOW_RUN_HEAD_SHA) {
+      console.log('PR head moved, skipping. A newer run will label it.');
+      return;
+    }
+    if (pr.state !== 'open') {
+      console.log('PR is not open, skipping.');
+      return;
+    }
   }
 
   const repoPath = `/repos/${owner}/${repo}`;
@@ -385,9 +426,10 @@ export async function main({
 
   // Capped by the API: a label that looks unmatched may match a file past the
   // cap, so nothing is removed then. The count is read fresh: on a re-run the
-  // event payload is the original one and may be out of date.
-  const total = (await (await gh(`/repos/${owner}/${repo}/pulls/${prNumber}`)).json())
-    .changed_files;
+  // event payload is the original one and may be out of date. In workflow_run
+  // mode the PR was just fetched above, so that copy is used.
+  const fresh = pr ?? (await (await gh(`/repos/${owner}/${repo}/pulls/${prNumber}`)).json());
+  const total = fresh.changed_files;
   const partial =
     changed.length >= FILES_API_LIMIT || (Number.isInteger(total) && changed.length < total);
   if (partial) {

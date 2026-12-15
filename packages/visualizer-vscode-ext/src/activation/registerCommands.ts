@@ -12,12 +12,9 @@ import { VSCodeVisualizationEngine } from '../visualization/VSCodeVisualizationE
 import { VisualizerInfo } from '../types/VisualizerInfo';
 import {
   ShowVisualizerDataResult,
+  type PayloadRenderFailureCode,
   type ShowVisualizerDataFailureCode,
 } from '../types/ShowVisualizerData';
-import {
-  ShowDecoratedVisualizerResult,
-  type ShowDecoratedVisualizerFailureCode,
-} from '../types/ShowDecoratedVisualizer';
 import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
 import { validateAndSnapshotPayload } from '../utils/validatePayload';
 import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
@@ -35,6 +32,24 @@ type CommandEnvelopeResult =
   | { ok: true; values: Record<string, unknown> }
   | { ok: false; unsafe: boolean };
 
+type OwnValue = { kind: 'absent' } | { kind: 'value'; value: unknown } | { kind: 'unsafe' };
+
+/** Read one own property without invoking accessors. */
+const readOwnValue = (value: object, key: string): OwnValue => {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor) {
+      return { kind: 'absent' };
+    }
+    if (!descriptor.enumerable || !('value' in descriptor)) {
+      return { kind: 'unsafe' };
+    }
+    return { kind: 'value', value: descriptor.value as unknown };
+  } catch {
+    return { kind: 'unsafe' };
+  }
+};
+
 /** Read the cross-extension command envelope without invoking accessors. */
 const readCommandEnvelope = (
   value: unknown,
@@ -48,21 +63,18 @@ const readCommandEnvelope = (
     if (prototype !== Object.prototype && prototype !== null) {
       return { ok: false, unsafe: true };
     }
-    const values: Record<string, unknown> = {};
-    for (const key of requiredKeys) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor) {
-        return { ok: false, unsafe: false };
-      }
-      if (!descriptor.enumerable || !('value' in descriptor)) {
-        return { ok: false, unsafe: true };
-      }
-      values[key] = descriptor.value as unknown;
-    }
-    return { ok: true, values };
   } catch {
     return { ok: false, unsafe: true };
   }
+  const values: Record<string, unknown> = {};
+  for (const key of requiredKeys) {
+    const own = readOwnValue(value, key);
+    if (own.kind !== 'value') {
+      return { ok: false, unsafe: own.kind === 'unsafe' };
+    }
+    values[key] = own.value;
+  }
+  return { ok: true, values };
 };
 
 type CallerCheckResult =
@@ -93,19 +105,58 @@ const readPayloadUpdateEnvelope = (value: unknown): CommandEnvelopeResult => {
   if (!envelope.ok) {
     return envelope;
   }
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, 'updateToken');
-    if (!descriptor) {
-      return { ok: true, values: { ...envelope.values, updateToken: undefined } };
-    }
-    if (!descriptor.enumerable || !('value' in descriptor)) {
-      return { ok: false, unsafe: true };
-    }
-    return { ok: true, values: { ...envelope.values, updateToken: descriptor.value } };
-  } catch {
+  const updateToken = readOwnValue(value as object, 'updateToken');
+  if (updateToken.kind === 'unsafe') {
     return { ok: false, unsafe: true };
   }
+  return {
+    ok: true,
+    values: {
+      ...envelope.values,
+      updateToken: updateToken.kind === 'value' ? updateToken.value : undefined,
+    },
+  };
 };
+
+type ShowVisualizerDataMode = { kind: 'payload' } | { kind: 'file'; filePath: string | undefined };
+
+/**
+ * A `filePath` that is absent or `undefined` keeps payload mode, as does an
+ * argument that is not an envelope, so payload refusals stay as they were. Any
+ * other `filePath` selects file mode; one that is not a non-empty string data
+ * property reads as `undefined`.
+ */
+const readShowVisualizerDataMode = (value: unknown): ShowVisualizerDataMode => {
+  if (!readCommandEnvelope(value, []).ok) {
+    return { kind: 'payload' };
+  }
+  const filePath = readOwnValue(value as object, 'filePath');
+  if (filePath.kind === 'absent' || (filePath.kind === 'value' && filePath.value === undefined)) {
+    return { kind: 'payload' };
+  }
+  return {
+    kind: 'file',
+    filePath:
+      filePath.kind === 'value' && typeof filePath.value === 'string' && filePath.value.length > 0
+        ? filePath.value
+        : undefined,
+  };
+};
+
+/**
+ * A refused submission. Each mode reports it in its own telemetry event and log
+ * words. `reason` is the payload-mode telemetry reason.
+ */
+interface Refusal {
+  code: PayloadRenderFailureCode;
+  reason: string;
+  claimedCallerId?: string;
+  pluginId?: string;
+}
+
+type Checked<T> = ({ ok: true } & T) | { ok: false; refusal: Refusal };
+
+const INVALID_ARGUMENTS: Refusal = { code: 'invalid_arguments', reason: 'invalid_arguments' };
 
 /**
  * Infer the UI trigger that initiated a visualization command.
@@ -153,13 +204,12 @@ export function registerCommands(
     },
   });
 
-  const validatePayloadSubmission = (
+  /** Shared by both modes: the arguments, the caller and the named plugin's status. */
+  const checkSubmitter = (
     callerIdValue: unknown,
     pluginIdValue: unknown,
     data: unknown
-  ):
-    | { ok: true; claimedCallerId: string; pluginId: string; snapshot: unknown }
-    | { ok: false; code: ShowVisualizerDataFailureCode } => {
+  ): Checked<{ claimedCallerId: string; pluginId: string; payloadCapable: boolean }> => {
     const caller = checkCaller(callerIdValue);
     const pluginId = normalizeIdentifier(pluginIdValue);
     if (
@@ -168,74 +218,116 @@ export function registerCommands(
       data === null ||
       data === undefined
     ) {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: 'invalid_arguments',
-      });
-      return { ok: false, code: 'invalid_arguments' };
+      return { ok: false, refusal: INVALID_ARGUMENTS };
     }
-
     if (!caller.ok) {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: 'caller_not_installed',
-        claimedCallerId: caller.claimedCallerId,
-        pluginId,
-      });
-      engine.getLogger().warn('Rejected in-memory visualization from an unknown caller.');
-      return { ok: false, code: 'caller_not_installed' };
+      return {
+        ok: false,
+        refusal: {
+          code: 'caller_not_installed',
+          reason: 'caller_not_installed',
+          claimedCallerId: caller.claimedCallerId,
+          pluginId,
+        },
+      };
     }
     const { claimedCallerId } = caller;
+    const refuse = (code: PayloadRenderFailureCode): { ok: false; refusal: Refusal } => ({
+      ok: false,
+      refusal: { code, reason: code, claimedCallerId, pluginId },
+    });
 
     const status = engine.getPluginManager().getPluginStatus(pluginId);
     if (!status) {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: 'plugin_not_found',
-        claimedCallerId,
-        pluginId,
-      });
-      return { ok: false, code: 'plugin_not_found' };
+      return refuse('plugin_not_found');
     }
     if (status.availability === 'disabled') {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: 'plugin_disabled',
-        claimedCallerId,
-        pluginId,
-      });
-      return { ok: false, code: 'plugin_disabled' };
+      return refuse('plugin_disabled');
     }
     if (status.availability === 'unavailable' || !status.plugin) {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: 'plugin_unavailable',
-        claimedCallerId,
-        pluginId,
-      });
-      return { ok: false, code: 'plugin_unavailable' };
+      return refuse('plugin_unavailable');
     }
-    if (!status.payloadCapable) {
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
+    return { ok: true, claimedCallerId, pluginId, payloadCapable: status.payloadCapable };
+  };
+
+  /** Shared by both modes: a detached snapshot of `data`, within the size limit. */
+  const snapshotData = (
+    data: unknown,
+    claimedCallerId: string,
+    pluginId: string
+  ): Checked<{ snapshot: unknown; byteSize: number; exceedsSoftLimit: boolean }> => {
+    const inspection = validateAndSnapshotPayload(data);
+    if (!inspection.valid) {
+      return {
+        ok: false,
+        refusal: {
+          code: inspection.reason === 'too_large' ? 'payload_too_large' : 'unsafe_payload',
+          reason: inspection.reason,
+          claimedCallerId,
+          pluginId,
+        },
+      };
+    }
+    const { snapshot, byteSize, exceedsSoftLimit } = inspection;
+    return { ok: true, snapshot, byteSize, exceedsSoftLimit };
+  };
+
+  const refusePayload = (refusal: Refusal): { ok: false; code: PayloadRenderFailureCode } => {
+    const { code, reason, claimedCallerId, pluginId } = refusal;
+    telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
+      status: 'invalid',
+      reason,
+      ...(claimedCallerId !== undefined && { claimedCallerId }),
+      ...(pluginId !== undefined && { pluginId }),
+    });
+    if (code === 'caller_not_installed') {
+      engine.getLogger().warn('Rejected in-memory visualization from an unknown caller.');
+    } else if (code === 'unsafe_payload' || code === 'payload_too_large') {
+      engine.getLogger().warn(`Rejected in-memory visualization payload: ${reason}.`);
+    }
+    return { ok: false, code };
+  };
+
+  const refuseDecoration = (
+    refusal: Refusal
+  ): { ok: false; code: ShowVisualizerDataFailureCode } => {
+    const { code, reason, claimedCallerId } = refusal;
+    telemetry.sendEvent(
+      DecorationTelemetryEvent.REJECTED,
+      claimedCallerId === undefined ? { reason: code } : { claimedCallerId, reason: code }
+    );
+    if (code === 'caller_not_installed') {
+      engine.getLogger().warn('Rejected decorated visualization from an unknown caller.');
+    } else if (code === 'unsafe_payload' || code === 'payload_too_large') {
+      engine.getLogger().warn(`Rejected Decoration: ${reason}.`);
+    }
+    return { ok: false, code };
+  };
+
+  const validatePayloadSubmission = (
+    callerIdValue: unknown,
+    pluginIdValue: unknown,
+    data: unknown
+  ):
+    | { ok: true; claimedCallerId: string; pluginId: string; snapshot: unknown }
+    | { ok: false; code: PayloadRenderFailureCode } => {
+    const submitter = checkSubmitter(callerIdValue, pluginIdValue, data);
+    if (!submitter.ok) {
+      return refusePayload(submitter.refusal);
+    }
+    const { claimedCallerId, pluginId } = submitter;
+    if (!submitter.payloadCapable) {
+      return refusePayload({
+        code: 'plugin_not_payload_capable',
         reason: 'plugin_not_payload_capable',
         claimedCallerId,
         pluginId,
       });
-      return { ok: false, code: 'plugin_not_payload_capable' };
     }
 
-    const inspection = validateAndSnapshotPayload(data);
-    if (!inspection.valid) {
-      const code = inspection.reason === 'too_large' ? 'payload_too_large' : 'unsafe_payload';
-      telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
-        status: 'invalid',
-        reason: inspection.reason,
-        claimedCallerId,
-        pluginId,
-      });
-      engine.getLogger().warn(`Rejected in-memory visualization payload: ${inspection.reason}.`);
-      return { ok: false, code };
+    const inspection = snapshotData(data, claimedCallerId, pluginId);
+    if (!inspection.ok) {
+      return refusePayload(inspection.refusal);
     }
 
     const callerState = largePayloadState.get(claimedCallerId) ?? new Map<string, boolean>();
@@ -350,15 +442,65 @@ export function registerCommands(
     )
   );
 
+  /** File mode: render the workspace file at `filePath` with `data` as its Decoration. */
+  const showDecoratedFile = async (
+    arg: unknown,
+    filePath: string | undefined
+  ): Promise<ShowVisualizerDataResult> => {
+    if (filePath === undefined) {
+      return refuseDecoration(INVALID_ARGUMENTS);
+    }
+    const envelope = readPayloadCommandEnvelope(arg);
+    if (!envelope.ok) {
+      return refuseDecoration(
+        envelope.unsafe ? { code: 'unsafe_payload', reason: 'unsafe_shape' } : INVALID_ARGUMENTS
+      );
+    }
+    const submitter = checkSubmitter(
+      envelope.values.callerId,
+      envelope.values.pluginId,
+      envelope.values.data
+    );
+    if (!submitter.ok) {
+      return refuseDecoration(submitter.refusal);
+    }
+    const { claimedCallerId, pluginId } = submitter;
+    const inspection = snapshotData(envelope.values.data, claimedCallerId, pluginId);
+    if (!inspection.ok) {
+      return refuseDecoration(inspection.refusal);
+    }
+    const uri = resolvePathToUri(filePath, engine);
+    if (!uri) {
+      return refuseDecoration({ ...INVALID_ARGUMENTS, claimedCallerId });
+    }
+
+    return commandWrapper(
+      'sf.metadata.viz.showVisualizerData',
+      telemetry,
+      () =>
+        engine.visualizeDecoratedAndRender(uri, context.extensionUri, {
+          pluginId,
+          decoration: inspection.snapshot,
+          claimedCallerId,
+        }),
+      { entryPoint: 'externalExtension', pluginId, claimedCallerId }
+    );
+  };
+
   // *** In-memory payload render command (programmatic-only) ***
   // Lets another extension push a typed payload to be visualized by a plugin
-  // selected by id, with no file on disk. Hidden from the command palette
-  // ("when": "false" in package.json contributions) — invoked only via
-  // executeCommand by a host that already holds the payload + plugin id.
+  // selected by id, with no file on disk. With `filePath`, renders that
+  // workspace file instead, with `data` as its Decoration for one parse. Hidden
+  // from the command palette ("when": "false" in package.json contributions) —
+  // invoked only via executeCommand by a host that already holds the plugin id.
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'sf.metadata.viz.showVisualizerData',
       async (arg?: unknown): Promise<ShowVisualizerDataResult> => {
+        const mode = readShowVisualizerDataMode(arg);
+        if (mode.kind === 'file') {
+          return showDecoratedFile(arg, mode.filePath);
+        }
         const envelope = readPayloadCommandEnvelope(arg);
         if (!envelope.ok) {
           telemetry.sendEvent(PayloadTelemetryEvent.REJECTED, {
@@ -439,75 +581,6 @@ export function registerCommands(
               updateToken: authorization.updateToken,
             }),
           { entryPoint: 'externalExtension', pluginId, claimedCallerId }
-        );
-      }
-    )
-  );
-
-  // *** Decorated File render command (programmatic-only) ***
-  // Lets another extension render a workspace file with a Decoration that the
-  // file's plugin checks against its parsed data, for that one render. Hidden
-  // from the command palette ("when": "false" in package.json contributions).
-  context.subscriptions.push(
-    vscode.commands.registerCommand(
-      'sf.metadata.viz.showDecoratedVisualizer',
-      async (arg?: unknown): Promise<ShowDecoratedVisualizerResult> => {
-        const refuse = (
-          code: ShowDecoratedVisualizerFailureCode,
-          claimedCallerId?: string
-        ): ShowDecoratedVisualizerResult => {
-          telemetry.sendEvent(
-            DecorationTelemetryEvent.REJECTED,
-            claimedCallerId === undefined ? { reason: code } : { claimedCallerId, reason: code }
-          );
-          return { ok: false, code };
-        };
-
-        const envelope = readCommandEnvelope(arg, ['callerId', 'filePath', 'decoration']);
-        if (!envelope.ok) {
-          return refuse(envelope.unsafe ? 'unsafe_decoration' : 'invalid_arguments');
-        }
-        const { callerId, filePath, decoration } = envelope.values;
-        if (decoration === null || decoration === undefined) {
-          return refuse('invalid_arguments');
-        }
-
-        const caller = checkCaller(callerId);
-        if (!caller.ok) {
-          if (caller.code === 'invalid_arguments') {
-            return refuse(caller.code);
-          }
-          engine.getLogger().warn('Rejected decorated visualization from an unknown caller.');
-          return refuse(caller.code, caller.claimedCallerId);
-        }
-        const { claimedCallerId } = caller;
-
-        const inspection = validateAndSnapshotPayload(decoration);
-        if (!inspection.valid) {
-          engine.getLogger().warn(`Rejected Decoration: ${inspection.reason}.`);
-          return refuse(
-            inspection.reason === 'too_large' ? 'decoration_too_large' : 'unsafe_decoration',
-            claimedCallerId
-          );
-        }
-
-        const uri =
-          typeof filePath === 'string' && filePath.length > 0
-            ? resolvePathToUri(filePath, engine)
-            : undefined;
-        if (!uri) {
-          return refuse('invalid_arguments', claimedCallerId);
-        }
-
-        return commandWrapper(
-          'sf.metadata.viz.showDecoratedVisualizer',
-          telemetry,
-          () =>
-            engine.visualizeDecoratedAndRender(uri, context.extensionUri, {
-              decoration: inspection.snapshot,
-              claimedCallerId,
-            }),
-          { entryPoint: 'externalExtension', claimedCallerId }
         );
       }
     )

@@ -61,7 +61,12 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   const filePath = documentUri.fsPath;
   const rawDecoration = { elements: [{ name: 'Decision', note: 'secret note' }] };
   const appliedDecoration = { highlighted: ['secret-element'] };
-  const options = { decoration: rawDecoration, claimedCallerId: 'salesforce.caller' };
+  const options = {
+    pluginId: 'flow',
+    decoration: rawDecoration,
+    claimedCallerId: 'salesforce.caller',
+  };
+  const updateTokenPattern = /^[A-Za-z0-9_-]{43}$/;
   const filePlugin: any = {
     metadata: { id: 'flow', name: 'Flow', author: 'Test', filePatterns: ['.flow-meta.xml'] },
     parser: { parse: jest.fn() },
@@ -76,6 +81,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
 
   let engine: VSCodeVisualizationEngine;
   let host: ReturnType<typeof createMockHost>;
+  let manager: any;
   let logger: any;
   let telemetry: any;
 
@@ -90,6 +96,14 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       );
 
   const currentRenderId = (): string => host.setCurrentRenderId.mock.calls.at(-1)?.[0];
+
+  const renderApplied = async () => {
+    const result = await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    if (!result.ok) {
+      throw new Error(`Decorated render failed: ${result.code}`);
+    }
+    return result;
+  };
 
   const requestPluginData = async (): Promise<any> => {
     const renderId = currentRenderId();
@@ -154,7 +168,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       telemetry,
       reactBuildsBasePath: '/react',
     };
-    const manager: any = {
+    manager = {
       getVisualizerPluginById: jest.fn(() => undefined),
       findVisualizerPluginForFile: jest.fn(() => filePlugin),
       isSupportedFileForVisualization: jest.fn(() => true),
@@ -168,9 +182,13 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       decoration: appliedDecoration,
     });
 
-    await expect(
-      engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
-    ).resolves.toEqual({ ok: true });
+    const result = await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+
+    expect(result).toEqual({
+      ok: true,
+      renderId: currentRenderId(),
+      updateToken: expect.stringMatching(updateTokenPattern),
+    });
 
     expect(visualize).toHaveBeenCalledWith(filePath, currentRenderId(), {
       decoration: rawDecoration,
@@ -266,6 +284,79 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
 
     expect(host.showUnsupported).toHaveBeenCalledTimes(2);
     expect(visualize).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'no plugin renders the file',
+      'flow',
+      () => manager.findVisualizerPluginForFile.mockReturnValue(undefined),
+    ],
+    ['another plugin renders the file', 'schema', () => undefined],
+    ['the named plugin is payload-only, so it renders no file', 'flowintent', () => undefined],
+    [
+      'the file does not exist',
+      'flow',
+      () => (vscode.workspace.fs.stat as jest.Mock).mockRejectedValueOnce(new Error('missing')),
+    ],
+  ])(
+    'refuses with file_not_supported before any render when %s',
+    async (_condition, pluginId, arrange) => {
+      const visualize = frameworkDecorationOutcome({
+        status: 'applied',
+        decoration: appliedDecoration,
+      });
+      const earlier = await renderApplied();
+      telemetry.sendEvent.mockClear();
+      arrange();
+
+      await expect(
+        engine.visualizeDecoratedAndRender(documentUri, extensionUri, { ...options, pluginId })
+      ).resolves.toEqual({ ok: false, code: 'file_not_supported' });
+
+      expect(visualize).toHaveBeenCalledTimes(1);
+      expect(WebviewHost.createOrShow).toHaveBeenCalledTimes(1);
+      expect(host.showUnsupported).not.toHaveBeenCalled();
+      expect(engine.authorizePayloadUpdate(earlier.renderId, earlier.updateToken)).toEqual({
+        ok: false,
+        code: 'update_unsupported',
+      });
+      expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.decoration.rejected', {
+        claimedCallerId: 'salesforce.caller',
+        reason: 'file_not_supported',
+      });
+    }
+  );
+
+  it('refuses an update to a decorated render with update_unsupported, after the render id and token checks', async () => {
+    frameworkDecorationOutcome({ status: 'applied', decoration: appliedDecoration });
+    const result = await renderApplied();
+    host.postMessage.mockClear();
+
+    await expect(engine.updateVisualizerData({ parsed: false }, result)).resolves.toEqual({
+      ok: false,
+      code: 'update_unsupported',
+    });
+    expect(engine.authorizePayloadUpdate(result.renderId, 'A'.repeat(43))).toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
+    expect(engine.authorizePayloadUpdate('another-render', result.updateToken)).toEqual({
+      ok: false,
+      code: 'stale_render',
+    });
+    expect(host.postMessage).not.toHaveBeenCalled();
+    expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
+  });
+
+  it('refuses an update to a plain file render as unauthorized: it has no token', async () => {
+    jest.spyOn(engine, 'visualize').mockResolvedValue(fileVisualization);
+    await engine.visualizeAndRender(documentUri, extensionUri);
+
+    expect(engine.authorizePayloadUpdate(currentRenderId(), 'A'.repeat(43))).toEqual({
+      ok: false,
+      code: 'unauthorized',
+    });
   });
 
   it('reports the unsaved-changes template as unsaved_changes, while a plain render still succeeds', async () => {

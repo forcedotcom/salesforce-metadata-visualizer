@@ -26,6 +26,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Checkout, build and tests only. Also caps the reusable workflows below.
+permissions:
+  contents: read
+
 jobs:
   # ===========================================================================
   # Job: Code Quality

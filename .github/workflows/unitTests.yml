@@ -14,8 +14,6 @@ on:
 jobs:
   linux-unit-tests:
     uses: ./.github/workflows/unitTestsLinux.yml
-    secrets: inherit
 
   windows-unit-tests:
     uses: ./.github/workflows/unitTestsWindows.yml
-    secrets: inherit

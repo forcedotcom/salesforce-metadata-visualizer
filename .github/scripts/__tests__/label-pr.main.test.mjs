@@ -9,7 +9,7 @@
 // Run with `npm run test:scripts` (node:test, no jest).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { labels } from '../../labels.mjs';
@@ -32,6 +32,7 @@ const DEFAULT_COLOR = 'ededed'; // what GitHub gives a label created by adding i
  */
 function fakeGitHub({
   files = [],
+  pr,
   changedFiles,
   repoLabels = [],
   prLabels = [],
@@ -71,7 +72,7 @@ function fakeGitHub({
 
     if (method === 'GET' && p === '/repos/o/r/pulls/7/files') return page(files);
     if (method === 'GET' && p === '/repos/o/r/pulls/7')
-      return reply(200, { changed_files: changedFiles ?? files.length });
+      return reply(200, { ...pr, changed_files: changedFiles ?? files.length });
     if (method === 'GET' && p === '/repos/o/r/labels') return page(state.repoLabels);
     if (method === 'POST' && p === '/repos/o/r/labels') {
       if (named(state.repoLabels, body.name) >= 0)
@@ -433,4 +434,103 @@ test('main: exactly 3000 listed files counts as cut short, even if the total agr
   await run(t, gh);
   assert.ok(!gh.writes().some((c) => c.method === 'DELETE'));
   assert.match(gh.state.comments[0].body, /first 3000 changed files/);
+});
+
+/** Run main() in workflow_run mode: the PR number comes from a file, as the artifact gives it. */
+async function runFromRun(t, gh, { number = '7\n', sha = 'abc', env = {} } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'label-pr-num-'));
+  const file = path.join(dir, 'pr-number.txt');
+  writeFileSync(file, number);
+  try {
+    return await run(t, gh, {
+      event: { workflow_run: {} },
+      env: {
+        LABELER_EVENT: 'workflow_run',
+        PR_NUMBER_FILE: file,
+        WORKFLOW_RUN_HEAD_SHA: sha,
+        ...env,
+      },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const openPr = (extra = {}) => ({
+  state: 'open',
+  head: { sha: 'abc', repo: { fork: false } },
+  ...extra,
+});
+
+const CONTRACT_FILE = { filename: 'packages/core-sdk/src/sdk/webviewMessageTypes.ts' };
+
+test('workflow_run: a PR number that is not a plain integer fails before any API call', async (t) => {
+  for (const number of ['7/../../x', '7 8', '-1', '', '0x7', '7;id']) {
+    const { exitCode, logs } = await runFromRun(t, null, { number });
+    assert.equal(exitCode, 1, JSON.stringify(number));
+    assert.ok(logs.some((l) => l.includes('not a plain integer')));
+  }
+});
+
+test('workflow_run: an oversized PR number artifact fails before any API call', async (t) => {
+  const { exitCode, logs } = await runFromRun(t, null, { number: `7${' '.repeat(100)}\n` });
+  assert.equal(exitCode, 1);
+  assert.ok(logs.some((l) => l.includes('PR number artifact is too large')));
+});
+
+test('workflow_run: a missing PR number artifact fails clearly before any API call', async (t) => {
+  const missing = path.join(tmpdir(), 'label-pr-no-such-dir', 'pr-number.txt');
+  const { exitCode, logs } = await runFromRun(t, null, { env: { PR_NUMBER_FILE: missing } });
+  assert.equal(exitCode, 1);
+  assert.ok(logs.some((l) => l.includes('PR number artifact missing')));
+});
+
+test('workflow_run: a head sha that moved is skipped without writes', async (t) => {
+  const gh = fakeGitHub({ files: [CONTRACT_FILE], pr: openPr() });
+  const { exitCode, logs } = await runFromRun(t, gh, { sha: 'older' });
+  assert.equal(exitCode, 0);
+  assert.ok(logs.some((l) => l.includes('PR head moved, skipping')));
+  assert.deepEqual(
+    gh.calls.map((c) => c.path),
+    ['/repos/o/r/pulls/7']
+  );
+});
+
+test('workflow_run: a closed PR is skipped without writes', async (t) => {
+  const gh = fakeGitHub({ files: [CONTRACT_FILE], pr: openPr({ state: 'closed' }) });
+  const { exitCode, logs } = await runFromRun(t, gh);
+  assert.equal(exitCode, 0);
+  assert.ok(logs.some((l) => l.includes('PR is not open')));
+  assert.deepEqual(gh.writes(), []);
+});
+
+test('workflow_run: a matching head sha labels the PR and posts the comment', async (t) => {
+  const gh = fakeGitHub({ files: [CONTRACT_FILE], pr: openPr() });
+  const { exitCode } = await runFromRun(t, gh);
+  assert.equal(exitCode, 0);
+  assert.deepEqual(gh.state.prLabels, [{ name: 'contract:consumer-shapes-changed' }]);
+  assert.equal(gh.state.comments.length, 1);
+});
+
+test('workflow_run: the PR is fetched once', async (t) => {
+  const gh = fakeGitHub({ files: [CONTRACT_FILE], pr: openPr() });
+  await runFromRun(t, gh);
+  const prGets = gh.calls.filter((c) => c.method === 'GET' && c.path === '/repos/o/r/pulls/7');
+  assert.equal(prGets.length, 1);
+});
+
+test('workflow_run: a deleted fork (head.repo null) is labelled like any other PR', async (t) => {
+  const gh = fakeGitHub({
+    files: [CONTRACT_FILE],
+    pr: openPr({ head: { sha: 'abc', repo: null } }),
+  });
+  const { exitCode } = await runFromRun(t, gh);
+  assert.equal(exitCode, 0);
+  assert.deepEqual(gh.state.prLabels, [{ name: 'contract:consumer-shapes-changed' }]);
+});
+
+test('workflow_run: missing PR_NUMBER_FILE or head sha fails before any API call', async (t) => {
+  const { exitCode, logs } = await runFromRun(t, null, { env: { WORKFLOW_RUN_HEAD_SHA: '' } });
+  assert.equal(exitCode, 1);
+  assert.ok(logs.some((l) => l.includes('Missing PR_NUMBER_FILE')));
 });

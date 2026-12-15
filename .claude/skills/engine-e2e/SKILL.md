@@ -138,6 +138,6 @@ PR that touches the e2e baselines or the consumer-facing contract:
 It only labels and posts one sticky comment listing the files (15 per label,
 then a link to the run summary). It never requests reviews or tags anyone. A
 match never fails the job; transient API errors are retried, and a real API
-error (e.g. 401/422) fails it. Runs on `pull_request_target` from the base
-branch, so rule changes apply after merge. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts` (includes a parsed-YAML guard on `prLabeler.yml`). A harness/fixture/spec edit can
+error (e.g. 401/422) fails it. Two stages: `prLabelerTrigger.yml` (`pull_request`) uploads the PR number, then `prLabeler.yml` (`workflow_run`, from the base
+branch, so rule changes apply after merge) labels from API data. Release PRs (`release/*`) are skipped. Unit tests: `npm run test:scripts` (includes parsed-YAML guards on both workflows). A harness/fixture/spec edit can
 mask real contract drift, so call it out in the PR description.

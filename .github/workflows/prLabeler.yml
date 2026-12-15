@@ -7,37 +7,43 @@
 # Never requests reviews or tags anyone. A match never fails the job;
 # transient API errors are retried, and a real API error (e.g. 401/422) fails it.
 #
-# Runs on pull_request_target so fork PRs get labels too. The token can write,
-# so this job must only run trusted code from the base branch: the checkout
-# below uses the default (base) ref, and changed files come from the PR API.
-# Never check out the PR head here.
+# Stage 2 of the PR labeler. Stage 1 (prLabelerTrigger.yml) runs on
+# pull_request and uploads the PR number. This runs on workflow_run, from the
+# default branch, with a write token, so fork PRs get labels too. Not
+# pull_request_target: a public repo's default policy can block it
+# (startup_failure). Plain pull_request would give forks a read-only token and
+# run the PR's own labeler code.
+# The token can write, so this job must only run trusted code from the base
+# branch: the checkout below uses the default (base) ref. The artifact is
+# untrusted: label-pr.mjs reads one integer from it, then takes the PR and its
+# files from the API, and skips unless the PR head sha is the one that was
+# tested. Never check out the PR head or put artifact content in a `run:` line.
 # =============================================================================
 
 name: PR Labeler
 
 on:
-  pull_request_target:
-    # edited: a PR retargeted to main (filtered to base changes in the job).
-    types: [opened, reopened, synchronize, edited, ready_for_review]
-    branches: [main]
+  workflow_run:
+    workflows: ['PR Labeler Trigger']
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
+  # Download the artifact of another run.
+  actions: read
 
 jobs:
   label:
     name: Label contract / e2e changes
-    # Title/body edits don't change files; only a base change needs a rerun.
-    # Release PRs (release/<package>@<version>) only bump versions; skip them.
-    # Only our own: a fork picks its branch name, so a fork's release/x still runs.
-    if: >-
-      (github.event.action != 'edited' || github.event.changes.base) &&
-      !(startsWith(github.event.pull_request.head.ref, 'release/') &&
-        github.event.pull_request.head.repo.full_name == github.repository)
-    # Job-level, so a skipped title edit can't cancel a real run.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    # One group per PR (the trigger's run-name holds the number; head_branch is
+    # shared by stacked PRs). display_title comes from the trigger's run-name,
+    # which a fork controls, so it is attacker-influenced. head_repository.full_name
+    # is set by GitHub and is what actually scopes the group. A new push cancels
+    # the older run; the script also skips a stale head sha.
     concurrency:
-      group: pr-labeler-${{ github.event.pull_request.number }}
+      group: pr-labeler-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.display_title }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     # A hung API call must not hold the write token for hours.
@@ -45,16 +51,27 @@ jobs:
     steps:
       # Base branch only. Do not add `ref:` pointing at the PR head.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
+      - name: Download PR number
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pr-number
+          path: ${{ runner.temp }}/pr-number
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Label PR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LABELER_EVENT: workflow_run
+          PR_NUMBER_FILE: ${{ runner.temp }}/pr-number/pr-number.txt
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node .github/scripts/label-pr.mjs

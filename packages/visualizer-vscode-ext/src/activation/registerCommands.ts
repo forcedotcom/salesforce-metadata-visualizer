@@ -490,9 +490,9 @@ export function registerCommands(
   // *** In-memory payload render command (programmatic-only) ***
   // Lets another extension push a typed payload to be visualized by a plugin
   // selected by id, with no file on disk. With `filePath`, renders that
-  // workspace file instead, with `data` as its Decoration for one parse. Hidden
-  // from the command palette ("when": "false" in package.json contributions) —
-  // invoked only via executeCommand by a host that already holds the plugin id.
+  // workspace file instead, with `data` as its Decoration for one parse. Not
+  // contributed in package.json, so it never shows in the command palette. A
+  // host that already holds the plugin id calls it through executeCommand.
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'sf.metadata.viz.showVisualizerData',

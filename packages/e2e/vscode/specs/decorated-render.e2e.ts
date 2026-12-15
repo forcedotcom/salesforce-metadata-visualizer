@@ -9,12 +9,14 @@
  * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — a File render with a Decoration.
  *
  * Another extension opens a metadata file with a Decoration (host data laid over
- * the render, such as a debug path) through the hidden command
- * `sf.metadata.viz.showDecoratedVisualizer`. The caller must be an installed
- * extension and the Decoration plain data, or nothing renders. A Decoration lasts
- * until the next render. The probe runs the command in the extension host, as a
- * caller extension would. Args reach it as JSON, so the hostile Decorations here
- * are ones JSON can carry: an own `__proto__` key, and nesting too deep.
+ * the render, such as a debug path) through `sf.metadata.viz.showVisualizerData`
+ * with a `filePath`: `data` is then the Decoration. The caller must be an
+ * installed extension, the Decoration plain data and `pluginId` the plugin that
+ * renders the file, or nothing renders. A Decoration lasts until the next render,
+ * and `sf.metadata.viz.updateVisualizerData` cannot change it. The probe runs the
+ * command in the extension host, as a caller extension would. Args reach it as
+ * JSON, so the hostile Decorations here are ones JSON can carry: an own
+ * `__proto__` key, and nesting too deep.
  */
 import { pluginCase } from '../../shared/plugin-cases.js';
 import { drawn, flowDecorationBlock } from '../../shared/selectors.js';
@@ -23,11 +25,12 @@ import type { Probe } from '../helpers/probe.js';
 import { expect, test } from '../helpers/vscode-test.js';
 import { openFile, tab, VISUALIZATION_TAB, visualizerFrame } from '../helpers/workbench.js';
 
-const SHOW = 'sf.metadata.viz.showDecoratedVisualizer';
+const SHOW = 'sf.metadata.viz.showVisualizerData';
 const FLOW = pluginCase('flow');
+const SCHEMA = pluginCase('schema');
 const EDITED_LABEL = `${FLOW.text} Edited`;
 
-type Shown = { ok: true } | { ok: false; code: string };
+type Shown = { ok: true; renderId: string; updateToken: string } | { ok: false; code: string };
 
 const DECORATION = {
   decoratedElements: [{ elementApiName: 'Route_By_Priority', decorationType: 'executed' }],
@@ -48,8 +51,9 @@ const tooDeep = (): unknown => {
 
 const decorated = (filePath: string, overrides: Record<string, unknown> = {}) => ({
   callerId: CORE_EXTENSION_ID,
+  pluginId: FLOW.id,
   filePath,
-  decoration: DECORATION,
+  data: DECORATION,
   ...overrides,
 });
 
@@ -74,40 +78,37 @@ test('a Decoration on a flow draws the flow and reports decoration_unsupported',
 });
 
 test.describe('refused before any render', () => {
-  const cases: Array<[string, Record<string, unknown>, string]> = [
-    ['a Decoration with an own __proto__ key', { decoration: OWN_PROTO_KEY }, 'unsafe_decoration'],
-    ['a Decoration nested too deep', { decoration: tooDeep() }, 'unsafe_decoration'],
+  const cases: Array<[string, string, Record<string, unknown>, string]> = [
+    [
+      'a Decoration with an own __proto__ key',
+      FLOW.file,
+      { data: OWN_PROTO_KEY },
+      'unsafe_payload',
+    ],
+    ['a Decoration nested too deep', FLOW.file, { data: tooDeep() }, 'unsafe_payload'],
     [
       'a caller that is not installed',
+      FLOW.file,
       { callerId: 'nobody.not-installed' },
       'caller_not_installed',
     ],
+    ['a file no plugin renders', 'sfdx-project.json', {}, 'file_not_supported'],
+    [
+      'a plugin that does not render the file',
+      FLOW.file,
+      { pluginId: SCHEMA.id },
+      'file_not_supported',
+    ],
   ];
-  for (const [name, overrides, code] of cases) {
+  for (const [name, file, overrides, code] of cases) {
     test(`for ${name}`, async ({ page, probe, workspace }) => {
-      expect(await show(probe, decorated(workspace.file(FLOW.file), overrides))).toEqual({
+      expect(await show(probe, decorated(workspace.file(file), overrides))).toEqual({
         ok: false,
         code,
       });
       await expect(tab(page, VISUALIZATION_TAB)).toHaveCount(0);
     });
   }
-});
-
-test('a file no plugin supports reports file_not_supported and shows the unsupported screen', async ({
-  page,
-  probe,
-  workspace,
-}) => {
-  expect(await show(probe, decorated(workspace.file('sfdx-project.json')))).toEqual({
-    ok: false,
-    code: 'file_not_supported',
-  });
-  await expect(
-    visualizerFrame(page)
-      .locator('body')
-      .getByText(`"sfdx-project.json" doesn't support visualization.`)
-  ).toBeVisible();
 });
 
 test('a flow with unsaved changes reports unsaved_changes and shows the unsaved screen', async ({
@@ -127,12 +128,24 @@ test('a flow with unsaved changes reports unsaved_changes and shows the unsaved 
 
 // TODO(decorated-render): needs @salesforce/metadata-plugins with parseDecoration.
 // test('a Decoration on a flow shows inside the flow view', async ({ page, probe, workspace }) => {
-//   expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({ ok: true });
+//   const shown = await show(probe, decorated(workspace.file(FLOW.file)));
+//   expect(shown).toEqual({
+//     ok: true,
+//     renderId: expect.any(String),
+//     updateToken: expect.any(String),
+//   });
 //   const frame = visualizerFrame(page);
 //   await expect(drawn(frame, FLOW.text)).toBeVisible();
 //   const block = flowDecorationBlock(frame);
 //   await expect(block).toBeVisible();
 //   expect(JSON.parse(await block.innerText())).toEqual(DECORATION);
+//
+//   const { renderId, updateToken } = shown as { renderId: string; updateToken: string };
+//   expect(
+//     await probe.execute('sf.metadata.viz.updateVisualizerData', [
+//       { renderId, updateToken, data: DECORATION },
+//     ])
+//   ).toEqual({ ok: false, code: 'update_unsupported' });
 // });
 
 // TODO(decorated-render): needs @salesforce/metadata-plugins with parseDecoration.
@@ -147,7 +160,11 @@ test('a flow with unsaved changes reports unsaved_changes and shows the unsaved 
 //   await openFile(page, probe, file);
 //   // Let the auto-load render land first, so it cannot supersede the decorated one.
 //   await expect(drawn(visualizerFrame(page), FLOW.text)).toBeVisible();
-//   expect(await show(probe, decorated(file))).toEqual({ ok: true });
+//   expect(await show(probe, decorated(file))).toEqual({
+//     ok: true,
+//     renderId: expect.any(String),
+//     updateToken: expect.any(String),
+//   });
 //   await expect(flowDecorationBlock(visualizerFrame(page))).toBeVisible();
 //
 //   await probe.edit(file, editLabel(workspace.read(FLOW.file)), true);
@@ -162,7 +179,11 @@ test('a flow with unsaved changes reports unsaved_changes and shows the unsaved 
 //   test.use({ expectedErrors: [/^pageerror: .*thrown in the flow view/] });
 //
 //   test('draws the flow without the Decoration', async ({ page, probe, workspace }) => {
-//     expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({ ok: true });
+//     expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({
+//       ok: true,
+//       renderId: expect.any(String),
+//       updateToken: expect.any(String),
+//     });
 //     const frame = visualizerFrame(page);
 //     await expect(flowDecorationBlock(frame)).toBeVisible();
 //     await frame.locator('#root').evaluate(() => {

@@ -76,10 +76,13 @@ Message passing replaces global scope data injection for security and flexibilit
 
 A host lays a Decoration (for example a flow debug path) over a File render. VS Code only for now: the web adapter has no entry point for a Decoration.
 
-- **Command**: `sf.metadata.viz.showDecoratedVisualizer({ callerId, filePath, decoration })`. Contributed but hidden from the palette (`when: "false"`), like `getVisualizerInfo`. Returns `{ ok: true }` or `{ ok: false, code }`; codes are listed in `visualizer-vscode-ext/src/types/ShowDecoratedVisualizer.ts`.
-- **Refused before any parse**: unknown caller, bad arguments, and unsafe or oversized Decorations (own `__proto__` / `constructor` / `prototype` keys, deep nesting, over the payload size limit).
+- **Command**: `sf.metadata.viz.showVisualizerData({ callerId, pluginId, filePath, data })`. With `filePath`, `data` is the Decoration and `pluginId` must name the plugin that renders the file. Without `filePath`, the call is the payload API and nothing changes. The command is registered but not contributed in `package.json`, so it never shows in the palette.
+- **Result**: `{ ok: true, renderId, updateToken }` or `{ ok: false, code }`. Codes are in `visualizer-vscode-ext/src/types/ShowVisualizerData.ts`. `FileRenderFailureCode` lists the four codes that only a call with `filePath` returns. A call with `filePath` never returns `plugin_not_payload_capable`.
+- **Refused before any parse.** The command refuses bad arguments, a caller that is not installed, and a plugin that is unknown, disabled or unavailable. An own `__proto__`, `constructor` or `prototype` key, or nesting deeper than 64 levels, gives `unsafe_payload`. A Decoration over the payload size limit gives `payload_too_large`.
+- **Refused before any render.** `file_not_supported` comes back when the file is missing, when no plugin renders it, or when `pluginId` names a different plugin. A payload-only plugin never renders a file. No panel opens, and an open panel keeps what it shows.
+- **No updates.** `sf.metadata.viz.updateVisualizerData` with the token of a decorated render returns `update_unsupported`. It checks `renderId` and the token first, so a wrong one still gives `stale_render` or `unauthorized`. The update codes are in `visualizer-vscode-ext/src/types/UpdateVisualizerData.ts`.
 - **Plugin hook**: the framework calls `parser.parseDecoration?(raw, data)` after `parse` and `validate`. No hook gives `decoration_unsupported`; a throw or an `undefined` return gives `decoration_rejected`. The file still draws in both cases, with no error panel.
-- **Lasts one parse.** Save, an outside change, Retry, an autoload file switch and reopening the panel all render without it. There are no live updates for a Decoration.
+- **Lasts one parse.** Save, an outside change, Retry, an autoload file switch and reopening the panel all render without it.
 - **No text editor is opened**; the panel only. A closed panel opens and takes focus, like Show Visualizer. An open panel is shown without moving focus.
 - Telemetry (`visualization.decoration.applied` / `.rejected`) never carries the Decoration, the path or the flow name. Logs never carry the Decoration.
 
@@ -346,7 +349,7 @@ Layout: `packages/e2e/web-adapter/` (web-engine suite), `packages/e2e/test-data/
 - The webview is two frames deep: `iframe.webview.ready` > `#active-frame`. Use `visualizerFrame(page)`.
 - CI: `.github/workflows/vscodeE2E.yml` (job `vscode-e2e`) runs on every PR under `xvfb-run`, so no window shows and nothing else in CI needs a display. Optional input `vsix-artifact` tests a packaged VSIX; PRs (`commit.yml`) and releases both pass the Build Extension VSIX. VS Code and the core extension are cached (key rotates weekly).
 - Errors that fail a test (`isWebviewError`): a crash, any error from the webview's origins, and any error with no url (code run in the page). Workbench console noise and VS Code's own webview-shell race (`Found unexpected null`) are ignored.
-- `specs/decorated-render.e2e.ts` covers the decorated command. Its three cases that need a plugin with `parseDecoration` are commented out with a `TODO(decorated-render)` note until `@salesforce/metadata-plugins` ships it.
+- `specs/decorated-render.e2e.ts` covers `showVisualizerData` with a `filePath`. Its three cases that need a plugin with `parseDecoration` are commented out with a `TODO(decorated-render)` note until `@salesforce/metadata-plugins` ships it.
 - See the `engine-e2e` skill for the harness/bootstrap contract and how to extend it.
 
 ## Conventions

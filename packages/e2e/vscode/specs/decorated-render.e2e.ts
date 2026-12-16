@@ -67,7 +67,7 @@ test('a Decoration on a flow draws the flow and reports decoration_unsupported',
   probe,
   workspace,
 }) => {
-  // Published plugins have no parseDecoration yet. Becomes the first commented case once they do.
+  // Published plugins have no parseDecoration yet.
   expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({
     ok: false,
     code: 'decoration_unsupported',
@@ -127,75 +127,3 @@ test('a flow with unsaved changes reports unsaved_changes and shows the unsaved 
     visualizerFrame(page).locator('body').getByText('Unsaved changes detected')
   ).toBeVisible();
 });
-
-// TODO(decorated-render): needs @salesforce/metadata-plugins with parseDecoration.
-// test('a Decoration on a flow shows inside the flow view', async ({ page, probe, workspace }) => {
-//   const shown = await show(probe, decorated(workspace.file(FLOW.file)));
-//   expect(shown).toEqual({
-//     ok: true,
-//     renderId: expect.any(String),
-//     updateToken: expect.any(String),
-//   });
-//   const frame = visualizerFrame(page);
-//   await expect(drawn(frame, FLOW.text)).toBeVisible();
-//   const block = flowDecorationBlock(frame);
-//   await expect(block).toBeVisible();
-//   expect(JSON.parse(await block.innerText())).toEqual(DECORATION);
-//
-//   const { renderId, updateToken } = shown as { renderId: string; updateToken: string };
-//   expect(
-//     await probe.execute('sf.metadata.viz.updateVisualizerData', [
-//       { renderId, updateToken, data: DECORATION },
-//     ])
-//   ).toEqual({ ok: false, code: 'update_unsupported' });
-// });
-
-// TODO(decorated-render): needs @salesforce/metadata-plugins with parseDecoration.
-// test('saving the flow again draws it without the Decoration', async ({
-//   page,
-//   probe,
-//   workspace,
-// }) => {
-//   // Saving redraws the view only with autoLoadVisualization on (see live-update.e2e.ts).
-//   await probe.setConfig('salesforce.metadataVisualizer', 'autoLoadVisualization', true);
-//   const file = workspace.file(FLOW.file);
-//   await openFile(page, probe, file);
-//   // Let the auto-load render land first, so it cannot supersede the decorated one.
-//   await expect(drawn(visualizerFrame(page), FLOW.text)).toBeVisible();
-//   expect(await show(probe, decorated(file))).toEqual({
-//     ok: true,
-//     renderId: expect.any(String),
-//     updateToken: expect.any(String),
-//   });
-//   await expect(flowDecorationBlock(visualizerFrame(page))).toBeVisible();
-//
-//   await probe.edit(file, editLabel(workspace.read(FLOW.file)), true);
-//
-//   const frame = visualizerFrame(page);
-//   await expect(drawn(frame, EDITED_LABEL)).toBeVisible();
-//   await expect(flowDecorationBlock(frame)).toHaveCount(0);
-// });
-
-// TODO(decorated-render): needs @salesforce/metadata-plugins with parseDecoration.
-// test.describe('Retry after an error in the flow view', () => {
-//   test.use({ expectedErrors: [/^pageerror: .*thrown in the flow view/] });
-//
-//   test('draws the flow without the Decoration', async ({ page, probe, workspace }) => {
-//     expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({
-//       ok: true,
-//       renderId: expect.any(String),
-//       updateToken: expect.any(String),
-//     });
-//     const frame = visualizerFrame(page);
-//     await expect(flowDecorationBlock(frame)).toBeVisible();
-//     await frame.locator('#root').evaluate(() => {
-//       setTimeout(() => {
-//         throw new Error('thrown in the flow view');
-//       }, 0);
-//     });
-//     await frame.locator('body').getByRole('button', { name: 'Retry' }).click();
-//
-//     await expect(drawn(frame, FLOW.text)).toBeVisible();
-//     await expect(flowDecorationBlock(frame)).toHaveCount(0);
-//   });
-// });

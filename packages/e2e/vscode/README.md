@@ -84,7 +84,7 @@ vscode/
   `probe.execute`. The payload-only plugin `flowintent` is switched on in the baseline settings.
 - **The Decorated file render** (`showVisualizerData` with a `filePath`) is also driven through `probe.execute`
   (`specs/decorated-render.e2e.ts`). Hostile Decorations go in as JSON (`JSON.parse` keeps an own `__proto__` key).
-  The cases that need a plugin with `parseDecoration` are commented out with a `TODO(decorated-render)` note.
+  Published plugins have no `parseDecoration` yet, so it covers the refusals, `unsaved_changes` and `decoration_unsupported`.
 - **Context menus.** macOS draws them natively (not in the DOM). There the lane holds the menu VS Code builds and picks the item by label. Linux and Windows click the DOM menu (`.monaco-menu`).
 - **No silent errors.** Same gate as the web lane. What counts: a crash, any error from the webview's
   origins, and any error with no url (code run in the page). The workbench's own console

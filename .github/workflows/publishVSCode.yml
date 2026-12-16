@@ -2,8 +2,7 @@
 # Publish to VS Code Marketplace
 # =============================================================================
 # Publishes a VSIX to the VS Code Marketplace with CTC integration.
-# Can be called inline from releasePackage.yml or triggered manually.
-# Gated by VSCE_PERSONAL_ACCESS_TOKEN secret availability.
+# Not currently called by any other workflow; trigger via workflow_dispatch.
 # =============================================================================
 
 name: Publish to VS Code Marketplace
@@ -34,32 +33,10 @@ on:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Check if marketplace publishing is enabled
-  # ---------------------------------------------------------------------------
-  check-secret:
-    name: Check Publishing Availability
-    runs-on: ubuntu-latest
-    outputs:
-      has-secret: ${{ steps.check.outputs.has-secret }}
-
-    steps:
-      - name: Check for VSCE token
-        id: check
-        run: |
-          if [ -n "${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}" ]; then
-            echo "has-secret=true" >> $GITHUB_OUTPUT
-          else
-            echo "has-secret=false" >> $GITHUB_OUTPUT
-            echo "::warning::VSCE_PERSONAL_ACCESS_TOKEN not set. Marketplace publishing is disabled."
-          fi
-
-  # ---------------------------------------------------------------------------
   # CTC Open
   # ---------------------------------------------------------------------------
   ctc-open:
     name: CTC Open
-    needs: [check-secret]
-    if: needs.check-secret.outputs.has-secret == 'true'
     uses: salesforcecli/github-workflows/.github/workflows/ctcOpen.yml@main
     secrets: inherit
 
@@ -68,10 +45,17 @@ jobs:
   # ---------------------------------------------------------------------------
   publish:
     name: Publish Extension
-    needs: [check-secret, ctc-open]
-    if: needs.check-secret.outputs.has-secret == 'true'
+    needs: [ctc-open]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # vsce exchanges this token for a short-lived Marketplace publish token
+      # (--oidc below) -- no PAT stored. This workflow is only reachable via
+      # its own workflow_dispatch (no other workflow currently calls it via
+      # workflow_call), so the trusted publisher must be registered against
+      # publishVSCode.yml itself.
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -94,9 +78,7 @@ jobs:
           if [ "${{ inputs.pre-release }}" = "true" ]; then
             PRERELEASE_FLAG="--pre-release"
           fi
-          npx vsce publish --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}
+          npx -y @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
 
   # ---------------------------------------------------------------------------
   # CTC Close (Success)

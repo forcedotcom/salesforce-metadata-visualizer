@@ -34,34 +34,21 @@ on:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Check if marketplace publishing is enabled
-  # ---------------------------------------------------------------------------
-  check-secret:
-    name: Check Publishing Availability
-    runs-on: ubuntu-latest
-    outputs:
-      has-secret: ${{ steps.check.outputs.has-secret }}
-
-    steps:
-      - name: Check for VSCE token
-        id: check
-        run: |
-          if [ -n "${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}" ]; then
-            echo "has-secret=true" >> $GITHUB_OUTPUT
-          else
-            echo "has-secret=false" >> $GITHUB_OUTPUT
-            echo "::warning::VSCE_PERSONAL_ACCESS_TOKEN not set. Marketplace publishing is disabled."
-          fi
-
-  # ---------------------------------------------------------------------------
   # Publish
   # ---------------------------------------------------------------------------
   publish:
     name: Publish Extension
-    needs: [check-secret]
-    if: needs.check-secret.outputs.has-secret == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # vsce exchanges this token for a short-lived Marketplace publish token
+      # (--oidc below) -- no PAT stored. This workflow is invoked via
+      # workflow_call from releasePackage.yml, a local (same-repo) reusable
+      # workflow -- job_workflow_ref resolves to the file that physically
+      # defines this job (this file), not releasePackage.yml, so the trusted
+      # publisher must be registered against publishVSCodeWithoutCTC.yml.
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -84,6 +71,4 @@ jobs:
           if [ "${{ inputs.pre-release }}" = "true" ]; then
             PRERELEASE_FLAG="--pre-release"
           fi
-          npx vsce publish --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PERSONAL_ACCESS_TOKEN }}
+          npx -y @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG

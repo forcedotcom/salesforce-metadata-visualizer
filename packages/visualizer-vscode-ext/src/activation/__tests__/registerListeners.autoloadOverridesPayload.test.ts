@@ -47,7 +47,7 @@ describe('registerListeners — automatic file render causes', () => {
     context = { subscriptions: [], extensionUri: vscode.Uri.file('/ext') };
     engine = {
       activeVizPaths: [],
-      isParsedText: jest.fn((_filePath: string, text: string) => text === PARSED_TEXT),
+      isParsedText: jest.fn(async (_filePath: string, text: string) => text === PARSED_TEXT),
       canVisualize: jest.fn().mockReturnValue(true),
       visualizeAndRender: jest.fn().mockResolvedValue(undefined),
       getConfig: jest.fn(() => ({ get: jest.fn(() => true) })),

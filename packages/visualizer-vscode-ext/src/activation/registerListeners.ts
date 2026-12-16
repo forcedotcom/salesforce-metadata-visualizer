@@ -164,10 +164,13 @@ export function registerListeners(
     // of the current file or its dependencies, and not for the text it already parsed
     if (
       engine.canVisualize(document.fileName) &&
-      engine.activeVizPaths.some((path) => path === document.fileName) &&
-      !engine.isParsedText(document.fileName, document.getText())
+      engine.activeVizPaths.some((path) => path === document.fileName)
     ) {
+      const text = document.getText();
       setTimeout(async () => {
+        if (await engine.isParsedText(document.fileName, text)) {
+          return;
+        }
         await engine.visualizeAndRender(
           document.uri,
           context.extensionUri,

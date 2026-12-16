@@ -333,15 +333,46 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       onDisk('<Flow/>');
       await renderApplied();
 
-      expect(engine.isParsedText(filePath, '<Flow/>')).toBe(true);
-      expect(engine.isParsedText(filePath, '<Flow>edited</Flow>')).toBe(false);
-      expect(engine.isParsedText('/flows/Other.flow-meta.xml', '<Flow/>')).toBe(false);
+      await expect(engine.isParsedText(filePath, '<Flow/>')).resolves.toBe(true);
+      await expect(engine.isParsedText(filePath, '<Flow>edited</Flow>')).resolves.toBe(false);
+      await expect(engine.isParsedText('/flows/Other.flow-meta.xml', '<Flow/>')).resolves.toBe(
+        false
+      );
 
       (vscode.workspace as any).textDocuments = [{ fileName: filePath, isDirty: true }];
       await engine.visualizeAndRender(documentUri, extensionUri);
 
       expect(host.showUnsavedChanges).toHaveBeenCalledTimes(1);
-      expect(engine.isParsedText(filePath, '<Flow/>')).toBe(false);
+      await expect(engine.isParsedText(filePath, '<Flow/>')).resolves.toBe(false);
+    });
+
+    it('keeps the Decoration when the watcher reports a write before the render reads the file', async () => {
+      const visualize = frameworkDecorationOutcome({
+        status: 'applied',
+        decoration: appliedDecoration,
+      });
+      onDisk('<Flow/>');
+      await engine.visualizeAndRender(documentUri, extensionUri);
+      onDisk('<Flow>written</Flow>');
+      let readStarted!: () => void;
+      let releaseRead!: () => void;
+      const readRequested = new Promise<void>((resolve) => (readStarted = resolve));
+      const readReleased = new Promise<void>((resolve) => (releaseRead = resolve));
+      readFile.mockImplementationOnce(async () => {
+        readStarted();
+        await readReleased;
+        return Buffer.from('<Flow>written</Flow>');
+      });
+
+      const rendering = engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+      await readRequested;
+      await reportFileChange();
+      releaseRead();
+
+      await expect(rendering).resolves.toMatchObject({ ok: true });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(visualize).toHaveBeenCalledTimes(2);
+      expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
     });
 
     it('redraws when the file goes back to the drawn text after a refresh failed', async () => {

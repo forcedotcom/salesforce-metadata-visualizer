@@ -91,8 +91,12 @@ interface RenderTicket {
   target: RenderTarget;
   updateToken?: Buffer;
   invalidatedBy?: 'superseded' | 'disposed';
-  /** The file's text, read before the parse so a write during the parse still redraws. */
-  sourceText?: string;
+  /**
+   * The file's text, read before the parse so a write during the parse still redraws.
+   * A file render settles it once: with the text it read, or `undefined` when it stopped first.
+   */
+  sourceText: Promise<string | undefined>;
+  settleSourceText: (text: string | undefined) => void;
 }
 
 type RenderTransition =
@@ -253,17 +257,18 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Whether `text` is the text the current render of `filePath` parsed. VS Code can
-   * report a write made just before a render only after that render painted, and
-   * redrawing the same text would drop a Decoration.
+   * Whether `text` is the text the current render of `filePath` parses. VS Code can
+   * report a write made just before a render while that render runs or after it painted,
+   * and redrawing the same text would drop a Decoration. Waits for the render to read the
+   * file, so a report that arrives before the read is still compared with what it parses.
    */
-  isParsedText(filePath: string, text: string): boolean {
+  async isParsedText(filePath: string, text: string): Promise<boolean> {
     const ticket = this.currentTicket;
-    return (
-      ticket?.target.kind === 'file' &&
-      ticket.target.filePath === filePath &&
-      ticket.sourceText === text
-    );
+    if (ticket?.target.kind !== 'file' || ticket.target.filePath !== filePath) {
+      return false;
+    }
+    const sourceText = await ticket.sourceText;
+    return ticket === this.currentTicket && sourceText === text;
   }
 
   /**
@@ -310,11 +315,21 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
     const generation = ++this.generation;
     const nextTarget = { ...target, renderId: randomUUID() } as RenderTarget;
+    let settleSourceText!: (text: string | undefined) => void;
+    const sourceText = new Promise<string | undefined>((resolve) => {
+      settleSourceText = resolve;
+    });
+    const ticket: RenderTicket = {
+      generation,
+      target: nextTarget,
+      updateToken,
+      sourceText,
+      settleSourceText,
+    };
     // Keep the last painted dependency set alive while the same file refreshes.
     // Text changes during the refresh must still be able to schedule a newer
     // generation. Source changes clear it immediately to avoid refreshing a
     // file that is no longer represented by the panel.
-    const ticket: RenderTicket = { generation, target: nextTarget, updateToken };
     if (!isSameFileRefresh) {
       this.vizWatcher.dispose();
     }
@@ -571,6 +586,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         updateToken: updateToken.toString('base64url'),
       };
     } finally {
+      request.settleSourceText(undefined);
       if (!capabilityIssued) {
         this.revokeUpdateCapability(request);
       }
@@ -675,7 +691,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       'Visualizing metadata (Framework handles parsing, validation, and rendering)...'
     );
 
-    request.sourceText = (await this.fileSystem.readFile(filePath)).data;
+    request.settleSourceText((await this.fileSystem.readFile(filePath)).data);
+    if (!this.isCurrentRender(request)) {
+      return { kind: this.outcomeFor(request) };
+    }
 
     // Call framework's visualize method (handles errors internally)
     const { decoration } = fileRequest;
@@ -1279,7 +1298,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
         this.vizWatcher.watch(activeVizPaths, async () => {
           if (watchesOnlyTheFile) {
             const onDisk = (await this.fileSystem.readFile(triggerFilePath)).data;
-            if (onDisk !== undefined && this.isParsedText(triggerFilePath, onDisk)) {
+            if (onDisk !== undefined && (await this.isParsedText(triggerFilePath, onDisk))) {
               this.vsCodeLogger.debug('Skipped a refresh: the file still holds the parsed text');
               return;
             }

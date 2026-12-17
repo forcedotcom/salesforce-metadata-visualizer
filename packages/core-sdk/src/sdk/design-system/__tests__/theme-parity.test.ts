@@ -7,7 +7,12 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DESIGN_SYSTEM_THEMES, isDesignSystemTheme, designSystemCssFileName } from '../themes.js';
+import {
+  DESIGN_SYSTEM_THEMES,
+  isDesignSystemTheme,
+  designSystemCssFileName,
+  type DesignSystemTheme,
+} from '../themes.js';
 
 /**
  * Extract the effective value of a CSS variable — the last declaration wins,
@@ -61,17 +66,19 @@ function calculateContrast(color1: string, color2: string): number {
 
 // The base sheet references every `--vscode-*` var the light theme must supply.
 const baseCss = readFileSync(resolve(__dirname, '../vscode-design-system.css'), 'utf-8');
-// Read the AUTHORED theme source, not the composed dist output — hermetic, no build needed.
-const lightCss = readFileSync(resolve(__dirname, '../themes/light.css'), 'utf-8');
+// Read the AUTHORED theme sources, not the composed dist output — hermetic, no build needed.
+const themeCss = (theme: string) =>
+  readFileSync(resolve(__dirname, `../themes/${theme}.css`), 'utf-8');
 
 describe('Design system theme catalog', () => {
-  test('catalog contains exactly [light]', () => {
-    expect([...DESIGN_SYSTEM_THEMES]).toEqual(['light']);
+  test('catalog contains exactly [light, navy-dark]', () => {
+    expect([...DESIGN_SYSTEM_THEMES]).toEqual(['light', 'navy-dark']);
   });
 
   test('type guard accepts known themes and rejects everything else', () => {
     expect(isDesignSystemTheme('light')).toBe(true);
-    expect(isDesignSystemTheme('dark')).toBe(false);
+    expect(isDesignSystemTheme('navy-dark')).toBe(true);
+    expect(isDesignSystemTheme('solarized')).toBe(false);
     expect(isDesignSystemTheme('')).toBe(false);
     expect(isDesignSystemTheme(null)).toBe(false);
     expect(isDesignSystemTheme(undefined)).toBe(false);
@@ -83,10 +90,19 @@ describe('Design system theme catalog', () => {
     expect(designSystemCssFileName()).toBe('platform.css');
     expect(designSystemCssFileName(undefined)).toBe('platform.css');
     expect(designSystemCssFileName('light')).toBe('light-design-system.css');
+    expect(designSystemCssFileName('navy-dark')).toBe('navy-dark-design-system.css');
   });
 });
 
-describe('Light theme parity and WCAG compliance', () => {
+// Typed as a Record so a new theme fails to compile until it picks a color-scheme.
+const COLOR_SCHEME: Record<DesignSystemTheme, 'light' | 'dark'> = {
+  light: 'light',
+  'navy-dark': 'dark',
+};
+
+describe.each(DESIGN_SYSTEM_THEMES)('%s theme parity and WCAG compliance', (theme) => {
+  const css = themeCss(theme);
+
   test('declares every --vscode-* var the base sheet references (and no strays)', () => {
     // References in the base sheet look like `var(--vscode-foo, fallback)`.
     const referencedVars = new Set(
@@ -97,7 +113,7 @@ describe('Light theme parity and WCAG compliance', () => {
 
     // Declarations in the theme look like `--vscode-foo: value;` at a property position.
     const declaredVars = new Set(
-      [...lightCss.matchAll(/(^|[\s;{])(--vscode-[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[2])
+      [...css.matchAll(/(^|[\s;{])(--vscode-[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[2])
     );
 
     // Every referenced var must be declared, else it would fall to a dark fallback.
@@ -106,11 +122,15 @@ describe('Light theme parity and WCAG compliance', () => {
     expect([...declaredVars].filter((v) => !referencedVars.has(v))).toEqual([]);
   });
 
+  test('declares color-scheme matching the theme', () => {
+    expect(css).toMatch(new RegExp(`color-scheme:\\s*${COLOR_SCHEME[theme]};`));
+  });
+
   // The canvas the visualization actually paints on. Read it rather than
   // hardcoding #ffffff so a future off-white canvas re-validates automatically.
-  const CANVAS = () => extractColorValue(lightCss, '--vscode-editor-background');
+  const CANVAS = () => extractColorValue(css, '--vscode-editor-background');
   // A node/surface is where syntax primitives and node text are rendered.
-  const NODE_BG = () => extractColorValue(lightCss, '--vscode-editorWidget-background');
+  const NODE_BG = () => extractColorValue(css, '--vscode-editorWidget-background');
 
   test('body and shell text meet WCAG-AA (>= 4.5:1)', () => {
     const bg = CANVAS();
@@ -125,7 +145,7 @@ describe('Light theme parity and WCAG compliance', () => {
       ['--vscode-errorForeground', bg],
     ];
     for (const [fgVar, against] of textPairs) {
-      const fg = extractColorValue(lightCss, fgVar);
+      const fg = extractColorValue(css, fgVar);
       expect(calculateContrast(fg, against)).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -139,8 +159,8 @@ describe('Light theme parity and WCAG compliance', () => {
       ['--vscode-list-activeSelectionForeground', '--vscode-list-activeSelectionBackground'],
     ];
     for (const [fgVar, bgVar] of pairs) {
-      const fg = extractColorValue(lightCss, fgVar);
-      const bg = extractColorValue(lightCss, bgVar);
+      const fg = extractColorValue(css, fgVar);
+      const bg = extractColorValue(css, bgVar);
       expect(calculateContrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -155,7 +175,7 @@ describe('Light theme parity and WCAG compliance', () => {
       '--vscode-symbolIcon-propertyForeground',
     ];
     for (const varName of syntaxTextVars) {
-      const color = extractColorValue(lightCss, varName);
+      const color = extractColorValue(css, varName);
       expect(calculateContrast(color, nodeBg)).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -177,12 +197,87 @@ describe('Light theme parity and WCAG compliance', () => {
       '--vscode-terminal-ansiYellow',
     ];
     for (const varName of onCanvas) {
-      const color = extractColorValue(lightCss, varName);
+      const color = extractColorValue(css, varName);
       expect(calculateContrast(color, canvas)).toBeGreaterThanOrEqual(3.0);
     }
     // The class icon is a graphical glyph rendered on the node surface.
     expect(
-      calculateContrast(extractColorValue(lightCss, '--vscode-symbolIcon-classForeground'), nodeBg)
+      calculateContrast(extractColorValue(css, '--vscode-symbolIcon-classForeground'), nodeBg)
     ).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test('error border meets WCAG 1.4.11 non-text contrast (>= 3:1) on the error background', () => {
+    const border = extractColorValue(css, '--vscode-inputValidation-errorBorder');
+    const bg = extractColorValue(css, '--vscode-inputValidation-errorBackground');
+    expect(calculateContrast(border, bg)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test('trailing "N.NN:1 on <bg>" ratio comments match the computed contrast', () => {
+    const backgrounds: Record<string, string> = {
+      canvas: CANVAS(),
+      surface: NODE_BG(),
+      panel: extractColorValue(css, '--vscode-panel-background'),
+      white: '#ffffff',
+    };
+    let checked = 0;
+    const stale: string[] = [];
+    for (const line of css.split('\n')) {
+      const decl = line.match(/^\s*(--vscode-[a-zA-Z0-9-]+)\s*:\s*([^;]+);\s*\/\*(.*)\*\//);
+      if (!decl) {
+        continue;
+      }
+      const [, varName, value, comment] = decl;
+      for (const m of comment.matchAll(
+        /(\d+\.\d+):1 on (canvas|surface|panel|white|#[0-9a-fA-F]{3,6})/g
+      )) {
+        const bg = backgrounds[m[2]] ?? m[2];
+        const actual = calculateContrast(value.trim(), bg);
+        if (Math.abs(actual - Number(m[1])) > 0.01) {
+          stale.push(
+            `${varName}: comment says ${m[1]}:1 on ${m[2]}, computed ${actual.toFixed(2)}:1`
+          );
+        }
+        checked++;
+      }
+    }
+    expect(stale).toEqual([]);
+    // Guard against the parser silently matching nothing.
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe('navy-dark theme secondary text contrast', () => {
+  test('descriptionForeground is high-contrast (>= 7:1) on canvas, surface and panel', () => {
+    const css = themeCss('navy-dark');
+    const fg = extractColorValue(css, '--vscode-descriptionForeground');
+    for (const bgVar of [
+      '--vscode-editor-background',
+      '--vscode-editorWidget-background',
+      '--vscode-panel-background',
+    ]) {
+      expect(calculateContrast(fg, extractColorValue(css, bgVar))).toBeGreaterThanOrEqual(7);
+    }
+  });
+});
+
+// Scoped to navy-dark: light.css borders (#d4d4d4 on white) are decorative and sit below 3:1.
+describe('navy-dark theme control border contrast', () => {
+  test('input, dropdown and focus borders meet WCAG 1.4.11 (>= 3:1) on canvas, surface and input fill', () => {
+    const css = themeCss('navy-dark');
+    const backgrounds = [
+      '--vscode-editor-background',
+      '--vscode-editorWidget-background',
+      '--vscode-input-background',
+    ].map((bgVar) => extractColorValue(css, bgVar));
+    for (const borderVar of [
+      '--vscode-input-border',
+      '--vscode-dropdown-border',
+      '--vscode-focusBorder',
+    ]) {
+      const border = extractColorValue(css, borderVar);
+      for (const bg of backgrounds) {
+        expect(calculateContrast(border, bg)).toBeGreaterThanOrEqual(3.0);
+      }
+    }
   });
 });

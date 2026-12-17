@@ -443,6 +443,7 @@ test.describe('inlined platform CSS resolves theme tokens', () => {
   const THEMES = [
     { theme: undefined, canvas: '#1e1e1e' },
     { theme: 'light', canvas: '#ffffff' },
+    { theme: 'navy-dark', canvas: '#06112a' },
   ] as const;
   for (const t of THEMES) {
     test(`${t.theme ?? 'default'} theme`, async ({ page, engine, serve }) => {

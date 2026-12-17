@@ -107,7 +107,7 @@ answers only the bundle frame (not a sibling) and replies to the page's origin
 prompt reaches the parent as `SUBMIT_EDIT`, by click and by Cmd/Ctrl+Enter; no
 prompt or plain Enter sends nothing; 2 shift-selected fields → 2 attachments. The inlined
 platform CSS resolves `--mv-canvas-bg` to
-the right value for the default and light themes. Two no-browser tests: the
+the right value for the default, light and navy-dark themes. Two no-browser tests: the
 schema parse reaches a sibling object through the host `IFileSystem`, and a
 malformed file returns a Parsing error. Input checks and result shapes are the
 web adapter's Jest tests (`WebVisualizationEngine.test.ts`), not here.

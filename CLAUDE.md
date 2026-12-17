@@ -151,12 +151,15 @@ The `WebVisualizationEngine` class exposes these methods:
    - Returns `{ id, name, ... }` on match, `null` otherwise
    - Synchronous, side-effect-free
 
-2. **`visualizeMetadata(pluginId)`** — Returns `{ bundle: HttpAsset | null, error: PluginError | null }`
+2. **`visualizeMetadata(pluginId, options?)`** — Returns `{ bundle: HttpAsset | null, error: PluginError | null }`
    - Generates the plugin UI shell as fully self-contained HTML with all assets (JS, CSS, platform styles) inlined
    - **No metadata parsing occurs** — this is UI-only
    - Zero additional HTTP requests needed
    - Embed in an iframe by URL (`<iframe src>`, as Codey Studio does) or inline (`<iframe srcdoc>`; opaque origin only when sandboxed without `allow-same-origin`)
    - The loaded iframe requests its data via postMessage
+   - Optional `options.theme` (`'light' | 'navy-dark'`) inlines that design-system sheet; omitted = default VS Code-dark fallback bundle. Names come from `DESIGN_SYSTEM_THEMES` / `isDesignSystemTheme`
+   - Unknown theme → `Validation` error before any asset read. Bundle body varies by (pluginId, theme), so key your cache by both
+   - Theme is CSS only (the plugin is not told the name). The VS Code extension ignores it (VS Code supplies `--vscode-*`)
 
 3. **`getParsedMetadata(metadataFilePath)`** — Returns `VisualizeOutcome` with `{ result, error }`
    - Parses metadata and returns structured data without HTML generation

@@ -31,6 +31,10 @@ describe('BundledPluginAssetReader', () => {
       path.join(bundledRoot, 'design-system', 'light-design-system.css'),
       'body { color: black; }'
     );
+    await fs.writeFile(
+      path.join(bundledRoot, 'design-system', 'navy-dark-design-system.css'),
+      'body { color: white; }'
+    );
   });
 
   afterAll(async () => {
@@ -73,6 +77,11 @@ describe('BundledPluginAssetReader', () => {
   it("reads the composed light sheet for theme 'light'", async () => {
     const r = new BundledPluginAssetReader(bundledRoot);
     await expect(r.readDesignSystemCss('light')).resolves.toBe('body { color: black; }');
+  });
+
+  it("reads the composed navy-dark sheet for theme 'navy-dark'", async () => {
+    const r = new BundledPluginAssetReader(bundledRoot);
+    await expect(r.readDesignSystemCss('navy-dark')).resolves.toBe('body { color: white; }');
   });
 
   it('throws a descriptive error naming the theme when its sheet is missing', async () => {

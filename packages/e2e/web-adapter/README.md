@@ -122,7 +122,7 @@ retry still fails the run (`failOnFlakyTests`).
    spaces) keeps submit off and sends nothing. Plain Enter sends nothing.
    Sends by button click and by Cmd/Ctrl+Enter.
 7. Vibe-edit: 2 selected fields → 2 attachments.
-8. Inlined platform CSS resolves `--mv-canvas-bg` for the default and light themes.
+8. Inlined platform CSS resolves `--mv-canvas-bg` for the default, light and navy-dark themes.
 9. Schema parse reads a sibling object through the host `IFileSystem` (no browser).
 10. Malformed file → structured Parsing error, no throw (no browser).
 11. The error check itself catches a PLUGIN_ERROR, a console error and an

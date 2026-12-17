@@ -10,11 +10,12 @@
  * Each theme provides a full `--vscode-*` variable layer that the base
  * sheet (`vscode-design-system.css`) reads for its `--mv-*` token definitions.
  *
- * Dark is intentionally absent: it is not a theme file. The base sheet's own
- * inline `var(--vscode-*, <dark-fallback>)` defaults render dark when nothing
- * declares the `--vscode-*` layer, so the default (no-theme) sheet is dark.
+ * The default (no-theme) sheet is not a catalog entry: the base sheet's own
+ * inline `var(--vscode-*, <dark-fallback>)` defaults render VS Code dark
+ * (#1e1e1e) when nothing declares the `--vscode-*` layer. The `navy-dark` theme is
+ * separate: it declares the Builder Central "Cascade" navy layer.
  */
-export const DESIGN_SYSTEM_THEMES = ['light'] as const;
+export const DESIGN_SYSTEM_THEMES = ['light', 'navy-dark'] as const;
 
 /**
  * Union of valid theme names.

@@ -8,6 +8,11 @@ The Metadata Visualizer Design System provides consistent, VSCode theme-aware st
 2. **Respect High Contrast**: Borders often disappear in High Contrast mode. You **must** implement the outline fallback using `--mv-hc-border`.
 3. **Dynamic Graph Colors**: If your visualization library (e.g., Mermaid, ReactFlow, D3) requires JS strings for colors, do not hardcode them. Use `resolveTokens()` to read computed CSS variable values at runtime.
 
+## Themes
+
+- **VS Code**: the theme comes from VS Code itself. The extension ships only the base sheet as `platform.css`.
+- **Web adapter**: a host can request `light` or `navy-dark` with `visualizeMetadata(pluginId, { theme })`. Without `theme`, it gets the default dark bundle.
+
 ## Features
 
 - **VSCode Theme Integration**: Automatically adapts to VSCode's active theme (Light, Dark, and High Contrast)

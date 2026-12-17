@@ -1,0 +1,105 @@
+/**
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * Licensed under the BSD 3-Clause license.
+ * For full license text, see LICENSE.txt file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ **/
+
+/* navy-dark theme — Builder Central "Cascade" navy ramp. Same structure as
+   light.css: it declares the full `--vscode-*` layer that
+   vscode-design-system.css reads for its `--mv-*` tokens. Ramp: canvas
+   #06112a, surface #0b2545, panel #0f2148, primary text #eaf1ff, secondary
+   text #b0c1dc, blue for interactive, teal for accent. Body text clears
+   WCAG-AA (4.5:1). Text, chart, status and icon colors, and the input,
+   dropdown and focus borders, clear WCAG 1.4.11 (3:1). The decorative
+   separators (editorGroup-border, widget-border, panel-border, ~1.9:1 on
+   canvas) are exempt from 1.4.11 as purely decorative, and are intentionally
+   subtle. The primary button fill (3.42:1 on canvas, 2.81:1 on surface), the
+   secondary button fill (1.65:1 on canvas, 1.35:1 on surface) and the active
+   list-selection fill (2.74:1 on canvas, 2.25:1 on surface) are below 3:1 on
+   the surface and are not asserted, because their text (5.47:1, 10.03:1 and
+   6.83:1) identifies the control and its state. Ratios in the trailing
+   comments are measured with the WCAG 2.x relative-luminance formula (the same
+   math the parity test uses). This is distinct from the default (no-theme)
+   bundle, which keeps the base sheet's VS Code dark (#1e1e1e) fallbacks. */
+:root {
+  color-scheme: dark;
+
+  /* ===== Canvas / shell ===== */
+  --vscode-editor-background: #06112a;
+  --vscode-foreground: #eaf1ff; /* 16.52:1 on canvas */
+  --vscode-descriptionForeground: #b0c1dc; /* 10.26:1 on canvas, 8.43:1 on surface, 8.64:1 on panel */
+  --vscode-disabledForeground: #7389ad; /* 5.27:1 on canvas, 4.33:1 on surface — disabled text is WCAG-exempt, not asserted */
+
+  /* ===== Node / surface backgrounds ===== */
+  --vscode-editorWidget-background: #0b2545;
+  --vscode-sideBar-background: #0b2545;
+  --vscode-panel-background: #0f2148;
+  --vscode-dropdown-background: #0f2148;
+  --vscode-input-background: #0f2148;
+  --vscode-minimap-background: #0b2545;
+  --vscode-widget-background: rgba(11, 37, 69, 0.9);
+
+  /* ===== Interactive / chrome (text pairs >= 4.5:1) ===== */
+  --vscode-textLink-foreground: #6cb2ff; /* 8.43:1 on canvas */
+  --vscode-textLink-activeForeground: #9ccaff; /* hover brightens the link */
+  --vscode-button-background: #1a64d6;
+  --vscode-button-foreground: #ffffff; /* 5.47:1 on the button background */
+  --vscode-button-secondaryBackground: #1c3a66;
+  --vscode-button-secondaryForeground: #eaf1ff; /* 10.03:1 on the secondary background */
+  --vscode-badge-background: #1a64d6;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-list-activeSelectionBackground: #1d56b8;
+  --vscode-list-activeSelectionForeground: #ffffff; /* 6.83:1 on the selection background */
+  --vscode-textPreformat-foreground: #5eead4; /* 12.66:1 on canvas — teal accent */
+  --vscode-focusBorder: #4da3ff;
+
+  /* ===== Borders / separators (structural, visible on navy) ===== */
+  --vscode-editorGroup-border: #274470;
+  --vscode-widget-border: #274470;
+  --vscode-panel-border: #274470;
+  --vscode-input-border: #4d78b3; /* 4.15:1 on canvas, 3.41:1 on surface, 3.49:1 on panel (the input fill) */
+  --vscode-dropdown-border: #4d78b3; /* 4.15:1 on canvas, 3.41:1 on surface, 3.49:1 on panel (the input fill) */
+  --vscode-editorRuler-foreground: #12284f;
+  --vscode-contrastBorder: transparent; /* High-contrast mode only; stays transparent otherwise */
+
+  /* ===== Charts / accents / edges (>= 3:1 on canvas and surface) ===== */
+  --vscode-charts-blue: #4da3ff; /* 7.13:1 on canvas */
+  --vscode-charts-green: #3fb68b; /* 7.38:1 on canvas */
+  --vscode-charts-red: #ff6b6b; /* 6.75:1 on canvas */
+  --vscode-charts-orange: #ff9f43; /* 9.18:1 on canvas */
+  --vscode-charts-yellow: #e6b800; /* 10.01:1 on canvas */
+  --vscode-charts-purple: #b794f6; /* 7.65:1 on canvas */
+  --vscode-charts-lines: #6f87b0; /* 5.14:1 on canvas — edges are meaningful */
+
+  /* ===== Status / ANSI (graphical >= 3:1, error text >= 4.5:1) ===== */
+  --vscode-terminal-ansiGreen: #3fb68b; /* 7.38:1 on canvas */
+  --vscode-terminal-ansiCyan: #2dd4bf; /* 10.06:1 on canvas — teal accent */
+  --vscode-terminal-ansiYellow: #e6b800; /* 10.01:1 on canvas */
+  --vscode-errorForeground: #ff7b72; /* 7.43:1 on canvas */
+  --vscode-inputValidation-errorBackground: #3a1620;
+  --vscode-inputValidation-errorBorder: #ff7b72;
+
+  /* ===== Syntax primitives (rendered as text inside nodes on #0b2545) ===== */
+  --vscode-debugTokenExpression-string: #ff9e80; /* 7.66:1 on surface */
+  --vscode-debugTokenExpression-number: #7ee0a1; /* 9.57:1 on surface */
+  --vscode-debugTokenExpression-boolean: #79b8ff; /* 7.41:1 on surface */
+  --vscode-debugTokenExpression-name: #9cdcfe; /* 10.32:1 on surface */
+  --vscode-symbolIcon-propertyForeground: #eaf1ff;
+  --vscode-symbolIcon-classForeground: #e5b95c; /* 8.37:1 on surface — class icon is graphical */
+
+  /* ===== Selection / hover tints ===== */
+  --vscode-editor-selectionBackground: rgba(77, 163, 255, 0.25);
+  --vscode-list-hoverBackground: #123058;
+  --vscode-scrollbarSlider-background: rgba(143, 163, 196, 0.4);
+  --vscode-scrollbarSlider-hoverBackground: rgba(143, 163, 196, 0.7);
+  --vscode-widget-shadow: rgba(0, 0, 0, 0.5);
+
+  /* ===== Fonts (environmental, not color — carried over from the base sheet's
+     own fallbacks so the dark bundle stays self-contained and all vars are
+     declared for parity) ===== */
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --vscode-editor-font-family: "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace;
+  --vscode-editor-font-size: 13px;
+  --vscode-editor-font-weight: 400;
+}

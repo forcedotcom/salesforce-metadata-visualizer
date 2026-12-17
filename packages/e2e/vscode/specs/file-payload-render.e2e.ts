@@ -60,18 +60,15 @@ const show = (probe: Probe, arg: unknown) => probe.execute<Shown>(SHOW, [arg]);
 const editLabel = (original: string) =>
   original.replace(`<label>${FLOW.text}</label>`, `<label>${EDITED_LABEL}</label>`);
 
-test('a payload on a flow draws the flow and reports file_payload_unsupported', async ({
+test('a payload for a plugin without the hook draws the file and reports file_payload_unsupported', async ({
   page,
   probe,
   workspace,
 }) => {
-  // Published plugins have no parseContentWithFile yet.
-  expect(await show(probe, withPayload(workspace.file(FLOW.file)))).toEqual({
-    ok: false,
-    code: 'file_payload_unsupported',
-  });
-  const frame = visualizerFrame(page);
-  await expect(drawn(frame, FLOW.text)).toBeVisible();
+  // Schema, not flow: the flow plugin may gain a parseContentWithFile hook.
+  const arg = withPayload(workspace.file(SCHEMA.file), { pluginId: SCHEMA.id });
+  expect(await show(probe, arg)).toEqual({ ok: false, code: 'file_payload_unsupported' });
+  await expect(drawn(visualizerFrame(page), SCHEMA.text)).toBeVisible();
 });
 
 test.describe('refused before any render', () => {

@@ -171,10 +171,10 @@ import {
 
 The design system provides a small catalog of authored themes. Each theme is a full `--vscode-*` variable layer that the base sheet (`vscode-design-system.css`) reads for its `--mv-*` token definitions. When no theme is supplied, the base sheet falls back to its inline dark defaults.
 
-- `DESIGN_SYSTEM_THEMES` — Readonly array of available theme names (currently `['light', 'navy_dark']`).
+- `DESIGN_SYSTEM_THEMES` — Readonly array of available theme names (currently `['light', 'navy-dark']`).
 - `DesignSystemTheme` — Literal type union of valid theme names.
 - `isDesignSystemTheme(val: unknown): val is DesignSystemTheme` — Type guard for runtime validation.
-- `designSystemCssFileName(theme?: DesignSystemTheme): string` — Resolves a theme to its CSS filename (`undefined` → `'platform.css'`, `'light'` → `'light-design-system.css'`, `'navy_dark'` → `'navy_dark-design-system.css'`).
+- `designSystemCssFileName(theme?: DesignSystemTheme): string` — Resolves a theme to its CSS filename (`undefined` → `'platform.css'`, `'light'` → `'light-design-system.css'`, `'navy-dark'` → `'navy-dark-design-system.css'`).
 
 ```typescript
 import {

@@ -204,9 +204,9 @@ describe('WebVisualizationEngine', () => {
       expect(readDesignSystemCss).toHaveBeenCalledWith('light');
     });
 
-    it('threads the navy_dark theme through to the design system CSS reader', async () => {
+    it('threads the navy-dark theme through to the design system CSS reader', async () => {
       const errorManager = new FakeErrorManager();
-      const readDesignSystemCss = jest.fn().mockResolvedValue('/* navy_dark css */');
+      const readDesignSystemCss = jest.fn().mockResolvedValue('/* navy-dark css */');
       const engine = new WebVisualizationEngine({
         framework: makeFramework({ errorManager }),
         pluginManager: makePluginManager([{ metadata: { id: 'schema', name: 'Schema' } }]) as never,
@@ -215,11 +215,11 @@ describe('WebVisualizationEngine', () => {
         } as Partial<BundledPluginAssetReader>),
       });
 
-      const { bundle, error } = await engine.visualizeMetadata('schema', { theme: 'navy_dark' });
+      const { bundle, error } = await engine.visualizeMetadata('schema', { theme: 'navy-dark' });
 
       expect(error).toBeNull();
       expect(bundle).not.toBeNull();
-      expect(readDesignSystemCss).toHaveBeenCalledWith('navy_dark');
+      expect(readDesignSystemCss).toHaveBeenCalledWith('navy-dark');
     });
 
     it('rejects an unknown theme with a Validation error before touching assets', async () => {

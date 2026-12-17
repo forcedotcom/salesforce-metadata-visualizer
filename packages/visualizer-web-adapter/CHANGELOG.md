@@ -2,6 +2,16 @@
 
 All notable changes to `@salesforce/metadata-visualizer-web` will be documented in this file.
 
+# 1.12.0
+
+## Added
+
+- We added the **`navy-dark`** design-system theme to `visualizeMetadata`, so hosts can pass `options.theme` as `'navy-dark'` alongside `'light'`.
+
+## Changed
+
+- We updated `@salesforce/metadata-core-sdk` to `^1.11.0` and `@salesforce/metadata-visualizer-core` to `^1.17.0`.
+
 # 1.11.0
 
 ## Changed

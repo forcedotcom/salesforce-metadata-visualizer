@@ -83,8 +83,9 @@ A host sends a payload (for example a flow debug path) with a File render. The p
 - **No updates.** `sf.metadata.viz.updateVisualizerData` with the token of a File render with a payload returns `update_unsupported`. It checks `renderId` and the token first, so a wrong one still gives `stale_render` or `unauthorized`. The update codes are in `visualizer-vscode-ext/src/types/UpdateVisualizerData.ts`.
 - **Plugin hook**: the framework calls `parser.parseContentWithFile?(raw, file)` after `parse` and `validate`, and the panel draws what it returns. Labels and selectable nodes still come from the file data, and `validate` does not run on the returned data. No hook gives `file_payload_unsupported`. A throw or a `null` or `undefined` return gives `file_payload_rejected`. The file draws alone in both cases, with no error panel. A plugin with both `parseContent` and `parseContentWithFile` gets the first on a call without `filePath` and the second on a call with one.
 - **Lasts one parse.** Save, an outside change, Retry, an autoload file switch and reopening the panel all render without it. A file event that carries the text the render parses, such as the echo of a write made just before the call, does not redraw. That holds even when the event arrives before the render reads the file.
+- **CSP follows what draws.** An applied payload draws under the plugin's `payloadTrustedSources`, like a call without `filePath`. A file drawn alone keeps `trustedSources`.
 - **No text editor is opened**; the panel only. A closed panel opens and takes focus, like Show Visualizer. An open panel is shown without moving focus.
-- Telemetry (`visualization.filePayload.applied` / `.rejected`) never carries the payload, the path or the flow name. Logs never carry the payload.
+- Telemetry (`visualization.filePayload.applied` / `.rejected`) never carries the payload, the file path or the file's label. Logs never carry the payload.
 
 **Utilities** (`HostCommunicationUtils.ts` in core-sdk):
 

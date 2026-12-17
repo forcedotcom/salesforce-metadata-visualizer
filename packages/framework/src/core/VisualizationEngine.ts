@@ -80,7 +80,7 @@ interface BaseVisualizationResult<T> {
 }
 
 /**
- * What happened to the payload sent with a File render. The file draws in every case.
+ * What happened to the payload sent with a File render. A payload never fails the render.
  * - `applied`: `result.data` is what the parser's `parseContentWithFile` hook returned.
  * - `unsupported`: the parser has no `parseContentWithFile` hook. `result.data` is the file.
  * - `rejected`: the hook threw or returned no data. `result.data` is the file.

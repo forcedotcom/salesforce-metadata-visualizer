@@ -2,6 +2,16 @@
 
 All notable changes to `@salesforce/metadata-core-sdk` will be documented in this file.
 
+# 1.11.0
+
+## Added
+
+- We added a **navy-dark** design-system theme, so hosts can pass `theme: 'navy-dark'` to get the Builder Central navy dark look in the plugin UI.
+
+## Changed
+
+- We updated the **light** theme to declare `color-scheme: light`, so built-in browser controls match the light look.
+
 # 1.10.0
 
 ## Added

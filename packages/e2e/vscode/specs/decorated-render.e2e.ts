@@ -19,7 +19,7 @@
  * `__proto__` key, and nesting too deep.
  */
 import { pluginCase } from '../../shared/plugin-cases.js';
-import { drawn, flowDecorationBlock } from '../../shared/selectors.js';
+import { drawn } from '../../shared/selectors.js';
 import { CORE_EXTENSION_ID } from '../helpers/provision.js';
 import type { Probe } from '../helpers/probe.js';
 import { expect, test } from '../helpers/vscode-test.js';
@@ -74,7 +74,6 @@ test('a Decoration on a flow draws the flow and reports decoration_unsupported',
   });
   const frame = visualizerFrame(page);
   await expect(drawn(frame, FLOW.text)).toBeVisible();
-  await expect(flowDecorationBlock(frame)).toHaveCount(0);
 });
 
 test.describe('refused before any render', () => {

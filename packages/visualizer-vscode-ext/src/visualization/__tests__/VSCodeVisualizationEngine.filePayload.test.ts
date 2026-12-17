@@ -242,6 +242,49 @@ describe('VSCodeVisualizationEngine file renders with a payload', () => {
     expect(everythingLoggedOrSent()).not.toMatch(/secret/);
   });
 
+  describe('content security policy', () => {
+    const fileSources = { scripts: ['https://file.example.com'] };
+    const payloadSources = { scripts: ['https://payload.example.com'] };
+
+    beforeEach(() => {
+      filePlugin.metadata.trustedSources = fileSources;
+      filePlugin.metadata.payloadTrustedSources = payloadSources;
+    });
+
+    afterEach(() => {
+      delete filePlugin.metadata.trustedSources;
+      delete filePlugin.metadata.payloadTrustedSources;
+    });
+
+    it('uses the payload CSP sources when the plugin applies the payload', async () => {
+      frameworkPayloadOutcome({ status: 'applied' });
+
+      await renderApplied();
+
+      expect(host.showContent).toHaveBeenCalledWith(expect.any(String), payloadSources);
+    });
+
+    it.each(['unsupported', 'rejected'] as const)(
+      'keeps the file CSP sources when the plugin outcome is %s',
+      async (status) => {
+        frameworkPayloadOutcome({ status });
+
+        await engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options);
+
+        expect(host.showContent).toHaveBeenCalledWith(expect.any(String), fileSources);
+      }
+    );
+
+    it('goes back to the file CSP sources on the next render', async () => {
+      frameworkPayloadOutcome({ status: 'applied' });
+      await renderApplied();
+
+      await engine.visualizeAndRender(documentUri, extensionUri);
+
+      expect(host.showContent).toHaveBeenLastCalledWith(expect.any(String), fileSources);
+    });
+  });
+
   it.each<RenderCause>(['manual', 'saveRefresh', 'textChangeRefresh', 'autoload'])(
     'draws the file alone on the next %s render',
     async (cause) => {

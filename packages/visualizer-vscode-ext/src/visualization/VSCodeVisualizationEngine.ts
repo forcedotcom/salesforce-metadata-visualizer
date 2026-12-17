@@ -1234,7 +1234,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     // Pass plugin-declared trusted sources to webview for CSP directive generation
     // Used by plugins that need external CDN resources (e.g., flow/object plugins load Mermaid from cdn.jsdelivr.net)
     // WebviewHost validates and adds these to the Content-Security-Policy header
-    const trustedSources = this.getTrustedSourcesForTarget(metadata, target);
+    // Caller data gets the payload CSP wherever it draws. A file drawn alone keeps the file CSP.
+    const drawsPayload =
+      target.kind === 'payload' ||
+      ('payloadOutcome' in result && result.payloadOutcome?.status === 'applied');
+    const trustedSources = this.readTrustedSources(
+      metadata,
+      drawsPayload ? 'payloadTrustedSources' : 'trustedSources',
+      target.kind
+    );
 
     const context: PluginDataResponse['context'] =
       target.kind === 'file'
@@ -1372,15 +1380,15 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return html;
   }
 
-  private getTrustedSourcesForTarget(
+  private readTrustedSources(
     metadata: {
       id: string;
       trustedSources?: TrustedSources;
       payloadTrustedSources?: TrustedSources;
     },
-    target: RenderTarget
+    fieldName: 'trustedSources' | 'payloadTrustedSources',
+    sourceKind: RenderTarget['kind']
   ): TrustedSources | undefined {
-    const fieldName = target.kind === 'payload' ? 'payloadTrustedSources' : 'trustedSources';
     const sources = metadata[fieldName];
     if (!sources) {
       return undefined;
@@ -1424,7 +1432,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       );
       this.telemetry.sendEvent(TRUSTED_SOURCES_INVALID_METADATA_EVENT, {
         pluginId: metadata.id,
-        sourceKind: target.kind,
+        sourceKind,
         fieldName,
       });
       return undefined;

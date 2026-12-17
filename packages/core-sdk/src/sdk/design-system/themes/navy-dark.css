@@ -10,9 +10,11 @@
    vscode-design-system.css reads for its `--mv-*` tokens. Ramp: canvas
    #06112a, surface #0b2545, panel #0f2148, primary text #eaf1ff, secondary
    text #b0c1dc, blue for interactive, teal for accent. Body text clears
-   WCAG-AA (4.5:1) and every graphical color, including the input and
-   dropdown borders, clears WCAG 1.4.11 (3:1) on the canvas and the node
-   surface. Ratios in the trailing comments are measured
+   WCAG-AA (4.5:1). Text, chart, status and icon colors, and the input,
+   dropdown and focus borders, clear WCAG 1.4.11 (3:1). The decorative
+   separators (editorGroup-border, widget-border, panel-border, ~1.9:1 on
+   canvas) are exempt from 1.4.11 as purely decorative, and are intentionally
+   subtle. Ratios in the trailing comments are measured
    with the WCAG 2.x relative-luminance formula (the same math the parity test
    uses). This is distinct from the default (no-theme) bundle, which keeps the
    base sheet's VS Code dark (#1e1e1e) fallbacks. */

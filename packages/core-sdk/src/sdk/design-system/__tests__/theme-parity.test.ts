@@ -206,6 +206,12 @@ describe.each(DESIGN_SYSTEM_THEMES)('%s theme parity and WCAG compliance', (them
     ).toBeGreaterThanOrEqual(3.0);
   });
 
+  test('error border meets WCAG 1.4.11 non-text contrast (>= 3:1) on the error background', () => {
+    const border = extractColorValue(css, '--vscode-inputValidation-errorBorder');
+    const bg = extractColorValue(css, '--vscode-inputValidation-errorBackground');
+    expect(calculateContrast(border, bg)).toBeGreaterThanOrEqual(3.0);
+  });
+
   test('trailing "N.NN:1 on <bg>" ratio comments match the computed contrast', () => {
     const backgrounds: Record<string, string> = {
       canvas: CANVAS(),

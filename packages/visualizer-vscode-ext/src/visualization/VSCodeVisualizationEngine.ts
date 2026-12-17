@@ -12,7 +12,7 @@ import {
   VisualizationResult,
   PluginManager,
   VisualizeDataOutcome,
-  type DecorationOutcome,
+  type FilePayloadOutcome,
 } from '@salesforce/metadata-visualizer-core';
 import {
   IPlatformContext,
@@ -44,29 +44,29 @@ import {
 } from '../types/ShowVisualizerData';
 import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
 import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
-import { DecorationTelemetryEvent } from '../telemetry/decorationTelemetry';
+import { FilePayloadTelemetryEvent } from '../telemetry/filePayloadTelemetry';
 
-// A file target carries a Decoration only when visualizeDecoratedAndRender
-// created it. Every refresh builds a fresh target, so the Decoration lasts for
+// A file target carries a payload only when visualizeFileWithPayloadAndRender
+// created it. Every refresh builds a fresh target, so the payload lasts for
 // one parse.
 type RenderTarget =
-  | { kind: 'file'; filePath: string; renderId: string; decoration?: unknown }
+  | { kind: 'file'; filePath: string; renderId: string; payload?: unknown }
   | { kind: 'payload'; pluginId: string; renderId: string; claimedCallerId: string };
 type RenderRequest =
-  | { kind: 'file'; filePath: string; decoration?: unknown }
+  | { kind: 'file'; filePath: string; payload?: unknown }
   | { kind: 'payload'; pluginId: string; claimedCallerId: string };
 type FileRenderRequest = Extract<RenderRequest, { kind: 'file' }>;
 export type RenderCause = 'manual' | 'autoload' | 'saveRefresh' | 'textChangeRefresh' | 'retry';
 export type FileRenderOutcome = 'success' | 'failed' | 'superseded' | 'disposed';
 
 /**
- * How a File render ended, in the detail the decorated entry point needs.
- * `decorated` is a paint with the Decoration applied: the only outcome that
+ * How a File render ended, in the detail the file-with-payload entry point needs.
+ * `payloadApplied` is a paint with the payload applied: the only outcome that
  * keeps its update token.
  */
 type FileRenderResult =
-  | { kind: 'decorated'; pluginId: string; renderId: string; updateToken: string }
-  | { kind: 'painted'; pluginId: string; decoration?: DecorationOutcome }
+  | { kind: 'payloadApplied'; pluginId: string; renderId: string; updateToken: string }
+  | { kind: 'painted'; pluginId: string; payloadOutcome?: FilePayloadOutcome }
   | { kind: 'unsupported' }
   | { kind: 'unsaved' }
   | { kind: 'failed' }
@@ -75,7 +75,7 @@ type FileRenderResult =
 
 type StoredPluginDataContext = Pick<
   PluginDataResponse,
-  'data' | 'context' | 'fileId' | 'revision' | 'selectableNodes' | 'decoration'
+  'data' | 'context' | 'fileId' | 'revision' | 'selectableNodes'
 > & { renderId: string };
 type PaintedRenderState =
   | { kind: 'none' }
@@ -154,8 +154,8 @@ function generateSessionId(): string {
   return `${SESSION_ID_PREFIX}_${randomUUID()}`;
 }
 
-const UNPAINTED_DECORATED_RESULT_CODES: Record<
-  Exclude<FileRenderResult['kind'], 'decorated' | 'painted'>,
+const UNPAINTED_FILE_PAYLOAD_RESULT_CODES: Record<
+  Exclude<FileRenderResult['kind'], 'payloadApplied' | 'painted'>,
   ShowVisualizerDataFailureCode
 > = {
   unsupported: 'file_not_supported',
@@ -165,20 +165,20 @@ const UNPAINTED_DECORATED_RESULT_CODES: Record<
   disposed: 'cancelled',
 };
 
-function toDecoratedResult(outcome: FileRenderResult): ShowVisualizerDataResult {
+function toFilePayloadResult(outcome: FileRenderResult): ShowVisualizerDataResult {
   switch (outcome.kind) {
-    case 'decorated':
+    case 'payloadApplied':
       return { ok: true, renderId: outcome.renderId, updateToken: outcome.updateToken };
     case 'painted':
       return {
         ok: false,
         code:
-          outcome.decoration?.status === 'rejected'
-            ? 'decoration_rejected'
-            : 'decoration_unsupported',
+          outcome.payloadOutcome?.status === 'rejected'
+            ? 'file_payload_rejected'
+            : 'file_payload_unsupported',
       };
     default:
-      return { ok: false, code: UNPAINTED_DECORATED_RESULT_CODES[outcome.kind] };
+      return { ok: false, code: UNPAINTED_FILE_PAYLOAD_RESULT_CODES[outcome.kind] };
   }
 }
 
@@ -259,7 +259,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   /**
    * Whether `text` is the text the current render of `filePath` parses. VS Code can
    * report a write made just before a render while that render runs or after it painted,
-   * and redrawing the same text would drop a Decoration. Waits for the render to read the
+   * and redrawing the same text would drop a payload. Waits for the render to read the
    * file, so a report that arrives before the read is still compared with what it parses.
    */
   async isParsedText(filePath: string, text: string): Promise<boolean> {
@@ -293,10 +293,10 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   private beginRender(target: RenderRequest, cause: RenderCause = 'manual'): RenderTicket {
-    // A decorated File render gets a token so that updateVisualizerData can tell
-    // its owner `update_unsupported` instead of `unauthorized`.
+    // A File render with a payload gets a token so that updateVisualizerData can
+    // tell its owner `update_unsupported` instead of `unauthorized`.
     const updateToken =
-      target.kind === 'payload' || target.decoration !== undefined
+      target.kind === 'payload' || target.payload !== undefined
         ? randomBytes(UPDATE_TOKEN_BYTES)
         : undefined;
     const previousTarget = this.currentTarget;
@@ -476,7 +476,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       cause
     );
     switch (outcome.kind) {
-      case 'decorated':
+      case 'payloadApplied':
       case 'painted':
       case 'unsupported':
       case 'unsaved':
@@ -487,11 +487,12 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
   }
 
   /**
-   * Render a file with a Decoration from another extension, for this parse only.
+   * Render a file with a payload from another extension, for this parse only.
    *
    * Same as a manual {@link visualizeAndRender} in Pro Code mode, except that the
-   * Decoration goes to the plugin's `parseDecoration` hook. A missing or failing
-   * hook still paints the file without the Decoration, and the result says so.
+   * payload goes with the parsed file to the plugin's `parseContentWithFile` hook,
+   * and the panel draws what the hook returns. A missing or failing hook still
+   * paints the file without the payload, and the result says so.
    * Results never carry error detail. Opens no text editor.
    *
    * Refuses with `file_not_supported`, before any render, unless `pluginId` is
@@ -500,31 +501,31 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
    * @param documentUri - URI of the file to render
    * @param extensionUri - URI of the extension
    * @param options.pluginId - Plugin the caller expects to render the file
-   * @param options.decoration - Detached, validated Decoration snapshot
+   * @param options.payload - Detached, validated payload snapshot
    * @param options.claimedCallerId - Caller id, used for telemetry only
    */
-  async visualizeDecoratedAndRender(
+  async visualizeFileWithPayloadAndRender(
     documentUri: vscode.Uri,
     extensionUri: vscode.Uri,
-    options: { pluginId: string; decoration: unknown; claimedCallerId: string }
+    options: { pluginId: string; payload: unknown; claimedCallerId: string }
   ): Promise<ShowVisualizerDataResult> {
-    const outcome = await this.renderDecoratedFile(
+    const outcome = await this.renderFileWithPayload(
       documentUri.fsPath,
       extensionUri,
       options.pluginId,
-      options.decoration
+      options.payload
     );
-    const result = toDecoratedResult(outcome);
+    const result = toFilePayloadResult(outcome);
     const properties = {
-      ...((outcome.kind === 'decorated' || outcome.kind === 'painted') && {
+      ...((outcome.kind === 'payloadApplied' || outcome.kind === 'painted') && {
         pluginId: outcome.pluginId,
       }),
       claimedCallerId: options.claimedCallerId,
     };
     if (result.ok) {
-      this.telemetry.sendEvent(DecorationTelemetryEvent.APPLIED, properties);
+      this.telemetry.sendEvent(FilePayloadTelemetryEvent.APPLIED, properties);
     } else {
-      this.telemetry.sendEvent(DecorationTelemetryEvent.REJECTED, {
+      this.telemetry.sendEvent(FilePayloadTelemetryEvent.REJECTED, {
         ...properties,
         reason: result.code,
       });
@@ -532,11 +533,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     return result;
   }
 
-  private async renderDecoratedFile(
+  private async renderFileWithPayload(
     filePath: string,
     extensionUri: vscode.Uri,
     pluginId: string,
-    decoration: unknown
+    payload: unknown
   ): Promise<FileRenderResult> {
     if (this.disposed) {
       return { kind: 'disposed' };
@@ -548,7 +549,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return { kind: 'unsupported' };
     }
     return this.renderFile(
-      { kind: 'file', filePath, decoration },
+      { kind: 'file', filePath, payload },
       extensionUri,
       VisualizationMode.PRO_CODE,
       undefined,
@@ -556,7 +557,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     );
   }
 
-  /** Owns the render's update token: revokes it unless the outcome is `decorated`. */
+  /** Owns the render's update token: revokes it unless the outcome is `payloadApplied`. */
   private async renderFile(
     fileRequest: FileRenderRequest,
     extensionUri: vscode.Uri,
@@ -571,7 +572,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     let capabilityIssued = false;
     try {
       const outcome = await this.paintFile(request, fileRequest, extensionUri, mode, existingPanel);
-      if (outcome.kind !== 'painted' || outcome.decoration?.status !== 'applied') {
+      if (outcome.kind !== 'painted' || outcome.payloadOutcome?.status !== 'applied') {
         return outcome;
       }
       const updateToken = request.updateToken;
@@ -580,7 +581,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       }
       capabilityIssued = true;
       return {
-        kind: 'decorated',
+        kind: 'payloadApplied',
         pluginId: outcome.pluginId,
         renderId: request.target.renderId,
         updateToken: updateToken.toString('base64url'),
@@ -599,7 +600,7 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     extensionUri: vscode.Uri,
     mode: VisualizationMode,
     existingPanel: vscode.WebviewPanel | undefined
-  ): Promise<Exclude<FileRenderResult, { kind: 'decorated' }>> {
+  ): Promise<Exclude<FileRenderResult, { kind: 'payloadApplied' }>> {
     const { filePath } = fileRequest;
     this.vsCodeLogger.info(
       `Visualizing and rendering: ${filePath} (mode: ${mode}${existingPanel ? ', using existing panel' : ''})`
@@ -697,11 +698,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     }
 
     // Call framework's visualize method (handles errors internally)
-    const { decoration } = fileRequest;
+    const { payload } = fileRequest;
     const result =
-      decoration === undefined
+      payload === undefined
         ? await this.visualize(filePath, request.target.renderId)
-        : await this.visualize(filePath, request.target.renderId, { decoration });
+        : await this.visualize(filePath, request.target.renderId, { payload });
 
     if (!this.isCurrentRender(request)) {
       return { kind: this.outcomeFor(request) };
@@ -749,7 +750,11 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       return { kind: this.outcomeFor(request) };
     }
     this.vsCodeLogger.success('Visualization displayed successfully');
-    return { kind: 'painted', pluginId: result.plugin.metadata.id, decoration: result.decoration };
+    return {
+      kind: 'painted',
+      pluginId: result.plugin.metadata.id,
+      payloadOutcome: result.payloadOutcome,
+    };
   }
 
   /**
@@ -1172,7 +1177,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
     pluginsReactBuildUri?: vscode.Uri
   ): Promise<boolean> {
     const { plugin, rendered, validation, data, selectableNodes } = result;
-    const decoration = 'decoration' in result ? result.decoration : undefined;
     if (result.source.kind !== target.kind) {
       throw new Error(
         `Visualization source mismatch: expected ${target.kind}, received ${result.source.kind}`
@@ -1250,7 +1254,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       // on the VisualizationResult (VisualizationEngine.computeSelectableNodes).
       // Recomputing here would run the parser's getSelectableNodes hook twice.
       selectableNodes,
-      ...(decoration?.status === 'applied' && { decoration: decoration.decoration }),
     };
     const activeVizPaths: string[] = [];
     if (target.kind === 'file') {
@@ -1938,7 +1941,6 @@ export class VSCodeVisualizationEngine extends VisualizationEngine {
       fileId: pluginDataContext.fileId,
       revision: pluginDataContext.revision,
       selectableNodes: pluginDataContext.selectableNodes,
-      ...('decoration' in pluginDataContext && { decoration: pluginDataContext.decoration }),
     };
     void host.postMessage({
       type: WebviewMessageType.PLUGIN_DATA_RESPONSE,

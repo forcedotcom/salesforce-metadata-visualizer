@@ -18,7 +18,7 @@ import {
 import { UpdateVisualizerDataResult } from '../types/UpdateVisualizerData';
 import { validateAndSnapshotPayload } from '../utils/validatePayload';
 import { PayloadTelemetryEvent } from '../telemetry/payloadTelemetry';
-import { DecorationTelemetryEvent } from '../telemetry/decorationTelemetry';
+import { FilePayloadTelemetryEvent } from '../telemetry/filePayloadTelemetry';
 
 const normalizeIdentifier = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {
@@ -288,18 +288,18 @@ export function registerCommands(
     return { ok: false, code };
   };
 
-  const refuseDecoration = (
+  const refuseFilePayload = (
     refusal: Refusal
   ): { ok: false; code: ShowVisualizerDataFailureCode } => {
     const { code, reason, claimedCallerId } = refusal;
     telemetry.sendEvent(
-      DecorationTelemetryEvent.REJECTED,
+      FilePayloadTelemetryEvent.REJECTED,
       claimedCallerId === undefined ? { reason: code } : { claimedCallerId, reason: code }
     );
     if (code === 'caller_not_installed') {
-      engine.getLogger().warn('Rejected decorated visualization from an unknown caller.');
+      engine.getLogger().warn('Rejected file payload render from an unknown caller.');
     } else if (code === 'unsafe_payload' || code === 'payload_too_large') {
-      engine.getLogger().warn(`Rejected Decoration: ${reason}.`);
+      engine.getLogger().warn(`Rejected file payload: ${reason}.`);
     }
     return { ok: false, code };
   };
@@ -442,17 +442,17 @@ export function registerCommands(
     )
   );
 
-  /** File mode: render the workspace file at `filePath` with `data` as its Decoration. */
-  const showDecoratedFile = async (
+  /** File mode: render the workspace file at `filePath`, combined with the payload in `data`. */
+  const showFileWithPayload = async (
     arg: unknown,
     filePath: string | undefined
   ): Promise<ShowVisualizerDataResult> => {
     if (filePath === undefined) {
-      return refuseDecoration(INVALID_ARGUMENTS);
+      return refuseFilePayload(INVALID_ARGUMENTS);
     }
     const envelope = readPayloadCommandEnvelope(arg);
     if (!envelope.ok) {
-      return refuseDecoration(
+      return refuseFilePayload(
         envelope.unsafe ? { code: 'unsafe_payload', reason: 'unsafe_shape' } : INVALID_ARGUMENTS
       );
     }
@@ -462,25 +462,25 @@ export function registerCommands(
       envelope.values.data
     );
     if (!submitter.ok) {
-      return refuseDecoration(submitter.refusal);
+      return refuseFilePayload(submitter.refusal);
     }
     const { claimedCallerId, pluginId } = submitter;
     const inspection = snapshotData(envelope.values.data, claimedCallerId, pluginId);
     if (!inspection.ok) {
-      return refuseDecoration(inspection.refusal);
+      return refuseFilePayload(inspection.refusal);
     }
     const uri = resolvePathToUri(filePath, engine);
     if (!uri) {
-      return refuseDecoration({ ...INVALID_ARGUMENTS, claimedCallerId });
+      return refuseFilePayload({ ...INVALID_ARGUMENTS, claimedCallerId });
     }
 
     return commandWrapper(
       'sf.metadata.viz.showVisualizerData',
       telemetry,
       () =>
-        engine.visualizeDecoratedAndRender(uri, context.extensionUri, {
+        engine.visualizeFileWithPayloadAndRender(uri, context.extensionUri, {
           pluginId,
-          decoration: inspection.snapshot,
+          payload: inspection.snapshot,
           claimedCallerId,
         }),
       { entryPoint: 'externalExtension', pluginId, claimedCallerId }
@@ -490,7 +490,7 @@ export function registerCommands(
   // *** In-memory payload render command (programmatic-only) ***
   // Lets another extension push a typed payload to be visualized by a plugin
   // selected by id, with no file on disk. With `filePath`, renders that
-  // workspace file instead, with `data` as its Decoration for one parse. Not
+  // workspace file instead, combined with `data` for one parse. Not
   // contributed in package.json, so it never shows in the command palette. A
   // host that already holds the plugin id calls it through executeCommand.
   context.subscriptions.push(
@@ -499,7 +499,7 @@ export function registerCommands(
       async (arg?: unknown): Promise<ShowVisualizerDataResult> => {
         const mode = readShowVisualizerDataMode(arg);
         if (mode.kind === 'file') {
-          return showDecoratedFile(arg, mode.filePath);
+          return showFileWithPayload(arg, mode.filePath);
         }
         const envelope = readPayloadCommandEnvelope(arg);
         if (!envelope.ok) {

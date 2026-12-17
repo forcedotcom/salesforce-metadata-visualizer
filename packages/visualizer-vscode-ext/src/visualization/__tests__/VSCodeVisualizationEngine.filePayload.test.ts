@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import type {
-  DecorationOutcome,
+  FilePayloadOutcome,
   FileVisualizationResult,
 } from '@salesforce/metadata-visualizer-core';
 import { ErrorCategory } from '@salesforce/metadata-core-sdk';
@@ -55,15 +55,16 @@ function createMockHost() {
   };
 }
 
-describe('VSCodeVisualizationEngine Decorated renders', () => {
+describe('VSCodeVisualizationEngine file renders with a payload', () => {
   const extensionUri = vscode.Uri.file('/ext');
   const documentUri = vscode.Uri.file('/flows/Route_Support_Case.flow-meta.xml');
   const filePath = documentUri.fsPath;
-  const rawDecoration = { elements: [{ name: 'Decision', note: 'secret note' }] };
-  const appliedDecoration = { highlighted: ['secret-element'] };
+  const rawPayload = { elements: [{ name: 'Decision', note: 'secret note' }] };
+  const fileData = { parsed: true };
+  const combinedData = { parsed: true, highlighted: ['secret-element'] };
   const options = {
     pluginId: 'flow',
-    decoration: rawDecoration,
+    payload: rawPayload,
     claimedCallerId: 'salesforce.caller',
   };
   const updateTokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -74,7 +75,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   };
   const fileVisualization: FileVisualizationResult = {
     plugin: filePlugin,
-    data: { parsed: true },
+    data: fileData,
     source: { kind: 'file', filePath },
     rendered: { html: '<html>file viz</html>' },
   };
@@ -85,22 +86,33 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   let logger: any;
   let telemetry: any;
 
-  /** Model the framework contract: a Decoration outcome only when one was supplied. */
-  const frameworkDecorationOutcome = (outcome: DecorationOutcome) =>
+  /**
+   * Model the framework contract: an outcome only when a payload was sent, and the
+   * combined data only when the plugin applied it.
+   */
+  const frameworkPayloadOutcome = (outcome: FilePayloadOutcome) =>
     jest
       .spyOn(engine, 'visualize')
       .mockImplementation(async (_filePath, _renderId, visualizeOptions) =>
-        visualizeOptions?.decoration === undefined
+        visualizeOptions?.payload === undefined
           ? fileVisualization
-          : { ...fileVisualization, decoration: outcome }
+          : {
+              ...fileVisualization,
+              data: outcome.status === 'applied' ? combinedData : fileData,
+              payloadOutcome: outcome,
+            }
       );
 
   const currentRenderId = (): string => host.setCurrentRenderId.mock.calls.at(-1)?.[0];
 
   const renderApplied = async () => {
-    const result = await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    const result = await engine.visualizeFileWithPayloadAndRender(
+      documentUri,
+      extensionUri,
+      options
+    );
     if (!result.ok) {
-      throw new Error(`Decorated render failed: ${result.code}`);
+      throw new Error(`File render with a payload failed: ${result.code}`);
     }
     return result;
   };
@@ -176,13 +188,14 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     engine = new VSCodeVisualizationEngine(context, manager);
   });
 
-  it('sends the applied Decoration to the plugin UI with the file data', async () => {
-    const visualize = frameworkDecorationOutcome({
-      status: 'applied',
-      decoration: appliedDecoration,
-    });
+  it('sends the combined data to the plugin UI when the plugin applies the payload', async () => {
+    const visualize = frameworkPayloadOutcome({ status: 'applied' });
 
-    const result = await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    const result = await engine.visualizeFileWithPayloadAndRender(
+      documentUri,
+      extensionUri,
+      options
+    );
 
     expect(result).toEqual({
       ok: true,
@@ -191,18 +204,17 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     });
 
     expect(visualize).toHaveBeenCalledWith(filePath, currentRenderId(), {
-      decoration: rawDecoration,
+      payload: rawPayload,
     });
     expect(host.showContent).toHaveBeenCalledTimes(1);
     expect(await requestPluginData()).toEqual({
-      data: { parsed: true },
+      data: combinedData,
       context: { kind: 'file', filePath, fileName: 'Route_Support_Case.flow-meta.xml' },
       fileId: currentRenderId(),
       revision: 0,
       selectableNodes: undefined,
-      decoration: appliedDecoration,
     });
-    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.decoration.applied', {
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.filePayload.applied', {
       pluginId: 'flow',
       claimedCallerId: 'salesforce.caller',
     });
@@ -210,67 +222,55 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   });
 
   it.each([
-    ['unsupported', 'decoration_unsupported'],
-    ['rejected', 'decoration_rejected'],
-  ] as const)(
-    'paints the file without the Decoration when the plugin outcome is %s',
-    async (status, code) => {
-      frameworkDecorationOutcome({ status });
+    ['unsupported', 'file_payload_unsupported'],
+    ['rejected', 'file_payload_rejected'],
+  ] as const)('paints the file alone when the plugin outcome is %s', async (status, code) => {
+    frameworkPayloadOutcome({ status });
 
-      await expect(
-        engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
-      ).resolves.toEqual({ ok: false, code });
+    await expect(
+      engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options)
+    ).resolves.toEqual({ ok: false, code });
 
-      expect(host.showContent).toHaveBeenCalledTimes(1);
-      expect(host.showContent.mock.calls[0][0]).toContain('file viz');
-      const payload = await requestPluginData();
-      expect(payload.data).toEqual({ parsed: true });
-      expect(payload).not.toHaveProperty('decoration');
-      expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.decoration.rejected', {
-        pluginId: 'flow',
-        claimedCallerId: 'salesforce.caller',
-        reason: code,
-      });
-      expect(everythingLoggedOrSent()).not.toMatch(/secret/);
-    }
-  );
+    expect(host.showContent).toHaveBeenCalledTimes(1);
+    expect(host.showContent.mock.calls[0][0]).toContain('file viz');
+    expect((await requestPluginData()).data).toEqual(fileData);
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.filePayload.rejected', {
+      pluginId: 'flow',
+      claimedCallerId: 'salesforce.caller',
+      reason: code,
+    });
+    expect(everythingLoggedOrSent()).not.toMatch(/secret/);
+  });
 
   it.each<RenderCause>(['manual', 'saveRefresh', 'textChangeRefresh', 'autoload'])(
-    'drops the Decoration on the next %s render',
+    'draws the file alone on the next %s render',
     async (cause) => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
-      await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
+      await renderApplied();
 
       await expect(
         engine.visualizeAndRender(documentUri, extensionUri, undefined, undefined, cause)
       ).resolves.toBe('success');
 
       expect(visualize).toHaveBeenLastCalledWith(filePath, currentRenderId());
-      expect(await requestPluginData()).not.toHaveProperty('decoration');
+      expect((await requestPluginData()).data).toEqual(fileData);
     }
   );
 
-  it('drops the Decoration when the user retries after an error', async () => {
-    const visualize = frameworkDecorationOutcome({
-      status: 'applied',
-      decoration: appliedDecoration,
-    });
-    await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
-    const decoratedRenderId = currentRenderId();
+  it('draws the file alone when the user retries after an error', async () => {
+    const visualize = frameworkPayloadOutcome({ status: 'applied' });
+    const { renderId: payloadRenderId } = await renderApplied();
     await host.emitMessage({
       type: 'PLUGIN_ERROR',
-      renderId: decoratedRenderId,
+      renderId: payloadRenderId,
       payload: { category: ErrorCategory.Rendering, message: 'iframe crashed' },
     });
 
-    await host.emitMessage({ type: 'RETRY_VISUALIZATION', renderId: decoratedRenderId });
+    await host.emitMessage({ type: 'RETRY_VISUALIZATION', renderId: payloadRenderId });
 
-    expect(currentRenderId()).not.toBe(decoratedRenderId);
+    expect(currentRenderId()).not.toBe(payloadRenderId);
     expect(visualize).toHaveBeenLastCalledWith(filePath, currentRenderId());
-    expect(await requestPluginData()).not.toHaveProperty('decoration');
+    expect((await requestPluginData()).data).toEqual(fileData);
   });
 
   describe('when the file watcher reports a change', () => {
@@ -297,11 +297,8 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       readFile.mockReset();
     });
 
-    it('keeps the Decoration when the file still holds the text it drew', async () => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
+    it('keeps the combined data when the file still holds the text it drew', async () => {
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
       onDisk('<Flow/>');
       const { renderId } = await renderApplied();
 
@@ -309,14 +306,11 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
 
       expect(visualize).toHaveBeenCalledTimes(1);
       expect(currentRenderId()).toBe(renderId);
-      expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
+      expect((await requestPluginData()).data).toEqual(combinedData);
     });
 
-    it('redraws without the Decoration when the file text changed', async () => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
+    it('redraws the file alone when the file text changed', async () => {
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
       onDisk('<Flow/>');
       await renderApplied();
       onDisk('<Flow>edited</Flow>');
@@ -325,11 +319,11 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
 
       expect(visualize).toHaveBeenCalledTimes(2);
       expect(visualize).toHaveBeenLastCalledWith(filePath, currentRenderId());
-      expect(await requestPluginData()).not.toHaveProperty('decoration');
+      expect((await requestPluginData()).data).toEqual(fileData);
     });
 
     it('knows the text only of the current render of that file', async () => {
-      frameworkDecorationOutcome({ status: 'applied', decoration: appliedDecoration });
+      frameworkPayloadOutcome({ status: 'applied' });
       onDisk('<Flow/>');
       await renderApplied();
 
@@ -346,11 +340,8 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       await expect(engine.isParsedText(filePath, '<Flow/>')).resolves.toBe(false);
     });
 
-    it('keeps the Decoration when the watcher reports a write before the render reads the file', async () => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
+    it('keeps the combined data when the watcher reports a write before the render reads the file', async () => {
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
       onDisk('<Flow/>');
       await engine.visualizeAndRender(documentUri, extensionUri);
       onDisk('<Flow>written</Flow>');
@@ -364,7 +355,11 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
         return Buffer.from('<Flow>written</Flow>');
       });
 
-      const rendering = engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+      const rendering = engine.visualizeFileWithPayloadAndRender(
+        documentUri,
+        extensionUri,
+        options
+      );
       await readRequested;
       await reportFileChange();
       releaseRead();
@@ -372,14 +367,11 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       await expect(rendering).resolves.toMatchObject({ ok: true });
       await new Promise((resolve) => setImmediate(resolve));
       expect(visualize).toHaveBeenCalledTimes(2);
-      expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
+      expect((await requestPluginData()).data).toEqual(combinedData);
     });
 
     it('redraws when the file goes back to the drawn text after a refresh failed', async () => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
       onDisk('<Flow/>');
       await renderApplied();
       visualize.mockResolvedValueOnce(null);
@@ -390,7 +382,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       await reportFileChange();
 
       expect(visualize).toHaveBeenCalledTimes(3);
-      expect(await requestPluginData()).toMatchObject({ data: { parsed: true } });
+      expect((await requestPluginData()).data).toEqual(fileData);
     });
   });
 
@@ -399,7 +391,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     jest.spyOn(engine, 'canVisualize').mockReturnValue(false);
 
     await expect(
-      engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
+      engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options)
     ).resolves.toEqual({ ok: false, code: 'file_not_supported' });
     await expect(engine.visualizeAndRender(documentUri, extensionUri)).resolves.toBe('success');
 
@@ -423,16 +415,16 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   ])(
     'refuses with file_not_supported before any render when %s',
     async (_condition, pluginId, arrange) => {
-      const visualize = frameworkDecorationOutcome({
-        status: 'applied',
-        decoration: appliedDecoration,
-      });
+      const visualize = frameworkPayloadOutcome({ status: 'applied' });
       const earlier = await renderApplied();
       telemetry.sendEvent.mockClear();
       arrange();
 
       await expect(
-        engine.visualizeDecoratedAndRender(documentUri, extensionUri, { ...options, pluginId })
+        engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, {
+          ...options,
+          pluginId,
+        })
       ).resolves.toEqual({ ok: false, code: 'file_not_supported' });
 
       expect(visualize).toHaveBeenCalledTimes(1);
@@ -442,15 +434,15 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
         ok: false,
         code: 'update_unsupported',
       });
-      expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.decoration.rejected', {
+      expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.filePayload.rejected', {
         claimedCallerId: 'salesforce.caller',
         reason: 'file_not_supported',
       });
     }
   );
 
-  it('refuses an update to a decorated render with update_unsupported, after the render id and token checks', async () => {
-    frameworkDecorationOutcome({ status: 'applied', decoration: appliedDecoration });
+  it('refuses an update to a render with a payload with update_unsupported, after the render id and token checks', async () => {
+    frameworkPayloadOutcome({ status: 'applied' });
     const result = await renderApplied();
     host.postMessage.mockClear();
 
@@ -467,7 +459,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
       code: 'stale_render',
     });
     expect(host.postMessage).not.toHaveBeenCalled();
-    expect(await requestPluginData()).toMatchObject({ decoration: appliedDecoration });
+    expect((await requestPluginData()).data).toEqual(combinedData);
   });
 
   it('refuses an update to a plain file render as unauthorized: it has no token', async () => {
@@ -485,7 +477,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     (vscode.workspace as any).textDocuments = [{ fileName: filePath, isDirty: true }];
 
     await expect(
-      engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
+      engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options)
     ).resolves.toEqual({ ok: false, code: 'unsaved_changes' });
     await expect(engine.visualizeAndRender(documentUri, extensionUri)).resolves.toBe('success');
 
@@ -504,17 +496,18 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
     jest.spyOn(engine, 'visualize').mockResolvedValue({
       ...fileVisualization,
       plugin: throwingPlugin,
-      decoration: { status: 'applied', decoration: appliedDecoration },
+      data: combinedData,
+      payloadOutcome: { status: 'applied' },
     });
 
     await expect(
-      engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
+      engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options)
     ).resolves.toEqual({ ok: false, code: 'plugin_error' });
 
     expect(host.showContent).toHaveBeenCalledTimes(1);
     expect(host.showContent.mock.calls[0][0]).toContain('Unable to display the visualization.');
     expect(await requestPluginData()).toBeUndefined();
-    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.decoration.rejected', {
+    expect(telemetry.sendEvent).toHaveBeenCalledWith('visualization.filePayload.rejected', {
       claimedCallerId: 'salesforce.caller',
       reason: 'plugin_error',
     });
@@ -524,9 +517,9 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   it('opens no text editor', async () => {
     const showTextDocument = jest.fn();
     (vscode.window as any).showTextDocument = showTextDocument;
-    frameworkDecorationOutcome({ status: 'applied', decoration: appliedDecoration });
+    frameworkPayloadOutcome({ status: 'applied' });
 
-    await engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    await renderApplied();
 
     expect(showTextDocument).not.toHaveBeenCalled();
   });
@@ -534,12 +527,12 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
   it('reports a failed, superseded or disposed render by code only', async () => {
     const visualize = jest.spyOn(engine, 'visualize').mockResolvedValueOnce(null);
     await expect(
-      engine.visualizeDecoratedAndRender(documentUri, extensionUri, options)
+      engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options)
     ).resolves.toEqual({ ok: false, code: 'plugin_error' });
 
     let resolveSuperseded!: (value: FileVisualizationResult) => void;
     visualize.mockReturnValueOnce(new Promise((resolve) => (resolveSuperseded = resolve)));
-    const superseded = engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    const superseded = engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options);
     await new Promise((resolve) => setImmediate(resolve));
     visualize.mockResolvedValueOnce(fileVisualization);
     await engine.visualizeAndRender(documentUri, extensionUri);
@@ -548,7 +541,7 @@ describe('VSCodeVisualizationEngine Decorated renders', () => {
 
     let resolveDisposed!: (value: FileVisualizationResult) => void;
     visualize.mockReturnValueOnce(new Promise((resolve) => (resolveDisposed = resolve)));
-    const disposed = engine.visualizeDecoratedAndRender(documentUri, extensionUri, options);
+    const disposed = engine.visualizeFileWithPayloadAndRender(documentUri, extensionUri, options);
     await new Promise((resolve) => setImmediate(resolve));
     host.emitDispose();
     resolveDisposed(fileVisualization);

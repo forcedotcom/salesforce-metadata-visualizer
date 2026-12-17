@@ -57,22 +57,29 @@ export interface IMetadataParser<TData> {
   validate?(data: TData): ValidationResult;
 
   /**
-   * Check a host-supplied Decoration against the parsed data.
+   * Combine an in-memory payload with a parsed file. Called only for a File render
+   * that a host sent with a payload (`showVisualizerData` with `filePath`).
    *
-   * Optional hook for File renders. The framework calls it in the host process
-   * after {@link parse} and {@link validate} succeed, and only when the host
-   * supplied a Decoration. It receives a detached copy of the Decoration and the
-   * parsed data. Its return value is what the plugin UI receives in
-   * `PluginDataResponse.decoration`. Throw (or return `undefined`) to reject the
-   * Decoration: the file still renders, without it.
+   * Return the data to draw. The plugin decides how the payload and the file
+   * combine. Return a new value and leave `file` unchanged.
    *
-   * A plugin without this hook never shows Decorations.
+   * Throw to reject the payload. The file then draws without it, as it does when
+   * this hook is missing or returns `null` or `undefined`. The framework does not
+   * run {@link validate} on the returned value. Call it here if the result needs
+   * it. The payload lasts one parse. Save, an outside change, Retry and reopening
+   * the panel draw the file alone.
    *
-   * @param raw - The Decoration from the host (shape defined and checked by the plugin)
-   * @param data - Data returned by `parse()`
-   * @returns The Decoration the plugin UI receives (or a promise of it)
+   * Labels ({@link extractMetadataInfo}), vibe edit's selectable nodes and the
+   * render's `validation` result all come from `file`, not from the returned value.
+   *
+   * Runs in the host process, with no timeout. `raw` is a detached, size-limited
+   * snapshot of what the host sent. Check its shape before use.
+   *
+   * @param raw - The payload from the host (shape defined and checked by the plugin)
+   * @param file - Data returned by `parse()` for the file being drawn
+   * @returns The data to draw (or a promise of it)
    */
-  parseDecoration?(raw: unknown, data: TData): unknown | Promise<unknown>;
+  parseContentWithFile?(raw: unknown, file: TData): Promise<TData> | TData;
 
   /**
    * Get visualization-dependent file paths

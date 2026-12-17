@@ -6,17 +6,17 @@
  **/
 
 /**
- * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — a File render with a Decoration.
+ * E2E BASELINE (PRs touching this get the `e2e:tests-changed` label) — a File render with a payload.
  *
- * Another extension opens a metadata file with a Decoration (host data laid over
- * the render, such as a debug path) through `sf.metadata.viz.showVisualizerData`
- * with a `filePath`: `data` is then the Decoration. The caller must be an
- * installed extension, the Decoration plain data and `pluginId` the plugin that
- * renders the file, or nothing renders. A Decoration lasts until the next render,
- * and `sf.metadata.viz.updateVisualizerData` cannot change it. The probe runs the
- * command in the extension host, as a caller extension would. Args reach it as
- * JSON, so the hostile Decorations here are ones JSON can carry: an own
- * `__proto__` key, and nesting too deep.
+ * Another extension opens a metadata file with a payload (host data such as a
+ * debug path) through `sf.metadata.viz.showVisualizerData` with a `filePath`.
+ * The plugin gets the payload together with the parsed file and decides what to
+ * draw. The caller must be an installed extension, the payload plain data and
+ * `pluginId` the plugin that renders the file, or nothing renders. A payload
+ * lasts until the next render, and `sf.metadata.viz.updateVisualizerData` cannot
+ * change it. The probe runs the command in the extension host, as a caller
+ * extension would. Args reach it as JSON, so the hostile payloads here are ones
+ * JSON can carry: an own `__proto__` key, and nesting too deep.
  */
 import { pluginCase } from '../../shared/plugin-cases.js';
 import { drawn } from '../../shared/selectors.js';
@@ -32,9 +32,7 @@ const EDITED_LABEL = `${FLOW.text} Edited`;
 
 type Shown = { ok: true; renderId: string; updateToken: string } | { ok: false; code: string };
 
-const DECORATION = {
-  decoratedElements: [{ elementApiName: 'Route_By_Priority', decorationType: 'executed' }],
-};
+const PAYLOAD = { executedElements: ['Route_By_Priority'] };
 
 // In an object literal `__proto__` sets the prototype. JSON.parse makes it an own
 // key, and it stays one through the probe's JSON round trip.
@@ -49,11 +47,11 @@ const tooDeep = (): unknown => {
   return value;
 };
 
-const decorated = (filePath: string, overrides: Record<string, unknown> = {}) => ({
+const withPayload = (filePath: string, overrides: Record<string, unknown> = {}) => ({
   callerId: CORE_EXTENSION_ID,
   pluginId: FLOW.id,
   filePath,
-  data: DECORATION,
+  data: PAYLOAD,
   ...overrides,
 });
 
@@ -62,15 +60,15 @@ const show = (probe: Probe, arg: unknown) => probe.execute<Shown>(SHOW, [arg]);
 const editLabel = (original: string) =>
   original.replace(`<label>${FLOW.text}</label>`, `<label>${EDITED_LABEL}</label>`);
 
-test('a Decoration on a flow draws the flow and reports decoration_unsupported', async ({
+test('a payload on a flow draws the flow and reports file_payload_unsupported', async ({
   page,
   probe,
   workspace,
 }) => {
-  // Published plugins have no parseDecoration yet.
-  expect(await show(probe, decorated(workspace.file(FLOW.file)))).toEqual({
+  // Published plugins have no parseContentWithFile yet.
+  expect(await show(probe, withPayload(workspace.file(FLOW.file)))).toEqual({
     ok: false,
-    code: 'decoration_unsupported',
+    code: 'file_payload_unsupported',
   });
   const frame = visualizerFrame(page);
   await expect(drawn(frame, FLOW.text)).toBeVisible();
@@ -78,13 +76,8 @@ test('a Decoration on a flow draws the flow and reports decoration_unsupported',
 
 test.describe('refused before any render', () => {
   const cases: Array<[string, string, Record<string, unknown>, string]> = [
-    [
-      'a Decoration with an own __proto__ key',
-      FLOW.file,
-      { data: OWN_PROTO_KEY },
-      'unsafe_payload',
-    ],
-    ['a Decoration nested too deep', FLOW.file, { data: tooDeep() }, 'unsafe_payload'],
+    ['a payload with an own __proto__ key', FLOW.file, { data: OWN_PROTO_KEY }, 'unsafe_payload'],
+    ['a payload nested too deep', FLOW.file, { data: tooDeep() }, 'unsafe_payload'],
     [
       'a caller that is not installed',
       FLOW.file,
@@ -103,7 +96,7 @@ test.describe('refused before any render', () => {
   ];
   for (const [name, file, overrides, code] of cases) {
     test(`for ${name}`, async ({ page, probe, workspace }) => {
-      expect(await show(probe, decorated(workspace.file(file), overrides))).toEqual({
+      expect(await show(probe, withPayload(workspace.file(file), overrides))).toEqual({
         ok: false,
         code,
       });
@@ -121,7 +114,7 @@ test('a flow with unsaved changes reports unsaved_changes and shows the unsaved 
   await openFile(page, probe, file);
   await probe.edit(file, editLabel(workspace.read(FLOW.file)));
 
-  expect(await show(probe, decorated(file))).toEqual({ ok: false, code: 'unsaved_changes' });
+  expect(await show(probe, withPayload(file))).toEqual({ ok: false, code: 'unsaved_changes' });
   await expect(
     visualizerFrame(page).locator('body').getByText('Unsaved changes detected')
   ).toBeVisible();

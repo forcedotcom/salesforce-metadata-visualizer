@@ -557,16 +557,17 @@ describe('VisualizationEngine', () => {
     });
   });
 
-  describe('visualize with a Decoration', () => {
+  describe('visualize with a payload', () => {
     const testFilePath = '/test/path/Route_Support_Case.flow-meta.xml';
-    const parsedData = { elements: ['Start', 'Decision'] };
-    const rawDecoration = { decoratedElements: [{ name: 'Decision', path: 'secret-path' }] };
+    const fileData = { elements: ['Start', 'Decision'] };
+    const payload = { pathElements: [{ name: 'Decision', detail: 'secret-path' }] };
+    const combinedData = { elements: ['Start', 'Decision'], debugPath: ['Decision'] };
     let errorListener: jest.Mock;
     let unsubscribe: () => void;
 
     const visualizeWith = (parser: Partial<IMetadataParser<any>>, options?: object) => {
       const plugin = createMockPlugin('flow', 'Flow', ['.flow-meta.xml'], {
-        parse: jest.fn().mockResolvedValue(parsedData),
+        parse: jest.fn().mockResolvedValue(fileData),
         ...parser,
       });
       mockPluginManager.findVisualizerPluginForFile.mockReturnValue(plugin);
@@ -580,93 +581,152 @@ describe('VisualizationEngine', () => {
 
     afterEach(() => unsubscribe());
 
-    it('leaves the result without a decoration and never calls the hook when none is supplied', async () => {
-      const parseDecoration = jest.fn();
+    it('draws the file and never calls the hook when no payload is sent', async () => {
+      const parseContentWithFile = jest.fn();
 
-      for (const options of [undefined, {}, { decoration: undefined }]) {
-        const result = await visualizeWith({ parseDecoration }, options);
-        expect(result).not.toBeNull();
-        expect(result).not.toHaveProperty('decoration');
+      for (const options of [undefined, {}, { payload: undefined }]) {
+        const result = await visualizeWith({ parseContentWithFile }, options);
+        expect(result!.data).toBe(fileData);
+        expect(result).not.toHaveProperty('payloadOutcome');
       }
-      expect(parseDecoration).not.toHaveBeenCalled();
+      expect(parseContentWithFile).not.toHaveBeenCalled();
     });
 
-    it('applies the value the hook resolves, called once with the Decoration and the parsed data', async () => {
-      const parsedDecoration = { highlighted: ['Decision'] };
-      const parseDecoration = jest.fn().mockResolvedValue(parsedDecoration);
+    it('draws what the hook returns, called once with the payload and the file data', async () => {
+      const parseContentWithFile = jest.fn().mockResolvedValue(combinedData);
 
-      const result = await visualizeWith({ parseDecoration }, { decoration: rawDecoration });
+      const result = await visualizeWith({ parseContentWithFile }, { payload });
 
-      expect(parseDecoration).toHaveBeenCalledTimes(1);
-      expect(parseDecoration).toHaveBeenCalledWith(rawDecoration, parsedData);
-      expect(result!.decoration).toEqual({ status: 'applied', decoration: parsedDecoration });
+      expect(parseContentWithFile).toHaveBeenCalledTimes(1);
+      expect(parseContentWithFile).toHaveBeenCalledWith(payload, fileData);
+      expect(result!.data).toBe(combinedData);
+      expect(result!.payloadOutcome).toEqual({ status: 'applied' });
       expect(result!.rendered.html).toBe('<html>Test HTML</html>');
     });
 
-    it('reports unsupported and still renders when the plugin has no hook', async () => {
-      const result = await visualizeWith({}, { decoration: rawDecoration });
+    it('takes labels and selectable nodes from the file data, not the returned data', async () => {
+      const extractMetadataInfo = jest.fn().mockReturnValue({ label: 'Route Support Case' });
+      const getSelectableNodes = jest.fn().mockReturnValue([]);
 
-      expect(result!.decoration).toEqual({ status: 'unsupported' });
-      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+      await visualizeWith(
+        {
+          parseContentWithFile: jest.fn().mockResolvedValue(combinedData),
+          extractMetadataInfo,
+          getSelectableNodes,
+        },
+        { payload }
+      );
+
+      expect(extractMetadataInfo).toHaveBeenCalledWith(fileData);
+      expect(getSelectableNodes).toHaveBeenCalledWith(fileData);
+    });
+
+    it('validates only the file data, so a returned value validate would fail still draws', async () => {
+      const validate = jest.fn((data: unknown) =>
+        data === fileData
+          ? { valid: true, errors: [], warnings: [] }
+          : { valid: false, errors: ['not a file'], warnings: [] }
+      );
+
+      const result = await visualizeWith(
+        { validate, parseContentWithFile: jest.fn().mockResolvedValue(combinedData) },
+        { payload }
+      );
+
+      expect(validate).toHaveBeenCalledTimes(1);
+      expect(validate).toHaveBeenCalledWith(fileData);
+      expect(result!.data).toBe(combinedData);
+      expect(result!.payloadOutcome).toEqual({ status: 'applied' });
       expect(errorListener).not.toHaveBeenCalled();
     });
 
-    it('reports rejected, still renders, and logs no Decoration content when the hook throws', async () => {
-      const parseDecoration = jest.fn().mockRejectedValue(new Error('bad element secret-path'));
+    it('reports unsupported and draws the file when the plugin has no hook', async () => {
+      const result = await visualizeWith({}, { payload });
 
-      const result = await visualizeWith({ parseDecoration }, { decoration: rawDecoration });
-
-      expect(result!.decoration).toEqual({ status: 'rejected' });
-      expect(result!.data).toEqual(parsedData);
-      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+      expect(result!.payloadOutcome).toEqual({ status: 'unsupported' });
+      expect(result!.data).toBe(fileData);
       expect(errorListener).not.toHaveBeenCalled();
-      expect(mockLogger.warn).toHaveBeenCalledWith('Plugin flow rejected the Decoration');
-      const logged = JSON.stringify([
-        mockLogger.warn.mock.calls,
-        mockLogger.error.mock.calls,
-        mockLogger.debug.mock.calls,
-      ]);
-      expect(logged).not.toContain('secret-path');
     });
 
-    it('reports rejected and still renders when the hook returns undefined', async () => {
-      const parseDecoration = jest.fn().mockResolvedValue(undefined);
+    it.each<[string, () => Promise<unknown>, string]>([
+      ['throws', () => Promise.reject(new Error('bad element secret-path')), 'threw'],
+      ['returns null', () => Promise.resolve(null), 'returned no data'],
+      ['returns undefined', () => Promise.resolve(undefined), 'returned no data'],
+    ])(
+      'reports rejected, draws the file and logs no payload content when the hook %s',
+      async (_case, hook, reason) => {
+        const result = await visualizeWith({ parseContentWithFile: jest.fn(hook) }, { payload });
 
-      const result = await visualizeWith({ parseDecoration }, { decoration: rawDecoration });
+        expect(result!.payloadOutcome).toEqual({ status: 'rejected' });
+        expect(result!.data).toBe(fileData);
+        expect(result!.rendered.html).toBe('<html>Test HTML</html>');
+        expect(errorListener).not.toHaveBeenCalled();
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          `Plugin flow rejected the payload (${reason})`
+        );
+        const logged = JSON.stringify([
+          mockLogger.warn.mock.calls,
+          mockLogger.error.mock.calls,
+          mockLogger.debug.mock.calls,
+        ]);
+        expect(logged).not.toContain('secret-path');
+      }
+    );
 
-      expect(result!.decoration).toEqual({ status: 'rejected' });
-      expect(result!.rendered.html).toBe('<html>Test HTML</html>');
-      expect(errorListener).not.toHaveBeenCalled();
+    it('calls only parseContentWithFile on the file route of a plugin with both hooks', async () => {
+      const parseContent = jest.fn();
+      const parseContentWithFile = jest.fn().mockResolvedValue(combinedData);
+
+      await visualizeWith({ parseContent, parseContentWithFile }, { payload });
+
+      expect(parseContentWithFile).toHaveBeenCalledTimes(1);
+      expect(parseContent).not.toHaveBeenCalled();
+    });
+
+    it('calls only parseContent on the payload route of a plugin with both hooks', async () => {
+      const parseContent = jest.fn().mockResolvedValue({ parsed: 'from-memory' });
+      const parseContentWithFile = jest.fn();
+      const plugin = createMockPlugin('flowintent', 'Flow Intent', [], {
+        parseContent,
+        parseContentWithFile,
+      });
+      (mockPluginManager.getVisualizerPluginById as jest.Mock).mockReturnValue(plugin);
+
+      const outcome = await engine.visualizeData(payload, 'flowintent');
+
+      expect(outcome.error).toBeNull();
+      expect(parseContent).toHaveBeenCalledWith(payload);
+      expect(parseContentWithFile).not.toHaveBeenCalled();
     });
 
     it('takes the existing error path without calling the hook when parsing fails', async () => {
-      const parseDecoration = jest.fn();
+      const parseContentWithFile = jest.fn();
 
       const result = await visualizeWith(
-        { parse: jest.fn().mockRejectedValue(new Error('Parse failed')), parseDecoration },
-        { decoration: rawDecoration }
+        { parse: jest.fn().mockRejectedValue(new Error('Parse failed')), parseContentWithFile },
+        { payload }
       );
 
       expect(result).toBeNull();
-      expect(parseDecoration).not.toHaveBeenCalled();
+      expect(parseContentWithFile).not.toHaveBeenCalled();
       expect(errorListener).toHaveBeenCalledWith(
         expect.objectContaining({ category: ErrorCategory.Rendering, pluginId: 'flow' })
       );
     });
 
     it('takes the existing error path without calling the hook when validation fails', async () => {
-      const parseDecoration = jest.fn();
+      const parseContentWithFile = jest.fn();
 
       const result = await visualizeWith(
         {
           validate: jest.fn().mockReturnValue({ valid: false, errors: ['bad'], warnings: [] }),
-          parseDecoration,
+          parseContentWithFile,
         },
-        { decoration: rawDecoration }
+        { payload }
       );
 
       expect(result).toBeNull();
-      expect(parseDecoration).not.toHaveBeenCalled();
+      expect(parseContentWithFile).not.toHaveBeenCalled();
       expect(errorListener).toHaveBeenCalledWith(
         expect.objectContaining({ category: ErrorCategory.Validation })
       );

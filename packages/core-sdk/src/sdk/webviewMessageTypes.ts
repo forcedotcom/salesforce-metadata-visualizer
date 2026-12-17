@@ -103,11 +103,6 @@ export interface PluginDataResponse<T = unknown> {
    * contracts-layer home removes.
    */
   selectableNodes?: SelectableNode[];
-  /**
-   * The Decoration returned by the parser's `parseDecoration` hook. Present only
-   * on a Decorated render; absent means no Decoration.
-   */
-  decoration?: unknown;
 }
 
 /**

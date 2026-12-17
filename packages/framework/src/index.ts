@@ -25,7 +25,7 @@ export type {
 export { VisualizationEngine } from './core/VisualizationEngine.js';
 export type {
   VisualizationResult,
-  DecorationOutcome,
+  FilePayloadOutcome,
   FileVisualizationResult,
   PayloadVisualizationResult,
   VisualizeDataOutcome,

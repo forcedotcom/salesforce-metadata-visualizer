@@ -93,7 +93,8 @@ export class WebVisualizationEngine {
    *
    * @param pluginId - ID of the registered plugin to generate bundle for
    * @param options - Optional bundle options. `theme` selects a design-system
-   *   theme (e.g. `'light'`); omitting it yields the default dark-fallback bundle.
+   *   theme (`'light'` or `'navy-dark'`); omitting it yields the default
+   *   dark-fallback bundle.
    * @returns Object containing the bundle (null if failed) and error (null if successful)
    *
    * @example
@@ -103,6 +104,9 @@ export class WebVisualizationEngine {
    *
    * // Light theme bundle
    * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer', { theme: 'light' });
+   *
+   * // Navy-dark theme bundle
+   * const { bundle, error } = await engine.visualizeMetadata('flexipage-visualizer', { theme: 'navy-dark' });
    *
    * if (error) {
    *   console.error('Bundle generation failed:', error.message);

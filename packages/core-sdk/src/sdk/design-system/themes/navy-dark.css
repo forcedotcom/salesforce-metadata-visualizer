@@ -14,10 +14,14 @@
    dropdown and focus borders, clear WCAG 1.4.11 (3:1). The decorative
    separators (editorGroup-border, widget-border, panel-border, ~1.9:1 on
    canvas) are exempt from 1.4.11 as purely decorative, and are intentionally
-   subtle. Ratios in the trailing comments are measured
-   with the WCAG 2.x relative-luminance formula (the same math the parity test
-   uses). This is distinct from the default (no-theme) bundle, which keeps the
-   base sheet's VS Code dark (#1e1e1e) fallbacks. */
+   subtle. The primary button fill (3.42:1 on canvas, 2.81:1 on surface), the
+   secondary button fill (1.65:1 on canvas, 1.35:1 on surface) and the active
+   list-selection fill (2.74:1 on canvas, 2.25:1 on surface) are below 3:1 on
+   the surface and are not asserted, because their text (5.47:1, 10.03:1 and
+   6.83:1) identifies the control and its state. Ratios in the trailing
+   comments are measured with the WCAG 2.x relative-luminance formula (the same
+   math the parity test uses). This is distinct from the default (no-theme)
+   bundle, which keeps the base sheet's VS Code dark (#1e1e1e) fallbacks. */
 :root {
   color-scheme: dark;
 

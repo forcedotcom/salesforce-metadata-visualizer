@@ -45,9 +45,12 @@ jobs:
       # vsce exchanges this token for a short-lived Marketplace publish token
       # (--oidc below) -- no PAT stored. This workflow is invoked via
       # workflow_call from releasePackage.yml, a local (same-repo) reusable
-      # workflow -- job_workflow_ref resolves to the file that physically
-      # defines this job (this file), not releasePackage.yml, so the trusted
-      # publisher must be registered against publishVSCodeWithoutCTC.yml.
+      # workflow. Per GitHub's documented OIDC claims, job_workflow_ref
+      # resolves to the file that physically defines this job (this file),
+      # not releasePackage.yml -- so the trusted publisher is registered
+      # against publishVSCodeWithoutCTC.yml. Whether the Marketplace's policy
+      # match reads job_workflow_ref or workflow_ref hasn't been independently
+      # confirmed; the first real release will prove it one way or the other.
       id-token: write
 
     steps:
@@ -71,4 +74,5 @@ jobs:
           if [ "${{ inputs.pre-release }}" = "true" ]; then
             PRERELEASE_FLAG="--pre-release"
           fi
+          # Pinned version must match the npx pin in publishVSCode.yml -- bump both together.
           npx -y @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG

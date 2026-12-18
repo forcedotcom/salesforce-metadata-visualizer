@@ -81,6 +81,7 @@ jobs:
           if [ "${{ inputs.pre-release }}" = "true" ]; then
             PRERELEASE_FLAG="--pre-release"
           fi
+          # Pinned version must match the npx pin in publishVSCodeWithoutCTC.yml -- bump both together.
           npx -y @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath ./artifacts/*.vsix $PRERELEASE_FLAG
 
   # ---------------------------------------------------------------------------
